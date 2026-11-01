@@ -8,7 +8,8 @@ body[data-size='standard'] {
   --w: min(960px, calc(var(--page) - var(--now-min) - 20px), calc(70vh * 4 / 3));
 }
 body[data-size='large'] {
-  --w: min(1440px, calc(var(--page) - var(--now-min) - 20px), calc((100vh - 140px) * 4 / 3));
+  /* the window's height, less the header, the controls and the gaps between them, so the controls stay on screen */
+  --w: min(1440px, calc(var(--page) - var(--now-min) - 20px), calc((100vh - 210px) * 4 / 3));
 }
 header,
 .stage,
@@ -38,7 +39,7 @@ header,
   width: var(--w);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 26px; /* clear of the set's 16px bezel (a box-shadow), which would otherwise sit over the controls */
   position: relative;
 }
 
