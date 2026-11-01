@@ -9,7 +9,6 @@ import { Captions, NowPanel } from './now';
 import { Player } from './player';
 import { Screen } from './screen';
 import { PlayerSize } from './size';
-import { Teletext } from './teletext';
 import { Volume } from './volume';
 
 const screen = new Screen();
@@ -27,7 +26,6 @@ let channel: ChannelNumber = isChannel(asked) ? asked : isChannel(remembered) ? 
 let switching = 0;
 
 const guide = new MiniGuide(schedules, () => channel);
-const teletext = new Teletext(() => `Channel ${channel}`);
 
 // ---------- wiring ----------
 
@@ -119,13 +117,6 @@ byId('volUp').addEventListener('click', () => (player.tunedIn ? volume.step(1) :
 byId('volDown').addEventListener('click', () => (player.tunedIn ? volume.step(-1) : tuneIn()));
 byId('chUp').addEventListener('click', () => (tuneIn(), stepChannel(1)));
 byId('chDown').addEventListener('click', () => (tuneIn(), stepChannel(-1)));
-// The header's Teletext > Games opens the teletext pages over the picture, here or (from another page) on arrival.
-document.querySelector('[data-games]')?.addEventListener('click', (e) => {
-  e.preventDefault();
-  document.querySelector<HTMLDetailsElement>('details.menu')?.removeAttribute('open');
-  if (!teletext.open) teletext.toggle();
-});
-if (new URLSearchParams(location.search).has('text')) teletext.toggle();
 
 document.addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement;
@@ -134,7 +125,6 @@ document.addEventListener('keydown', (e) => {
   if (!player.tunedIn) return tuneIn();
   const k = e.key.toLowerCase();
   size.wake();
-  if (teletext.key(k)) return e.preventDefault(); // teletext has the number keys while it's up
   if (target.matches?.('input')) return;
   if (k === 'arrowup' || k === 'arrowdown') {
     e.preventDefault();

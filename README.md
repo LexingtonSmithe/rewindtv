@@ -25,14 +25,15 @@ tools/          Python: builds the catalogue from archive.org and Wikipedia, and
   rewind/         the package: archive, programmes, classify, films, crawl, schedule, loudness, db, cli…
   tests/          pytest tests (no network)
 catalogue/      in git: overrides.json (hand corrections) and programmes.json (the popular-programme list)
-web/            the site: Vite + TypeScript, four pages
+web/            the site: Vite + TypeScript, five pages
   index.html      the TV: the set, controls, P301 (what's on now) and P302 (the next three hours)
   guide.html      the full guide: every channel, a day per tab, today and the six days after
   catalogue.html  every show, film, news programme, tape and reel: search, filter, sort, next airing
   about.html      where the programmes come from (and a donate link), the numbers, how it works
+  games.html      a "coming soon" placeholder: games are to link to ones hosted elsewhere
   src/lib/        shared, tested code: schedule loading and lookup, programme blocks, formatting, DOM helpers
-  src/tv/         the player, screen effects (snow, test card, captions), volume, panels, teletext games
-  src/guide/, src/catalogue/, src/about/
+  src/tv/         the player, screen effects (snow, test card, captions), volume, panels
+  src/guide/, src/catalogue/, src/about/, src/games/
   src/styles/     base.css shared by every page, one file per page
   public/         favicon, Cloudflare _headers, and (not committed) schedule-1…5.json, stats.json, listings.json
 ```
