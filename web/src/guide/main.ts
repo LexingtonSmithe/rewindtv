@@ -13,6 +13,8 @@ const schedules = new Map<number, Schedule>();
 let dayStart = 0; // the local midnight (ms) of the day on show
 let picked: string | null = null;
 let shown: [number, Block] | null = null; // the programme in the details box
+let showEarlier = false; // today's programmes that have finished are folded away unless asked for
+let viewTop: number | null = null; // the time of day at the top of the listings (seconds after midnight)
 
 onStarsChange(() => {
   render();
@@ -51,9 +53,10 @@ function showDay(start: number, scrollToNow = false): void {
   // Open on now; when changing day the page stays where it is, at the same time of day.
   if (scrollToNow) {
     const grid = byId('grid');
-    const head = document.querySelector('.guide-head')?.getBoundingClientRect().height ?? 0;
+    const head = document.querySelector('.guide-head')?.getBoundingClientRect().bottom ?? 0;
     const top = grid.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + ((Date.now() - dayStart) / 3_600_000) * hourPx() - head - 40 });
+    const at = ((nowSec() - (dayStart - EPOCH) / 1000 - (viewTop ?? 0)) / 3600) * hourPx();
+    window.scrollTo({ top: Math.max(0, top + at - head - 40) });
   }
 }
 
@@ -99,13 +102,22 @@ function render(): void {
   grid.replaceChildren();
   const t0 = (dayStart - EPOCH) / 1000;
   const t1 = t0 + DAY_MS / 1000;
-  const y = (sec: number) => ((sec - t0) / 3600) * hourPx();
+  const now = nowSec();
 
   // The day's programmes; the last ones run on past midnight in full, and the listings run on with them.
   const blocks = CHANNELS.map((n) => {
     const schedule = schedules.get(n);
     return schedule ? programmeBlocks(schedule, t0, t1).filter((b) => b.start < t1) : [];
   });
+
+  // Today, the listings start with what's on now: everything that finished earlier is folded away.
+  const today = now >= t0 && now < t1;
+  const onNow = blocks.flat().filter((b) => !b.off && b.start <= now && now < b.end);
+  const top = today && !showEarlier && onNow.length ? Math.max(t0, Math.min(...onNow.map((b) => b.start))) : t0;
+  const earlier = byId('earlier');
+  earlier.hidden = !today || !onNow.length;
+  earlier.textContent = showEarlier ? '▼ Hide earlier programmes' : '▲ Show earlier programmes';
+  const y = (sec: number) => ((sec - top) / 3600) * hourPx();
   const until = Math.min(
     t1 + MAX_OVERRUN,
     Math.max(
@@ -117,26 +129,30 @@ function render(): void {
     ),
   );
   grid.style.height = `${y(until)}px`;
+  // Keep the same time of day on screen when the top moves: a programme finishing, showing the earlier ones, or
+  // changing day
+  if (viewTop !== null && window.scrollY > 0) window.scrollBy(0, ((viewTop - (top - t0)) / 3600) * hourPx());
+  viewTop = top - t0;
 
   // The times down the left
   const ruler = el('div', 'ruler');
-  for (let h = 0; h * 1800 < until - t0; h++) {
+  for (let h = Math.ceil((top - t0) / 1800); h * 1800 < until - t0; h++) {
     const mark = el(
       'span',
       [h % 2 && 'half', h >= 48 && 'after'].filter(Boolean).join(' '),
       `${String(Math.floor(h / 2) % 24).padStart(2, '0')}:${h % 2 ? '30' : '00'}`,
     );
-    mark.style.top = `${(h * hourPx()) / 2}px`;
+    mark.style.top = `${y(t0 + h * 1800)}px`;
     ruler.append(mark);
   }
   grid.append(ruler);
 
-  const now = nowSec();
   for (const [i, n] of CHANNELS.entries()) {
     const col = el('div', 'col');
     grid.append(col);
     for (const b of blocks[i] ?? []) {
-      const a = Math.max(b.start, t0);
+      if (b.end <= top) continue;
+      const a = Math.max(b.start, top);
       const e = Math.min(b.end, until);
       const key = `${n}:${b.start}`;
       const prog = el(
@@ -177,7 +193,7 @@ function render(): void {
   }
   markCut(grid);
   // The current time, on today's page
-  if (now >= t0 && now < t1) {
+  if (today) {
     const line = el('div', 'nowline');
     line.style.top = `${y(now)}px`;
     line.append(el('b', '', fmtTime(now)));
@@ -214,6 +230,18 @@ byId('dClose').addEventListener('click', (e) => {
   shown = null;
   render();
 });
+
+byId('earlier').addEventListener('click', () => {
+  showEarlier = !showEarlier;
+  render();
+});
+
+// The page header stays at the top with the day tabs and channel numbers under it
+const header = document.querySelector('header');
+if (header)
+  new ResizeObserver(() =>
+    document.documentElement.style.setProperty('--header-h', `${header.offsetHeight}px`),
+  ).observe(header);
 
 startClock();
 const today = buildTabs();

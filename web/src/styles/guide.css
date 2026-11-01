@@ -58,9 +58,15 @@ body {
 
 /* The listings: a column per channel down the whole day. The page scrolls, with the day tabs and channel numbers
    kept in view at the top. */
-.guide-head {
+/* The page header stays at the top, so the way back to the TV is always there */
+body > .page > header {
   position: sticky;
   top: 0;
+  z-index: 10;
+}
+.guide-head {
+  position: sticky;
+  top: var(--header-h, 0px);
   z-index: 5;
   background: #000;
   padding-bottom: 4px;
@@ -74,6 +80,26 @@ body {
 }
 .chans {
   margin-top: 8px;
+}
+/* Today's finished programmes are folded away; this brings them back */
+.earlier {
+  display: block;
+  width: calc(100% - 28px);
+  margin: 0 14px 4px;
+  font:
+    20px/1.2 VT323,
+    monospace;
+  color: var(--tt-cyan);
+  background: #111;
+  border: 1px dashed #335;
+  padding: 2px;
+  cursor: pointer;
+}
+.earlier:hover {
+  color: var(--tt-yellow);
+}
+.earlier[hidden] {
+  display: none;
 }
 .chans[hidden],
 .grid[hidden] {
