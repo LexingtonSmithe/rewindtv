@@ -1,4 +1,5 @@
 import type { Chapter } from './schedule';
+import { type Star, isStarred, toggleStar } from './stars';
 
 /** An element that must be in the page. */
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -58,6 +59,24 @@ export function startClock(): void {
   };
   tick();
   setInterval(tick, 1000);
+}
+
+/** A star button for a programme: starred, the TV changes to it as it starts. */
+export function starButton(star: Star): HTMLButtonElement {
+  const b = el('button', 'star', '★');
+  const show = (on: boolean) => {
+    b.setAttribute('aria-pressed', String(on));
+    b.title = on
+      ? 'Starred: the TV will change to this as it starts. Click to unstar'
+      : 'Star: change to this as it starts';
+    b.setAttribute('aria-label', on ? `Unstar ${star.title}` : `Star ${star.title}`);
+  };
+  show(isStarred(star.channel, star.start));
+  b.addEventListener('click', (e) => {
+    e.stopPropagation(); // not a click on the programme behind it
+    show(toggleStar(star));
+  });
+  return b;
 }
 
 /** The header's Teletext menu (a <details>): closes when you click anywhere else. */

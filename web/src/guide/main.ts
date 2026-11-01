@@ -2,14 +2,21 @@
 import '../styles/base.css';
 import '../styles/guide.css';
 import { type Block, programmeBlocks } from '../lib/blocks';
-import { byId, el, headerMenu, setSummary, startClock } from '../lib/dom';
+import { byId, el, headerMenu, setSummary, starButton, startClock } from '../lib/dom';
 import { episodeOf, fmtDur, fmtTime } from '../lib/format';
 import { CHANNELS, EPOCH, type Schedule, loadSchedule, nowSec } from '../lib/schedule';
+import { isStarred, onStarsChange, starFor } from '../lib/stars';
 
 const DAY_MS = 86_400_000;
 const schedules = new Map<number, Schedule>();
 let dayStart = 0; // the local midnight (ms) of the day on show
 let picked: string | null = null;
+let shown: [number, Block] | null = null; // the programme in the details box
+
+onStarsChange(() => {
+  render();
+  if (shown) byId('dStar').replaceChildren(starButton(starFor(shown[0], shown[1])));
+});
 
 const hourPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hour'));
 
@@ -97,6 +104,11 @@ function render(): void {
         el('div', 'e', episodeOf(b.title, b.chapter.episode)),
         el('div', 's', `${est}${fmtTime(b.start)} · ${fmtDur(b.end - b.start)}`),
       );
+      if (!b.off && isStarred(n, b.start)) prog.classList.add('starred');
+      if (!b.off && b.end > now && x(e) - x(a) > 30) {
+        prog.classList.add('has-star');
+        prog.append(starButton(starFor(n, b)));
+      }
       if (!b.off)
         prog.addEventListener('click', () => {
           picked = key;
@@ -133,6 +145,8 @@ function showDetail(n: number, b: Block): void {
   const watch = byId<HTMLAnchorElement>('dWatch');
   watch.href = `index.html?ch=${n}`;
   watch.textContent = live ? `Watch now on ${n}` : `Go to channel ${n}`;
+  byId('dStar').replaceChildren(...(past ? [] : [starButton(starFor(n, b))]));
+  shown = [n, b];
   byId('detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 

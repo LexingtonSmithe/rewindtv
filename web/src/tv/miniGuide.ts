@@ -1,7 +1,8 @@
 import { type Block, programmeBlocks } from '../lib/blocks';
-import { byId, el, setSummary } from '../lib/dom';
+import { byId, el, setSummary, starButton } from '../lib/dom';
 import { approx, episodeOf, fmtDur, fmtTime } from '../lib/format';
 import { CHANNELS, EPOCH, type ChannelNumber, type Schedule, nowSec } from '../lib/schedule';
+import { isStarred, onStarsChange, starFor } from '../lib/stars';
 
 const WINDOW = 3 * 3600;
 
@@ -10,11 +11,17 @@ export class MiniGuide {
   /** Called when the viewer asks to watch a channel from the guide. */
   onWatch: (n: ChannelNumber) => void = () => {};
   private picked: string | null = null;
+  private pickedBlock: [ChannelNumber, Block] | null = null;
 
   constructor(
     private readonly schedules: Map<number, Schedule>,
     private readonly current: () => ChannelNumber,
   ) {
+    onStarsChange(() => {
+      this.render();
+      const p = this.pickedBlock;
+      if (p) byId('pickStar').replaceChildren(starButton(starFor(p[0], p[1])));
+    });
     byId('pickClose').addEventListener('click', (e) => {
       e.preventDefault();
       this.pick(null);
@@ -67,6 +74,11 @@ export class MiniGuide {
         const key = `${n}:${b.start}`;
         const prog = el('div', `prog${b.off ? ' short' : ''}${key === this.picked ? ' sel' : ''}`);
         prog.dataset.pick = key;
+        if (!b.off && isStarred(n, b.start)) prog.classList.add('starred');
+        if (!b.off && px(pct(e) - pct(a)) > 30) {
+          prog.classList.add('has-star');
+          prog.append(starButton(starFor(n, b)));
+        }
         prog.style.left = `${pct(a)}%`;
         prog.style.width = `${pct(e) - pct(a)}%`;
         const est = b.approx ? '≈' : '';
@@ -91,7 +103,9 @@ export class MiniGuide {
 
   pick(b: Block | null, channel?: ChannelNumber): void {
     this.picked = b && channel ? `${channel}:${b.start}` : null;
+    this.pickedBlock = b && channel ? [channel, b] : null;
     byId('pick').hidden = !b;
+    byId('pickStar').replaceChildren(...(b && channel && !b.off ? [starButton(starFor(channel, b))] : []));
     document
       .querySelectorAll<HTMLElement>('#lanes .prog')
       .forEach((e) => e.classList.toggle('sel', e.dataset.pick === this.picked));

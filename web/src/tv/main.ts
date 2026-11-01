@@ -3,6 +3,7 @@ import '../styles/base.css';
 import '../styles/tv.css';
 import { byId, headerMenu, settings, startClock } from '../lib/dom';
 import { CHANNELS, type ChannelNumber, type Schedule, isChannel, loadSchedule, nowSec } from '../lib/schedule';
+import { allStars, followed, keyOf, pruneStars, starOnNow } from '../lib/stars';
 import { MiniGuide } from './miniGuide';
 import { Captions, NowPanel } from './now';
 import { Player } from './player';
@@ -94,6 +95,22 @@ function stepChannel(by: 1 | -1): void {
   setChannel(CHANNELS[(i + by + CHANNELS.length) % CHANNELS.length]!);
 }
 
+// ---------- stars ----------
+// As a starred programme starts, change to its channel. When stars overlap, stay with the one that started first
+// until it ends. The viewer can change away at any time; the TV won't pull them back to the same star.
+
+function followStars(): void {
+  const now = nowSec();
+  pruneStars(now);
+  const star = starOnNow(allStars(), now);
+  const key = star ? keyOf(star) : null;
+  if (key === followed.get()) return;
+  followed.set(key);
+  if (!star || !isChannel(star.channel)) return;
+  if (star.channel !== channel) setChannel(star.channel);
+  screen.caption(`★ ${star.title}`);
+}
+
 // ---------- controls and keys ----------
 
 byId('tunein').addEventListener('click', tuneIn);
@@ -141,6 +158,7 @@ document.addEventListener('keydown', (e) => {
 startClock();
 headerMenu();
 setInterval(() => {
+  followStars();
   if (!player.current) return;
   nowPanel.update(player.current); // moves on to the next chapter as it starts
   captions.tick(player.current);

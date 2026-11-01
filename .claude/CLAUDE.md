@@ -66,6 +66,9 @@ hours to rebuild.
 - A file shorter than its listing (e.g. Robot Wars S01E06 is 28.8s, listed as 29 minutes) calls
   `fail(…, forGood)` and shows the test card.
 - Volume: gain = 10^((target − lufs)/20), where target = median − 6 dB. An unmeasured video gets 0.5.
+- Stars (`web/src/lib/stars.ts`, `sessionStorage`, cleared on reload): `followStars` in `main.ts` changes channel as a
+  starred programme starts. The earliest-started star wins an overlap, and the viewer can change away without being
+  pulled back (`followedStar`).
 
 ## Working with this user
 

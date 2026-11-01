@@ -62,6 +62,11 @@ adverts closest in year and ITV region.
 **Volume.** Uploads were recorded at all sorts of levels, and archive.org doesn't let a web page process its
 audio, so each video's loudness is measured here with ffmpeg and the player sets its volume to match.
 
+**Stars.** A programme in either guide can be starred, and the TV changes to its channel as it starts. When stars
+overlap, the one that started first is kept until it ends. The viewer can change away and isn't pulled back. Stars
+are kept in `sessionStorage`, so they last while moving between pages, and a refresh clears them
+(`web/src/lib/stars.ts`).
+
 **Playback.** archive.org can take 20s to answer and 10s more to seek, so the player asks for the file from the
 right point, aims ahead by how long seeks have been taking, and closes small gaps by holding the picture or
 playing at 1.25×; it only seeks again when more than 30s out. A standby video element cues the next slot so cuts

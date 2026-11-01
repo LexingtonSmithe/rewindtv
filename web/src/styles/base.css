@@ -129,6 +129,38 @@ header {
   background: var(--tt-yellow);
 }
 
+/* Star a programme and the TV changes to it as it starts. In a guide it sits at the right of the card, centred. */
+.star {
+  background: none;
+  border: 0;
+  padding: 0 4px;
+  font:
+    26px/1 VT323,
+    monospace;
+  color: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+}
+.star:hover {
+  color: #ff6060;
+}
+.star[aria-pressed='true'] {
+  color: var(--tt-red);
+  text-shadow: 0 0 6px rgba(255, 60, 60, 0.6);
+}
+.prog .star {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+.prog.has-star {
+  padding-right: 30px;
+}
+.prog.starred {
+  box-shadow: inset 4px 0 0 var(--tt-red);
+}
+
 footer {
   color: var(--tt-cyan);
   font:
