@@ -59,6 +59,7 @@
         </div>
         <div class="crt"></div>
         <div class="power"></div>
+        <div class="zap"></div>
         <div class="osd" id="osd">3</div>
         <div class="vol hide" id="volBar"></div>
         <div class="tunein" id="tunein">
@@ -71,6 +72,10 @@
         <button class="icon" id="muteBtn" title="Mute (M)" aria-label="Mute"></button>
         <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="Volume" />
         <span class="pct" id="volPct">80%</span>
+        <div class="vol-ctl" role="group" aria-label="Volume">
+          <button id="volDown" title="Volume down" aria-label="Volume down">V−</button>
+          <button id="volUp" title="Volume up" aria-label="Volume up">V+</button>
+        </div>
         <div class="chan-ctl" role="group" aria-label="Channel">
           <button id="chDown" title="Channel down (Page Down or −)" aria-label="Channel down">C−</button>
           <button id="chUp" title="Channel up (Page Up or +)" aria-label="Channel up">C+</button>

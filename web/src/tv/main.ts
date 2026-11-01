@@ -72,6 +72,7 @@ function setChannel(n: ChannelNumber): void {
   settings.save('channel', n);
   if (player.tunedIn) {
     player.setSchedule(null); // straight to snow while the schedule loads, like a real set retuning
+    screen.zap();
     screen.flashOsd(osdText());
   }
   void loadSchedule(n).then((schedule) => {
@@ -97,6 +98,8 @@ function stepChannel(by: 1 | -1): void {
 
 byId('tunein').addEventListener('click', tuneIn);
 byId('muteBtn').addEventListener('click', () => (player.tunedIn ? volume.toggleMute() : tuneIn()));
+byId('volUp').addEventListener('click', () => (player.tunedIn ? volume.step(1) : tuneIn()));
+byId('volDown').addEventListener('click', () => (player.tunedIn ? volume.step(-1) : tuneIn()));
 byId('chUp').addEventListener('click', () => (tuneIn(), stepChannel(1)));
 byId('chDown').addEventListener('click', () => (tuneIn(), stepChannel(-1)));
 // The header's Teletext > Games opens the teletext pages over the picture, here or (from another page) on arrival.

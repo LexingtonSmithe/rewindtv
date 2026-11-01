@@ -18,6 +18,13 @@ export function levellingGain(lufs: number | undefined, target: number | null): 
   return 10 ** ((target - lufs) / 20);
 }
 
+/** The next multiple of 10% up or down from a volume (0 to 1): 43% goes to 50% or 40%, and 40% to 50% or 30%. */
+export function nextTen(level: number, dir: 1 | -1): number {
+  const pct = Math.round(level * 100);
+  const next = dir > 0 ? Math.floor(pct / 10) * 10 + 10 : Math.ceil(pct / 10) * 10 - 10;
+  return Math.max(0, Math.min(100, next)) / 100;
+}
+
 /** The volume control, the mute button and the on-screen volume bar. */
 export class Volume {
   level: number;
@@ -49,6 +56,11 @@ export class Volume {
 
   nudge(by: number): void {
     this.set(this.level + by, false);
+  }
+
+  /** V+ and V−: to the next 10% in that direction. */
+  step(dir: 1 | -1): void {
+    this.set(nextTen(this.level, dir), false);
   }
 
   toggleMute(): void {

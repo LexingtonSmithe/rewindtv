@@ -15,6 +15,7 @@ export class Screen {
   private hissLevel = 0;
   private osdTimer?: number;
   private captionTimer?: number;
+  private zapTimer?: number;
 
   /** Called when the snow starts or stops: tuning, as opposed to a cut between programmes. */
   onTuning: () => void = () => {};
@@ -53,6 +54,19 @@ export class Screen {
     this.tv.classList.add('powering');
     setTimeout(() => this.tv.classList.remove('powering'), 800);
     this.startHiss();
+  }
+
+  /**
+   * Changing channel: the picture blanks to a line for a moment, and the set gives the clunk and crackle of the
+   * tuner, so a change shows and sounds even from snow to snow.
+   */
+  zap(): void {
+    this.tv.classList.remove('zapping');
+    void this.tv.offsetWidth;
+    this.tv.classList.add('zapping');
+    clearTimeout(this.zapTimer);
+    this.zapTimer = window.setTimeout(() => this.tv.classList.remove('zapping'), 300);
+    this.clunk();
   }
 
   /** How loud the snow's hiss is, 0 to 1 (it follows the volume control). */
@@ -128,6 +142,39 @@ export class Screen {
     } catch {
       /* no audio, no hiss */
     }
+  }
+
+  /** A short low thump with a crackle on top, at a level that follows the volume control. */
+  private clunk(): void {
+    const ac = this.audio;
+    if (!ac || this.hissLevel === 0) return;
+    const t = ac.currentTime;
+    const level = 0.25 * this.hissLevel;
+
+    const thump = ac.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(140, t);
+    thump.frequency.exponentialRampToValueAtTime(60, t + 0.08);
+    const thumpGain = ac.createGain();
+    thumpGain.gain.setValueAtTime(level, t);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    thump.connect(thumpGain).connect(ac.destination);
+    thump.start(t);
+    thump.stop(t + 0.12);
+
+    const length = Math.floor(ac.sampleRate * 0.06);
+    const buf = ac.createBuffer(1, length, ac.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    const crackle = ac.createBufferSource();
+    crackle.buffer = buf;
+    const highpass = ac.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = 2000;
+    const crackleGain = ac.createGain();
+    crackleGain.gain.value = level * 0.6;
+    crackle.connect(highpass).connect(crackleGain).connect(ac.destination);
+    crackle.start(t);
   }
 
   private updateHiss(): void {
