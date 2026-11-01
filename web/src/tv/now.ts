@@ -1,7 +1,7 @@
 import { chapterEnd, chapterIndex, chaptersOf, filmSpan, partNumber } from '../lib/blocks';
 import { byId, setSummary } from '../lib/dom';
-import { approx, episodeOf, fmtTime, progTitle, shortTitle } from '../lib/format';
-import { type At, isFilmPart, nowSec } from '../lib/schedule';
+import { approx, episodeOf, fmtDur, fmtTime, progTitle, shortTitle } from '../lib/format';
+import { type At, type Chapter, isFilmPart, nowSec } from '../lib/schedule';
 import type { Screen } from './screen';
 
 const PART_WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
@@ -9,27 +9,49 @@ const PART_WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eigh
 /** P301: what's on now, its times, episode and summary, and the uploader's description of the tape. */
 export class NowPanel {
   private shown = '';
+  /** Start and end of what's on (seconds since EPOCH), for the timeline. */
+  private span: [number, number] = [0, 0];
 
+  /** Called every second: the timeline moves on, and the rest when the next chapter starts. */
   update(at: At): void {
     const { slot } = at;
     const i = chapterIndex(slot, nowSec() - at.startsAt);
     const c = chaptersOf(slot)[i]!;
     const key = `${slot.key}#${i}`;
-    if (key === this.shown) return; // moves on when the next chapter starts, otherwise nothing to do
-    this.shown = key;
+    if (key !== this.shown) {
+      this.shown = key;
+      this.span = isFilmPart(slot) ? filmSpan(at) : [at.startsAt + c.at, at.startsAt + chapterEnd(slot, i)];
+      this.describe(at, c);
+    }
+    this.timeline();
+  }
+
+  reset(): void {
+    this.shown = '';
+  }
+
+  /** How far through it is: a bar between its start and end times, and how long it's been on and has left. */
+  private timeline(): void {
+    const [s, e] = this.span;
+    const now = nowSec();
+    const done = Math.max(0, Math.min(1, (now - s) / Math.max(1, e - s)));
+    byId('tlStart').textContent = fmtTime(s);
+    byId('tlEnd').textContent = fmtTime(e);
+    byId('tlFill').style.width = `${done * 100}%`;
+    byId('tlLeft').textContent = `${fmtDur(Math.max(0, now - s))} in · ${fmtDur(Math.max(0, e - now))} left`;
+  }
+
+  private describe(at: At, c: Chapter): void {
+    const { slot } = at;
+    const [s, e] = this.span;
     const title = slot.chapters?.length ? progTitle(c.title) : shortTitle(slot.title);
     byId('nowTitle').textContent = title;
-    const [s, e] = isFilmPart(slot) ? filmSpan(at) : [at.startsAt + c.at, at.startsAt + chapterEnd(slot, i)];
     byId('nowMeta').textContent = `${approx(c)}${fmtTime(s)}–${fmtTime(e)}${c.approx ? ' · times estimated' : ''}`;
     byId('nowEp').textContent = episodeOf(title, c.episode);
     setSummary(byId('nowSum'), c);
     byId<HTMLAnchorElement>('nowSrc').href = `https://archive.org/details/${slot.id}`;
     byId('tapeTitle').textContent = shortTitle(slot.title);
     byId('tapeDesc').textContent = slot.description || 'No description from the uploader.';
-  }
-
-  reset(): void {
-    this.shown = '';
   }
 }
 

@@ -965,3 +965,30 @@ details summary b {
     justify-content: center;
   }
 }
+
+/* P301's timeline: how far through what's on, as a row of teletext blocks between its start and end times */
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  margin-top: 10px;
+  font-size: 20px;
+  color: var(--tt-cyan);
+}
+.timeline .bar {
+  flex: 1;
+  height: 14px;
+  background: repeating-linear-gradient(90deg, #003060 0 10px, transparent 10px 13px);
+}
+.timeline .bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: repeating-linear-gradient(90deg, var(--tt-yellow) 0 10px, transparent 10px 13px);
+  transition: width 1s linear;
+}
+.tl-left {
+  font-size: 18px;
+  color: var(--tt-green);
+  text-align: right;
+}

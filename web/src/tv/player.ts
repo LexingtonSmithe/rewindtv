@@ -3,10 +3,15 @@ import { type At, type Schedule, type Slot, nowSec, sourceUrl } from '../lib/sch
 import { byId } from '../lib/dom';
 import type { Screen } from './screen';
 
-const LOAD_TIMEOUT = 30_000; // archive.org can take 20s to start a big file mid-way
+const LOAD_TIMEOUT = 45_000; // archive.org can take 20s to answer and as long again to seek into a big file
 const MIN_SNOW = 700;
 const RETRY_AFTER = 120_000; // archive.org has the odd bad minute: a failed file is tried again after this
 const CUE_AHEAD = 15;
+// Keeping in step with the clock. A seek on archive.org takes seconds, so small gaps are closed by playing a
+// little faster or holding the picture, and only a big one by seeking again.
+const CATCH_UP_RATE = 1.25; // pitch-corrected, so it sounds like a slightly brisk tape rather than chipmunks
+const SEEK_IF_BEHIND = 30;
+const NEAR_ENOUGH = 0.75;
 
 /**
  * Plays a channel's schedule in step with the clock. Two video elements: the one on screen, and a hidden standby
@@ -29,6 +34,11 @@ export class Player {
   // Slots that failed show the test card for their slot rather than being skipped: the schedule is laid out by
   // time of day (films after the watershed stay there).
   private readonly broken = new Map<string, number>();
+  /** How long a seek takes here, in seconds: measured as we go, and added on so a seek lands where the clock will be. */
+  private seekLag = 6;
+  private seekStarted = 0;
+  private holdUntil = 0;
+  private lastSeek = 0;
 
   constructor(private readonly screen: Screen) {
     for (const v of [this.video, this.standby]) {
@@ -39,17 +49,16 @@ export class Player {
         if (left <= 0) this.tune();
         else if (left < CUE_AHEAD) this.cueNext();
       });
-      v.addEventListener('ended', () => {
-        if (v === this.video) this.tune();
+      v.addEventListener('ended', () => v === this.video && this.tune());
+      v.addEventListener('seeking', () => (this.seekStarted = performance.now()));
+      v.addEventListener('seeked', () => {
+        if (v !== this.video || !this.seekStarted) return;
+        const took = (performance.now() - this.seekStarted) / 1000;
+        this.seekLag = Math.min(20, Math.max(1, this.seekLag * 0.5 + took * 0.5));
+        this.seekStarted = 0;
       });
     }
-    // If playback drifts more than 10s from the clock (buffering), resync.
-    setInterval(() => {
-      const at = this.current;
-      if (!at || this.video.paused || this.video.readyState < 3) return;
-      const want = this.offsetIn(at);
-      if (Math.abs(this.video.currentTime - want) > 10) this.video.currentTime = want;
-    }, 5000);
+    setInterval(() => this.keepInStep(), 1000);
   }
 
   /** Switch to another channel's schedule: snow until it's tuned. */
@@ -78,12 +87,14 @@ export class Player {
     const at = schedule.locate(nowSec());
     const startedAt = Date.now();
     this.current = at;
+    this.holdUntil = 0;
     this.screen.testCard(null);
     this.onSlot(at);
 
     if (at.slot.closedown || this.isBroken(at.slot)) {
       this.cued = null;
       this.video.removeAttribute('src');
+      delete this.video.dataset.file;
       this.video.load();
       this.screen.snow(false);
       // Closedowns can run back to back (the loop's last night into its first morning).
@@ -105,40 +116,93 @@ export class Player {
 
     const ready = this.cued?.slot.key === at.slot.key && this.standby.readyState >= 3;
     this.cued = null;
+    const video = ready ? this.swapPlayers() : this.video;
+    video.playbackRate = 1;
+    this.updateVolume();
     if (ready) {
-      this.swapPlayers();
-      if (Math.abs(this.video.currentTime - this.offsetIn(at)) > 2) this.video.currentTime = this.offsetIn(at);
+      // Cued up at the slot's start, which is now: play, and let keepInStep() trim any gap.
       this.play();
       this.screen.snow(false);
-    } else {
-      this.screen.snow(true);
-      const src = sourceUrl(at.slot);
-      if (this.video.src === src && this.video.readyState >= 1)
-        this.video.currentTime = this.offsetIn(at); // same file: just seek
-      else {
-        this.video.src = src;
-        this.video.load();
-      }
-      this.loadTimer = window.setTimeout(() => this.fail('timeout'), LOAD_TIMEOUT);
+      return;
     }
-    this.updateVolume();
 
-    const video = this.video;
-    // Recompute the offset once the file is ready, so slow loads stay in sync.
+    this.screen.snow(true);
+    const file = `${at.slot.id}/${at.slot.file}`;
+    if (video.dataset.file === file && video.readyState >= 1)
+      this.seek(at); // same file: just seek
+    else {
+      // Ask for the file from where the clock will be once it arrives (a media fragment), so the browser
+      // doesn't start from the beginning and seek afterwards.
+      video.dataset.file = file;
+      video.src = `${sourceUrl(at.slot)}#t=${this.aim(at).toFixed(1)}`;
+      video.load();
+    }
+    this.loadTimer = window.setTimeout(() => this.fail('timeout'), LOAD_TIMEOUT);
+
     video.onloadedmetadata = () => {
-      if (this.current === at) video.currentTime = this.offsetIn(at);
+      if (this.current !== at) return;
+      // A few uploads are broken: archive.org lists the full length, but the file only plays its first part.
+      // It can't reach where the clock is, so it gets the test card rather than playing from the beginning.
+      if (video.duration + 5 < this.offsetIn(at)) return this.fail('the file is shorter than its listing', true);
+      // In case the fragment wasn't honoured, or the load was slow: aim again from now.
+      if (Math.abs(video.currentTime - this.aim(at)) > this.seekLag + 2) this.seek(at);
     };
-    video.onseeked = video.oncanplay = () => {
-      if (this.current !== at || video.readyState < 3) return;
+    video.oncanplay = video.onseeked = () => {
+      if (this.current !== at || video.readyState < 3 || video.seeking) return;
       clearTimeout(this.loadTimer);
-      this.play();
-      setTimeout(
-        () => this.current === at && this.screen.snow(false),
-        Math.max(0, MIN_SNOW - (Date.now() - startedAt)),
-      );
+      video.onloadedmetadata = video.oncanplay = video.onseeked = null;
+      // Landed ahead of the clock: keep the snow up until it catches up, then go. Behind: go now, and
+      // keepInStep() plays a little faster until it's level.
+      const ahead = video.currentTime - this.offsetIn(at);
+      const wait = Math.max(MIN_SNOW - (Date.now() - startedAt), ahead * 1000, 0);
+      setTimeout(() => {
+        if (this.current !== at) return;
+        this.play();
+        this.screen.snow(false);
+      }, wait);
     };
     video.onerror = () => this.fail('error');
-    this.standby.onerror = this.standby.onseeked = this.standby.oncanplay = null;
+    this.standby.onerror = null;
+  }
+
+  /** Where the clock says the file should be: the slot's start point plus how far into the slot we are. */
+  private offsetIn(at: At, ahead = 0): number {
+    return (at.slot.start ?? 0) + Math.max(0, Math.min(nowSec() + ahead - at.startsAt, at.slot.duration - 1));
+  }
+
+  /** Where to seek to: where the clock will be by the time the seek lands. */
+  private aim(at: At): number {
+    return this.offsetIn(at, this.seekLag);
+  }
+
+  private seek(at: At): void {
+    this.lastSeek = Date.now();
+    this.video.currentTime = this.aim(at);
+  }
+
+  /**
+   * Once a second: how far the picture is from where the clock says it should be, and the gentlest fix. Ahead:
+   * hold the picture until the clock catches up. A little behind: play a little faster. Far behind (a long stall):
+   * seek again, though not while a seek is still going.
+   */
+  private keepInStep(): void {
+    const at = this.current;
+    const v = this.video;
+    if (!at || !this.tunedIn || v.seeking || v.readyState < 2 || this.screen.snowing) return;
+    const drift = v.currentTime - this.offsetIn(at); // + ahead, - behind
+    if (this.holdUntil) {
+      if (Date.now() >= this.holdUntil) {
+        this.holdUntil = 0;
+        this.play();
+      }
+      return;
+    }
+    if (drift > NEAR_ENOUGH * 2 && !v.paused) {
+      v.pause();
+      this.holdUntil = Date.now() + drift * 1000;
+    } else if (drift < -SEEK_IF_BEHIND && Date.now() - this.lastSeek > SEEK_IF_BEHIND * 1000) this.seek(at);
+    else if (drift < -NEAR_ENOUGH) v.playbackRate = CATCH_UP_RATE;
+    else v.playbackRate = 1;
   }
 
   private play(): void {
@@ -149,10 +213,6 @@ export class Player {
     return Date.now() - (this.broken.get(s.key) ?? -Infinity) < RETRY_AFTER;
   }
 
-  private offsetIn(at: At): number {
-    return (at.slot.start ?? 0) + Math.max(0, Math.min(nowSec() - at.startsAt, at.slot.duration - 1));
-  }
-
   private cueNext(): void {
     const at = this.current;
     if (!at || this.cued || !this.schedule) return;
@@ -161,9 +221,11 @@ export class Player {
     this.cued = next;
     const standby = this.standby;
     standby.muted = true;
-    const src = sourceUrl(next.slot);
-    if (standby.src !== src) {
-      standby.src = src;
+    standby.playbackRate = 1;
+    const file = `${next.slot.id}/${next.slot.file}`;
+    if (standby.dataset.file !== file) {
+      standby.dataset.file = file;
+      standby.src = `${sourceUrl(next.slot)}#t=${(next.slot.start ?? 0).toFixed(1)}`;
       standby.load();
     }
     const seek = () => (standby.currentTime = next.slot.start ?? 0);
@@ -171,22 +233,24 @@ export class Player {
     else standby.onloadedmetadata = seek;
   }
 
-  private swapPlayers(): void {
+  private swapPlayers(): HTMLVideoElement {
     this.video.pause();
     [this.video, this.standby] = [this.standby, this.video];
     this.video.classList.remove('standby');
     this.standby.classList.add('standby');
     this.standby.muted = true;
-    this.updateVolume();
+    return this.video;
   }
 
-  private fail(why: string): void {
+  /** Test card for the slot; tried again after RETRY_AFTER, or never this visit if the file itself is broken. */
+  private fail(why: string, forGood = false): void {
     const at = this.current;
     if (!at) return;
     console.warn('Tape failed', why, at.slot.key);
-    this.broken.set(at.slot.key, Date.now());
+    this.broken.set(at.slot.key, forGood ? Infinity : Date.now());
     clearTimeout(this.loadTimer);
     this.video.removeAttribute('src');
+    delete this.video.dataset.file;
     this.video.load();
     this.screen.snow(false);
     this.screen.testCard('We apologise for the break in transmission');
