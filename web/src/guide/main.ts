@@ -1,4 +1,4 @@
-// The full TV guide: every channel across a whole day, with a tab for each day of this week.
+// The full TV guide: every channel across a whole day, with tabs for today and the six days after it.
 import '../styles/base.css';
 import '../styles/guide.css';
 import { type Block, programmeBlocks } from '../lib/blocks';
@@ -13,15 +13,13 @@ let picked: string | null = null;
 
 const hourPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hour'));
 
-/** Tabs for Monday to Sunday of this week; returns today's local midnight. */
+/** Tabs for today and the six days after it; returns today's local midnight. */
 function buildTabs(): number {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
   for (let d = 0; d < 7; d++) {
-    const day = new Date(monday);
-    day.setDate(monday.getDate() + d);
+    const day = new Date(today);
+    day.setDate(today.getDate() + d);
     const tab = el(
       'button',
       day.getTime() === today.getTime() ? 'today' : '',

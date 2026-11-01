@@ -35,6 +35,9 @@ MIN_REPEAT_GAP = 3 * 3600   # a programme comes back no sooner than this while a
 MAX_PER_DAY = 4             # ...nor more often than this in a day
 MAX_SHARE = 0.06            # and no programme gets more than this share of the airtime
 MAX_LOOP_DAYS = 365         # a channel's loop is long enough for every run to be seen through, up to this
+NEWS_GAP = 36 * 3600        # a random news bulletin from the era goes out about this often...
+NEWS_REPEAT = 14 * 24 * 3600   # ...but less often on a channel with few, so none comes back within a fortnight
+NEWS_HOURS = (17 * 3600, 22 * 3600)   # ...in the early evening (UTC), or a channel's last hours on air
 ANY_TIME = frozenset({"morning", "lunch", "afternoon", "evening", "night"})
 # When a programme suits, from its Wikipedia summary; the first rule that matches wins.
 PART_RULES = [
@@ -234,6 +237,12 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None):
             seen.add((series, number))
             unique.append(t)
         by_prog[name] = sorted(unique, key=episode_order)
+    # The news isn't a run to follow: it goes in a pool of its own, shuffled, and a random edition goes out every
+    # now and then in the early evening (see NEWS_GAP).
+    news = [t for name in [n for n, eps in by_prog.items() if eps[0].get("news")] for t in by_prog.pop(name)]
+    random.Random(seed).shuffle(news)
+    news_hours = (closes - 3 * 3600, closes) if (opens, closes) != (0, DAY) else NEWS_HOURS
+    news_gap = max(NEWS_GAP, NEWS_REPEAT / len(news)) if news else NEWS_GAP
     films = [t for t in good if t["kind"] == "film" and channel in t["channels"]]
     # One copy of each film: several uploaders often have the same one. Prefer a link-checked copy.
     copies = {}
@@ -304,6 +313,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None):
         aired = dict.fromkeys(queues, 0.0)
         aired_total = 0.0
         film_pool = list(films)
+        news_shown, last_news = 0, -news_gap / 2
 
         def add(it):
             nonlocal clock, since, programme_since_break
@@ -352,6 +362,14 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None):
                         if i:
                             add_break(era, None, always=True)
                         add(part)
+                    continue
+            if news and clock - last_news >= news_gap and news_hours[0] <= tod < news_hours[1]:
+                bulletin = news[news_shown % len(news)]
+                if bulletin["duration"] <= room:
+                    news_shown += 1
+                    last_news = clock
+                    add_break(bulletin.get("year") or 1997, bulletin.get("region"))
+                    add(slot(bulletin, loudness=loudness))
                     continue
             # Next up: something that suits this part of the day (made for it, then fine at any time), not shown
             # too often today or too recently, and furthest behind its share of the airtime so far.

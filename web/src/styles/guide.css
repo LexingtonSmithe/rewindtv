@@ -14,7 +14,7 @@ body {
   gap: 14px;
 }
 
-/* Day tabs, Monday to Sunday of this week; today's is marked. */
+/* Day tabs: today and the six days after it. */
 .tabs {
   display: grid;
   grid-template-columns: repeat(7, 1fr);

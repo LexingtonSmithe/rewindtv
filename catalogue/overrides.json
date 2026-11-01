@@ -111,5 +111,8 @@
  },
  "openmind_ep1438": {
   "exclude": "a lecture, not the BBC Two drama"
+ },
+ "HIV-AIDS-Channel4": {
+  "exclude": "an unaired report denying HIV causes AIDS: never broadcast, and health misinformation"
  }
 }

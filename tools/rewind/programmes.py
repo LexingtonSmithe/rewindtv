@@ -142,8 +142,34 @@ def build_programmes():
         print(f"{ch}: {len(top)} programmes, e.g. {', '.join(top[:8])}", file=sys.stderr)
 
 
+# News bulletins of the era. Wikipedia's popularity ranking suits programmes people watch as a run, not the news,
+# so these are listed by hand. The schedule drops one in every now and then, a random edition from the era: a look
+# back at what was news one day in 1997, rather than a series run in order.
+NEWS_PROGRAMMES = [
+    ("BBC One", ["Six O'Clock News", "Nine O'Clock News", "One O'Clock News", "BBC News at Ten", "Breakfast News",
+                 "Look North", "Midlands Today", "Points West", "Newsroom South East", "Look East", "Reporting Scotland"]),
+    ("BBC Two", ["Newsnight"]),
+    ("ITV", ["News at Ten", "ITV Evening News", "ITV Lunchtime News", "ITN Evening News", "London Tonight", "Granada Reports",
+             "Central News", "Meridian Tonight", "Tyne Tees Today", "Anglia News", "Calendar News"]),
+    ("Channel 4", ["Channel 4 News"]),
+    ("CBBC", ["Newsround"]),
+]
+
+
+def news_programmes():
+    return [{"name": name, "channel": channel, "start": 1960, "end": 9999, "kids": channel == "CBBC", "views": 0, "news": True}
+            for channel, names in NEWS_PROGRAMMES for name in names]
+
+
 def load_programmes():
+    """The popular programmes from Wikipedia, and the news bulletins."""
     progs = load_json(PROGRAMMES, [])
+    news = {p["name"]: p for p in news_programmes()}
+    for p in progs:
+        if p["name"] in news:   # on Wikipedia's list too (Newsround): still news
+            p["news"] = True
+            del news[p["name"]]
+    progs += news.values()
     for p in progs:
         p["norm"] = f" {norm(p['name'])} "
     return sorted(progs, key=lambda p: -len(p["norm"]))   # "Bad Girls" before "Girls"
@@ -188,7 +214,9 @@ def window(prog):
     first series (Only Fools and Horses from 1981) up to 2005, or to its end if it finished soon after;
     a long runner's modern episodes stay out (Antiques Roadshow stops at 2005)."""
     earliest = 1984 if prog["kids"] else 1990
-    if prog["start"] >= earliest and not re.search(r"\bnews", prog["name"], re.I):   # news isn't watched as a run
+    if prog.get("news"):
+        return earliest, 2005   # news is a look back at the era, not a run to follow
+    if prog["start"] >= earliest:
         return prog["start"], prog["end"]
     return prog["start"], max(2005, prog["end"]) if prog["end"] <= RUN_GRACE else 2005
 

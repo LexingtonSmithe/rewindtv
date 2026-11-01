@@ -114,6 +114,10 @@ def classify_episode(identifier, md, files, title, desc, prog):
         return "dubbed or not in English"
     if one_word(prog) and not years_in(title) and not (UK_HINT.search(text) or ITV_RE.search(text)):
         return "programme name too common to trust without a UK mention"
+    # A re-uploaded YouTube video ("Doctors To Be SILENCED By New California Law…", a 2022 commentary channel,
+    # turned up as BBC Two's Doctors to Be) needs a year from the programme's run or a UK mention to count.
+    if identifier.startswith("youtube-") and not (in_window(text[:1500], prog) or UK_HINT.search(text) or ITV_RE.search(text)):
+        return "YouTube re-upload with nothing to show it's the British programme"
 
     videos = [f for f in files if VIDEO.search(f["name"])]
     picks = []
@@ -158,6 +162,7 @@ def classify_episode(identifier, md, files, title, desc, prog):
             "title": f"{prog['name']}: {label}" if many and label else title,
             "programme": prog["name"],
             "channel": prog["channel"],
+            **({"news": True} if prog.get("news") else {}),
             "region": region.group(0) if region else None,
             "date": find_date(title) or find_date(desc[:600]),
             "year": year,

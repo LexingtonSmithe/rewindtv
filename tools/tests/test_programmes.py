@@ -10,7 +10,10 @@ def test_window(prog):
     # ...but a long runner's modern episodes stay out
     assert window(prog("Antiques Roadshow", 1979, 9999)) == (1979, 2005)
     # News isn't watched as a run
-    assert window(prog("GMTV News", 1993, 2010)) == (1993, 2005)
+    # News bulletins are a look back at the era, not a run; a panel show with "News" in its name is just a show
+    assert window({**prog("Six O'Clock News", 1960, 9999), "news": True}) == (1990, 2005)
+    assert window({**prog("Newsround", 1960, 9999, kids=True), "news": True}) == (1984, 2005)
+    assert window(prog("Have I Got News for You", 1990, 9999)) == (1990, 9999)
     # Children's programmes count from 1984
     assert window(prog("Byker Grove", 1989, 2006, kids=True)) == (1989, 2006)
     assert window(prog("Grange Hill", 1978, 2008, kids=True)) == (1978, 2008)
@@ -94,3 +97,11 @@ def test_public_access_uploads():
     assert PUBLIC_ACCESS.match("PCTV214714562-RealMenRealTalk")
     assert PUBLIC_ACCESS.match("openmind_ep778")
     assert not PUBLIC_ACCESS.match("the-animal-shelf-citv-series")
+
+
+def test_news_bulletins_are_listed_by_hand():
+    from rewind.programmes import load_programmes
+    news = {p["name"]: p for p in load_programmes() if p.get("news")}
+    assert news["Newsround"]["channel"] == "CBBC" and news["Newsround"]["kids"]
+    assert news["News at Ten"]["channel"] == "ITV"
+    assert "Have I Got News for You" not in news
