@@ -1,0 +1,107 @@
+# Rewind TV: context for AI assistants
+
+Claude Code loads this file automatically. Read the [README](../README.md) first: it covers what the project is,
+the layout, how it works and the commands. This file adds what isn't obvious from the code.
+
+## The project in brief
+
+Five always-on channels of 1990–2005 British TV, played from archive.org. Live at https://rewindtv.pages.dev
+(Cloudflare Pages, project `rewindtv`). Viewers see "Channel 1–5": 1 = BBC One, 2 = BBC Two, 3 = ITV,
+4 = Channel 4, 5 = CBBC (on air 06–18 UTC). Every viewer sees the same moment: playback position comes from the
+clock and a fixed EPOCH (2026-01-01 UTC), with no server.
+
+The code is in the **private personal** GitHub repo `LexingtonSmithe/rewindtv`. Never push it anywhere connected
+to the user's work accounts.
+
+## Data flow
+
+1. `python -I tools/catalogue.py programmes` builds `catalogue/programmes.json` from Wikipedia: decade
+   categories, infobox channel and years, ranked by pageviews, plus the hand list `NEWS_PROGRAMMES`.
+2. `crawl` searches archive.org (advancedsearch and metadata APIs), classifies each upload
+   (`tools/rewind/classify.py`) as a tape, episode, film or reject, and link-checks it. Results go into SQLite.
+3. `loudness` runs ffmpeg `ebur128` over each video in airing order (two passes: one file per upload first,
+   then everything) and stores the LUFS.
+4. `schedule` writes `web/public/schedule-N.json` (format v2: `{channel, number, loudness_target, version:2,
+   media:[...], slots:[[m, duration, start?]]}`) plus `stats.json` and `listings.json`. None are committed.
+5. The site (`web/`, Vite + strict TypeScript) loads the schedules. `Schedule.locate` binary-searches the slot
+   for "now"; the player plays it.
+
+The database is `%LOCALAPPDATA%\rewind-tv\rewind.db` (or set `REWIND_DATABASE`). It runs in WAL mode with one
+connection per thread. Tables: items, state, loudness, archive_meta (zlib), web_cache. It's not in git and takes
+hours to rebuild.
+
+## Scheduling rules (`tools/rewind/schedule.py`)
+
+- Each show loops on its own, episodes in order; it repeats when its run ends while other shows carry on. Don't
+  trim shows to make the loop shorter: the user rejected that.
+- Each show's airtime is proportional to its size, capped at `MAX_SHARE` 0.06. Fairness compares each show's aired
+  fraction of its own share. Limits: `MAX_PER_DAY` 4 and `MIN_REPEAT_GAP` 3h.
+- Dayparts (UTC): night, morning, lunch, afternoon, evening. `PART_RULES` works from Wikipedia summaries,
+  `TAPE_PART_RULES` from tape titles. A daypart match is a tie-breaker, not a hard tier (as a hard tier it
+  starved shows).
+- Films come roughly every `FILM_GAP` (16h). Nudity and horror follow the watershed (below).
+- TV watershed: the `AFTER_WATERSHED` regex on summaries plus the `AFTER_WATERSHED_PROGRAMMES` hand list. Those
+  shows air only at night.
+- News: a random edition every `NEWS_GAP` (36h), between 17:00 and 22:00 UTC (CBBC: its last 3 hours).
+- Breaks: era adverts on ITV and C4, continuity junctions on the BBC channels.
+- Each loop runs until the longest show's run finishes, up to `MAX_LOOP_DAYS` 365.
+
+## The user's content rules (follow them strictly)
+
+- No YouTube-era or modern adverts. Breaks must be authentic to the era.
+- Favour popular programmes. Children's content can go back to 1984; everything else is 1990–2005.
+- Film genres per channel: BBC One drama, BBC Two family and comedy, ITV action, C4 thriller, CBBC animation and
+  family.
+- Nudity: light nudity after 21:00, heavy after 23:00. Nothing like that ever on CBBC.
+- No foreign-language films. Exclude American and Australian versions of formats. Neighbours and Home and Away
+  are excluded for now (the user was offered a hand-picked list).
+- News is wanted, occasionally and at random ("what was news one day in 1997, for a laugh").
+
+## Player (`web/src/tv/player.ts`)
+
+- Two `<video>` elements: the visible one, and a standby that cues the next slot 15s ahead.
+- A file loads with a `#t=` media fragment. The player measures `seekLag` and aims that far ahead.
+- `keepInStep`: if the video is ahead, hold the picture. If behind by more than 0.75s, play at 1.25×. If more
+  than 30s behind, seek (at most once per 30s). Don't go back to frequent re-seeks: they caused freeze loops.
+- A file shorter than its listing (e.g. Robot Wars S01E06 is 28.8s, listed as 29 minutes) calls
+  `fail(…, forGood)` and shows the test card.
+- Volume: gain = 10^((target − lufs)/20), where target = median − 6 dB. An unmeasured video gets 0.5.
+
+## Working with this user
+
+- **Ask before committing, pushing or deploying.** Use the wrap-up question; the user usually answers "Yes,
+  commit and deploy". Deploy is `cd web && npm run deploy`, after `python -I tools/catalogue.py schedule` if the
+  catalogue changed.
+- **Don't do browser or visual checks.** The user does those to save tokens. Build and run the unit tests only:
+  - `cd web && npm run typecheck && npm run lint && npm test`
+  - `python -m pytest`
+  - `python -m ruff check tools`
+- Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- The user writes British English and likes plain, short UI copy in a teletext style.
+
+## Gotchas
+
+- **Regexes and backslashes:** heredocs in the Bash tool turned `\b` into backspace characters, and this has
+  corrupted regexes before. Use the Edit tool for any code with backslashes.
+- Run Python as `python -I tools/catalogue.py …`. The shim puts `tools/` on the path itself.
+- archive.org is slow: a first byte can take 20s, a seek 10s more, and it returns occasional 503s. Crawls and
+  loudness runs take hours. Run them in the background, and remember they share the user's connection with
+  their own viewing.
+- Don't start two crawls at once.
+- `.gitattributes` forces LF line endings. Prettier formats TS and CSS but ignores HTML.
+- TypeScript is set to `noUncheckedIndexedAccess`; ESLint is strict, with `no-non-null-assertion` off.
+- Header CSS: `.nav > a` and `.menu summary` share one rule so the buttons match. The tape-info `details` styles
+  are scoped to `#tapeInfo`; a generic `details` rule once restyled the header menu.
+- When a wrong upload slips through, prefer a general rule in `classify.py` or `programmes.py` (e.g.
+  `title_problem`, `US_GAME_SHOW`, `PUBLIC_ACCESS`) with a test. Fall back to an exclude in
+  `catalogue/overrides.json`.
+
+## Open issues and ideas
+
+- Daytime favourites are missing from `programmes.json` (Countdown, Changing Rooms, Ground Force, Countryfile,
+  Flog It!, Animal Hospital, Going for a Song). They're probably in Wikipedia categories that aren't read yet.
+- The news pool is thin (about 29 editions), and there's none for CBBC (no Newsround).
+- Broken-file detection could happen offline: parse ffmpeg's "Duration" during the loudness pass and drop short
+  files before they air.
+- Win, Lose or Draw raises a media error in the browser.
+- `npm audit` reports moderate issues, in dev dependencies only.
