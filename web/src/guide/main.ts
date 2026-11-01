@@ -2,7 +2,7 @@
 import '../styles/base.css';
 import '../styles/guide.css';
 import { type Block, programmeBlocks } from '../lib/blocks';
-import { byId, el, setSummary, startClock } from '../lib/dom';
+import { byId, el, headerMenu, setSummary, startClock } from '../lib/dom';
 import { episodeOf, fmtDur, fmtTime } from '../lib/format';
 import { CHANNELS, EPOCH, type Schedule, loadSchedule, nowSec } from '../lib/schedule';
 
@@ -144,3 +144,4 @@ void Promise.all(CHANNELS.map((n) => loadSchedule(n).then((s) => schedules.set(n
   showDay(today, true);
   setInterval(render, 60_000); // keep the now line and the greyed-out past moving
 });
+headerMenu();

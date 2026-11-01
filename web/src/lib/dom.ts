@@ -59,3 +59,12 @@ export function startClock(): void {
   tick();
   setInterval(tick, 1000);
 }
+
+/** The header's Teletext menu (a <details>): closes when you click anywhere else. */
+export function headerMenu(): void {
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll<HTMLDetailsElement>('details.menu[open]').forEach((menu) => {
+      if (!menu.contains(e.target as Node)) menu.removeAttribute('open');
+    });
+  });
+}

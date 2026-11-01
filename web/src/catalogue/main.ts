@@ -2,7 +2,7 @@
 // with when each is next on. The list comes from listings.json, which tools/catalogue.py writes with the schedules.
 import '../styles/base.css';
 import '../styles/catalogue.css';
-import { byId, el, startClock } from '../lib/dom';
+import { byId, el, headerMenu, startClock } from '../lib/dom';
 import { CHANNELS, EPOCH, loadSchedule, nextAirings, nowSec } from '../lib/schedule';
 
 type Kind = 'show' | 'film' | 'news' | 'tape' | 'reel';
@@ -203,3 +203,4 @@ async function load(): Promise<void> {
 startClock();
 controls();
 load().catch(() => (byId('count').textContent = "The catalogue couldn't be loaded."));
+headerMenu();

@@ -85,7 +85,6 @@ const deal = (): Card => ({ rank: (Math.random() * 13) | 0, suit: (Math.random()
 
 export class Teletext {
   private readonly screen = byId('ttx');
-  private readonly button = byId('textBtn');
   private page: Page | null = null;
   private quiz = {
     order: [] as typeof QUESTIONS,
@@ -128,7 +127,6 @@ export class Teletext {
         this.press(+b.dataset.k!);
       }
     });
-    this.button.addEventListener('click', () => this.toggle());
     setInterval(() => {
       const c = this.screen.querySelector('.ttclock');
       if (c) c.textContent = new Date().toLocaleTimeString('en-GB');
@@ -176,13 +174,11 @@ export class Teletext {
         <span class="c-white">${fmtDay(now)}</span><span class="c-yellow ttclock">${now.toLocaleTimeString('en-GB')}</span></div>
       <div class="body">${p.render()}</div><div class="fastext">${fastext}</div>`;
     this.screen.hidden = false;
-    this.button.setAttribute('aria-pressed', 'true');
   }
 
   private close(): void {
     this.screen.hidden = true;
     this.page = null;
-    this.button.setAttribute('aria-pressed', 'false');
   }
 
   private press(i: number): void {

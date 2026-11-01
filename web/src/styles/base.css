@@ -72,24 +72,24 @@ header {
 .mosaic i:nth-child(4) {
   background: var(--tt-cyan);
 }
-.chan {
-  font-size: 28px;
-  color: #fff;
-  background: #000;
-  padding: 0 10px;
-}
 .nav {
   display: flex;
   gap: 6px;
 }
-.nav a {
-  font-size: 24px;
+/* The header's buttons (TV, Teletext, About): one rule for links and the menu's summary alike, so they match */
+.nav > a,
+.menu summary {
+  display: block;
+  font:
+    24px/1.25 VT323,
+    monospace;
   color: #000;
   background: var(--tt-cyan);
-  padding: 0 10px;
+  padding: 2px 10px;
   text-decoration: none;
+  cursor: pointer;
 }
-.nav a:hover {
+.nav > a:hover {
   background: var(--tt-yellow);
 }
 
@@ -149,10 +149,9 @@ kbd {
   .logo {
     font-size: 32px;
   }
-  .chan {
-    font-size: 22px;
-  }
-  .nav a {
+  .nav > a,
+  .menu summary,
+  .nav .menu-items a {
     font-size: 20px;
   }
   .ttbar .tt-date {
@@ -161,4 +160,50 @@ kbd {
 }
 footer p {
   margin: 0;
+}
+
+/* The header's Teletext menu: a button like the others, opening a list of the teletext pages */
+.menu {
+  position: relative;
+}
+.menu summary {
+  list-style: none;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu summary::after {
+  content: ' ▾';
+}
+.menu summary:hover,
+.menu[open] summary {
+  background: var(--tt-yellow);
+}
+/* The list drops straight down from the button, as wide as it, in the same lettering */
+.menu-items {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  border: 2px solid var(--tt-blue);
+  border-top: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+.nav .menu-items a {
+  font:
+    24px/1.25 VT323,
+    monospace;
+  background: none;
+  color: #fff;
+  padding: 2px 10px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav .menu-items a:hover {
+  background: var(--tt-blue);
+  color: var(--tt-yellow);
 }

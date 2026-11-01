@@ -1,7 +1,7 @@
 // The TV page: five channels playing from the Internet Archive, in step with the clock.
 import '../styles/base.css';
 import '../styles/tv.css';
-import { byId, settings, startClock } from '../lib/dom';
+import { byId, headerMenu, settings, startClock } from '../lib/dom';
 import { CHANNELS, type ChannelNumber, type Schedule, isChannel, loadSchedule, nowSec } from '../lib/schedule';
 import { MiniGuide } from './miniGuide';
 import { Captions, NowPanel } from './now';
@@ -26,7 +26,7 @@ let channel: ChannelNumber = isChannel(asked) ? asked : isChannel(remembered) ? 
 let switching = 0;
 
 const guide = new MiniGuide(schedules, () => channel);
-const teletext = new Teletext(() => byId('chanName').textContent ?? '');
+const teletext = new Teletext(() => `Channel ${channel}`);
 
 // ---------- wiring ----------
 
@@ -77,8 +77,7 @@ function setChannel(n: ChannelNumber): void {
   void loadSchedule(n).then((schedule) => {
     if (seq !== switching) return; // already switched again
     schedules.set(n, schedule);
-    byId('chanName').textContent = schedule.name;
-    document.querySelectorAll('[data-chan]').forEach((e) => (e.textContent = `${schedule.name} Text`));
+    document.querySelectorAll('[data-chan]').forEach((e) => (e.textContent = schedule.name));
     nowPanel.reset();
     guide.pick(null);
     player.setSchedule(schedule);
@@ -100,6 +99,13 @@ byId('tunein').addEventListener('click', tuneIn);
 byId('muteBtn').addEventListener('click', () => (player.tunedIn ? volume.toggleMute() : tuneIn()));
 byId('chUp').addEventListener('click', () => (tuneIn(), stepChannel(1)));
 byId('chDown').addEventListener('click', () => (tuneIn(), stepChannel(-1)));
+// The header's Teletext > Games opens the teletext pages over the picture, here or (from another page) on arrival.
+document.querySelector('[data-games]')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  document.querySelector<HTMLDetailsElement>('details.menu')?.removeAttribute('open');
+  if (!teletext.open) teletext.toggle();
+});
+if (new URLSearchParams(location.search).has('text')) teletext.toggle();
 
 document.addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement;
@@ -130,6 +136,7 @@ document.addEventListener('keydown', (e) => {
 // ---------- start ----------
 
 startClock();
+headerMenu();
 setInterval(() => {
   if (!player.current) return;
   nowPanel.update(player.current); // moves on to the next chapter as it starts

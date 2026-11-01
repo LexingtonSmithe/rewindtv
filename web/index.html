@@ -16,16 +16,18 @@
   </head>
   <body data-size="standard">
     <header>
-      <a class="logo" href="index.html">
-        <span class="mosaic" aria-hidden="true">
-          <i></i>
-          <i></i>
-          <i></i>
-          <i></i>
-        </span>
-        REWIND TV
-      </a>
-      <div class="chan" id="chanName">Channel 3</div>
+      <a class="logo" href="index.html"><span class="mosaic" aria-hidden="true"><i></i><i></i><i></i><i></i></span>REWIND TV</a>
+      <nav class="nav">
+        <details class="menu">
+          <summary>Teletext</summary>
+          <div class="menu-items">
+            <a href="guide.html">TV Guide</a>
+            <a href="catalogue.html">Catalogue</a>
+            <a href="index.html?text" data-games>Games</a>
+          </div>
+        </details>
+        <a href="about.html">About</a>
+      </nav>
     </header>
 
     <!-- The set, and what's on now beside it (below it on narrow screens) -->
@@ -69,7 +71,6 @@
         <button class="icon" id="muteBtn" title="Mute (M)" aria-label="Mute"></button>
         <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="Volume" />
         <span class="pct" id="volPct">80%</span>
-        <button id="textBtn" title="Teletext (T)" aria-pressed="false">TEXT</button>
         <div class="chan-ctl" role="group" aria-label="Channel">
           <button id="chDown" title="Channel down (Page Down or −)" aria-label="Channel down">C−</button>
           <button id="chUp" title="Channel up (Page Up or +)" aria-label="Channel up">C+</button>
@@ -91,7 +92,7 @@
     <section class="panel now">
       <div class="ttbar">
         <span class="pg">P301</span>
-        <span class="svc" data-chan>Channel 3 Text</span>
+        <span class="svc" data-chan>Channel 3</span>
         <span class="spacer"></span>
         <span class="tt-date"></span>
         <span class="tt-clock"></span>

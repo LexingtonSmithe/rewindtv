@@ -1,7 +1,7 @@
 // About Rewind TV: fills in the numbers from stats.json, which tools/catalogue.py writes with the schedules.
 import '../styles/base.css';
 import '../styles/about.css';
-import { byId, el } from '../lib/dom';
+import { byId, el, headerMenu } from '../lib/dom';
 
 interface ChannelStats {
   number: number;
@@ -96,3 +96,4 @@ fetch('stats.json')
   .then((r) => r.json() as Promise<Stats>)
   .then(show)
   .catch(() => byId('tiles').replaceChildren(tile('–', 'statistics unavailable')));
+headerMenu();

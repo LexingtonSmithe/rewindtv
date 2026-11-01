@@ -2,14 +2,15 @@
 :root {
   --page: min(1800px, calc(100vw - 32px)); /* the page's width, inside its margins */
   --now-min: 340px; /* the narrowest the Now panel gets beside the set */
+  --bezel: 16px; /* the set's bezel, a box-shadow outside the screen: room is left for it so its edge lines up */
 }
 /* --w is the set's width: as big as fits beside the Now panel, and short enough to see without scrolling */
 body[data-size='standard'] {
-  --w: min(960px, calc(var(--page) - var(--now-min) - 20px), calc(70vh * 4 / 3));
+  --w: min(960px, calc(var(--page) - var(--now-min) - 20px - 2 * var(--bezel)), calc(70vh * 4 / 3));
 }
 body[data-size='large'] {
   /* the window's height, less the header, the controls and the gaps between them, so the controls stay on screen */
-  --w: min(1440px, calc(var(--page) - var(--now-min) - 20px), calc((100vh - 210px) * 4 / 3));
+  --w: min(1440px, calc(var(--page) - var(--now-min) - 20px - 2 * var(--bezel)), calc((100vh - 210px) * 4 / 3));
 }
 header,
 .stage,
@@ -18,14 +19,14 @@ header,
 }
 .stage {
   display: grid;
-  grid-template-columns: var(--w) minmax(0, 1fr);
+  grid-template-columns: calc(var(--w) + 2 * var(--bezel)) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
 /* Narrow screens: the set across the width, and the Now panel under it, as on a phone */
 @media (max-width: 1100px) {
   body[data-size] {
-    --w: min(960px, var(--page), calc(70vh * 4 / 3));
+    --w: min(960px, calc(var(--page) - 2 * var(--bezel)), calc(70vh * 4 / 3));
   }
   .stage {
     grid-template-columns: 1fr;
@@ -37,6 +38,7 @@ header,
 }
 .player {
   width: var(--w);
+  margin-inline: var(--bezel);
   display: flex;
   flex-direction: column;
   gap: 26px; /* clear of the set's 16px bezel (a box-shadow), which would otherwise sit over the controls */
@@ -611,13 +613,7 @@ header,
   background: #f0f000;
   color: #000;
 }
-.controls #textBtn {
-  background: #00e0e0;
-  color: #000;
-}
-.controls #textBtn[aria-pressed='true'] {
-  background: #f0f000;
-}
+
 .controls svg {
   width: 20px;
   height: 20px;
@@ -778,17 +774,18 @@ body:has(.player.fill) {
 .sum a {
   color: var(--tt-green);
 }
-details {
+/* "About this tape" in P301 (not the header's Teletext menu, also a <details>) */
+#tapeInfo {
   margin-top: 12px;
   border-top: 2px dotted #333;
   padding-top: 8px;
   font-size: 20px;
   color: var(--tt-green);
 }
-details summary {
+#tapeInfo summary {
   cursor: pointer;
 }
-details summary b {
+#tapeInfo summary b {
   color: #fff;
   font-weight: normal;
 }
@@ -992,4 +989,32 @@ details summary b {
   font-size: 18px;
   color: var(--tt-green);
   text-align: right;
+}
+
+/* P301 and P302: bigger headers and times than the other teletext panels, as the TV page's main readouts */
+.now .ttbar,
+.guide .ttbar {
+  font-size: 26px;
+}
+.now .head,
+.now .tag {
+  font-size: 24px;
+}
+.timeline {
+  font-size: 24px;
+}
+.tl-left {
+  font-size: 20px;
+}
+.scale {
+  font-size: 24px;
+  height: 30px;
+}
+.prog .s {
+  font-size: 21px;
+}
+
+.player:fullscreen,
+.player.fill {
+  margin: 0;
 }
