@@ -126,6 +126,7 @@ a.lbl:hover {
   position: absolute;
   left: 0;
   right: 0;
+  height: var(--h);
   background: var(--tt-blue);
   border-bottom: 3px solid #000;
   padding: 4px 8px;
@@ -145,7 +146,6 @@ a.lbl:hover {
   color: #666;
   cursor: default;
 }
-.prog:hover,
 .prog.sel {
   outline: 3px solid var(--tt-yellow);
   outline-offset: -3px;
@@ -160,15 +160,76 @@ a.lbl:hover {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.prog .s {
+  color: var(--tt-yellow);
+}
 .prog .e {
   color: var(--tt-cyan);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.prog .s {
-  color: var(--tt-yellow);
-  white-space: nowrap;
+
+/* Smaller boxes show less: the time and title on one line, then the episode; the smallest are a strip of colour. */
+.prog.mid .t,
+.prog.short .t {
+  -webkit-line-clamp: 1;
+}
+.prog.short {
+  padding-top: 2px;
+  padding-bottom: 0;
+  font-size: 18px;
+}
+.prog.short .e,
+.prog.tiny .t,
+.prog.tiny .e,
+.prog.tiny .star {
+  display: none;
+}
+.prog.tiny {
+  padding: 0;
+}
+
+/* Tall boxes show everything they have room for */
+.prog.tall .t {
+  display: block;
+}
+.prog.tall .e {
+  white-space: normal;
+}
+
+/* Hovering over (or tabbing to) a box outlines it, and a box with anything cut off grows over the ones below to
+   show everything. */
+.prog:not(.off):hover,
+.prog:not(.off):focus-visible {
+  outline: 3px solid var(--tt-yellow);
+  outline-offset: -3px;
+  z-index: 4;
+}
+.prog.cut:hover,
+.prog.cut:focus-visible {
+  height: auto;
+  min-height: var(--h);
+  padding: 4px 8px;
+  font-size: 20px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7);
+}
+.prog.cut.has-star:hover,
+.prog.cut.has-star:focus-visible {
+  padding-right: 30px;
+}
+.prog.cut:hover .t,
+.prog.cut:focus-visible .t {
+  display: block;
+}
+.prog.cut:hover .e,
+.prog.cut:focus-visible .e {
+  display: block;
+  white-space: normal;
+}
+.prog.cut:hover .star,
+.prog.cut:focus-visible .star {
+  display: inline;
 }
 .nowline {
   position: absolute;

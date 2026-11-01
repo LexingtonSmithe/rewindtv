@@ -69,6 +69,31 @@ function buildChannels(): void {
   }
 }
 
+/** How much a programme's box has room for, by its height in pixels. */
+function sizeClass(height: number): string {
+  if (height < 20) return 'tiny'; // a coloured strip
+  if (height < 30) return 'short'; // the time and title on one line
+  if (height < 54) return 'mid'; // that line and the episode
+  return 'tall'; // the title over two lines, and the episode
+}
+
+/** Marks the boxes with anything hidden or cut short, which grow to show it all on hover. */
+function markCut(grid: HTMLElement): void {
+  const boxes = [...grid.querySelectorAll<HTMLElement>('.prog:not(.off)')];
+  // Measure them all, then mark them all, so the page is laid out once
+  const cut = boxes.map(
+    (p) =>
+      p.scrollHeight > p.clientHeight + 1 ||
+      [...p.children].some(
+        (c) =>
+          c instanceof HTMLElement &&
+          c.textContent !== '' &&
+          (c.offsetParent === null || c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1),
+      ),
+  );
+  boxes.forEach((p, i) => p.classList.toggle('cut', cut[i]));
+}
+
 function render(): void {
   const grid = byId('grid');
   grid.replaceChildren();
@@ -120,19 +145,26 @@ function render(): void {
           .filter(Boolean)
           .join(' '),
       );
+      const height = y(e) - y(a);
       prog.style.top = `${y(a)}px`;
-      prog.style.height = `${y(e) - y(a)}px`;
+      prog.style.setProperty('--h', `${height}px`);
+      // What fits: the start time and title, then the episode, then a star. Anything cut off shows on hover.
+      prog.classList.add(sizeClass(height));
       const est = b.approx ? '≈' : '';
       prog.title = `${est}${fmtTime(b.start)} ${b.title}`;
-      prog.append(
-        el('div', 's', `${est}${fmtTime(b.start)} · ${fmtDur(b.end - b.start)}`),
-        el('div', 't', b.title),
-        el('div', 'e', episodeOf(b.title, b.chapter.episode)),
-      );
+      const t = el('div', 't');
+      t.append(el('span', 's', `${est}${fmtTime(b.start)}`), ` ${b.title}`);
+      prog.append(t, el('div', 'e', episodeOf(b.title, b.chapter.episode)));
       if (!b.off && isStarred(n, b.start)) prog.classList.add('starred');
-      if (!b.off && b.end > now && y(e) - y(a) > 30) {
+      if (!b.off && b.end > now) {
         prog.classList.add('has-star');
         prog.append(starButton(starFor(n, b)));
+      }
+      if (!b.off) {
+        prog.tabIndex = 0;
+        prog.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' && ev.target === prog) prog.click();
+        });
       }
       if (!b.off)
         prog.addEventListener('click', () => {
@@ -143,6 +175,7 @@ function render(): void {
       col.append(prog);
     }
   }
+  markCut(grid);
   // The current time, on today's page
   if (now >= t0 && now < t1) {
     const line = el('div', 'nowline');
@@ -191,5 +224,6 @@ void Promise.all(CHANNELS.map((n) => loadSchedule(n).then((s) => schedules.set(n
   byId('chans').hidden = false;
   showDay(today, true);
   setInterval(render, 60_000); // keep the now line and the greyed-out past moving
+  addEventListener('resize', () => markCut(byId('grid'))); // wider or narrower columns fit more or less
 });
 headerMenu();
