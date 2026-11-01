@@ -161,8 +161,9 @@ UPLOADS_PER_PROGRAMME = 25
 MODERN_RIP = re.compile(r"web-?dl|web-?rip|\b(720|1080|2160)p\b|iplayer|\bITVX\b|britbox|\bnetflix\b|\bamzn\b", re.I)
 # Straight after the programme's name: "MasterChef Au", "Supermarket Sweep USA"
 FOREIGN_VERSION = re.compile(r"^(au|aus|us|usa|nz|australia|australian|america|american|canada|canadian|new zealand)\b")
-# "Supermarket Sweep (April 18, 1990 | #1_1055)": an American game show archive's numbering
-US_GAME_SHOW = re.compile(r"\|\s*#\d+_\d+")
+# American game show uploads: an archive's numbering ("Supermarket Sweep (April 18, 1990 | #1_1055)",
+# "Episode #0809"), or the contestant pairs as the title ("Danny & Candace/Lisa & Shaneen/Evangeline & Sandra")
+US_GAME_SHOW = re.compile(r"\|\s*#\d+_\d+|#\d{3,4}\b|\w+ & \w+/\w+ & \w+")
 EPISODE_MARK = re.compile(r"\bS\d+\s?E\d+\b|\bseries \d|\bepisode \d|\bep\.? ?\d", re.I)
 # Words that may come before a programme's name in an upload's title: channels, dates, numbers.
 PREFIX_WORD = re.compile(r"^(bbc\w*|itv\w*|channel|c4|cbbc|citv|uk|british|vhs|tv|one|two|four|\d+|"

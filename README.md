@@ -67,6 +67,29 @@ npm run dev        # http://localhost:8765
 npm run build      # typecheck, then build into web/dist
 ```
 
+## Going live
+
+The site is hosted on [Cloudflare Pages](https://pages.cloudflare.com) at rewindtv.pages.dev. The schedules are
+built here from the database (which never leaves this machine) and uploaded with the built site; Cloudflare
+doesn't build anything.
+
+Once, to set up:
+
+```bash
+cd web
+npx wrangler login                                                    # opens a browser to sign in
+npx wrangler pages project create rewindtv --production-branch main
+```
+
+Each release:
+
+```bash
+python -I tools/catalogue.py schedule    # rebuild the schedules from the latest catalogue and loudness
+cd web && npm run deploy                 # typecheck, build, upload
+```
+
+`web/public/_headers` sets caching: browsers check the schedules every few minutes and keep the built assets.
+
 ## Checks
 
 ```bash

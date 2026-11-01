@@ -16,6 +16,10 @@ US_CALLSIGN = re.compile(r"\b[KW][A-Z]{3}\b|\b(NBC|CBS|TNT|HBO|PBS|EDT|EST|CDT|C
 RETAIL = re.compile(r"\bUK (VHS|DVD)\b|Big-Vid|\bVHS 19\d\d\)|Revisited", re.I)  # shop-bought tapes, not broadcasts
 # Tapes that open on a channel this player doesn't carry (cable, satellite, digital, the real Channel 5)
 OTHER_FIRST = re.compile(r"^(UK Horizons|Channel 5|Five\b|Sky|Cartoon|Nick|Disney|Discovery|E4|Film ?4|More4|BBC ?(Three|Four|Choice|News|Knowledge|Prime|World|3|4)\b|CBeebies|UK ?Gold|\d+ British)", re.I)  # noqa: E501
+# American public-access channels upload whole archives of local shows, some named like British programmes
+# ("On the Waterfront", "Real Men"); their uploads start with the channel's own prefix. The same goes for
+# The Open Mind, a US public-TV interview show ("openmind_ep778" turned up as Pandora's Box).
+PUBLIC_ACCESS = re.compile(r"(cctv\d*vt|datv|pctv\d*|ctv\d+|vcam|orcam|mmctv|gnat|hctv|cat-?tv|openmind)[-_]", re.I)
 VIDEO = re.compile(r"\.(mp4|m4v|mkv|avi|mpe?g|mov|wmv|webm|ts|flv|vob)$", re.I)
 # Children's programming may go back to 1984; everything else starts in 1990.
 CHILDREN = re.compile(r"CITV|Children's ITV|CBBC|Children's BBC|\bkids\b|children's", re.I)
@@ -100,7 +104,7 @@ def classify_episode(identifier, md, files, title, desc, prog):
     text = title + " " + desc
     if EXCLUDE.search(title) or RETAIL.search(title):
         return "shop-bought, fan-made or a logo reel"
-    if NOT_UK.search(text) or US_CALLSIGN.search(text):
+    if NOT_UK.search(text) or US_CALLSIGN.search(text) or PUBLIC_ACCESS.match(identifier):
         return "not British TV"
     problem = title_problem(title, prog, desc)
     if problem:

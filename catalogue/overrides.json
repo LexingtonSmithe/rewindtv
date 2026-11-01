@@ -6,7 +6,110 @@
   "\"chapters\": {\"3\": {\"summary\": null, \"link\": null, \"source\": null}} fixes chapter 3 (counting from 0); null removes a field.",
   "\"chapters\": [{\"at\": 0, \"title\": \"...\"}, ...] replaces the whole listing."
  ],
- "born-innocent": {"nudity": "light", "channels": ["BBC One", "BBC Two"]},
- "Crime_and_Punishment_in_the_Quran_truthwaytv": {"exclude": "a lecture, not the BBC Two drama"},
- "Crime_and_Punishment_in_the_Quran_truthwaytv_wmv": {"exclude": "a lecture, not the BBC Two drama"}
+ "born-innocent": {
+  "nudity": "light",
+  "channels": [
+   "BBC One",
+   "BBC Two"
+  ]
+ },
+ "Crime_and_Punishment_in_the_Quran_truthwaytv": {
+  "exclude": "a lecture, not the BBC Two drama"
+ },
+ "Crime_and_Punishment_in_the_Quran_truthwaytv_wmv": {
+  "exclude": "a lecture, not the BBC Two drama"
+ },
+ "1697897576644-1697897576644": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "1x-03-first-date": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfect-strangers-Lando18": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfect-strangers-TV-Series": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfect-strangers-season-1": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfect-strangers-this-new-house": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfect_strangers": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfectsstrangersS6": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfectstrangersS1": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfectstrangersS2": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfectstrangersS3": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfectstrangersS4": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfectstrangersS5": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfectstrangersS7": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "perfectstrangersS8": {
+  "exclude": "the American sitcom, not the 2001 BBC Two drama"
+ },
+ "Mr.AndMrs.NorthFormulaForTrouble": {
+  "exclude": "Mr and Mrs North, an American series"
+ },
+ "Mr.AndMrs.NorthModelForMurder": {
+  "exclude": "Mr and Mrs North, an American series"
+ },
+ "Mr.AndMrs.NorthTheSilentButler": {
+  "exclude": "Mr and Mrs North, an American series"
+ },
+ "MrandMrsNorthBeautyPrize": {
+  "exclude": "Mr and Mrs North, an American series"
+ },
+ "mr.-and-mrs.-north-1.": {
+  "exclude": "Mr and Mrs North, an American series"
+ },
+ "mr.-and-mrs.-north-2.": {
+  "exclude": "Mr and Mrs North, an American series"
+ },
+ "mrandmrsnorthseries": {
+  "exclude": "Mr and Mrs North, an American series"
+ },
+ "jfl-25-th-anniversary-special": {
+  "exclude": "the Canadian Just for Laughs Gags"
+ },
+ "just-for-laughs-gags": {
+  "exclude": "the Canadian Just for Laughs Gags"
+ },
+ "just-for-laughs-gags-on-tubi": {
+  "exclude": "the Canadian Just for Laughs Gags"
+ },
+ "just-for-laughs-gags-season-16": {
+  "exclude": "the Canadian Just for Laughs Gags"
+ },
+ "just-for-laughs-gags-season-9": {
+  "exclude": "the Canadian Just for Laughs Gags"
+ },
+ "just-for-laughs-presents-britcom-2005": {
+  "exclude": "the Canadian Just for Laughs Gags"
+ },
+ "youtube-DhPRetH209g": {
+  "exclude": "the Canadian Just for Laughs Gags"
+ },
+ "openmind_ep1437": {
+  "exclude": "a lecture, not the BBC Two drama"
+ },
+ "openmind_ep1438": {
+  "exclude": "a lecture, not the BBC Two drama"
+ }
 }

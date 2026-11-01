@@ -76,3 +76,21 @@ def test_title_problem_common_names_need_a_channel_or_episode(prog):
     assert title_problem("The Bill 1995", the_bill) == reason
     assert title_problem("The Bill ITV 1995", the_bill) is None
     assert title_problem("The Bill series 3 1987", the_bill) is None
+
+
+def test_american_game_show_uploads(prog):
+    from rewind.programmes import title_problem
+    sweep = prog("Supermarket Sweep", 1993, 2007)
+    pairs = "Supermarket Sweep - Danny & Candace/Lisa & Shaneen/Evangeline & Sandra"
+    assert title_problem(pairs, sweep) == "American game show recording"
+    assert title_problem("Supermarket Sweep Episode #0766 (Nov 13, 2000)", sweep) == "American game show recording"
+    assert title_problem("Supermarket Sweep UK (S1,Ep 01 - Sept 6th 1993)", sweep) is None
+
+
+def test_public_access_uploads():
+    from rewind.classify import PUBLIC_ACCESS
+    assert PUBLIC_ACCESS.match("cctv17vt-On_The_Waterfront_-_Christine_Lloyd-Newberry")
+    assert PUBLIC_ACCESS.match("datv-Real_Men_Real_Stories_Real_Truth")
+    assert PUBLIC_ACCESS.match("PCTV214714562-RealMenRealTalk")
+    assert PUBLIC_ACCESS.match("openmind_ep778")
+    assert not PUBLIC_ACCESS.match("the-animal-shelf-citv-series")
