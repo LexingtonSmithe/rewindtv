@@ -1,0 +1,286 @@
+"""Popular programmes.
+
+The best-known British programmes of the era, from Wikipedia's decade categories, ranked by how much
+their articles are still read. Their infoboxes give the channel and the years they ran. The crawl then
+looks for uploads named after them, so channels carry what people actually watched.
+"""
+import json
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+
+from .archive import fetch_json
+from .channels import ON_AIR
+from .config import PROGRAMMES, load_json
+from .text import batches, clean_description, norm, short, years_in
+
+# Wikipedia files a series under the decade it started, so the long runners that filled daytime
+# (Countdown, Antiques Roadshow…) are in the earlier decades. Infoboxes decide who aired in 1990-2005.
+PROGRAMME_CATEGORIES = ["1960s British television series", "1970s British television series", "1980s British television series",
+                        "1990s British television series", "2000s British television series",
+                        "1980s British children's television series", "1990s British children's television series"]
+PER_CHANNEL = 250   # the most-read are mostly prime time; going deeper brings in daytime
+# Infobox network -> channel. The first one named is where the programme started.
+NETWORKS = [
+    ("CBBC", r"CBBC|Children's BBC|BBC Children"),
+    ("BBC One", r"BBC ?(One|1)\b"),
+    ("BBC Two", r"BBC ?(Two|2)\b"),
+    ("Channel 4", r"Channel 4\b|\bC4\b"),
+    ("ITV", r"\bITV|CITV|Granada|Carlton|Central Independent|Central Television|Thames|LWT|London Weekend|Yorkshire Television"
+            r"|Anglia|HTV|Tyne Tees|\bTVS\b|Meridian|Scottish Television|\bSTV\b|GMTV|TV-am|Border Television|Grampian"
+            r"|Ulster Television|Westcountry"),
+]
+
+
+def wiki_query(**params):
+    """An action-API query, following continuations and merging the results by page."""
+    params.update(action="query", format="json", formatversion=2)
+    pages, members, cont = {}, [], {}
+    while True:
+        r = fetch_json("https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({**params, **cont}))
+        time.sleep(0.2)
+        q = r.get("query", {})
+        members += q.get("categorymembers", [])
+        for p in q.get("pages", []):
+            merged = pages.setdefault(p["title"], {})
+            for k, v in p.items():
+                if isinstance(v, dict) and isinstance(merged.get(k), dict):
+                    merged[k].update(v)
+                else:
+                    merged[k] = v
+        if "continue" not in r:
+            return members or list(pages.values())
+        cont = r["continue"]
+
+
+def category_pages(root, depth=2):
+    """Articles in a category and its British subcategories (dramas, sitcoms, game shows…)."""
+    seen, pages, todo = set(), {}, [(f"Category:{root}", 0)]
+    while todo:
+        cat, d = todo.pop()
+        if cat in seen:
+            continue
+        seen.add(cat)
+        for m in wiki_query(list="categorymembers", cmtitle=cat, cmtype="page|subcat", cmlimit=500):
+            if m["ns"] == 0:
+                pages[m["title"]] = root
+            elif d < depth and "British" in m["title"] and "debuts" not in m["title"] and "endings" not in m["title"]:
+                todo.append((m["title"], d + 1))
+    return pages
+
+
+def infobox_field(text, *names):
+    for name in names:
+        m = re.search(r"^\s*\|\s*" + name + r"\s*=\s*(.+)$", text, re.M | re.I)
+        if m and m.group(1).strip():
+            return m.group(1)
+    return ""
+
+
+def run_years(text):
+    first = years_in(infobox_field(text, "first_aired", "released", "first_run", "airdate"))
+    last_field = infobox_field(text, "last_aired", "last_run")
+    last = years_in(last_field)
+    if not first:
+        return None, None
+    return first[0], 9999 if re.search(r"present", last_field, re.I) or not last else last[0]
+
+
+def build_programmes():
+    pages = {}
+    for root in PROGRAMME_CATEGORIES:
+        found = category_pages(root)
+        print(f"  {root}: {len(found)} articles", file=sys.stderr)
+        for title, r in found.items():
+            pages.setdefault(title, set()).add(r)
+
+    views = {}
+    for batch in batches(pages, 50):
+        for p in wiki_query(prop="pageviews", pvipdays=60, titles="|".join(batch)):
+            views[p["title"]] = sum(v or 0 for v in (p.get("pageviews") or {}).values())
+    ranked = sorted(pages, key=lambda t: -views.get(t, 0))[:6000]
+
+    found = []
+    for batch in batches(ranked, 50):
+        for p in wiki_query(prop="revisions", rvprop="content", rvslots="main", titles="|".join(batch)):
+            text = (p.get("revisions") or [{}])[0].get("slots", {}).get("main", {}).get("content", "")
+            if "{{infobox television" not in text.lower() or re.search(r"\bnews\b", infobox_field(text, "genre"), re.I):
+                continue
+            network = re.sub(r"<!--.*?-->", "", infobox_field(text, "network", "channel"))
+            hits = [(m.start(), ch) for ch, pattern in NETWORKS for m in [re.search(pattern, network, re.I)] if m]
+            if not hits:
+                continue
+            channel = min(hits)[1]
+            kids = (any("children" in r for r in pages[p["title"]])
+                    or bool(re.search(r"children", infobox_field(text, "genre"), re.I)))
+            if kids and channel in ("BBC One", "BBC Two"):
+                channel = "CBBC"
+            start, end = run_years(text)
+            earliest = 1984 if kids else 1990
+            if not start or start > 2005 or end < earliest:
+                continue
+            name = re.sub(r"\s*\([^)]*\)$", "", p["title"])
+            if len(norm(name)) < 4:
+                continue
+            found.append({"name": name, "page": p["title"], "channel": channel, "start": start, "end": end,
+                          "kids": kids, "views": views.get(p["title"], 0)})
+
+    chosen = []
+    for ch in ON_AIR:
+        chosen += sorted((p for p in found if p["channel"] == ch), key=lambda p: -p["views"])[:PER_CHANNEL]
+    for batch in batches([p["page"] for p in chosen], 20):
+        for p in wiki_query(prop="extracts", exintro=1, explaintext=1, exsentences=3, titles="|".join(batch)):
+            for prog in chosen:
+                if prog["page"] == p["title"] and p.get("extract"):
+                    prog["summary"] = short(p["extract"])
+                    prog["link"] = "https://en.wikipedia.org/wiki/" + urllib.parse.quote(p["title"].replace(" ", "_"))
+    PROGRAMMES.write_text(json.dumps(chosen, indent=1, ensure_ascii=False), encoding="utf-8")
+    for ch in ON_AIR:
+        top = [p["name"] for p in chosen if p["channel"] == ch]
+        print(f"{ch}: {len(top)} programmes, e.g. {', '.join(top[:8])}", file=sys.stderr)
+
+
+def load_programmes():
+    progs = load_json(PROGRAMMES, [])
+    for p in progs:
+        p["norm"] = f" {norm(p['name'])} "
+    return sorted(progs, key=lambda p: -len(p["norm"]))   # "Bad Girls" before "Girls"
+
+
+def match_programme(title, progs):
+    t = f" {norm(title)} "
+    return next((p for p in progs if p["norm"] in t), None)
+
+
+# ---------- which uploads count as episodes ----------
+
+TITLE_HINT = re.compile(r"\bBBC|CBBC|CITV|Channel 4|\bC4\b|\bITV|British|\bUK\b|VHS|off.air|recording|broadcast", re.I)
+UPLOADS_PER_PROGRAMME = 25
+MODERN_RIP = re.compile(r"web-?dl|web-?rip|\b(720|1080|2160)p\b|iplayer|\bITVX\b|britbox|\bnetflix\b|\bamzn\b", re.I)
+# Straight after the programme's name: "MasterChef Au", "Supermarket Sweep USA"
+FOREIGN_VERSION = re.compile(r"^(au|aus|us|usa|nz|australia|australian|america|american|canada|canadian|new zealand)\b")
+# "Supermarket Sweep (April 18, 1990 | #1_1055)": an American game show archive's numbering
+US_GAME_SHOW = re.compile(r"\|\s*#\d+_\d+")
+EPISODE_MARK = re.compile(r"\bS\d+\s?E\d+\b|\bseries \d|\bepisode \d|\bep\.? ?\d", re.I)
+# Words that may come before a programme's name in an upload's title: channels, dates, numbers.
+PREFIX_WORD = re.compile(r"^(bbc\w*|itv\w*|channel|c4|cbbc|citv|uk|british|vhs|tv|one|two|four|\d+|"
+                         r"jan\w*|feb\w*|mar\w*|apr\w*|may|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|dec\w*|"
+                         r"mon\w*|tue\w*|wed\w*|thu\w*|fri\w*|sat\w*|sun\w*|st|nd|rd|th)$")
+EXTRA = re.compile(r"trailer|\bpromo\b|\bclips?\b|behind the scenes|making of|reunion|interview|\bintro\b|opening|"
+                   r"theme (tune|song|music)|title sequence|end credits|bloopers|outtakes|reaction|\breview\b|remake|"
+                   r"parody|gameplay|let'?s play|soundtrack|audio ?book|music video|tribute|\bcomic\b"
+                   r"|\bgame\b.*\b(pc|ps\d|nes|amiga)", re.I)
+NOT_ENGLISH = re.compile(r"\bdub(bed)?\b|arabic|hindi|urdu|turkish|portugu|dublad|doblad|doblaje|deutsch|fran[cç]ais|latino|"
+                         r"español|castellano|italiano|polsk|[Ѐ-ӿ]", re.I)
+YEAR_QUERY = "(" + " OR ".join(str(y) for y in range(1960, 2009)) + ")"
+HINT_QUERY = "(" + " OR ".join([str(y) for y in range(1960, 2009)]
+                               + ["BBC", "BBC1", "BBC2", "CBBC", "CITV", "ITV", '"Channel 4"', "VHS", "recording", "broadcast"]
+                               ) + ")"
+RUN_GRACE = 2008   # a programme that ended by then is shown to its final episode
+
+
+def window(prog):
+    """The years whose episodes count, so a programme can be watched as a whole. One that began in the era
+    keeps its entire run, later series too (Bargain Hunt). One that began earlier is shown from its very
+    first series (Only Fools and Horses from 1981) up to 2005, or to its end if it finished soon after;
+    a long runner's modern episodes stay out (Antiques Roadshow stops at 2005)."""
+    earliest = 1984 if prog["kids"] else 1990
+    if prog["start"] >= earliest and not re.search(r"\bnews", prog["name"], re.I):   # news isn't watched as a run
+        return prog["start"], prog["end"]
+    return prog["start"], max(2005, prog["end"]) if prog["end"] <= RUN_GRACE else 2005
+
+
+def in_window(text, prog):
+    lo, hi = window(prog)
+    ys = years_in(text)
+    return bool(ys) and all(lo <= y <= hi for y in ys)
+
+
+def long_running(prog):
+    """Programmes whose window stops before they did ('This Morning') have far more modern uploads than
+    old ones, so their uploads need a year inside the window."""
+    return prog["end"] > window(prog)[1]
+
+
+def one_word(prog):
+    """'Help', 'Coast', 'The Bill': names that turn up in all sorts of unrelated titles."""
+    return len(prog["norm"].split()) <= 1 + prog["norm"].startswith(" the ")
+
+
+def strict(prog):
+    return "year" if long_running(prog) else "hint" if one_word(prog) else None
+
+
+def title_problem(title, prog, desc=""):
+    """What rules an upload out from its title (and the start of its description), or None."""
+    if EXTRA.search(title):
+        return "clip or extra, not an episode"
+    if NOT_ENGLISH.search(title):
+        return "dubbed or not in English"
+    if years_in(title) and not in_window(title, prog):
+        return "outside the programme's run up to 2005"
+    # Uploaders often put the air date in the description rather than the title.
+    if long_running(prog) and not years_in(title) and not in_window(desc[:600], prog):
+        return "long-running programme: no year up to 2005 in the title or description"
+    if US_GAME_SHOW.search(title):
+        return "American game show recording"
+    if prog["norm"] in f" {norm(title)} " and FOREIGN_VERSION.search(f" {norm(title)} ".split(prog["norm"], 1)[1].strip()):
+        return "another country's version"
+    if MODERN_RIP.search(title) and not years_in(title):
+        return "modern streaming or HD rip with no year"
+    # "Coach Trip - S01E18" or "BBC2 - This Life 1996", not "Mark Reads 'Soul Music'".
+    before = f" {norm(title)} ".split(prog["norm"])[0].split()
+    if not all(PREFIX_WORD.match(w) for w in before):
+        return "programme name not at the start of the title"
+    if one_word(prog) and not (TITLE_HINT.search(title) or EPISODE_MARK.search(title)):
+        return "common programme name: no channel or episode number in the title"
+    return None
+
+
+def programme_search(progs, since=None):
+    """Uploads with a programme's name in the title, a few names per query."""
+    def results(q, page):
+        url = ("https://archive.org/advancedsearch.php?q=" + urllib.parse.quote(q)
+               + f"&fl[]=identifier&fl[]=title&fl[]=description&rows=1000&page={page}&output=json")
+        for attempt in range(3):
+            try:
+                return fetch_json(url, 120)["response"]
+            except (urllib.error.URLError, KeyError, TimeoutError, ValueError):
+                time.sleep(10 * (attempt + 1))   # archive.org's search has the odd bad minute
+        return None
+
+    found = {}
+    groups = [[p for p in progs if strict(p) == kind] for kind in ("year", "hint", None)]
+    for batch in [b for g in groups for b in batches(g, 10)]:
+        names = " OR ".join('"' + re.sub(r"[^\w\s'&]", " ", p["name"]).strip() + '"' for p in batch)
+        q = f"mediatype:movies AND title:({names}) AND NOT collection:feature_films"
+        q += {"year": f" AND (title:{YEAR_QUERY} OR description:{YEAR_QUERY})", "hint": f" AND title:{HINT_QUERY}",
+              None: ""}[strict(batch[0])]
+        if since:
+            q += f" AND addeddate:[{since} TO 2100-01-01]"
+        page = 1
+        while True:
+            r = results(q, page)
+            if r is None:
+                print(f"  search failed, skipped for now: {', '.join(p['name'] for p in batch)}", file=sys.stderr)
+                for p in batch:
+                    p["failed"] = True   # not marked as searched, so the next crawl tries again
+                break
+            for d in r["docs"]:
+                title = str(d.get("title", ""))
+                desc = clean_description(d.get("description", ""))
+                prog = match_programme(title, batch)
+                if prog and not title_problem(title, prog, desc):
+                    found.setdefault(prog["name"], []).append((d["identifier"], title))
+            if page * 1000 >= r["numFound"]:
+                break
+            page += 1
+    # Only a few episodes of each programme go in a loop, so a few dozen uploads is plenty.
+    # Off-air recordings first: a channel or year in the title.
+    out = set()
+    for hits in found.values():
+        hits.sort(key=lambda h: (not TITLE_HINT.search(h[1]), not years_in(h[1]), h[0]))
+        out.update(i for i, _ in hits[:UPLOADS_PER_PROGRAMME])
+    return out

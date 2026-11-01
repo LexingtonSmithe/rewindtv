@@ -1,0 +1,164 @@
+/* Shared by every page: the teletext palette, the page header, teletext-style panels and the footer. */
+:root {
+  --tt-blue: #0000d0;
+  --tt-blue-dark: #0000a8;
+  --tt-cyan: #00e0e0;
+  --tt-yellow: #f0f000;
+  --tt-green: #20e020;
+  --tt-red: #e00000;
+  --tt-magenta: #d000d0;
+  --bg: #0d0d12;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: #fff;
+  font-family: VT323, monospace;
+}
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px;
+  gap: 20px;
+}
+a {
+  color: var(--tt-green);
+}
+
+/* Header: a teletext title band, like the top of a P100 index page. */
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1ch;
+  flex-wrap: wrap;
+  background: var(--tt-blue);
+  padding: 4px 14px;
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 2px #000,
+    0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--tt-yellow);
+  letter-spacing: 2px;
+  text-decoration: none;
+}
+.mosaic {
+  display: grid;
+  grid-template-columns: repeat(2, 12px);
+  grid-template-rows: repeat(2, 14px);
+}
+.mosaic i:nth-child(1) {
+  background: var(--tt-red);
+}
+.mosaic i:nth-child(2) {
+  background: var(--tt-green);
+}
+.mosaic i:nth-child(3) {
+  background: var(--tt-yellow);
+}
+.mosaic i:nth-child(4) {
+  background: var(--tt-cyan);
+}
+.chan {
+  font-size: 28px;
+  color: #fff;
+  background: #000;
+  padding: 0 10px;
+}
+.nav {
+  display: flex;
+  gap: 6px;
+}
+.nav a {
+  font-size: 24px;
+  color: #000;
+  background: var(--tt-cyan);
+  padding: 0 10px;
+  text-decoration: none;
+}
+.nav a:hover {
+  background: var(--tt-yellow);
+}
+
+/* A teletext page: black, with a header row of page number, service name, date and time. */
+.panel {
+  background: #000;
+  border: 2px solid #111;
+  border-radius: 4px;
+  padding: 0 0 14px;
+  box-shadow:
+    0 0 0 1px #222,
+    0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.ttbar {
+  display: flex;
+  gap: 1ch;
+  padding: 4px 14px;
+  font-size: 20px;
+  color: #fff;
+  background: #000;
+  border-bottom: 2px solid var(--tt-blue);
+}
+.ttbar .svc,
+.ttbar .tt-clock {
+  color: var(--tt-yellow);
+}
+.ttbar .spacer {
+  flex: 1;
+}
+.ttbar .full {
+  color: #000;
+  background: var(--tt-cyan);
+  padding: 0 8px;
+  text-decoration: none;
+}
+.ttbar .full:hover {
+  background: var(--tt-yellow);
+}
+
+footer {
+  color: var(--tt-cyan);
+  font:
+    18px/1.4 VT323,
+    monospace;
+  text-align: center;
+}
+kbd {
+  font:
+    18px VT323,
+    monospace;
+  color: var(--tt-yellow);
+  background: var(--tt-blue);
+  padding: 0 6px;
+}
+
+@media (max-width: 600px) {
+  .logo {
+    font-size: 32px;
+  }
+  .chan {
+    font-size: 22px;
+  }
+  .nav a {
+    font-size: 20px;
+  }
+  .ttbar .tt-date {
+    display: none;
+  }
+}
+footer p {
+  margin: 0;
+}

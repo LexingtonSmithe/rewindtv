@@ -1,0 +1,12 @@
+{
+ "_help": [
+  "Hand corrections, keyed by archive.org identifier. Run `python -I tools/catalogue.py crawl --quick` then `schedule` after editing.",
+  "{\"exclude\": \"why\"} drops a tape. {\"include\": true} keeps one the filters rejected.",
+  "title, channel, region, date, description and timing replace the catalogue's value.",
+  "\"chapters\": {\"3\": {\"summary\": null, \"link\": null, \"source\": null}} fixes chapter 3 (counting from 0); null removes a field.",
+  "\"chapters\": [{\"at\": 0, \"title\": \"...\"}, ...] replaces the whole listing."
+ ],
+ "born-innocent": {"nudity": "light", "channels": ["BBC One", "BBC Two"]},
+ "Crime_and_Punishment_in_the_Quran_truthwaytv": {"exclude": "a lecture, not the BBC Two drama"},
+ "Crime_and_Punishment_in_the_Quran_truthwaytv_wmv": {"exclude": "a lecture, not the BBC Two drama"}
+}

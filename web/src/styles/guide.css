@@ -1,0 +1,277 @@
+/* The full TV guide: a day's listings for every channel, a tab per day of the week. */
+:root {
+  --hour: 240px;
+  --label: 52px;
+  --row: 66px;
+}
+body {
+  gap: 16px;
+}
+.page {
+  width: min(1440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Day tabs, Monday to Sunday of this week; today's is marked. */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  padding: 10px 14px 0;
+}
+.tabs button {
+  font:
+    22px/1.1 VT323,
+    monospace;
+  color: #fff;
+  background: var(--tt-blue-dark);
+  border: none;
+  padding: 6px 4px 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.tabs button small {
+  font-size: 17px;
+  color: var(--tt-cyan);
+}
+.tabs button:hover {
+  color: var(--tt-yellow);
+}
+.tabs button[aria-selected='true'] {
+  background: var(--tt-yellow);
+  color: #000;
+}
+.tabs button[aria-selected='true'] small {
+  color: #000;
+}
+.tabs button.today::after {
+  content: 'TODAY';
+  font-size: 15px;
+  color: #fff;
+  background: var(--tt-red);
+  padding: 0 4px;
+  margin-top: 2px;
+}
+
+/* The grid: a row per channel across the whole day, scrolling sideways with the channel numbers kept in view. */
+.scroller {
+  overflow-x: auto;
+  margin: 10px 14px 14px;
+  position: relative;
+  scrollbar-color: var(--tt-blue) #000;
+}
+.grid {
+  position: relative;
+  width: calc(var(--label) + 24 * var(--hour));
+}
+.ruler,
+.row {
+  display: flex;
+}
+.ruler {
+  height: 28px;
+  position: sticky;
+  top: 0;
+}
+.row {
+  height: var(--row);
+  margin-top: 4px;
+}
+.lbl {
+  flex: none;
+  width: var(--label);
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  background: var(--tt-blue-dark);
+  color: #fff;
+  text-decoration: none;
+}
+.ruler .lbl {
+  background: #000;
+  font-size: 18px;
+  color: var(--tt-cyan);
+}
+.lbl:hover {
+  color: var(--tt-yellow);
+}
+.lane {
+  position: relative;
+  flex: none;
+  width: calc(24 * var(--hour));
+  background: #000;
+}
+.ruler .lane span {
+  position: absolute;
+  top: 4px;
+  font-size: 20px;
+  color: var(--tt-cyan);
+  padding-left: 4px;
+  border-left: 2px solid #333;
+  height: 24px;
+}
+.ruler .lane span.half {
+  color: #4a8;
+  border-left-style: dotted;
+}
+.prog {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--tt-blue);
+  border-right: 3px solid #000;
+  padding: 4px 8px;
+  overflow: hidden;
+  cursor: pointer;
+  font-size: 19px;
+  line-height: 1.05;
+}
+.prog:nth-child(even) {
+  background: var(--tt-blue-dark);
+}
+.prog.film {
+  background: #6a006a;
+}
+.prog.off {
+  background: #111;
+  color: #666;
+  cursor: default;
+}
+.prog:hover,
+.prog.sel {
+  outline: 3px solid var(--tt-yellow);
+  outline-offset: -3px;
+  z-index: 1;
+}
+.prog.past {
+  filter: brightness(0.6);
+}
+.prog .t,
+.prog .e {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prog .e {
+  color: var(--tt-cyan);
+}
+.prog .s {
+  color: var(--tt-yellow);
+  white-space: nowrap;
+}
+.nowline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--tt-red);
+  z-index: 2;
+  box-shadow: 0 0 8px var(--tt-red);
+  pointer-events: none;
+}
+.nowline b {
+  position: absolute;
+  top: 0;
+  left: 3px;
+  font:
+    17px VT323,
+    monospace;
+  background: var(--tt-red);
+  color: #fff;
+  padding: 0 4px;
+}
+
+/* Details of the programme picked */
+.detail {
+  padding: 0 14px;
+}
+.detail[hidden] {
+  display: none;
+}
+.detail .head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 20px;
+  color: var(--tt-cyan);
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.tag {
+  background: var(--tt-red);
+  color: #fff;
+  padding: 0 8px;
+}
+.tag.later {
+  background: var(--tt-blue);
+  color: var(--tt-yellow);
+}
+.tag.past {
+  background: #333;
+  color: #aaa;
+}
+.detail h2 {
+  font-size: 34px;
+  font-weight: normal;
+  margin: 8px 0 2px;
+}
+.detail .ep {
+  color: var(--tt-yellow);
+  font-size: 22px;
+}
+.detail p {
+  color: var(--tt-cyan);
+  font-size: 21px;
+  line-height: 1.15;
+  max-width: 75ch;
+  margin: 8px 0 0;
+}
+.detail p small {
+  color: var(--tt-green);
+  font-size: 18px;
+}
+.watch {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 24px;
+  color: #000;
+  background: var(--tt-green);
+  padding: 2px 14px;
+  text-decoration: none;
+}
+.loading {
+  padding: 20px 14px;
+  color: var(--tt-cyan);
+  font-size: 22px;
+}
+
+@media (max-width: 600px) {
+  :root {
+    --hour: 180px;
+    --label: 40px;
+  }
+  .tabs {
+    gap: 2px;
+    padding: 8px 8px 0;
+  }
+  .tabs button {
+    font-size: 18px;
+  }
+  .tabs button small {
+    font-size: 14px;
+  }
+  .tabs button.today::after {
+    font-size: 12px;
+  }
+  .scroller {
+    margin: 8px;
+  }
+}

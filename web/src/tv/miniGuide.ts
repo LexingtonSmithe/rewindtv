@@ -1,0 +1,118 @@
+import { type Block, programmeBlocks } from '../lib/blocks';
+import { byId, el, setSummary } from '../lib/dom';
+import { approx, episodeOf, fmtDur, fmtTime } from '../lib/format';
+import { CHANNELS, EPOCH, type ChannelNumber, type Schedule, nowSec } from '../lib/schedule';
+
+const WINDOW = 3 * 3600;
+
+/** P302: the next three hours on every channel, and the details of a programme picked from it. */
+export class MiniGuide {
+  /** Called when the viewer asks to watch a channel from the guide. */
+  onWatch: (n: ChannelNumber) => void = () => {};
+  private picked: string | null = null;
+
+  constructor(
+    private readonly schedules: Map<number, Schedule>,
+    private readonly current: () => ChannelNumber,
+  ) {
+    byId('pickClose').addEventListener('click', (e) => {
+      e.preventDefault();
+      this.pick(null);
+    });
+    setInterval(() => this.render(), 30_000);
+  }
+
+  render(): void {
+    const t0 = nowSec();
+    const t1 = t0 + WINDOW;
+    const scale = byId('scale');
+    const lanes = byId('lanes');
+    scale.replaceChildren();
+    lanes.replaceChildren();
+    const width = scale.clientWidth;
+    const pct = (t: number) => ((t - t0) / WINDOW) * 100;
+    const px = (p: number) => (p / 100) * width;
+
+    // half-hour marks
+    const now = el('span', '', 'Now');
+    now.style.left = '0';
+    scale.append(now);
+    const marks: number[] = [];
+    for (let t = Math.ceil((EPOCH / 1000 + t0) / 1800) * 1800 - EPOCH / 1000; t < t1; t += 1800) {
+      marks.push(t);
+      if (px(pct(t)) > 48 && px(100 - pct(t)) > 20) {
+        const s = el('span', '', fmtTime(t));
+        s.style.left = `${pct(t)}%`;
+        scale.append(s);
+      }
+    }
+
+    for (const n of CHANNELS) {
+      const row = el('div', `grow${n === this.current() ? ' on' : ''}`);
+      const label = el('div', 'ch', String(n));
+      label.title = `Watch channel ${n}`;
+      label.addEventListener('click', () => this.onWatch(n));
+      const lane = el('div', 'lane');
+      row.append(label, lane);
+      lanes.append(row);
+
+      const schedule = this.schedules.get(n);
+      if (!schedule) {
+        lane.append(el('div', 'empty', 'Loading…'));
+        continue;
+      }
+      for (const b of programmeBlocks(schedule, t0, t1)) {
+        const a = Math.max(b.start, t0);
+        const e = Math.min(b.end, t1);
+        const key = `${n}:${b.start}`;
+        const prog = el('div', `prog${b.off ? ' short' : ''}${key === this.picked ? ' sel' : ''}`);
+        prog.dataset.pick = key;
+        prog.style.left = `${pct(a)}%`;
+        prog.style.width = `${pct(e) - pct(a)}%`;
+        const est = b.approx ? '≈' : '';
+        prog.title = `${est}${fmtTime(b.start)} · ${b.title} (${est}${fmtDur(b.end - b.start)})`;
+        if (px(pct(e) - pct(a)) > 64)
+          prog.append(
+            el('div', 't', b.title),
+            el('div', 's', `${est}${fmtTime(b.start)} · ${est}${fmtDur(b.end - b.start)}`),
+          );
+        prog.addEventListener('click', () => this.pick(b, n));
+        lane.append(prog);
+      }
+      const ticks = el('div', 'ticks');
+      for (const t of marks) {
+        const tick = el('i');
+        tick.style.left = `${pct(t)}%`;
+        ticks.append(tick);
+      }
+      lane.append(ticks, el('div', 'nowline'));
+    }
+  }
+
+  pick(b: Block | null, channel?: ChannelNumber): void {
+    this.picked = b && channel ? `${channel}:${b.start}` : null;
+    byId('pick').hidden = !b;
+    document
+      .querySelectorAll<HTMLElement>('#lanes .prog')
+      .forEach((e) => e.classList.toggle('sel', e.dataset.pick === this.picked));
+    if (!b || !channel) return;
+    const live = b.start <= nowSec();
+    const tag = byId('pickTag');
+    tag.textContent = live ? 'NOW' : 'LATER';
+    tag.classList.toggle('next', !live);
+    const est = approx(b);
+    byId('pickMeta').textContent =
+      `Channel ${channel} · ${est}${fmtTime(b.start)}–${fmtTime(b.end)} · ${est}${fmtDur(b.end - b.start)}` +
+      (est ? ' · times estimated from the running order' : '');
+    const watch = byId<HTMLAnchorElement>('pickWatch');
+    watch.hidden = channel === this.current();
+    watch.textContent = live ? `watch on ${channel}` : `go to ${channel}`;
+    watch.onclick = (e) => {
+      e.preventDefault();
+      this.onWatch(channel);
+    };
+    byId('pickTitle').textContent = b.title;
+    byId('pickEp').textContent = episodeOf(b.title, b.chapter.episode);
+    setSummary(byId('pickSum'), b.chapter, b.slot && !b.film ? `From: ${b.slot.title}` : '');
+  }
+}

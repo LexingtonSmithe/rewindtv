@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rewind TV</title>
+    <meta name="description" content="Five channels of 1990s and early 2000s British television, live from the Internet Archive." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=VT323&family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/tv/main.ts"></script>
+  </head>
+  <body data-size="standard">
+    <header>
+      <a class="logo" href="index.html">
+        <span class="mosaic" aria-hidden="true">
+          <i></i>
+          <i></i>
+          <i></i>
+          <i></i>
+        </span>
+        REWIND TV
+      </a>
+      <div class="chan" id="chanName">Channel 3</div>
+    </header>
+
+    <div class="player" id="player">
+      <div class="tv snow" id="tv">
+        <video id="video" playsinline preload="auto"></video>
+        <video id="video2" class="standby" playsinline preload="auto" muted></video>
+        <canvas id="snow" width="320" height="240"></canvas>
+        <div class="testcard">
+          <div class="bars">
+            <i></i>
+            <i></i>
+            <i></i>
+            <i></i>
+            <i></i>
+            <i></i>
+            <i></i>
+            <i></i>
+          </div>
+          <p id="cardMsg">We apologise for the break in transmission</p>
+        </div>
+        <div class="ttx" id="ttx" hidden></div>
+        <div class="grain"></div>
+        <div class="caption" id="caption"></div>
+        <div class="nextup" id="nextup">
+          <b>NEXT</b>
+          <span id="nextTitle"></span>
+        </div>
+        <div class="crt"></div>
+        <div class="power"></div>
+        <div class="osd" id="osd">3</div>
+        <div class="vol hide" id="volBar"></div>
+        <div class="tunein" id="tunein">
+          <b>TUNE IN</b>
+          <small>click or press any key</small>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="icon" id="muteBtn" title="Mute (M)" aria-label="Mute"></button>
+        <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="Volume" />
+        <span class="pct" id="volPct">80%</span>
+        <button id="textBtn" title="Teletext (T)" aria-pressed="false">TEXT</button>
+        <div class="chan-ctl" role="group" aria-label="Channel">
+          <button id="chDown" title="Channel down (Page Down or −)" aria-label="Channel down">C−</button>
+          <button id="chUp" title="Channel up (Page Up or +)" aria-label="Channel up">C+</button>
+        </div>
+        <span class="spacer"></span>
+        <div class="sizes" role="group" aria-label="Player size">
+          <button data-size="standard" title="Standard (S)">Standard</button>
+          <button data-size="large" title="Large (S)">Large</button>
+          <button data-size="fullscreen" title="Full screen (F)">
+            <svg viewBox="0 0 24 24">
+              <path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" />
+            </svg>
+            Full screen
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <section class="panel now">
+      <div class="ttbar">
+        <span class="pg">P301</span>
+        <span class="svc" data-chan>Channel 3 Text</span>
+        <span class="spacer"></span>
+        <span class="tt-date"></span>
+        <span class="tt-clock"></span>
+      </div>
+      <div class="head">
+        <span class="tag">NOW</span>
+        <span id="nowMeta"></span>
+        <span class="spacer"></span>
+        <a id="nowSrc" href="#" target="_blank" rel="noopener">archive.org</a>
+      </div>
+      <div class="ptitle" id="nowTitle">Adjusting the aerial…</div>
+      <div class="ep" id="nowEp"></div>
+      <p class="sum" id="nowSum"></p>
+      <details id="tapeInfo">
+        <summary>
+          About this tape:
+          <b id="tapeTitle"></b>
+        </summary>
+        <div class="desc" id="tapeDesc"></div>
+      </details>
+    </section>
+
+    <section class="panel guide">
+      <div class="ttbar">
+        <span class="pg">P302</span>
+        <span class="svc">Channel Guide</span>
+        <span class="spacer"></span>
+        <a class="full" href="guide.html">Full guide &rsaquo;</a>
+      </div>
+      <div class="grow">
+        <span></span>
+        <div class="scale" id="scale"></div>
+      </div>
+      <div id="lanes"></div>
+      <div class="pick" id="pick" hidden>
+        <div class="head">
+          <span class="tag next" id="pickTag">LATER</span>
+          <span id="pickMeta"></span>
+          <span class="spacer"></span>
+          <a href="#" id="pickWatch" hidden>watch</a>
+          <a href="#" id="pickClose">close</a>
+        </div>
+        <div class="ptitle" id="pickTitle"></div>
+        <div class="ep" id="pickEp"></div>
+        <p class="sum" id="pickSum"></p>
+      </div>
+    </section>
+
+    <footer>
+      <p>
+        <kbd>1</kbd>–<kbd>5</kbd> channel · <kbd>PgUp</kbd><kbd>PgDn</kbd> next/previous channel ·
+        <kbd>↑</kbd><kbd>↓</kbd> volume · <kbd>M</kbd> mute · <kbd>S</kbd> size · <kbd>F</kbd> full screen ·
+        <kbd>R</kbd> retune · <kbd>T</kbd> teletext, then <kbd>1</kbd>–<kbd>4</kbd> for the coloured keys
+      </p>
+      <p>
+        All programming plays from the <a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a>:
+        <a href="https://archive.org/donate" target="_blank" rel="noopener">please donate to them</a> ·
+        <a href="guide.html">Full TV guide</a> · <a href="about.html">About Rewind TV</a>
+      </p>
+    </footer>
+  </body>
+</html>

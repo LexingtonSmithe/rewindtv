@@ -1,0 +1,61 @@
+import type { Chapter } from './schedule';
+
+/** An element that must be in the page. */
+export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`#${id} is missing from the page`);
+  return el as T;
+}
+
+/** A new element with a class and text. */
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text) e.textContent = text;
+  return e;
+}
+
+/** A programme summary, with "— via Wikipedia" linking to where it came from. */
+export function setSummary(target: HTMLElement, c: Partial<Chapter>, fallback = ''): void {
+  target.textContent = c.summary || fallback;
+  if (c.summary && c.source) {
+    const link = el('a', '', c.source);
+    link.href = c.link || '#';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const small = el('small', '', ' — via ');
+    small.append(link);
+    target.append(small);
+  }
+}
+
+/** Settings remembered per browser; storage can be unavailable (private windows), so both sides fail quietly. */
+export const settings = {
+  load<T>(key: string, fallback: T): T {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? fallback : (JSON.parse(v) as T);
+    } catch {
+      return fallback;
+    }
+  },
+  save(key: string, value: unknown): void {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      /* not remembered, that's all */
+    }
+  },
+};
+
+/** Keeps every `.tt-date` and `.tt-clock` on the page showing today and the time. */
+export function startClock(): void {
+  const tick = () => {
+    const d = new Date();
+    const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).replace(',', '');
+    document.querySelectorAll('.tt-date').forEach((e) => (e.textContent = day));
+    document.querySelectorAll('.tt-clock').forEach((e) => (e.textContent = d.toLocaleTimeString('en-GB')));
+  };
+  tick();
+  setInterval(tick, 1000);
+}

@@ -1,0 +1,28 @@
+[project]
+name = "rewind-tv-tools"
+version = "0.1.0"
+description = "Rewind TV's catalogue and schedule builder (tools/rewind, run as python -I tools/catalogue.py)"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 130   # the code favours long, one-idea lines; regex alternations longer still carry a noqa: E501
+target-version = "py310"
+src = ["tools"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "B905",   # zip(strict=...): every zip here pairs sequences built to the same length
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The schedule's layout helpers (add, add_break, close_until_open...) are defined afresh on each pass of the
+# loop that lengthens the loop and are only called within that pass, so they do see the current variables.
+"tools/rewind/schedule.py" = ["B023"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["rewind"]
+
+[tool.pytest.ini_options]
+testpaths = ["tools/tests"]
+pythonpath = ["tools"]
