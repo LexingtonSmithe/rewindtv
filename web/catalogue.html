@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rewind TV Catalogue</title>
+    <meta name="description" content="Every show, film, news bulletin and tape on Rewind TV, and when it's next on." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#0000d0" />
+    <meta property="og:title" content="Rewind TV Catalogue" />
+    <meta property="og:description" content="Every show, film, news bulletin and tape on Rewind TV, and when it's next on." />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/catalogue/main.ts"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="logo" href="index.html"><span class="mosaic" aria-hidden="true"><i></i><i></i><i></i><i></i></span>REWIND TV</a>
+        <nav class="nav">
+          <a href="guide.html">Guide</a>
+          <a href="about.html">About</a>
+          <a href="index.html">&larr; Back to TV</a>
+        </nav>
+      </header>
+
+      <section class="panel">
+        <div class="ttbar">
+          <span>P304</span><span class="svc">Catalogue</span><span class="spacer"></span>
+          <span class="tt-date"></span><span class="tt-clock"></span>
+        </div>
+
+        <div class="filters">
+          <input type="search" id="search" placeholder="Search…" aria-label="Search the catalogue" autocomplete="off" />
+          <div class="chips" id="kinds" role="group" aria-label="What to show"></div>
+          <label class="channel">Channel <select id="channel"></select></label>
+        </div>
+        <div class="letters" id="letters" role="tablist" aria-label="First letter" hidden></div>
+        <div class="count" id="count">Loading the catalogue…</div>
+
+        <div class="scroll">
+          <table id="table">
+            <thead>
+              <tr>
+                <th data-sort="name" aria-sort="ascending"><button>Name</button></th>
+                <th data-sort="year" class="n"><button>Year</button></th>
+                <th data-sort="episodes" class="n"><button>Episodes</button></th>
+                <th data-sort="channel" class="n"><button>Channel</button></th>
+                <th data-sort="next"><button>Next airing</button></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

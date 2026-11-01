@@ -114,5 +114,11 @@
  },
  "HIV-AIDS-Channel4": {
   "exclude": "an unaired report denying HIV causes AIDS: never broadcast, and health misinformation"
+ },
+ "1001-arabian-nights": {
+  "exclude": "the 1959 Mr Magoo cartoon, not the 2000 BBC miniseries"
+ },
+ "6164ArabianNightsJubilee00294905": {
+  "exclude": "not the 2000 BBC miniseries"
  }
 }

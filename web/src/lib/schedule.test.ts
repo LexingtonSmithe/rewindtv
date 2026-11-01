@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { programmeBlocks, filmSpan, partNumber, chapterIndex } from './blocks';
 import { episodeOf, fmtDur, progTitle } from './format';
-import { Schedule, type ScheduleFile } from './schedule';
+import { Schedule, type ScheduleFile, nextAirings } from './schedule';
 
 // A two-hour loop: a programme, an ad break, a film in two parts around a break, then closedown.
 const file: ScheduleFile = {
@@ -146,5 +146,15 @@ describe('formatting', () => {
     };
     expect(chapterIndex(tape, 99)).toBe(0);
     expect(chapterIndex(tape, 100)).toBe(1);
+  });
+});
+
+describe('nextAirings', () => {
+  it('finds when each programme, film and reel next goes out, round the loop', () => {
+    const next = nextAirings(schedule, 2000); // during the film's first part
+    expect(next.get('Film: Rio Lobo (1970)')).toBe(2000); // on now
+    expect(next.get('ads')).toBe(3480); // the break between the film's parts
+    expect(next.get('Gladiators')).toBe(7200); // next time round the loop
+    expect(next.has('closedown')).toBe(false);
   });
 });

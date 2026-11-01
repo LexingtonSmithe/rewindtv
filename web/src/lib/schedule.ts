@@ -160,3 +160,27 @@ export function loadSchedule(n: number): Promise<Schedule> {
   }
   return p;
 }
+
+/**
+ * When each thing next goes out on a channel, from `from` (seconds since EPOCH) round one whole loop. Keyed the way
+ * listings.json keys its entries: a film by its slot title, a programme by its name (its episodes' first chapter),
+ * and a tape or reel by its archive.org id.
+ */
+export function nextAirings(schedule: Schedule, from: number): Map<string, number> {
+  const out = new Map<string, number>();
+  const note = (key: string | undefined, t: number) => {
+    if (key && !out.has(key)) out.set(key, t);
+  };
+  let at = schedule.locate(from);
+  for (let n = 0; n < schedule.slots.length; n++, at = schedule.step(at, 1)) {
+    const s = at.slot;
+    if (s.closedown) continue;
+    const t = Math.max(at.startsAt, from);
+    if (isFilmPart(s)) note(s.title, t);
+    else {
+      note(s.id, t);
+      note(s.chapters?.[0]?.title, t);
+    }
+  }
+  return out;
+}

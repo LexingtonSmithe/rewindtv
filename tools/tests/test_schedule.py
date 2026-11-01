@@ -109,3 +109,15 @@ def test_watershed():
 ])
 def test_film_fits(length, nudity, start, fits):
     assert film_fits(length, nudity, start) is fits
+
+
+def test_listings_merge_the_same_film_across_channels(tmp_path):
+    import json
+
+    from rewind.schedule import write_listings
+    film = {"key": "Film: Rio Lobo (1970)", "name": "Rio Lobo", "kind": "film", "year": 1970, "episodes": 1}
+    show = {"key": "Sharpe", "name": "Sharpe", "kind": "show", "year": 1993, "episodes": 14}
+    write_listings(tmp_path / "listings.json", {3: [{**film, "channels": [3]}, {**show, "channels": [3]}],
+                                                4: [{**film, "channels": [4]}]})
+    out = json.loads((tmp_path / "listings.json").read_text(encoding="utf-8"))
+    assert [(e["name"], e["channels"]) for e in out["entries"]] == [("Rio Lobo", [3, 4]), ("Sharpe", [3])]

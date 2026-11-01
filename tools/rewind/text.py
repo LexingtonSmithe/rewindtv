@@ -39,7 +39,7 @@ def seconds(v):
 
 
 def years_in(text):
-    return [int(y) for y in re.findall(r"\b(19[5-9]\d|20[0-2]\d)\b", text or "")]
+    return [int(y) for y in re.findall(r"\b(19\d\d|20[0-2]\d)\b", text or "")]
 
 
 DATE_RE = re.compile(r"(?:(\d{1,2})(?:st|nd|rd|th)?\s+)?(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?\s+(?:(\d{1,2})(?:st|nd|rd|th)?,?\s+)?(19\d\d|20\d\d)", re.I)  # noqa: E501

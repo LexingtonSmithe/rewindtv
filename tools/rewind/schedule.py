@@ -40,6 +40,11 @@ NEWS_REPEAT = 14 * 24 * 3600   # ...but less often on a channel with few, so non
 NEWS_HOURS = (17 * 3600, 22 * 3600)   # ...in the early evening (UTC), or a channel's last hours on air
 ANY_TIME = frozenset({"morning", "lunch", "afternoon", "evening", "night"})
 # When a programme suits, from its Wikipedia summary; the first rule that matches wins.
+# Television made for after the 9pm watershed goes out only at night: what its summary says about it, or a
+# hand list for those whose summaries don't (Anna Karenina, a "four-part adaptation", was a graphic one).
+AFTER_WATERSHED = r"\bsex(ual|ually)?\b|erotic|explicit|nudity|graphic (sex|violence|scenes)|post-watershed"
+AFTER_WATERSHED_PROGRAMMES = {"Anna Karenina", "Queer as Folk", "Tipping the Velvet", "Lady Chatterley", "The Camomile Lawn",
+                              "Brass Eye", "Shameless", "Band of Gold", "Bad Girls", "Footballers' Wives", "The Young Ones"}
 PART_RULES = [
     (r"\bbreakfast\b", {"morning"}),
     (r"children'?s|pre-?school|\bkids\b|\bCBBC\b|\bCITV\b|cartoon|animated", {"morning", "afternoon"}),
@@ -49,7 +54,7 @@ PART_RULES = [
     (r"soap opera", {"evening"}),
     (r"game show|quiz", {"afternoon", "evening"}),
     (r"sitcom|comedy|drama|crime|detective|police|thriller|documentary|music|talent|reality|entertainment"
-     r"|science fiction", {"evening", "night"}),
+     r"|science fiction|adaptation|serial|mini-?series", {"evening", "night"}),
 ]
 # ...and for off-air tapes, from the title
 TAPE_PART_RULES = [
@@ -193,9 +198,13 @@ def schedule_all(seed=1997, only=None):
     stats_path = SCHEDULES / "stats.json"
     stats = load_json(stats_path, {})
     channels = {c["number"]: c for c in stats.get("channels", [])}
+    listings_path = SCHEDULES / "listings.json"
+    by_channel = {int(n): entries for n, entries in load_json(listings_path, {}).get("channels", {}).items()}
     for channel, number in ON_AIR.items():
         if only in (None, number):
             channels[number] = schedule(cat, channel, seed, loudness, loudness_target)
+            by_channel[number] = channels[number].pop("listing")
+    write_listings(listings_path, by_channel)
     # The numbers on the about page
     ok = [t for t in cat["items"] if t["status"] == "ok" and t.get("playable") is not False]
     years = [y for t in ok for y in [t.get("year")] if isinstance(y, int) and 1950 < y < 2030]
@@ -274,6 +283,12 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None):
     # whose hours don't include the programme's usual time, such as a sitcom on the children's channel).
     open_parts = frozenset(daypart(t) for t in range(opens, closes, 1800))
     suits = {name: (parts_for(q[0]) & open_parts) or ANY_TIME for name, q in queues.items()}
+    # Made for after the watershed: night only, never anywhere else even if nothing else fits.
+    late = {name for name, q in queues.items()
+            if name in AFTER_WATERSHED_PROGRAMMES
+            or (q[0]["kind"] == "episode" and re.search(AFTER_WATERSHED, q[0]["chapters"][0].get("summary") or "", re.I))}
+    for name in late:
+        suits[name] = frozenset({"night"})
 
     def with_breaks(length, parts=1):
         return length + (break_len * parts if pieces else 0)
@@ -378,7 +393,8 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None):
             best = min(((part not in suits[n], shown_on.get((n, today), 0) >= MAX_PER_DAY,
                          clock - last_shown.get(n, -DAY) < MIN_REPEAT_GAP,
                          round(aired[n] / (weight[n] * aired_total + 1), 1), last_shown.get(n, -DAY), suits[n] == ANY_TIME, n)
-                        for n in queues if next_up(n)["duration"] <= room), default=None)
+                        for n in queues if next_up(n)["duration"] <= room and (n not in late or part == "night")),
+                       default=None)
             if not best:
                 if closes - tod < end - clock and (opens, closes) != (0, DAY):
                     close_until_open()   # nothing fits before tonight's close: close early
@@ -449,7 +465,43 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None):
         "hours": [opens // 3600, closes // 3600],
         "biggest": [{"name": n, "episodes": len(by_prog[n]), "share": round(aired[n] / programme_air, 3)}
                     for n in sorted(by_prog, key=lambda n: -aired[n])[:5]],
+        "listing": listing(by_prog, news, tapes, films, pieces, number),
     }
+
+
+def write_listings(path, by_channel):
+    """listings.json for the catalogue page: every channel's listing, and the same thing shown on several
+    channels (a film, say) merged into one entry with all its channel numbers."""
+    merged = {}
+    for number in sorted(by_channel):
+        for e in by_channel[number]:
+            m = merged.setdefault((e["kind"], e["key"]), {**e, "channels": []})
+            m["channels"] = sorted(set(m["channels"]) | {number})
+    path.write_text(json.dumps({"channels": {str(n): v for n, v in sorted(by_channel.items())},
+                                "entries": sorted(merged.values(), key=lambda e: e["name"].lower())},
+                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def listing(by_prog, news, tapes, films, pieces, number):
+    """Everything a channel shows, for the catalogue page. Each entry's `key` is what the page finds it by in
+    the schedule: a programme's name (its episodes' first chapter), a film's slot title, or a tape or reel's id."""
+    def first_year(items):
+        years = [t["year"] for t in items if isinstance(t.get("year"), int)]
+        return min(years) if years else None
+
+    bulletins = {}
+    for t in news:
+        bulletins.setdefault(t["programme"], []).append(t)
+    out = [{"key": n, "name": n, "kind": "show", "year": first_year(q), "episodes": len(q)} for n, q in by_prog.items()]
+    out += [{"key": n, "name": n, "kind": "news", "year": first_year(q), "episodes": len(q)} for n, q in bulletins.items()]
+    out += [{"key": t["id"], "name": t["title"], "kind": "tape", "year": t.get("year"), "episodes": 1} for t in tapes]
+    out += [{"key": f"Film: {f['title']} ({f['year']})", "name": f["title"], "kind": "film", "year": f["year"], "episodes": 1}
+            for f in films]
+    reels = {p["reel"]["id"]: p["reel"] for p in pieces}
+    out += [{"key": r["id"], "name": r["title"], "kind": "reel", "year": r.get("year"), "episodes": 1} for r in reels.values()]
+    for e in out:
+        e["channels"] = [number]
+    return out
 
 
 def airtime_shares(sizes, cap):

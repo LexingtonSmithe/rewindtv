@@ -198,7 +198,8 @@ PREFIX_WORD = re.compile(r"^(bbc\w*|itv\w*|channel|c4|cbbc|citv|uk|british|vhs|t
 EXTRA = re.compile(r"trailer|\bpromo\b|\bclips?\b|behind the scenes|making of|reunion|interview|\bintro\b|opening|"
                    r"theme (tune|song|music)|title sequence|end credits|bloopers|outtakes|reaction|\breview\b|remake|"
                    r"parody|gameplay|let'?s play|soundtrack|audio ?book|music video|tribute|\bcomic\b"
-                   r"|\bgame\b.*\b(pc|ps\d|nes|amiga)", re.I)
+                   r"|\bgame\b.*\b(pc|ps\d|nes|amiga)"
+                   r"|\b(cd32|mod showcase|tycoon|walkthrough|longplay|playthrough|speedrun|minecraft|roblox|fortnite)\b", re.I)
 NOT_ENGLISH = re.compile(r"\bdub(bed)?\b|arabic|hindi|urdu|turkish|portugu|dublad|doblad|doblaje|deutsch|fran[cç]ais|latino|"
                          r"español|castellano|italiano|polsk|[Ѐ-ӿ]", re.I)
 YEAR_QUERY = "(" + " OR ".join(str(y) for y in range(1960, 2009)) + ")"

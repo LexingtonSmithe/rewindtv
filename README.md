@@ -13,12 +13,12 @@ tools/        Python: builds the catalogue from archive.org and Wikipedia, and w
   tests/        pytest tests
 catalogue/    hand corrections (overrides.json) and the popular-programme list from Wikipedia (programmes.json)
 web/          the site: Vite + TypeScript
-  index.html, guide.html, about.html   the TV, the full guide, and the about page
+  index.html, guide.html, catalogue.html, about.html   the TV, the full guide, the catalogue, the about page
   src/lib/      shared, tested code: schedule lookup, formatting, programme blocks
   src/tv/       the player, screen effects, volume, panels, teletext
   src/guide/, src/about/
   src/styles/   base.css shared by every page, one file per page
-  public/       schedule-1.json … schedule-5.json and stats.json, written by the tools (not committed)
+  public/       schedule-1.json … schedule-5.json, stats.json and listings.json, written by the tools (not committed)
 ```
 
 ## Building the schedules
