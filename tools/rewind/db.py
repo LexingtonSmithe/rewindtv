@@ -1,0 +1,144 @@
+"""The working data, in one SQLite file: the catalogue, crawl state, loudness, and the caches of what archive.org,
+Wikipedia and TVmaze told us. SQLite rather than JSON files so a crawl and a loudness run can write at the same time,
+a link check updates one row rather than rewriting the lot, and the data can be queried.
+
+    items        one row per catalogue entry (a tape, film, episode or rejection); the entry itself is `data` (JSON)
+    state        crawl bookkeeping: when it last searched, which queries and programmes it has searched for
+    loudness     measured loudness of each video file, by "id/file"
+    archive_meta archive.org's metadata for each item, compressed; kept forever, it doesn't change
+    web_cache    answers from Wikipedia and TVmaze, by request
+
+Each thread gets its own connection (the crawl reads metadata from a dozen threads at once).
+"""
+import json
+import sqlite3
+import threading
+import zlib
+from contextlib import contextmanager
+
+from .config import DATABASE
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS items (
+    key     TEXT PRIMARY KEY,   -- "id", or "id/file" for one episode of a series upload
+    id      TEXT NOT NULL,      -- the archive.org identifier
+    kind    TEXT NOT NULL,      -- tape, film or episode
+    status  TEXT NOT NULL,      -- ok or rejected
+    channel TEXT,
+    data    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS items_by_id ON items (id);
+CREATE INDEX IF NOT EXISTS items_by_kind ON items (kind, status);
+CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS loudness (key TEXT PRIMARY KEY, lufs REAL, measured TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS archive_meta (identifier TEXT PRIMARY KEY, meta BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS web_cache (key TEXT PRIMARY KEY, value TEXT);
+"""
+
+_local = threading.local()
+_setup_lock = threading.Lock()
+_set_up = set()
+
+
+def connection():
+    conn = getattr(_local, "conn", None)
+    if conn is None or getattr(_local, "path", None) != DATABASE.path:
+        path = DATABASE.path
+        # Setting up a new file (WAL mode, the tables) needs it to itself, so it's done once, by one thread.
+        with _setup_lock:
+            if path not in _set_up:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with sqlite3.connect(path, timeout=60) as first:
+                    first.execute("PRAGMA journal_mode=WAL")   # readers and a writer at once
+                    first.executescript(SCHEMA)
+                first.close()
+                _set_up.add(path)
+        conn = sqlite3.connect(path, timeout=60, isolation_level=None)   # autocommit unless in transaction()
+        conn.execute("PRAGMA synchronous=NORMAL")
+        _local.conn, _local.path = conn, path
+    return conn
+
+
+@contextmanager
+def transaction():
+    conn = connection()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+
+
+# ---------- the catalogue ----------
+
+def entry_key(e):
+    return e.get("key", e["id"])
+
+
+def load_items():
+    return [json.loads(d) for (d,) in connection().execute("SELECT data FROM items ORDER BY key")]
+
+
+def save_items(entries):
+    """Replace the catalogue with these entries, in one transaction."""
+    rows = [(entry_key(e), e["id"], e["kind"], e["status"], e.get("channel"), json.dumps(e, ensure_ascii=False)) for e in entries]
+    with transaction() as conn:
+        conn.execute("DELETE FROM items")
+        conn.executemany("INSERT INTO items (key, id, kind, status, channel, data) VALUES (?, ?, ?, ?, ?, ?)", rows)
+
+
+def update_item(e):
+    """Write back one entry (after a link check, say)."""
+    connection().execute("UPDATE items SET status = ?, channel = ?, data = ? WHERE key = ?",
+                         (e["status"], e.get("channel"), json.dumps(e, ensure_ascii=False), entry_key(e)))
+
+
+def get_state(key, default=None):
+    row = connection().execute("SELECT value FROM state WHERE key = ?", (key,)).fetchone()
+    return json.loads(row[0]) if row else default
+
+
+def set_state(key, value):
+    connection().execute("INSERT OR REPLACE INTO state (key, value) VALUES (?, ?)", (key, json.dumps(value)))
+
+
+# ---------- loudness ----------
+
+def loudness():
+    """"id/file" -> LUFS (None where it couldn't be measured)."""
+    return dict(connection().execute("SELECT key, lufs FROM loudness"))
+
+
+def save_loudness(key, lufs):
+    connection().execute("INSERT OR REPLACE INTO loudness (key, lufs) VALUES (?, ?)", (key, lufs))
+
+
+# ---------- caches ----------
+
+def archive_meta(identifier):
+    row = connection().execute("SELECT meta FROM archive_meta WHERE identifier = ?", (identifier,)).fetchone()
+    return json.loads(zlib.decompress(row[0])) if row else None
+
+
+def save_archive_meta(identifier, meta):
+    connection().execute("INSERT OR REPLACE INTO archive_meta (identifier, meta) VALUES (?, ?)",
+                         (identifier, zlib.compress(json.dumps(meta).encode(), 6)))
+
+
+def archive_identifiers():
+    return {i for (i,) in connection().execute("SELECT identifier FROM archive_meta")}
+
+
+_MISSING = object()
+
+
+def web_cache_get(key):
+    """The cached answer, or _MISSING if this request hasn't been made (a cached None means "nothing found")."""
+    row = connection().execute("SELECT value FROM web_cache WHERE key = ?", (key,)).fetchone()
+    return _MISSING if row is None else json.loads(row[0])
+
+
+def web_cache_put(key, value):
+    connection().execute("INSERT OR REPLACE INTO web_cache (key, value) VALUES (?, ?)", (key, json.dumps(value)))

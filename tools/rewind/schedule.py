@@ -7,9 +7,9 @@ import re
 import sys
 from collections import Counter
 
+from . import db
 from .channels import ON_AIR
-from .config import CATALOGUE, PROGRAMMES, ROOT, SCHEDULES, load_json
-from .loudness import LOUDNESS
+from .config import PROGRAMMES, ROOT, SCHEDULES, load_json
 from .text import EP_NUMBER, file_label
 
 FILM_GAP = 16 * 3600      # a film starts every 16 hours or so: at least one a day, never more than two
@@ -180,10 +180,10 @@ def episode_order(t):
 
 
 def schedule_all(seed=1997, only=None):
-    cat = load_json(CATALOGUE, None)
-    if not cat:
-        sys.exit("No catalogue yet: run `python -I tools/catalogue.py crawl` first.")
-    loudness = load_json(LOUDNESS, {})   # "id/file" -> LUFS
+    cat = {"items": db.load_items(), "updated": db.get_state("updated")}
+    if not cat["items"]:
+        sys.exit("No catalogue yet: run `python -I tools/catalogue.py crawl` (or `migrate`) first.")
+    loudness = db.loudness()   # "id/file" -> LUFS
     levels = sorted(v for v in loudness.values() if v is not None)
     # What the player levels each video to
     loudness_target = round(levels[len(levels) // 2] - LOUDNESS_HEADROOM, 1) if levels else None

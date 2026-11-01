@@ -1,13 +1,13 @@
 """archive.org: searching it, fetching (and caching) item metadata, and checking a video still loads."""
 import json
-import re
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date
 
-from .config import CACHE, UA
+from . import db
+from .config import UA
 
 ITV = '(ITV OR ITV1 OR Granada OR Carlton OR "Tyne Tees" OR "Central Television" OR "Central TV" OR LWT OR "Thames Television" OR Meridian OR Anglia OR HTV OR "Yorkshire Television" OR GMTV OR CITV OR Westcountry OR "Border Television" OR "Scottish Television" OR Grampian OR "Ulster Television" OR TVS OR TSW)'  # noqa: E501
 YEARS = " OR ".join(str(y) for y in range(1990, 2006))
@@ -55,28 +55,17 @@ def search(since=None, done=()):
     return set(found)
 
 
-def meta_path(identifier):
-    return CACHE / "meta" / (re.sub(r"[^\w.-]+", "_", identifier) + ".json")
-
-
 def cached_identifiers():
-    out = set()
-    for path in (CACHE / "meta").glob("*.json"):
-        ident = json.loads(path.read_text(encoding="utf-8")).get("metadata", {}).get("identifier")
-        if ident:
-            out.add(ident)
-    return out
+    return db.archive_identifiers()
 
 
 def item_metadata(identifier):
-    # Cached on disk forever: the crawl re-sorts thousands of items on every run.
-    path = meta_path(identifier)
-    if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
-    meta = fetch_json("https://archive.org/metadata/" + identifier)
-    meta = {"metadata": meta.get("metadata", {}), "files": meta.get("files", [])}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(meta), encoding="utf-8")
+    # Cached forever: the crawl re-sorts thousands of items on every run.
+    meta = db.archive_meta(identifier)
+    if meta is None:
+        meta = fetch_json("https://archive.org/metadata/" + identifier)
+        meta = {"metadata": meta.get("metadata", {}), "files": meta.get("files", [])}
+        db.save_archive_meta(identifier, meta)
     return meta
 
 

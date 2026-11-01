@@ -1,21 +1,25 @@
-"""Programme summaries from TVmaze and Wikipedia, cached on disk."""
-import json
+"""Programme summaries from TVmaze and Wikipedia, cached in the database."""
 import re
 import time
 import urllib.error
 import urllib.parse
 
+from . import db
 from .archive import fetch_json
-from .config import CACHE
 from .listings import FILLER
 from .text import find_date, norm, programme_name, short, strip_html
 
 
+def cache_key(key):
+    """The key as it was when each answer was a file of this name, so the answers carried over."""
+    return re.sub(r"[^\w.-]+", "_", key)[:150]
+
+
 def cached(key, fn):
-    CACHE.mkdir(exist_ok=True)
-    path = CACHE / (re.sub(r"[^\w.-]+", "_", key)[:150] + ".json")
-    if path.exists():
-        return json.loads(path.read_text(encoding="utf-8"))
+    key = cache_key(key)
+    value = db.web_cache_get(key)
+    if value is not db._MISSING:
+        return value
     time.sleep(0.5)  # be polite to free APIs
     try:
         value = fn()
@@ -25,7 +29,7 @@ def cached(key, fn):
         value = None     # TVmaze's answer for "no such show"
     except Exception:
         return None
-    path.write_text(json.dumps(value), encoding="utf-8")
+    db.web_cache_put(key, value)
     return value
 
 

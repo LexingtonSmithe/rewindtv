@@ -11,3 +11,12 @@ def make_prog(name, start, end, kids=False, channel="ITV"):
 @pytest.fixture
 def prog():
     return make_prog
+
+
+@pytest.fixture
+def database(tmp_path, monkeypatch):
+    """A fresh, empty database for the test, instead of the real one."""
+    from rewind.config import DATABASE
+
+    monkeypatch.setattr(DATABASE, "path", tmp_path / "test.db")
+    return DATABASE.path

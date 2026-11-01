@@ -11,8 +11,7 @@ tools/        Python: builds the catalogue from archive.org and Wikipedia, and w
   catalogue.py  the command-line entry point
   rewind/       the package it runs
   tests/        pytest tests
-catalogue/    the catalogue the tools build (catalogue.json), hand corrections (overrides.json),
-              and the popular-programme list from Wikipedia (programmes.json)
+catalogue/    hand corrections (overrides.json) and the popular-programme list from Wikipedia (programmes.json)
 web/          the site: Vite + TypeScript
   index.html, guide.html, about.html   the TV, the full guide, and the about page
   src/lib/      shared, tested code: schedule lookup, formatting, programme blocks
@@ -34,8 +33,28 @@ python -I tools/catalogue.py loudness         # measure new videos' loudness
 python -I tools/catalogue.py schedule         # write web/public/schedule-N.json and stats.json
 ```
 
-Crawling and measuring are slow and polite to the free services they use; everything they fetch is cached in
-`tools/.cache/`, so later runs only do what's new.
+Crawling and measuring are slow and polite to the free services they use; everything they fetch is cached, so
+later runs only do what's new. A crawl and a loudness run can go at the same time.
+
+### The data
+
+The catalogue, crawl state, loudness measurements and the caches of what archive.org, Wikipedia and TVmaze said
+are kept in one SQLite file, outside the project because it changes constantly and can be rebuilt:
+`%LOCALAPPDATA%\rewind-tv\rewind.db` on Windows, `~/.local/share/rewind-tv/rewind.db` elsewhere. Set
+`REWIND_DATABASE` to put it somewhere else. Every command prints where it is. Before the database, all this was
+in `catalogue/catalogue.json` and `tools/.cache/`; `python -I tools/catalogue.py migrate` imports those, if an old
+copy turns up.
+
+It can be queried with any SQLite tool. Each catalogue entry is a JSON document in `items.data`, with its
+kind, status and channel as columns:
+
+```sql
+-- what was turned away, and why
+SELECT json_extract(data, '$.reason') AS reason, count(*) FROM items WHERE status = 'rejected' GROUP BY 1 ORDER BY 2 DESC;
+-- episodes per programme on Channel 4
+SELECT json_extract(data, '$.programme') AS programme, count(*) FROM items
+ WHERE kind = 'episode' AND status = 'ok' AND channel = 'Channel 4' GROUP BY 1 ORDER BY 2 DESC;
+```
 
 ## Running the site
 

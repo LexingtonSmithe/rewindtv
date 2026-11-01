@@ -1,5 +1,7 @@
-# Caches and machine-local state
+# Caches and machine-local state. The catalogue and caches live in an SQLite database outside the project
+# (see tools/rewind/config.py); these are the files used before it, in case an old copy turns up.
 tools/.cache/
+catalogue/catalogue.json
 __pycache__/
 *.pyc
 .pytest_cache/

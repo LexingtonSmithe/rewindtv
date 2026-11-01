@@ -1,14 +1,14 @@
 """The crawl: find new uploads, sort every known item into the catalogue, add summaries, check links."""
-import json
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
+from . import db
 from .archive import FILM_QUERY, QUERIES, cached_identifiers, check_link, search
 from .channels import ON_AIR
 from .classify import apply_override, classify
-from .config import CATALOGUE, OVERRIDES, ROOT, load_json
+from .config import DATABASE, OVERRIDES, load_json
 from .films import CHANNEL_GENRES, film_details
 from .programmes import load_programmes, programme_search
 from .summaries import add_summaries
@@ -21,8 +21,7 @@ def hours(tapes):
 
 
 def crawl(full=False, quick=False):
-    old = load_json(CATALOGUE, {})
-    old_items = old.get("items", old.get("tapes", []))
+    old_items = db.load_items()
     known = {t.get("key", t["id"]): t for t in old_items}
     by_item = {}
     for t in old_items:
@@ -31,11 +30,11 @@ def crawl(full=False, quick=False):
     progs = load_programmes()
     today = date.today().isoformat()
     ids = cached_identifiers() | set(by_item) | set(overrides)
-    searched = old.get("searched")
-    searched_names = set(old.get("programmes_searched", []))
+    searched = db.get_state("searched")
+    searched_names = set(db.get_state("programmes_searched", []))
     if not quick:
         since = None if full or not searched else (date.fromisoformat(searched) - timedelta(days=3)).isoformat()
-        new = search(since, set(old.get("queries_searched", QUERIES[:3] + [FILM_QUERY])))
+        new = search(since, set(db.get_state("queries_searched", QUERIES[:3] + [FILM_QUERY])))
         # Programmes added to the list since the last crawl are searched for across the whole archive.
         fresh = [p for p in progs if p["name"] not in searched_names]
         new |= programme_search([p for p in progs if p["name"] in searched_names], since) | programme_search(fresh)
@@ -67,23 +66,29 @@ def crawl(full=False, quick=False):
                 if k in prev:
                     e[k] = prev[k]
 
+    db.save_items(entries)
+    db.set_state("updated", today)
+    db.set_state("searched", searched)
+    db.set_state("programmes_searched", sorted(searched_names))
+    if not quick:
+        db.set_state("queries_searched", QUERIES + [FILM_QUERY])
+
     if not quick:
         stale = (date.today() - timedelta(days=RECHECK_DAYS)).isoformat()
         due = [t for t in ok if t.get("playable") is not True or t.get("checked", "") < stale]
         print(f"Checking {len(due)} video links...", file=sys.stderr)
+
+        def check(t):
+            check_link(t)
+            db.update_item(t)   # saved as it goes: a crawl stopped here keeps the checks it made
+
         with ThreadPoolExecutor(8) as ex:
-            for i, _ in enumerate(ex.map(check_link, due), 1):
+            for i, _ in enumerate(ex.map(check, due), 1):
                 if i % 500 == 0:
                     print(f"  {i} of {len(due)} checked", file=sys.stderr)
 
-    CATALOGUE.parent.mkdir(parents=True, exist_ok=True)
-    queries_searched = old.get("queries_searched", QUERIES[:3] + [FILM_QUERY]) if quick else QUERIES + [FILM_QUERY]
-    CATALOGUE.write_text(json.dumps({"updated": today, "searched": searched, "programmes_searched": sorted(searched_names),
-                                     "queries_searched": queries_searched,
-                                     "items": entries}, indent=1, ensure_ascii=False), encoding="utf-8")
-
     good = [t for t in ok if t.get("playable") is not False]
-    print(f"\n{len(entries)} items known, {len(ok)} accepted -> {CATALOGUE.relative_to(ROOT)}", file=sys.stderr)
+    print(f"\n{len(entries)} items known, {len(ok)} accepted -> {DATABASE.path}", file=sys.stderr)
     tapes = [t for t in good if t["kind"] == "tape"]
     for timing in ("exact", "estimated", "none"):
         tier = [t for t in tapes if t["timing"] == timing]
