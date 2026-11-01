@@ -4,7 +4,8 @@ a link check updates one row rather than rewriting the lot, and the data can be 
 
     items        one row per catalogue entry (a tape, film, episode or rejection); the entry itself is `data` (JSON)
     state        crawl bookkeeping: when it last searched, which queries and programmes it has searched for
-    loudness     measured loudness of each video file, by "id/file"
+    loudness     measured loudness of each video file, by "id/file"; `estimated` when it was taken from another
+                 file in the same upload (series uploads are usually recorded at one level)
     archive_meta archive.org's metadata for each item, compressed; kept forever, it doesn't change
     web_cache    answers from Wikipedia and TVmaze, by request
 
@@ -30,10 +31,13 @@ CREATE TABLE IF NOT EXISTS items (
 CREATE INDEX IF NOT EXISTS items_by_id ON items (id);
 CREATE INDEX IF NOT EXISTS items_by_kind ON items (kind, status);
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS loudness (key TEXT PRIMARY KEY, lufs REAL, measured TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS loudness (key TEXT PRIMARY KEY, lufs REAL, estimated INTEGER NOT NULL DEFAULT 0,
+                                     measured TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS archive_meta (identifier TEXT PRIMARY KEY, meta BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS web_cache (key TEXT PRIMARY KEY, value TEXT);
 """
+
+UPGRADES = ["ALTER TABLE loudness ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0"]
 
 _local = threading.local()
 _setup_lock = threading.Lock()
@@ -51,6 +55,11 @@ def connection():
                 with sqlite3.connect(path, timeout=60) as first:
                     first.execute("PRAGMA journal_mode=WAL")   # readers and a writer at once
                     first.executescript(SCHEMA)
+                    for column in UPGRADES:   # columns added since a database was made
+                        try:
+                            first.execute(column)
+                        except sqlite3.OperationalError:
+                            pass   # already there
                 first.close()
                 _set_up.add(path)
         conn = sqlite3.connect(path, timeout=60, isolation_level=None)   # autocommit unless in transaction()
@@ -106,13 +115,14 @@ def set_state(key, value):
 
 # ---------- loudness ----------
 
-def loudness():
-    """"id/file" -> LUFS (None where it couldn't be measured)."""
-    return dict(connection().execute("SELECT key, lufs FROM loudness"))
+def loudness(with_estimates=False):
+    """"id/file" -> LUFS (None where it couldn't be measured); or -> (LUFS, estimated) with_estimates."""
+    rows = connection().execute("SELECT key, lufs, estimated FROM loudness")
+    return {k: (v, bool(e)) for k, v, e in rows} if with_estimates else {k: v for k, v, _ in rows}
 
 
-def save_loudness(key, lufs):
-    connection().execute("INSERT OR REPLACE INTO loudness (key, lufs) VALUES (?, ?)", (key, lufs))
+def save_loudness(key, lufs, estimated=False):
+    connection().execute("INSERT OR REPLACE INTO loudness (key, lufs, estimated) VALUES (?, ?, ?)", (key, lufs, int(estimated)))
 
 
 # ---------- caches ----------
