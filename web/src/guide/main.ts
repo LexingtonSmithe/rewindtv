@@ -1,4 +1,4 @@
-// The full TV guide: every channel across a whole day, with tabs for today and the six days after it.
+// The full TV guide: a column per channel down the whole day, with tabs for today and the six days after it.
 import '../styles/base.css';
 import '../styles/guide.css';
 import { type Block, programmeBlocks } from '../lib/blocks';
@@ -8,6 +8,7 @@ import { CHANNELS, EPOCH, type Schedule, loadSchedule, nowSec } from '../lib/sch
 import { isStarred, onStarsChange, starFor } from '../lib/stars';
 
 const DAY_MS = 86_400_000;
+const MAX_OVERRUN = 6 * 3600; // how far past midnight the listings can run, for the last programmes
 const schedules = new Map<number, Schedule>();
 let dayStart = 0; // the local midnight (ms) of the day on show
 let picked: string | null = null;
@@ -42,15 +43,30 @@ function buildTabs(): number {
 }
 
 function showDay(start: number, scrollToNow = false): void {
-  const scroller = byId('scroller');
-  const keep = scroller.scrollLeft;
   dayStart = start;
   document
     .querySelectorAll<HTMLElement>('.tabs button')
     .forEach((b) => b.setAttribute('aria-selected', String(Number(b.dataset.start) === start)));
   render();
-  // Open on now; when changing day, stay at the same time of day.
-  scroller.scrollLeft = scrollToNow ? Math.max(0, ((Date.now() - dayStart) / 3_600_000) * hourPx() - 60) : keep;
+  // Open on now; when changing day the page stays where it is, at the same time of day.
+  if (scrollToNow) {
+    const grid = byId('grid');
+    const head = document.querySelector('.guide-head')?.getBoundingClientRect().height ?? 0;
+    const top = grid.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: top + ((Date.now() - dayStart) / 3_600_000) * hourPx() - head - 40 });
+  }
+}
+
+/** The channel numbers along the top, kept in view with the day tabs as the listings scroll. */
+function buildChannels(): void {
+  const chans = byId('chans');
+  chans.append(el('div', 'lbl'));
+  for (const n of CHANNELS) {
+    const label = el('a', 'lbl', String(n));
+    label.href = `index.html?ch=${n}`;
+    label.title = `Watch channel ${n}`;
+    chans.append(label);
+  }
 }
 
 function render(): void {
@@ -58,36 +74,45 @@ function render(): void {
   grid.replaceChildren();
   const t0 = (dayStart - EPOCH) / 1000;
   const t1 = t0 + DAY_MS / 1000;
-  const x = (sec: number) => ((sec - t0) / 3600) * hourPx();
+  const y = (sec: number) => ((sec - t0) / 3600) * hourPx();
 
+  // The day's programmes; the last ones run on past midnight in full, and the listings run on with them.
+  const blocks = CHANNELS.map((n) => {
+    const schedule = schedules.get(n);
+    return schedule ? programmeBlocks(schedule, t0, t1).filter((b) => b.start < t1) : [];
+  });
+  const until = Math.min(
+    t1 + MAX_OVERRUN,
+    Math.max(
+      t1,
+      ...blocks
+        .flat()
+        .filter((b) => !b.off)
+        .map((b) => b.end),
+    ),
+  );
+  grid.style.height = `${y(until)}px`;
+
+  // The times down the left
   const ruler = el('div', 'ruler');
-  const rulerLane = el('div', 'lane');
-  ruler.append(el('div', 'lbl', 'Ch'), rulerLane);
-  for (let h = 0; h < 48; h++) {
+  for (let h = 0; h * 1800 < until - t0; h++) {
     const mark = el(
       'span',
-      h % 2 ? 'half' : '',
-      `${String(Math.floor(h / 2)).padStart(2, '0')}:${h % 2 ? '30' : '00'}`,
+      [h % 2 && 'half', h >= 48 && 'after'].filter(Boolean).join(' '),
+      `${String(Math.floor(h / 2) % 24).padStart(2, '0')}:${h % 2 ? '30' : '00'}`,
     );
-    mark.style.left = `${(h * hourPx()) / 2}px`;
-    rulerLane.append(mark);
+    mark.style.top = `${(h * hourPx()) / 2}px`;
+    ruler.append(mark);
   }
   grid.append(ruler);
 
   const now = nowSec();
-  for (const n of CHANNELS) {
-    const row = el('div', 'row');
-    const label = el('a', 'lbl', String(n));
-    label.href = `index.html?ch=${n}`;
-    label.title = `Watch channel ${n}`;
-    const lane = el('div', 'lane');
-    row.append(label, lane);
-    grid.append(row);
-    const schedule = schedules.get(n);
-    if (!schedule) continue;
-    for (const b of programmeBlocks(schedule, t0, t1)) {
+  for (const [i, n] of CHANNELS.entries()) {
+    const col = el('div', 'col');
+    grid.append(col);
+    for (const b of blocks[i] ?? []) {
       const a = Math.max(b.start, t0);
-      const e = Math.min(b.end, t1);
+      const e = Math.min(b.end, until);
       const key = `${n}:${b.start}`;
       const prog = el(
         'div',
@@ -95,17 +120,17 @@ function render(): void {
           .filter(Boolean)
           .join(' '),
       );
-      prog.style.left = `${x(a)}px`;
-      prog.style.width = `${x(e) - x(a)}px`;
+      prog.style.top = `${y(a)}px`;
+      prog.style.height = `${y(e) - y(a)}px`;
       const est = b.approx ? '≈' : '';
       prog.title = `${est}${fmtTime(b.start)} ${b.title}`;
       prog.append(
+        el('div', 's', `${est}${fmtTime(b.start)} · ${fmtDur(b.end - b.start)}`),
         el('div', 't', b.title),
         el('div', 'e', episodeOf(b.title, b.chapter.episode)),
-        el('div', 's', `${est}${fmtTime(b.start)} · ${fmtDur(b.end - b.start)}`),
       );
       if (!b.off && isStarred(n, b.start)) prog.classList.add('starred');
-      if (!b.off && b.end > now && x(e) - x(a) > 30) {
+      if (!b.off && b.end > now && y(e) - y(a) > 30) {
         prog.classList.add('has-star');
         prog.append(starButton(starFor(n, b)));
       }
@@ -115,13 +140,13 @@ function render(): void {
           showDetail(n, b);
           render();
         });
-      lane.append(prog);
+      col.append(prog);
     }
   }
   // The current time, on today's page
   if (now >= t0 && now < t1) {
     const line = el('div', 'nowline');
-    line.style.left = `calc(var(--label) + ${x(now)}px)`;
+    line.style.top = `${y(now)}px`;
     line.append(el('b', '', fmtTime(now)));
     grid.append(line);
   }
@@ -147,14 +172,23 @@ function showDetail(n: number, b: Block): void {
   watch.textContent = live ? `Watch now on ${n}` : `Go to channel ${n}`;
   byId('dStar').replaceChildren(...(past ? [] : [starButton(starFor(n, b))]));
   shown = [n, b];
-  byId('detail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
+
+byId('dClose').addEventListener('click', (e) => {
+  e.preventDefault();
+  byId('detail').hidden = true;
+  picked = null;
+  shown = null;
+  render();
+});
 
 startClock();
 const today = buildTabs();
+buildChannels();
 void Promise.all(CHANNELS.map((n) => loadSchedule(n).then((s) => schedules.set(n, s)))).then(() => {
   byId('loading').hidden = true;
-  byId('scroller').hidden = false;
+  byId('grid').hidden = false;
+  byId('chans').hidden = false;
   showDay(today, true);
   setInterval(render, 60_000); // keep the now line and the greyed-out past moving
 });

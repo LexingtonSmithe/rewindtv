@@ -40,13 +40,18 @@
           <span class="tt-date"></span>
           <span class="tt-clock"></span>
         </div>
-        <div class="tabs" role="tablist" id="tabs"></div>
+        <div class="guide-head">
+          <div class="tabs" role="tablist" id="tabs"></div>
+          <div class="chans" id="chans" hidden></div>
+        </div>
         <div class="loading" id="loading">Loading the listings…</div>
-        <div class="scroller" id="scroller" hidden><div class="grid" id="grid"></div></div>
+        <div class="grid" id="grid" hidden></div>
         <div class="detail" id="detail" hidden>
           <div class="head">
             <span class="tag" id="dTag">NOW</span>
             <span id="dMeta"></span>
+            <span class="spacer"></span>
+            <a href="#" id="dClose">close</a>
           </div>
           <h2 id="dTitle"></h2>
           <div class="ep" id="dEp"></div>
