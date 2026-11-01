@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Star, starOnNow } from './stars';
+import { type Star, sameProgramme, starOnNow } from './stars';
 
 const star = (channel: number, start: number, end: number): Star => ({ channel, start, end, title: `${channel}` });
 
@@ -20,5 +20,14 @@ describe('starOnNow', () => {
     const a = star(3, 100, 200);
     const b = star(1, 100, 200);
     expect(starOnNow([a, b], 150)).toBe(b);
+  });
+});
+
+describe('sameProgramme', () => {
+  it('matches start times that differ by rounding', () => {
+    const s = star(3, 1000.0000001, 2000);
+    expect(sameProgramme(s, 3, 999.9999998)).toBe(true);
+    expect(sameProgramme(s, 2, 1000)).toBe(false);
+    expect(sameProgramme(s, 3, 1030)).toBe(false);
   });
 });

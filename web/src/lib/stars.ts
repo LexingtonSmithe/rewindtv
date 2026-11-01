@@ -63,13 +63,20 @@ export function onStarsChange(fn: () => void): void {
   listeners.push(fn);
 }
 
+/**
+ * Whether a star is for this programme. Start times come out a hair different depending on where a guide started
+ * counting from (the two guides add up slot lengths from different points), so they match to within a second.
+ */
+export const sameProgramme = (s: { channel: number; start: number }, channel: number, start: number) =>
+  s.channel === channel && Math.abs(s.start - start) < 1;
+
 export function isStarred(channel: number, start: number): boolean {
-  return stars.some((s) => s.channel === channel && s.start === start);
+  return stars.some((s) => sameProgramme(s, channel, start));
 }
 
 export function toggleStar(star: Star): boolean {
   const on = !isStarred(star.channel, star.start);
-  stars = on ? [...stars, star] : stars.filter((s) => keyOf(s) !== keyOf(star));
+  stars = on ? [...stars, star] : stars.filter((s) => !sameProgramme(s, star.channel, star.start));
   write(stars);
   listeners.forEach((fn) => fn());
   return on;
