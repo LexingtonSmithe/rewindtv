@@ -1,15 +1,38 @@
-/* The TV page: the set, its controls, and the Now and Channel Guide panels below it. */
+/* The TV page: the set with what's on now beside it, and the channel guide across the full width below. */
+:root {
+  --page: min(1800px, calc(100vw - 32px)); /* the page's width, inside its margins */
+  --now-min: 340px; /* the narrowest the Now panel gets beside the set */
+}
+/* --w is the set's width: as big as fits beside the Now panel, and short enough to see without scrolling */
 body[data-size='standard'] {
-  --w: min(960px, 100%, calc(70vh * 4 / 3));
+  --w: min(960px, calc(var(--page) - var(--now-min) - 20px), calc(70vh * 4 / 3));
 }
 body[data-size='large'] {
-  --w: min(1440px, 100%, calc((100vh - 140px) * 4 / 3));
+  --w: min(1440px, calc(var(--page) - var(--now-min) - 20px), calc((100vh - 140px) * 4 / 3));
 }
 header,
-.player,
-.now,
+.stage,
 .guide {
-  width: max(var(--w), min(960px, 100%));
+  width: var(--page);
+}
+.stage {
+  display: grid;
+  grid-template-columns: var(--w) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+/* Narrow screens: the set across the width, and the Now panel under it, as on a phone */
+@media (max-width: 1100px) {
+  body[data-size] {
+    --w: min(960px, var(--page), calc(70vh * 4 / 3));
+  }
+  .stage {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .now {
+    width: 100%;
+  }
 }
 .player {
   width: var(--w);
