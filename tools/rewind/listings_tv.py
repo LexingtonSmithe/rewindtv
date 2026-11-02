@@ -154,9 +154,11 @@ def tmdb_tv(show_id):
 
 
 def tmdb_search_movie(title, year=None):
-    params = {"query": title, **({"year": year} if year else {})}
+    """Films TMDB finds for a title (released in `year`, if given), with their original titles too."""
+    params = {"query": title, **({"primary_release_year": year} if year else {})}
     return _get("tmdb", "/search/movie", params, lambda r: [
-        {"id": x["id"], "title": x.get("title") or "", "release_date": x.get("release_date") or None}
+        {"id": x["id"], "title": x.get("title") or "", "original_title": x.get("original_title") or "",
+         "release_date": x.get("release_date") or None}
         for x in (r or {}).get("results", [])]) or []
 
 

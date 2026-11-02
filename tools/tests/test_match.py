@@ -179,9 +179,9 @@ def test_the_match_command_end_to_end(database, monkeypatch, tmp_path):
                    episode("Red Dwarf", "Red Dwarf - Future Echoes", 1988, "rd2"),
                    episode("Bodger & Badger", "Bodger & Badger 1990", 1990, "bb1")])
     match.run(out=tmp_path / "matches.md")
-    shows = {s["name"]: s for s in db.load_shows()}
+    shows = {s["name"]: s for s in db.load_titles()}
     assert shows["Red Dwarf"]["key"] == "tvmaze:368" and shows["Bodger & Badger"]["key"] == "name:bodger and badger"
-    assert db.load_matches()["rd2"] == {"show": "tvmaze:368", "season": 1, "number": 2, "how": "title"}
+    assert db.load_matches()["rd2"] == {"title": "tvmaze:368", "season": 1, "number": 2, "how": "title"}
     report = (tmp_path / "matches.md").read_text(encoding="utf-8")
     # (its last regular series began in 2017; 2020's was a special)
     assert "| Red Dwarf | Red Dwarf | 1988–2017 |" in report and "- Bodger & Badger (1 uploads" in report
@@ -253,3 +253,86 @@ def test_bbc_video_tapes_by_their_series_and_short_titles():
     got = matched("Red Dwarf", "368", uploads)
     assert [(s, n) for s, n, _ in got] == [(1, 1), (5, 4), (4, 1), (2, 1)]   # Quarantine is series V's fourth
     assert {how for _, _, how in got} == {"title"}
+
+
+FILM_SEARCHES = json.loads((DATA / "tmdb_film_searches.json").read_text(encoding="utf-8"))
+
+
+def film_search(title, year=None):
+    found = FILM_SEARCHES.get(title, [])
+    return [r for r in found if not year or (r["release_date"] or "").startswith(str(year))]
+
+
+def test_a_film_by_its_original_title_or_with_junk_after_it():
+    found = [{"id": 1, "title": "Spy Story", "original_title": "Agenten kennen keine Tränen", "release_date": "1978-03-01"},
+             {"id": 2, "title": "A Boy and His Dog", "original_title": "A Boy and His Dog", "release_date": "1975-03-21"}]
+    search = lambda t, y=None: found   # noqa: E731
+    assert match.choose_tmdb_film("Agenten kennen keine Tränen", 1978, search=search) == (1, "exact")
+    assert match.choose_tmdb_film("A Boy And His Dog Full", 1975, search=search) == (2, "loose")
+    assert match.choose_tmdb_film("A Boy And His Dog Full", 1990, search=search) == (None, "none")   # the year has to fit
+
+
+def test_a_film_by_its_title_and_the_nearest_year():
+    assert match.choose_tmdb_film("Zulu", 1964, search=film_search) == (14433, "exact")          # not 2013's
+    assert match.choose_tmdb_film("The Italian Job", 1969, search=film_search) == (10536, "exact")
+    assert match.choose_tmdb_film("The Italian Job", 2003, search=film_search) == (9654, "exact")   # the remake
+    assert match.choose_tmdb_film("The Italian Job", 1985, search=film_search) == (None, "none")    # no such year
+    assert match.choose_tmdb_film("Zulu", None, search=film_search) == (14433, "exact")            # the earliest
+    assert match.choose_tmdb_film("Zulu", 1964, {"tmdb": 5}, search=film_search) == (5, "hand")
+
+
+def test_what_to_search_for_a_film_with_junk_or_alternatives_in_its_title():
+    assert match.film_queries("Touch Of Satan WIDESCREEN") == ["Touch Of Satan WIDESCREEN", "Touch Of Satan"]
+    assert match.film_queries("The Manster : ★★ CC: Sci-Fi/Horror")[1] == "The Manster"
+    assert match.film_queries("Hang Up, The, Sweet Trash")[1:] == ["Hang Up", "The Hang Up", "Sweet Trash"]
+    assert "Horror Hotel" in match.film_queries("City of the Dead/Horror Hotel")
+    assert "The Spanish Prisoner" in match.film_queries("The. Spanish. Prisoner. . DVD. Rip")
+
+
+def test_a_film_with_a_cast_list_a_missing_the_or_a_year_out():
+    films_ = {"Portrait in Black": [{"id": 1, "title": "Portrait in Black", "release_date": "1960-07-27"}],
+              "Pit and the Pendulum": [{"id": 2, "title": "The Pit and the Pendulum", "release_date": "1961-08-12"}],
+              "Creepshow 2": [{"id": 3, "title": "Creepshow 2", "release_date": "1987-05-01"}],
+              "The Italian Job": FILM_SEARCHES["The Italian Job"]}
+
+    def search(title, year=None):   # TMDB's search ignores case
+        found = next((v for k, v in films_.items() if k.lower() == title.lower()), [])
+        return [r for r in found if not year or (r["release_date"] or "").startswith(str(year))]
+
+    assert match.choose_tmdb_film("Portrait In Black Lana Turner, Anthony Quinn", 1960, search=search) == (1, "loose")
+    assert match.choose_tmdb_film("Pit and the Pendulum", 1961, search=search) == (2, "exact")
+    assert match.choose_tmdb_film("Creepshow 2", 1983, search=search) == (3, "far")
+    assert match.choose_tmdb_film("Creepshow 2", 1970, search=search) == (None, "none")      # too far
+    assert match.choose_tmdb_film("The Italian Job", 1985, search=search) == (None, "none")  # two of that title
+
+
+def test_differently_named_uploads_of_one_film_make_one_row():
+    found = {("touch of satan", 1971): {"name": "Touch Of Satan", "year": 1971, "items": [{"id": "a"}, {"id": "b"}]},
+             ("touch of satan widescreen", 1971): {"name": "Touch Of Satan WIDESCREEN", "year": 1971,
+                                                   "items": [{"id": "c"}]},
+             ("zombie", 1971): {"name": "Zombie", "year": 1971, "items": [{"id": "d"}]}}
+    chosen = {("touch of satan", 1971): (7, "exact"), ("touch of satan widescreen", 1971): (7, "loose"),
+              ("zombie", 1971): (None, "none")}
+    rows = {row["key"]: (row, matches) for row, matches in match.film_rows(found, chosen)}
+    assert set(rows) == {"tmdb-film:7", "film:zombie:1971"}
+    row, matches = rows["tmdb-film:7"]
+    assert row["name"] == "Touch Of Satan" and row["matched"] == "exact"
+    assert sorted(m["item"] for m in matches) == ["a", "b", "c"]
+
+
+def test_films_group_copies_and_keep_genre_unknown_ones():
+    items = [{"id": "z1", "kind": "film", "status": "ok", "title": "Zulu", "year": 1964, "file": "z.mp4"},
+             {"id": "z2", "kind": "film", "status": "ok", "title": "ZULU", "year": 1964, "file": "z.mp4"},
+             {"id": "q", "kind": "film", "status": "rejected", "reason": "film: genre unknown", "title": "Quatermass",
+              "year": 1979, "file": "q.mp4"},
+             {"id": "x", "kind": "film", "status": "rejected", "reason": "film: not in English", "title": "X", "year": 1970}]
+    found = match.films(items)
+    assert set(found) == {("zulu", 1964), ("quatermass", 1979)}
+    assert len(found[("zulu", 1964)]["items"]) == 2
+
+
+def test_a_hand_correction_for_a_film_by_title_and_year():
+    hand = {match.name_key("Zulu (1964)"): {"tmdb": 1}, match.name_key("The Italian Job"): {"tmdb": 2}}
+    assert match.film_hand(hand, "Zulu", 1964) == {"tmdb": 1}
+    assert match.film_hand(hand, "Zulu", 2013) is None
+    assert match.film_hand(hand, "The Italian Job", 1969) == {"tmdb": 2}

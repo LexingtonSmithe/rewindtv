@@ -38,7 +38,7 @@ to a rule or a hand correction only needs that step and those after it re-run.
 | Hand corrections to shows, seasons, films (R1.6, R3.6, R5.3) | `catalogue/shows.json` (new) | yes | hand, `request` |
 | Profiles (R7–R9) | `catalogue/profiles/*.json` | yes | hand |
 | Uploads (items), crawl state, loudness, caches, reports | SQLite, as now | no | crawl |
-| Shows, seasons, episodes, labels, matches | SQLite, new tables | no | `match`, `tag` |
+| Titles (shows, films, segments), seasons, episodes, labels, matches | SQLite, new tables | no | `match`, `tag` |
 
 `catalogue/programmes.json` (the Wikipedia list) stays as an input: `programmes` still writes it, and each of its
 entries counts as wanted ("popular"). The hand lists in the code (`NEWS_PROGRAMMES`, `SOAP_PROGRAMMES`) move into
@@ -52,39 +52,47 @@ JSON functions can query them), not join tables: there are about 1,500 shows, an
 schedule anyway.
 
 ```sql
-CREATE TABLE shows (
-    key        TEXT PRIMARY KEY,  -- a stable id: "tvmaze:123", or "name:red dwarf" when unmatched
-    kind       TEXT NOT NULL,     -- show or film
+CREATE TABLE titles (
+    key        TEXT PRIMARY KEY,  -- a stable id: "tvmaze:123", "tmdb-film:456", or from the name when unmatched
+    kind       TEXT NOT NULL,     -- show, film or segment
     name       TEXT NOT NULL,     -- as listed ("Red Dwarf"); what includes and excludes name
-    year       INTEGER,           -- first aired (a film's year)
-    tvmaze     INTEGER, tmdb INTEGER, wikipedia TEXT,
+    year       INTEGER,           -- first aired (a film's or segment's year)
+    tvmaze     INTEGER, tmdb INTEGER,
     data       TEXT NOT NULL      -- JSON: labels (below), rating and its source, measures, summary, link
 );
 CREATE TABLE seasons (
-    show       TEXT NOT NULL,     -- shows.key
+    title_key  TEXT NOT NULL,     -- titles.key (a show's)
     number     INTEGER NOT NULL,  -- 0 for specials outside the seasons (R6)
     first_aired TEXT,             -- the season's first episode's date
     data       TEXT NOT NULL,     -- JSON: year, decade, rating (when it differs from the show's), completeness, episodes known
-    PRIMARY KEY (show, number)
+    PRIMARY KEY (title_key, number)
 );
 CREATE TABLE episodes (
-    show       TEXT NOT NULL, season INTEGER NOT NULL, number INTEGER NOT NULL,
-    title      TEXT, aired TEXT,
+    title_key  TEXT NOT NULL, season INTEGER NOT NULL, number INTEGER NOT NULL,
+    title      TEXT, aired TEXT,  -- the episode's own title
     data       TEXT NOT NULL,     -- JSON: special, seasonal, rating raised by reports, TVmaze id
-    PRIMARY KEY (show, season, number)
+    PRIMARY KEY (title_key, season, number)
 );
-CREATE TABLE matches (            -- which upload is which episode
+CREATE TABLE matches (            -- which upload is which episode, film or segment
     item       TEXT PRIMARY KEY,  -- items.key
-    show       TEXT NOT NULL, season INTEGER, number INTEGER,
-    how        TEXT NOT NULL      -- numbers, date, title, order, hand, none (see 3.3)
+    title_key  TEXT NOT NULL, season INTEGER, number INTEGER,
+    how        TEXT NOT NULL      -- numbers, date, title, order, special, film, segment, hand, none (see 3.3)
 );
 ```
 
-A **film** is a row in `shows` (kind `film`) with no seasons; its uploads are matched to it in `matches`.
+The link column is `title_key` rather than `title` because `episodes` already has a `title` (the episode's name).
 
-### 2.3 Labels on a show
+A **title** is a show, a film or a segment:
+- a **show** has seasons and episodes;
+- a **film** is a row (kind `film`) with no seasons; its uploads are matched to it in `matches` with `how` = `film`;
+- a **segment** is an off-air reel block (an evening's recording, a continuity tape) kept whole, a row of kind
+  `segment` with its year and first-shown-on channel taken from the recording.
 
-`shows.data` holds:
+One table keeps one set of tag, select and correction code for all three.
+
+### 2.3 Labels on a title
+
+`titles.data` holds:
 
 ```json
 {

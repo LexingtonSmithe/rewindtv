@@ -11,6 +11,7 @@ from .listings_tv import (
     hand_corrections,
     name_key,
     tmdb_find,
+    tmdb_search_movie,
     tmdb_search_tv,
     tvmaze_search,
     tvmaze_show,
@@ -19,7 +20,7 @@ from .profiles import fold
 from .schedule import episode_order
 from .text import file_label, find_date, norm, years_in
 
-RULES_VERSION = 4   # bump when the matching rules change, so `match` re-matches every show
+RULES_VERSION = 6   # bump when the matching rules change, so `match` re-matches every show
 
 LATEST_ERA_START = 2008   # with no upload years to go on, the version that began by then (the original, not a reboot)
 YEAR_SLACK = 1            # a show may premiere the year after an upload's year says (a pilot, a date read wrong)
@@ -131,6 +132,152 @@ def choose_tmdb(show, name, years, hand=None):
 
 def hand_for(name):
     return hand_corrections().get(name_key(name))
+
+
+# ---------- films ----------
+
+FILM_REASONS = {None, "film: genre unknown"}   # also catalogued: turned away only for a genre (see themed_films)
+
+
+def films(items):
+    """The catalogue's films, by (title, year), each with its uploads: those accepted, and those turned away only for
+    an unknown genre, which a profile's own rules may still want."""
+    out = {}
+    for t in items:
+        if t["kind"] != "film" or not t.get("file") or (t["status"] != "ok" and t.get("reason") not in FILM_REASONS):
+            continue
+        year = t.get("year") if isinstance(t.get("year"), int) else None
+        f = out.setdefault((name_key(t["title"]), year), {"name": t["title"], "year": year, "items": []})
+        f["items"].append(t)
+    return out
+
+
+def film_hand(hand, title, year):
+    """A film's entry in shows.json: "Title (Year)" first, then the title alone."""
+    by_year = hand.get(name_key(f"{title} ({year})")) if year else None
+    return by_year or hand.get(name_key(title))
+
+
+def film_key(title):
+    """A film title as compared: folded, without a leading "The" ("Pit and the Pendulum" is The Pit and the Pendulum)."""
+    return re.sub(r"^the ", "", name_key(title))
+
+
+def film_titles(r):
+    return {film_key(r.get("title")), film_key(r.get("original_title"))} - {""}
+
+
+# What uploaders put after a film's name: the copy, the cut, a rating, the cast
+FILM_CUT = re.compile(r"\s+[:•]\s+|\s+[-–]\s+|★|\bCC:")
+FILM_JUNK = re.compile(r"\b(widescreen|high quality( print)?|quality|mpeg|full|uncut|theatrical|dc|remastered|"
+                       r"english( dubbed| hard sub| full)?|dvd\s*rip|dvdrip\w*|blu\s*ray|ntsc|h264|aac|rarbg|"
+                       r"criterion collection|public domain|with commentary)\b.*$", re.I)
+FILM_PREFIXES = 4   # at most this many shorter searches, a word off the end each time, for a cast list after the name
+
+
+def film_clean(title):
+    """An upload's film title without the junk after the name: "Touch Of Satan WIDESCREEN" is Touch Of Satan."""
+    t = title.replace(".", " ") if title.count(".") >= 3 else title   # "Kitten.With.A.Whip"
+    t = FILM_CUT.split(t)[0]
+    return re.sub(r"\s+", " ", FILM_JUNK.sub("", t)).strip(" ,.-")
+
+
+def film_queries(title):
+    """What to search TMDB for, in order: the upload's title as it is, then cleaned of junk after the name, then the
+    alternatives in it ("Hang Up, The, Sweet Trash": The Hang Up, Sweet Trash; "City of the Dead/Horror Hotel")."""
+    t = film_clean(title)
+    out = [title, t]
+    for alt in t.split("/"):
+        parts = [p.strip() for p in alt.split(",") if p.strip()]
+        out.append(parts[0] if parts else alt)
+        if len(parts) > 1:
+            rest = parts[1:]
+            if re.match(r"the\b", rest[0], re.I):   # "Devil's Nightmare, The"; "Ravager, The Pierre Agostino…"
+                out.append(f"The {parts[0]}")
+                rest = rest[1:] if rest[0].lower() == "the" else rest
+            out += rest[:1]
+    seen, queries = set(), []
+    for q in out:
+        if len(film_key(q)) > 1 and name_key(q) not in seen:
+            seen.add(name_key(q))
+            queries.append(q)
+    return queries
+
+
+def pick_film(found, keys, year):
+    """The nearest-year film in `found` whose title is one of `keys` ("exact"), else one that a key starts with
+    ("loose"): within a year of `year`, or with no year the earliest of an exact title."""
+    dated = [r for r in found if year_of(r.get("release_date"))]
+    if not year:
+        same = [r for r in dated if film_titles(r) & keys]
+        return (min(same, key=lambda r: year_of(r["release_date"]))["id"], "exact") if same else None
+    near = [r for r in dated if abs(year_of(r["release_date"]) - year) <= 1]
+    for how, fits in (("exact", lambda r: film_titles(r) & keys),
+                      ("loose", lambda r: any(k.startswith(t + " ") for t in film_titles(r) for k in keys))):
+        ok = [r for r in near if fits(r)]
+        if ok:
+            return min(ok, key=lambda r: abs(year_of(r["release_date"]) - year))["id"], how
+    return None
+
+
+FAR_YEARS = 5   # an upload's year that's this far out still finds the one film of exactly its title ("far")
+
+
+def choose_tmdb_film(title, year, hand=None, search=tmdb_search_movie):
+    """The TMDB film an upload is: (id or None, how). Searched in its year first, then at all, for the upload's title
+    and then the cleaned ones of film_queries; with a year, also for shorter starts of the cleaned title.
+
+    "exact": the same title, English or original (folded, "The" optional), released within a year of the upload's,
+    the nearest (Zulu 1964, not 2013's). "loose": with a year that close, a TMDB title the upload's starts with ("A
+    Boy and His Dog" for "A Boy And His Dog Full"). With no year, the earliest of that exact title. "far": the one film
+    of exactly the upload's own title, up to FAR_YEARS out (Creepshow 2, uploaded as 1983). A hand correction wins."""
+    if hand and "tmdb" in hand:
+        return hand["tmdb"], "hand"
+    queries = film_queries(title)
+    first = []
+    for q in queries:
+        found = (search(q, year) if year else []) + search(q)
+        first = first or found
+        got = pick_film(found, {film_key(title), film_key(q)}, year)
+        if got:
+            return got
+    if year:
+        # "Portrait In Black Lana Turner, Anthony Quinn": Portrait In Black Lana, Portrait In Black…
+        words_ = film_clean(title).split("/")[0].split(",")[0].split()
+        for n in range(len(words_) - 1, max(1, len(words_) - 1 - FILM_PREFIXES), -1):
+            q = " ".join(words_[:n])
+            got = pick_film(search(q, year), {film_key(title)} | {film_key(c) for c in queries[1:]}, year)
+            if got and got[1] == "loose":   # the shorter title must be the start of the upload's
+                return got
+        same = {r["id"]: r for r in first if film_key(title) in film_titles(r) and year_of(r.get("release_date"))}
+        if len(same) == 1:
+            r = next(iter(same.values()))
+            if abs(year_of(r["release_date"]) - year) <= FAR_YEARS:
+                return r["id"], "far"
+    return None, "none"
+
+
+MATCH_ORDER = ("hand", "exact", "loose", "far", "none")   # a film found several ways is shown as the surest
+
+
+def film_rows(found, chosen):
+    """The titles rows for films, with their uploads' matches: [(row, matches)]. `chosen` gives each of `found`'s
+    films its (TMDB id or None, how). Uploads named differently that are one TMDB film ("Touch Of Satan" and "Touch Of
+    Satan WIDESCREEN") make one row, named as the one with the most uploads (then the shortest name)."""
+    groups = {}
+    for k, f in found.items():
+        tmdb, how = chosen[k]
+        key = f"tmdb-film:{tmdb}" if tmdb else f"film:{k[0]}:{k[1] or ''}"
+        groups.setdefault(key, []).append((f, tmdb, how))
+    out = []
+    for key, members in groups.items():
+        f, tmdb, _ = min(members, key=lambda m: (-len(m[0]["items"]), len(m[0]["name"])))
+        how = min((m[2] for m in members), key=MATCH_ORDER.index)
+        items = [t for m in members for t in m[0]["items"]]
+        row = {"key": key, "kind": "film", "name": f["name"], "year": f["year"], "tvmaze": None, "tmdb": tmdb,
+               "matched": how, "names": sorted({m[0]["name"] for m in members})}
+        out.append((row, [{"item": t.get("key", t["id"]), "season": None, "number": None, "how": "film"} for t in items]))
+    return out
 
 
 # ---------- seasons and episodes ----------
@@ -401,13 +548,47 @@ def match_one(prog, hand=None, refresh=False):
     return show, seasons, episodes, matches
 
 
+def match_films(items, hand):
+    """Match every film to TMDB and rebuild the film rows; returns how many couldn't be asked about now. TMDB's
+    answers are cached, so only films not asked about before cost a request. A film TMDB can't be asked about keeps
+    its row from last time; if there was none, it waits for the next run."""
+    found = films(items)
+    print(f"Matching {len(found)} films to TMDB…", file=sys.stderr)
+    known = db.load_titles("film")
+    was = {}   # each film's key last time, by the upload items it had
+    for s in known:
+        if s.get("tmdb"):
+            was.update({m: (s["tmdb"], s.get("matched") or "exact") for m in s.get("uploads", [])})
+    chosen, skipped = {}, 0
+    for i, (k, f) in enumerate(found.items(), 1):
+        try:
+            chosen[k] = choose_tmdb_film(f["name"], f["year"], film_hand(hand, f["name"], f["year"]))
+        except Unavailable as e:
+            skipped += 1
+            if skipped == 1:
+                print(f"  films: {e}; left for next time", file=sys.stderr)
+            before = {was.get(t.get("key", t["id"])) for t in f["items"]} - {None}
+            chosen[k] = before.pop() if len(before) == 1 else (None, "none")
+        if i % 100 == 0:
+            print(f"  {i} of {len(found)} films", file=sys.stderr)
+    rows = film_rows(found, chosen)
+    keep = {row["key"] for row, _ in rows}
+    for s in known:
+        if s["key"] not in keep:
+            db.delete_title(s["key"])
+    for row, matches in rows:
+        row["uploads"] = [m["item"] for m in matches]
+        db.save_title(row, [], [], matches)
+    return skipped
+
+
 def run(only=None, refresh=False, out=None):
     """Match every programme not matched yet (or changed since); `only` a name to match just that one. Each is saved as
     it's done, so it can be stopped and run again. Then writes the report."""
     items = db.load_items()
     progs = programmes(items)
     hand = hand_corrections()
-    shows = {name_key(s["name"]): s for s in db.load_shows() if s["kind"] == "show"}
+    shows = {name_key(s["name"]): s for s in db.load_titles("show")}
     todo = [k for k in progs if (only is None or k == name_key(only))
             and (refresh or only or k not in shows or shows[k].get("fingerprint") != fingerprint(progs[k], hand.get(k)))]
     if only and not todo:
@@ -419,8 +600,8 @@ def run(only=None, refresh=False, out=None):
             show, seasons, episodes, matches = match_one(progs[k], hand.get(k), refresh)
             old = shows.get(k)
             if old and old["key"] != show["key"]:
-                db.delete_show(old["key"])   # matched differently now (a hand correction, a new upload's years)
-            db.save_show(show, seasons, episodes, matches)
+                db.delete_title(old["key"])   # matched differently now (a hand correction, a new upload's years)
+            db.save_title(show, seasons, episodes, matches)
         except Unavailable as e:
             skipped += 1
             print(f"  {progs[k]['name']}: {e}; left for next time", file=sys.stderr)
@@ -432,7 +613,8 @@ def run(only=None, refresh=False, out=None):
     if only is None:
         for k, s in shows.items():   # programmes no longer in the catalogue
             if k not in progs:
-                db.delete_show(s["key"])
+                db.delete_title(s["key"])
+        skipped += match_films(items, hand)
     if skipped:
         print(f"{skipped} couldn't be asked about just now: run match again later", file=sys.stderr)
     from .match_report import write_report

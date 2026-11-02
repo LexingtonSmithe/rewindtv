@@ -10,10 +10,11 @@ a link check updates one row rather than rewriting the lot, and the data can be 
     web_cache    answers from Wikipedia and TVmaze, by request
     reports      viewers' reports pulled from the site's D1 database, by its row number `n`, and what was done
                  about each (see reports); `handled` is empty until it's dealt with
-    shows        each show (or film) the catalogue has, as matched to TVmaze and TMDB, with its labels in `data`
+    titles       each title the catalogue has (`kind`: a show, a film, or, later, a segment: a recorded stretch of a
+                 channel), as matched to TVmaze and TMDB, with its labels in `data`
     seasons      each show's seasons: when each first aired (season 0 holds the specials)
     episodes     each show's episodes as the listing gives them: season, number, title, air date
-    matches      which episode each upload is, and which rule said so (see listings_tv)
+    matches      which title (and episode) each upload is, and which rule said so (see match)
 
 The last four are rebuilt by `match` (and later `tag`) from the items and the listings; a crawl's save_items leaves
 them alone.
@@ -45,9 +46,9 @@ CREATE TABLE IF NOT EXISTS loudness (key TEXT PRIMARY KEY, lufs REAL, estimated 
 CREATE TABLE IF NOT EXISTS archive_meta (identifier TEXT PRIMARY KEY, meta BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS web_cache (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS reports (n INTEGER PRIMARY KEY, data TEXT NOT NULL, outcome TEXT, handled TEXT);
-CREATE TABLE IF NOT EXISTS shows (
-    key      TEXT PRIMARY KEY,   -- "tvmaze:123", or "name:red dwarf" when it isn't on TVmaze
-    kind     TEXT NOT NULL,      -- show or film
+CREATE TABLE IF NOT EXISTS titles (
+    key      TEXT PRIMARY KEY,   -- "tvmaze:123", "tmdb-film:456", or from the name when it isn't listed
+    kind     TEXT NOT NULL,      -- show, film or segment
     name     TEXT NOT NULL,      -- as listed ("Red Dwarf"): what includes and excludes name
     year     INTEGER,            -- first aired (a film's year)
     tvmaze   INTEGER,
@@ -55,32 +56,35 @@ CREATE TABLE IF NOT EXISTS shows (
     data     TEXT NOT NULL       -- JSON: labels, rating and its source, measures, summary, link
 );
 CREATE TABLE IF NOT EXISTS seasons (
-    show        TEXT NOT NULL,   -- shows.key
+    title_key   TEXT NOT NULL,   -- titles.key (a show's)
     number      INTEGER NOT NULL,   -- 0 holds the specials outside the regular seasons
     first_aired TEXT,            -- its first regular episode's date
     data        TEXT NOT NULL,   -- JSON: year, decade, rating where it differs from the show's, completeness
-    PRIMARY KEY (show, number)
+    PRIMARY KEY (title_key, number)
 );
 CREATE TABLE IF NOT EXISTS episodes (
-    show     TEXT NOT NULL,
-    season   INTEGER NOT NULL,
-    number   INTEGER NOT NULL,
-    title    TEXT,
-    aired    TEXT,
-    data     TEXT NOT NULL,      -- JSON: special, seasonal, a rating raised by viewers' reports, TVmaze id
-    PRIMARY KEY (show, season, number)
+    title_key TEXT NOT NULL,
+    season    INTEGER NOT NULL,
+    number    INTEGER NOT NULL,
+    title     TEXT,              -- the episode's own title ("The End")
+    aired     TEXT,
+    data      TEXT NOT NULL,     -- JSON: special, seasonal, a rating raised by viewers' reports, TVmaze id
+    PRIMARY KEY (title_key, season, number)
 );
 CREATE TABLE IF NOT EXISTS matches (
-    item     TEXT PRIMARY KEY,   -- items.key: the upload (or file of one) that is this episode
-    show     TEXT NOT NULL,
-    season   INTEGER,
-    number   INTEGER,
-    how      TEXT NOT NULL       -- numbers, date, title, order, hand or none
+    item      TEXT PRIMARY KEY,  -- items.key: the upload (or file of one)
+    title_key TEXT NOT NULL,     -- the title it is
+    season    INTEGER,           -- and, for a show, the episode
+    number    INTEGER,
+    how       TEXT NOT NULL      -- numbers, date, title, order, special, film, hand or none
 );
-CREATE INDEX IF NOT EXISTS matches_by_show ON matches (show);
+CREATE INDEX IF NOT EXISTS matches_by_title ON matches (title_key);
 """
 
 UPGRADES = ["ALTER TABLE loudness ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0"]
+# Tables replaced since a database was made; what was in them is rebuilt (`match` rebuilds titles from the cache)
+REPLACED = [("shows", ["DROP TABLE IF EXISTS shows", "DROP TABLE IF EXISTS seasons", "DROP TABLE IF EXISTS episodes",
+                       "DROP TABLE IF EXISTS matches"])]
 
 _local = threading.local()
 _setup_lock = threading.Lock()
@@ -97,6 +101,10 @@ def connection():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with sqlite3.connect(path, timeout=60) as first:
                     first.execute("PRAGMA journal_mode=WAL")   # readers and a writer at once
+                    for old, drops in REPLACED:
+                        if first.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (old,)).fetchone():
+                            for drop in drops:
+                                first.execute(drop)
                     first.executescript(SCHEMA)
                     for column in UPGRADES:   # columns added since a database was made
                         try:
@@ -224,12 +232,12 @@ def all_reports():
     return [{**json.loads(d), "outcome": outcome} for d, outcome in rows]
 
 
-# ---------- shows, seasons, episodes and matches ----------
-# A show is a dict of its columns ("key", "kind", "name", "year", "tvmaze", "tmdb") and whatever is in its JSON `data`
+# ---------- titles, seasons, episodes and matches ----------
+# A title is a dict of its columns ("key", "kind", "name", "year", "tvmaze", "tmdb") and whatever is in its JSON `data`
 # (labels, rating, measures…); likewise a season ("number", "first_aired") and an episode ("season", "number",
 # "title", "aired"). The JSON keys can't take a column's name.
 
-SHOW_COLUMNS = ("key", "kind", "name", "year", "tvmaze", "tmdb")
+TITLE_COLUMNS = ("key", "kind", "name", "year", "tvmaze", "tmdb")
 SEASON_COLUMNS = ("number", "first_aired")
 EPISODE_COLUMNS = ("season", "number", "title", "aired")
 
@@ -239,39 +247,40 @@ def _split(row, columns):
                                                      ensure_ascii=False)
 
 
-def save_show(show, seasons=(), episodes=(), matches=None):
-    """Replace one show, its seasons and episodes, and (if given) its matches, in one transaction."""
-    key = show["key"]
-    cols, data = _split(show, SHOW_COLUMNS)
+def save_title(title, seasons=(), episodes=(), matches=None):
+    """Replace one title, its seasons and episodes (a show's), and (if given) its matches, in one transaction."""
+    key = title["key"]
+    cols, data = _split(title, TITLE_COLUMNS)
     with transaction() as conn:
-        conn.execute("INSERT OR REPLACE INTO shows (key, kind, name, year, tvmaze, tmdb, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        conn.execute("INSERT OR REPLACE INTO titles (key, kind, name, year, tvmaze, tmdb, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
                      (*cols, data))
-        conn.execute("DELETE FROM seasons WHERE show = ?", (key,))
-        conn.execute("DELETE FROM episodes WHERE show = ?", (key,))
-        conn.executemany("INSERT INTO seasons (show, number, first_aired, data) VALUES (?, ?, ?, ?)",
+        conn.execute("DELETE FROM seasons WHERE title_key = ?", (key,))
+        conn.execute("DELETE FROM episodes WHERE title_key = ?", (key,))
+        conn.executemany("INSERT INTO seasons (title_key, number, first_aired, data) VALUES (?, ?, ?, ?)",
                          [(key, *c, d) for c, d in (_split(s, SEASON_COLUMNS) for s in seasons)])
-        conn.executemany("INSERT INTO episodes (show, season, number, title, aired, data) VALUES (?, ?, ?, ?, ?, ?)",
+        conn.executemany("INSERT INTO episodes (title_key, season, number, title, aired, data) VALUES (?, ?, ?, ?, ?, ?)",
                          [(key, *c, d) for c, d in (_split(e, EPISODE_COLUMNS) for e in episodes)])
         if matches is not None:
             _replace_matches(conn, key, matches)
 
 
-def _replace_matches(conn, show_key, matches):
-    conn.execute("DELETE FROM matches WHERE show = ?", (show_key,))
-    # (an upload re-matched to another show leaves the old show's row: INSERT OR REPLACE moves it)
-    conn.executemany("INSERT OR REPLACE INTO matches (item, show, season, number, how) VALUES (?, ?, ?, ?, ?)",
-                     [(m["item"], show_key, m.get("season"), m.get("number"), m["how"]) for m in matches])
+def _replace_matches(conn, title_key, matches):
+    conn.execute("DELETE FROM matches WHERE title_key = ?", (title_key,))
+    # (an upload re-matched to another title leaves the old title's row: INSERT OR REPLACE moves it)
+    conn.executemany("INSERT OR REPLACE INTO matches (item, title_key, season, number, how) VALUES (?, ?, ?, ?, ?)",
+                     [(m["item"], title_key, m.get("season"), m.get("number"), m["how"]) for m in matches])
 
 
-def save_matches(show_key, matches):
-    """Replace which episode each of a show's uploads is."""
+def save_matches(title_key, matches):
+    """Replace which title (and episode) each of a title's uploads is."""
     with transaction() as conn:
-        _replace_matches(conn, show_key, matches)
+        _replace_matches(conn, title_key, matches)
 
 
-def delete_show(key):
+def delete_title(key):
     with transaction() as conn:
-        for table, column in (("shows", "key"), ("seasons", "show"), ("episodes", "show"), ("matches", "show")):
+        for table, column in (("titles", "key"), ("seasons", "title_key"), ("episodes", "title_key"),
+                              ("matches", "title_key")):
             conn.execute(f"DELETE FROM {table} WHERE {column} = ?", (key,))
 
 
@@ -279,26 +288,27 @@ def _row(columns, values, data):
     return {**json.loads(data), **dict(zip(columns, values))}
 
 
-def load_shows():
-    """Every show, each with its "seasons" and "episodes" as lists (in order)."""
+def load_titles(kind=None):
+    """Every title (or every one of a `kind`), each with its "seasons" and "episodes" as lists, in order."""
     conn = connection()
-    shows = {r[0]: _row(SHOW_COLUMNS, r[:6], r[6]) for r in conn.execute(
-        "SELECT key, kind, name, year, tvmaze, tmdb, data FROM shows ORDER BY name")}
-    for s in shows.values():
-        s["seasons"], s["episodes"] = [], []
-    for show, number, first, data in conn.execute(
-            "SELECT show, number, first_aired, data FROM seasons ORDER BY show, number"):
-        if show in shows:
-            shows[show]["seasons"].append(_row(SEASON_COLUMNS, (number, first), data))
-    for show, *values, data in conn.execute(
-            "SELECT show, season, number, title, aired, data FROM episodes ORDER BY show, season, number"):
-        if show in shows:
-            shows[show]["episodes"].append(_row(EPISODE_COLUMNS, values, data))
-    return list(shows.values())
+    where, args = ("WHERE kind = ?", (kind,)) if kind else ("", ())
+    titles = {r[0]: _row(TITLE_COLUMNS, r[:6], r[6]) for r in conn.execute(
+        f"SELECT key, kind, name, year, tvmaze, tmdb, data FROM titles {where} ORDER BY name", args)}
+    for t in titles.values():
+        t["seasons"], t["episodes"] = [], []
+    for key, number, first, data in conn.execute(
+            "SELECT title_key, number, first_aired, data FROM seasons ORDER BY title_key, number"):
+        if key in titles:
+            titles[key]["seasons"].append(_row(SEASON_COLUMNS, (number, first), data))
+    for key, *values, data in conn.execute(
+            "SELECT title_key, season, number, title, aired, data FROM episodes ORDER BY title_key, season, number"):
+        if key in titles:
+            titles[key]["episodes"].append(_row(EPISODE_COLUMNS, values, data))
+    return list(titles.values())
 
 
 def load_matches():
-    """items.key -> {"show", "season", "number", "how"}."""
-    return {item: {"show": show, "season": season, "number": number, "how": how}
-            for item, show, season, number, how in connection().execute(
-                "SELECT item, show, season, number, how FROM matches")}
+    """items.key -> {"title", "season", "number", "how"}, "title" being the title's key."""
+    return {item: {"title": key, "season": season, "number": number, "how": how}
+            for item, key, season, number, how in connection().execute(
+                "SELECT item, title_key, season, number, how FROM matches")}

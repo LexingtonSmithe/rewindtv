@@ -69,34 +69,59 @@ def red_dwarf():
     return show, seasons, episodes
 
 
-def test_shows_round_trip(database):
+def test_titles_round_trip(database):
     show, seasons, episodes = red_dwarf()
-    db.save_show(show, seasons, episodes, [{"item": "rd-s01e01", "season": 1, "number": 1, "how": "numbers"}])
-    [loaded] = db.load_shows()
+    db.save_title(show, seasons, episodes, [{"item": "rd-s01e01", "season": 1, "number": 1, "how": "numbers"}])
+    [loaded] = db.load_titles()
     assert {k: loaded[k] for k in show} == show   # columns and JSON data both come back
     assert [s["number"] for s in loaded["seasons"]] == [0, 1]
     assert loaded["seasons"][1]["decade"] == "80s"
     assert [(e["season"], e["number"]) for e in loaded["episodes"]] == [(0, 1), (1, 1), (1, 2)]
     assert loaded["episodes"][0]["special"] is True
-    assert db.load_matches() == {"rd-s01e01": {"show": "tvmaze:152", "season": 1, "number": 1, "how": "numbers"}}
+    assert db.load_matches() == {"rd-s01e01": {"title": "tvmaze:152", "season": 1, "number": 1, "how": "numbers"}}
 
 
-def test_saving_a_show_again_replaces_it(database):
+def test_saving_a_title_again_replaces_it(database):
     show, seasons, episodes = red_dwarf()
-    db.save_show(show, seasons, episodes, [{"item": "a", "season": 1, "number": 1, "how": "numbers"}])
-    db.save_show({**show, "genres": ["Sitcom"]}, seasons[1:], episodes[:1])   # matches not given: kept as they were
-    [loaded] = db.load_shows()
+    db.save_title(show, seasons, episodes, [{"item": "a", "season": 1, "number": 1, "how": "numbers"}])
+    db.save_title({**show, "genres": ["Sitcom"]}, seasons[1:], episodes[:1])   # matches not given: kept as they were
+    [loaded] = db.load_titles()
     assert loaded["genres"] == ["Sitcom"]
     assert len(loaded["seasons"]) == 1 and len(loaded["episodes"]) == 1
     assert list(db.load_matches()) == ["a"]
     db.save_matches(show["key"], [{"item": "b", "season": None, "number": None, "how": "none"}])
-    assert db.load_matches() == {"b": {"show": "tvmaze:152", "season": None, "number": None, "how": "none"}}
-    db.delete_show(show["key"])
-    assert db.load_shows() == [] and db.load_matches() == {}
+    assert db.load_matches() == {"b": {"title": "tvmaze:152", "season": None, "number": None, "how": "none"}}
+    db.delete_title(show["key"])
+    assert db.load_titles() == [] and db.load_matches() == {}
 
 
-def test_a_crawl_leaves_shows_alone(database):
+def test_a_crawl_leaves_titles_alone(database):
     show, seasons, episodes = red_dwarf()
-    db.save_show(show, seasons, episodes, [{"item": "a", "season": 1, "number": 1, "how": "numbers"}])
+    db.save_title(show, seasons, episodes, [{"item": "a", "season": 1, "number": 1, "how": "numbers"}])
     db.save_items([{"id": "a", "kind": "episode", "status": "ok"}])   # the crawl replaces every item
-    assert len(db.load_shows()) == 1 and len(db.load_matches()) == 1
+    assert len(db.load_titles()) == 1 and len(db.load_matches()) == 1
+
+
+def test_load_titles_by_kind(database):
+    show, seasons, episodes = red_dwarf()
+    db.save_title(show, seasons, episodes)
+    db.save_title({"key": "tmdb-film:14433", "kind": "film", "name": "Zulu", "year": 1964, "tvmaze": None, "tmdb": 14433})
+    assert [t["name"] for t in db.load_titles("film")] == ["Zulu"]
+    assert [t["name"] for t in db.load_titles("show")] == ["Red Dwarf"]
+    assert len(db.load_titles()) == 2
+
+
+def test_a_database_from_before_titles_is_upgraded(tmp_path, monkeypatch):
+    """A database made with the old shows table gets the titles tables (what was in them is rebuilt by `match`)."""
+    import sqlite3
+
+    from rewind.config import DATABASE
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as old:
+        old.executescript("CREATE TABLE shows (key TEXT PRIMARY KEY, data TEXT); INSERT INTO shows VALUES ('x', '{}');"
+                          "CREATE TABLE matches (item TEXT PRIMARY KEY, show TEXT NOT NULL, how TEXT NOT NULL);")
+    old.close()
+    monkeypatch.setattr(DATABASE, "path", path)
+    assert db.load_titles() == [] and db.load_matches() == {}
+    names = {n for (n,) in db.connection().execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    assert "titles" in names and "shows" not in names

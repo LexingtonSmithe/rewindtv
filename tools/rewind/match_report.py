@@ -19,11 +19,13 @@ def write_report(out=None):
     out = out or REPORTS / "matches.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     items = {t.get("key", t["id"]): t for t in db.load_items()}
-    shows = [s for s in db.load_shows() if s["kind"] == "show"]
+    everything = db.load_titles()
+    shows = [s for s in everything if s["kind"] == "show"]
+    film_rows = sorted((s for s in everything if s["kind"] == "film"), key=lambda s: (s["name"].lower(), s["year"] or 0))
     matches = db.load_matches()
     by_show = {}
     for item, m in matches.items():
-        by_show.setdefault(m["show"], []).append((item, m))
+        by_show.setdefault(m["title"], []).append((item, m))
 
     rules = Counter(m["how"] for m in matches.values())
     on_tvmaze = [s for s in shows if s["tvmaze"]]
@@ -80,6 +82,19 @@ def write_report(out=None):
               "`catalogue/shows.json`.", ""]
     lines += [f"- {s['name']} ({len(by_show.get(s['key'], []))} uploads"
               + (f", {s['years'][0]}–{s['years'][1]}" if s.get("years") else "") + ")" for s in unmatched] or ["None."]
+    matched_films = [f for f in film_rows if f["tmdb"]]
+    uploads_per_film = Counter(m["title"] for m in matches.values() if m["how"] == "film")
+    lines += ["", "## Films", "",
+              f"{len(film_rows)} films: {len(matched_films)} matched to TMDB, {len(film_rows) - len(matched_films)} not. "
+              f"{sum(n - 1 for n in uploads_per_film.values() if n > 1)} uploads are copies of a film another is.", "",
+              "Not found on TMDB (by title, within a year), with their uploads. A wrong one is fixed in "
+              "`catalogue/shows.json` under its title and year: `{\"Zulu (1964)\": {\"tmdb\": 14433}}`.", ""]
+    lines += [f"- {f['name']} ({f['year'] or 'no year'}): {uploads_per_film.get(f['key'], 0)} uploads"
+              for f in film_rows if not f["tmdb"]] or ["None."]
+    lines += ["", "To check: found by the start of the title, or with the year more than one out (**far**).", ""]
+    lines += [f"- {f['name']} ({f['year'] or 'no year'}): {f.get('matched')} "
+              f"([TMDB](https://www.themoviedb.org/movie/{f['tmdb']}))"
+              for f in film_rows if f.get("matched") in ("loose", "far")] or ["None."]
     lines += ["", "## Every programme", "",
               "| Programme | On TVmaze as | Years | Seasons | Episodes listed | Episodes with an upload | Specials | "
               + " | ".join(f"By {r}" for r in RULES) + " | Links |",
