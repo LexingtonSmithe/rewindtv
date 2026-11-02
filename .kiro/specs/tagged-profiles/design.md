@@ -99,7 +99,7 @@ A **film** is a row in `shows` (kind `film`) with no seasons; its uploads are ma
   "dayparts": ["evening", "night"],
   "language": "en",
   "rating": "12", "rating_source": "tmdb:GB",   // always British; "tmdb:US" when converted from an American one
-  "popularity": 18234,         // Wikipedia pageviews over 60 days
+  "renown": {"tmdb_votes": 468, "wikipedia_views": 18234},   // how well known, by outside source (not viewers' votes)
   "completeness": 0.61,        // share of regular episodes on archive.org and playable
   "years": [1988, 2020],       // its first and last seasons began
   "decades": ["80s", "90s", "00s", "10s"],   // when its seasons began: a label, for showing
@@ -300,8 +300,10 @@ Nothing else, so Treehouse of Horror (a regular episode on TVmaze) isn't one and
 - **completeness**: for a show and each season, the regular episodes matched to at least one playable upload,
   over the regular episodes TVmaze lists. Unmatched shows have none (they pass a minimum-completeness filter only if
   the channel names them as includes).
-- **popularity**: today's Wikipedia pageviews (`build_programmes` already fetches them), extended to every wanted
-  show, and fetched for new ones in batches of 50 as it does now.
+- **renown**: how well known a show or film is from outside sources, kept per source: TMDB's vote count
+  (`tmdb_votes`, every show and film) and Wikipedia pageviews where `programmes.json` has them (`wikipedia_views`).
+  Filters and weighting use `tmdb_votes`. The name **popularity** is left for the site's own viewers' votes, should a
+  voting system come later.
 
 ## 5. Profiles (R7–R9)
 
@@ -338,7 +340,7 @@ Version 2 of `catalogue/profiles/<id>.json`. A setting left out means "no filter
 ```
 
 Channel settings also take `first_shown_on`, `format`, `animated` (true or false), `audience`, `source`,
-`min_completeness`, `min_popularity`, `weight_by_popularity`, `seasonal` (`"in season"` or `"any time"`),
+`min_completeness`, `min_renown`, `weight_by_renown`, `seasonal` (`"in season"` or `"any time"`),
 `dayparts` (a filter only when given, R11.3), and for news and soaps, `news_every` (hours) and `soap_hours`.
 
 Include and exclude lines are today's syntax: other names after `|`, years in brackets. A name matches a show by its
@@ -388,7 +390,7 @@ Classic switches over.
 
 1. **Candidates.** All shows, or only those on the wanted list for the channel's `wanted` reasons.
 2. **Filters.** Keep shows that have at least one of each chosen label: genres, countries, first shown on, format,
-   audience; `animated` either way; at least `min_completeness` and `min_popularity`.
+   audience; `animated` either way; at least `min_completeness` and `min_renown`.
    - Genres use `matches` (4.1). A show qualifies if it matches any entry in `genres` (or there are none) and none
      in `exclude_genres`. So `"Sport"` takes Grandstand (Sport) and a boxing show (Boxing, so Sport too);
      `"Boxing"` takes only the boxing show; `"Quiz: Sport"` takes A Question of Sport, which `"Sport"` doesn't.

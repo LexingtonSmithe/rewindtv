@@ -2,8 +2,8 @@
 
 Design: [design.md](design.md). Requirements: [requirements.md](requirements.md).
 
-Phase 1 is broken into tasks below. Phases 2–6 are outlined, and get their own tasks when each one starts, with what
-earlier phases taught.
+Phases 1 and 2 are broken into tasks below, phase 2's numbered on from phase 1's. Phases 3–6 are outlined, and get
+their own tasks when each one starts, with what earlier phases taught.
 
 Every task ends with the checks passing (`python -m pytest`, `python -m ruff check tools`, and for site changes
 `cd web && npm run typecheck && npm run lint && npm test`). Nothing in phase 1 changes a schedule.
@@ -114,15 +114,191 @@ Shows, seasons and episodes from TVmaze and TMDB, and each upload matched to its
   - README: a short "Matching to TVmaze and TMDB" section, plus the command in the list.
   - Ask before committing, as always.
 
-## Phase 2: Tag (R3–R6, R11, R12) — outline
+## Phase 2: Tag (R3–R6, R11, R12)
 
-- The two-level `GENRES` table (genres and sub-genres, R3.1) and `expand`; genres from the mapping table, narrowed to
-  sub-genres by the summary (design 4.1); subjects for quizzes and panel shows (`TAKES_SUBJECT`); `matches`;
-  `genres`, `genres+`, `genres-` and `subjects` in `shows.json`. Then the further labels (4.2).
-- Ratings: hand, TMDB GB, TMDB US converted, worked out (4.3). NSFW reports set an episode to 18.
-- Specials, seasonal, completeness, popularity (4.4, 4.5). `source` on uploads at crawl time.
-- A `tag` command and a tag report: every show's labels and rating, with guessed ratings highlighted. You review it,
-  and corrections go in `shows.json`.
+Every show and film gets its genres, subjects, labels, rating and measures, worked out from the listings and today's
+rules, with hand corrections in `catalogue/shows.json`. Report only: schedules still don't use them.
+
+Decided while writing these (changes to the design):
+- **Renown** (how well known, from outside sources) is TMDB's vote count, which every show and film has, with
+  Wikipedia pageviews alongside where Classic's list has them. It's not called popularity: that name is kept for the
+  site's own viewers' votes, if a voting system comes later.
+- **Source** (off-air, VHS, DVD, HD) is worked out from an upload's title when it's needed, not stored by the crawl.
+  It's cheap and needs no re-crawl.
+- **TMDB keywords** ("sitcom", "christmas", "cartoon", "preschool") are a third source for genres, audience and
+  seasonal, after TVmaze's genres and type and TMDB's genres.
+
+- [ ] 11. Films in the shows table
+  - Each catalogued film becomes a `shows` row (kind `film`) matched to TMDB by title and year. That covers the film
+    items that are ok, and those turned away only for an unknown genre, as Brother's film rule uses.
+  - Its uploads go in `matches` with `how` = `film`.
+  - The film is chosen by the same title (folded) and a year within one either way. `shows.json` corrects it.
+  - `match` does films after shows. The match report gets a films section: matched, not found, and copies of one film.
+  - Tests with recorded TMDB answers for two films: one straightforward, one with a remake of the same title.
+  - _Requirements: R1.2, R2.3, R10.1_
+
+- [ ] 12. TMDB details for every matched show and film
+  - Extend `tmdb_tv` and `tmdb_movie` to keep keywords (up to 30), vote count and networks. Fetch them for every
+    matched show and film: about 1,200 requests at 0.3s, around 6 minutes, cached for good.
+  - A show matched to TVmaze but not TMDB is looked up on TMDB by name and first year once more.
+  - Tests with the recorded Red Dwarf answer, plus a film.
+  - _Requirements: R1.2, R5.2, R12.2_
+
+- [ ] 13. The two-level genre table, `expand` and `matches`
+  - `GENRES` and `TAKES_SUBJECT` in a new `tools/rewind/tags.py` (design 4.1): every genre and sub-genre of R3.1,
+    each with the summary words that suggest it, in the order the site will show them.
+  - A check at import fails if:
+    - a sub-genre is under two genres;
+    - two entries share a folded name;
+    - `TAKES_SUBJECT` names something not in the table.
+  - `expand(genres)` gives the entries with their parents: `["Antiques"]` → `{"Lifestyle", "Antiques"}`.
+  - `matches(show, entry)` handles `"Sport"`, `"Boxing"` and `"Quiz: Sport"`, and looks at subjects only for `X: Y`.
+  - `check_entry(entry)` raises for an entry not in the table, or for `X: Y` whose `X` doesn't take a subject.
+  - Phase 3's channel genres and excludes, and phase 5's `request --genre`, use these as they are.
+  - Tests:
+    - the import check, on a deliberately broken table;
+    - expand;
+    - every case in R3.7 and R3.8:
+      - Sport takes Grandstand and the boxing shows;
+      - Boxing takes neither Grandstand nor Football;
+      - `Quiz: Sport` takes A Question of Sport but not Mastermind;
+      - excluding Sport keeps A Question of Sport, and excluding `Quiz: Sport` doesn't.
+  - _Requirements: R3.1, R3.2, R3.7, R3.8, R3.9_
+
+- [ ] 14. Working out genres and subjects
+  - In order, as design 4.1:
+    1. **hand**: `shows.json` `genres`, `genres+`, `genres-`.
+    2. **listings**: TVmaze genres and type, then TMDB genres and keywords, through the mapping table. Then the
+       summary's sub-genre words within each genre found.
+    3. **summary** alone: today's `PART_RULES`, narrowed by sub-genre words.
+  - Only the most specific entries are stored.
+  - Narrowing rules:
+    - a sub-genre is added only under a genre the show already has;
+    - two sub-genres of one genre named in the summary keep the genre alone (Grandstand);
+    - a listing genre that's already a sub-genre (TVmaze Food, Nature, Legal, Medical) is taken as it is;
+    - WWF, WCW and WWE are Pro Wrestling; wrestling shown as sport is Wrestling.
+  - **Subjects**, only for a sub-genre in `TAKES_SUBJECT`: the most specific entry from the whole table that the
+    summary names, or failing that the title. Two sub-genres of one genre give that genre. Subjects are stored in
+    `subjects`, never in `genres`.
+  - News and Soap also come from the hand lists (news bulletins, soaps), so Classic's scheduling has a genre to hang
+    on. Films' existing genres (`films.GENRES`) map onto the table.
+  - Tests, from R3:
+    - Red Dwarf is Sitcom and Science Fiction;
+    - The Simpsons is Sitcom, with the animation flag (task 15), not an Animation genre;
+    - Coronation Street is Soap;
+    - Newsround is News and Children's;
+    - Grandstand is Sport alone;
+    - Antiques Roadshow is Antiques, not Documentary & Factual;
+    - Top Gear is Motoring;
+    - WWF Superstars is Pro Wrestling, and World of Sport's wrestling is Wrestling;
+    - HIGNFY is Panel Show with the subject Current Affairs, and isn't News;
+    - A Question of Sport is Quiz with the subject Sport, and isn't Sport;
+    - Never Mind the Buzzcocks is Panel Show with the subject Music;
+    - "football" in a sitcom's summary adds nothing.
+  - _Requirements: R3.2–R3.6, R3.10_
+
+- [ ] 15. Countries, first shown on, format, animation, audience, dayparts, language
+  - **Countries:** TVmaze's network or web channel country, else TMDB's origin countries, else GB for a Classic
+    programme.
+  - **First shown on:** TVmaze's network, run through one table of names:
+    - BBC1 and BBC One → "BBC One", and likewise BBC Two;
+    - the ITV companies (Granada, Carlton, LWT, Thames, Central, Yorkshire, Tyne Tees, Anglia, HTV, Meridian, CITV…)
+      → "ITV";
+    - Channel 4 and E4 kept apart; Children's BBC, CBBC and CBeebies kept apart; Fox Kids and Fox kept apart;
+    - Nickelodeon, Cartoon Network and Disney Channel as they are;
+    - Classic's channel where TVmaze has no network.
+  - **Format:** serial (TVmaze Miniseries), one-off (one episode), short (typical episode under 15 minutes), else
+    series.
+  - **Animated:** TVmaze type Animation, TMDB genre Animation, or a cartoon keyword.
+  - **Audience:** pre-school, children, family, teen or adult, from genre, keywords, TVmaze genres (Children, Family)
+    and rating.
+  - **Dayparts:** today's `parts_for`, worked out per show instead of while laying out.
+  - **Language:** TVmaze's language, else English.
+  - Tests for each, on the recorded shows, plus small made-up ones for the network table.
+  - _Requirements: R4, R11_
+
+- [ ] 16. Ratings
+  - Worked out in order, recording which gave the answer (design 4.3):
+    1. hand (`shows.json`, show or season);
+    2. TMDB GB;
+    3. TMDB US converted: TV-Y, TV-Y7, TV-G and G → U; TV-PG and PG → PG; TV-14 and PG-13 → 12; R → 15; TV-MA and
+       NC-17 → 18;
+    4. worked out.
+  - Only the British rating is stored, with its source: `tmdb:GB`, `tmdb:US`, `hand` or `guess`.
+  - Worked out:
+    - Children's or pre-school → U;
+    - Family → PG;
+    - today's watershed rules (the `AFTER_WATERSHED` patterns, the `AFTER_WATERSHED_PROGRAMMES` list) → 18;
+    - a film with heavy nudity → 18; light nudity or horror → 15;
+    - otherwise PG for comedy, entertainment, lifestyle and factual, and 12 for drama, crime, sci-fi and thriller.
+  - A season differs from its show only by hand.
+  - Viewers' NSFW reports: an upload with `nsfw` in `overrides.json` makes its matched episode 18 (`episodes.data`).
+    An unmatched one stays an upload-level flag, as now.
+  - Tests: every conversion, each worked-out rule, a hand season rating, and an NSFW-reported episode.
+  - _Requirements: R5.1–R5.4_
+
+- [ ] 17. Seasonal, completeness, renown
+  - **Seasonal (episodes):**
+    - Christmas: "Christmas", "Xmas" or "Noel" in the episode title, or a special aired 20–26 December;
+    - Halloween: "Halloween", or aired 31 October;
+    - for a whole film, from its TMDB keywords.
+    - Treehouse of Horror becomes Halloween but stays a regular episode, not a special.
+  - **Completeness:** for a show and each season, the regular episodes with at least one playable upload over the
+    regular episodes listed. A show not on TVmaze has none.
+  - **Renown:** `{"tmdb_votes": …, "wikipedia_views": …}`, the latter where `programmes.json` has them.
+  - Tests on the recorded shows.
+  - _Requirements: R11 (seasonal), R12_
+
+- [ ] 18. Hand corrections to labels
+  - `shows.json` entries take any label:
+    - `genres` (replaces), `genres+` and `genres-` (add and take away), and `subjects` (replaces), each checked
+      against the table;
+    - `rating`, and `seasons` (`{"3": {"rating": "15"}}`);
+    - `first_shown_on`, `countries`, `format`, `animated`, `audience`;
+    - `special` by episode (`{"0x2": true}`).
+  - A hand value always wins, and the report marks it.
+  - Tests: each kind of correction, and that a correction survives re-tagging.
+  - _Requirements: R1.6, R3.6, R5.3, R10.3_
+
+- [ ] 19. The `tag` command
+  - `python -I tools/catalogue.py tag` works out every show's and film's genres, subjects, labels, rating and
+    measures from what `match` stored and the cached TMDB details. It saves them into `shows`, `seasons` and
+    `episodes`.
+  - It makes no requests of its own beyond task 12's, which it runs first for anything not yet fetched. Re-running
+    is cheap, so it simply redoes everything every time.
+  - `match` runs `tag` at the end, so the two stay in step.
+  - _Requirements: R3–R6, R11, R12_
+
+- [ ] 20. The tag report
+  - `tag` writes `reports/tags.md`:
+    - **Counts:**
+      - shows and films per genre and sub-genre, as a two-level table with "genre alone" counts;
+      - subjects;
+      - ratings, and how each was decided;
+      - country, first shown on, format, audience, and animated or not.
+    - **To check:**
+      - guessed ratings of 15 or 18;
+      - anything Children's or pre-school rated above PG;
+      - anything with no genre;
+      - sub-genres from the summary only, with no listing behind them;
+      - quizzes and panel shows with no subject;
+      - networks the table doesn't know;
+      - films whose TMDB year is far from the upload's.
+    - **Every show and film:** a table of genres, subjects, labels, rating with its source, completeness and
+      renown, sorted by name, with hand values marked.
+  - _Requirements: R9.6_
+
+- [ ] 21. Run it for real and review
+  - Run `match` (films and TMDB details) and `tag` on the full catalogue, then check the report.
+  - Fix systematic problems in the rules, and put one-offs in `shows.json`.
+  - Go through the genre counts and the "To check" list with the owner. This is where the genre table gets its final
+    shape (a sub-genre nobody has, one that's too broad) before profiles depend on it.
+  - _Requirements: R3, R5_
+
+- [ ] 22. Documentation and commit
+  - CLAUDE.md and README: `tag`, the report, the genre table and how to add to it, subjects, the rating order, and
+    `shows.json`'s label corrections.
+  - Ask before committing.
 
 ## Phase 3: Select (R2, R5, R7, R8, R9.1) — outline
 

@@ -22,7 +22,10 @@ the same moment.
   continuity), kept as its own type. **Advert**: as catalogued today (category, audience, year, country).
 - **Tag**: a label from a fixed list that a show can have several of (decades, genres, countries…). **Attribute**: a
   single value a show or season has one of (format, audience, first shown on). **Measure**: a number worked out for a
-  show or season (completeness, popularity). **Flag**: a yes/no or a level (special, rating).
+  show or season (completeness, renown). **Flag**: a yes/no or a level (special, rating).
+- **Renown**: how well known a show or film is out in the world, from outside sources (TMDB votes, Wikipedia
+  reads). Not **popularity**, a name kept for what the site's own viewers think of it, if a voting system comes
+  later.
 - **Genre**: a tag from a two-level list: about 20 **genres** (Lifestyle, Sport), most with **sub-genres** under them
   (Lifestyle → Cookery, Gardening, Antiques; Sport → Football, Boxing, Wrestling). A show with a sub-genre has its
   genre too. **Subject**: what a quiz or panel show is about, named from the same list (A Question of Sport: Quiz,
@@ -200,7 +203,7 @@ can have a children's channel, a sci-fi channel and so on (as Alex does).
 2. EACH channel SHALL have its own settings:
    - years, from and to, and the mode: exclusive, inclusive, inclusive-pre or inclusive-post (requirement 2)
    - genres, and genres excluded (3), and countries (4)
-   - first shown on, format, animation, audience and source (11), and the least completeness and popularity (12)
+   - first shown on, format, animation, audience and source (11), and the least completeness and renown (12)
    - seasonal episodes in or out of season (11)
    - maximum rating and the watershed (5)
    - specials on or off (6)
@@ -301,8 +304,11 @@ out shows with a handful of episodes or favour the famous ones.
 
 1. THE system SHALL work out for each show and season its **completeness**: the share of its episodes (by the outside
    listing) that are on archive.org and playable.
-2. THE system SHALL work out for each show its **popularity**, from Wikipedia pageviews as today's programme list does.
-3. A channel MAY set a least completeness or popularity, and MAY weight airtime by popularity.
+2. THE system SHALL work out for each show and film its **renown**: how well known it is from outside sources, kept
+   per source so more can be added. TMDB's vote count is the main one (every show and film has it), with Wikipedia
+   pageviews where today's programme list has them. The name **popularity** is kept for the site's own viewers'
+   votes, should a voting system come later, so the two are never mixed up.
+3. A channel MAY set a least completeness or renown, and MAY weight airtime by renown.
 4. THE reports SHALL show both.
 
 ### 13. Requests
@@ -352,7 +358,9 @@ profiles by hand.
 - Channels can exclude genres, sub-genres and subjects as well as choose them (Comedy without Sci-Fi & Fantasy; Sport
   without Boxing). An exclude wins over a chosen genre; a named include wins over both.
 - The presets are Classic, Brother (today's Alex), Mum, Dad, Sister and Child.
-- All the further labels are in (requirement 11), with completeness and popularity as measures (12), not tags.
+- All the further labels are in (requirement 11), with completeness and renown as measures (12), not tags.
+- Renown (outside sources: TMDB votes, Wikipedia) is named apart from popularity, which is kept for viewers' own
+  votes later.
 - First shown on is once per show, even where a show moved channel.
 - Presets are built around a person's birth year: Brother 1987, Sister 1996, Mum and Dad 1965.
 - Child goes no higher than PG.
