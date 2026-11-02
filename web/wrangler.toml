@@ -1,0 +1,11 @@
+# Cloudflare Pages settings for the rewindtv project. The site is static (dist/); functions/ adds POST /api/report,
+# which stores viewer reports in the D1 database below. Secrets (TURNSTILE_SECRET, REPORT_SALT) are set with
+# `npx wrangler pages secret put NAME --project-name rewindtv`, not here.
+name = "rewindtv"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-09-01"
+
+[[d1_databases]]
+binding = "REPORTS"
+database_name = "rewind-reports"
+database_id = "38f7b322-1279-4a71-a47b-285cc1e0255f"

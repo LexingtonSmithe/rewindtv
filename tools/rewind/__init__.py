@@ -13,6 +13,8 @@
                                                  what was found for channel 5's programmes, as Markdown
     python -I tools/catalogue.py programmes      rebuild the list of popular programmes from Wikipedia
     python -I tools/catalogue.py loudness        measure each video's loudness, for levelling the volume
+    python -I tools/catalogue.py reports         pull viewers' "Report Issue" reports from the site, act on them
+                                                 and write reports/reports.html (then run `schedule`)
     python -I tools/catalogue.py migrate         import the JSON files used before the database (once)
 
 The crawl keeps every item it has seen in an SQLite database (see db), accepted or not, with the reason
@@ -34,10 +36,12 @@ Modules, in the order the data flows:
     programmes  the popular programmes list from Wikipedia, and matching uploads to it
     profiles    schedules other than Classic: themed channels of hand-picked programmes
     films       feature films: names, cheap checks, genres
+    adverts     the advert catalogue: what each is for, who it aired to, which channels may show it
     classify    sorting one archive item into tapes, episodes, a film or a rejection
     crawl       the whole crawl: search, classify, summarise, check links, save the catalogue
     loudness    measuring each video's loudness with ffmpeg
     schedule    laying each channel's loop out
+    reports     viewers' reports from the site: pulling them, checking and acting on them, the summary
     migrate     one-off import of the JSON files used before the database
     cli         the command line
 """

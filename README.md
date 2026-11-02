@@ -5,7 +5,8 @@ from the [Internet Archive](https://archive.org). Live at **https://rewindtv.pag
 
 Everyone watching a channel sees the same moment: each channel's schedule loops from a fixed start date
 (1 January 2026, UTC), so "now" is worked out from the clock, with no server. The site is static; the schedules
-are built on one machine from a local database and uploaded with it.
+are built on one machine from a local database and uploaded with it. The one exception is viewers' "Report
+Issue" reports, which a single Cloudflare Pages Function stores in a D1 database (see [Viewer reports](#viewer-reports)).
 
 | Channel | Is really | On air | Breaks between programmes |
 |---|---|---|---|
@@ -22,11 +23,12 @@ Viewers only ever see "Channel 1–5"; the real names are used internally to fin
 ```
 tools/          Python: builds the catalogue from archive.org and Wikipedia, and writes the schedules
   catalogue.py    the command-line entry point (a thin shim over the package)
-  rewind/         the package: archive, programmes, classify, films, crawl, schedule, loudness, db, cli…
+  rewind/         the package: archive, programmes, classify, films, crawl, schedule, loudness, reports, db, cli…
   tests/          pytest tests (no network)
 catalogue/      in git: overrides.json (hand corrections) and programmes.json (the popular-programme list)
+reports/        (not committed) reports.html, the viewer reports page written by `reports`
 web/            the site: Vite + TypeScript, five pages
-  index.html      the TV: the set, controls, P301 (what's on now) and P302 (the next three hours)
+  index.html      the TV: the set, controls, P301 (what's on now, and Report Issue) and P302 (the next three hours)
   guide.html      the full guide: every channel, a day per tab, today and the six days after
   catalogue.html  every show, film, news programme, tape and reel: search, filter, sort, next airing
   about.html      where the programmes come from (and a donate link), the numbers, how it works
@@ -36,6 +38,10 @@ web/            the site: Vite + TypeScript, five pages
   src/guide/, src/catalogue/, src/about/, src/games/
   src/styles/     base.css shared by every page, one file per page
   public/         favicon, Cloudflare _headers, and (not committed) schedule-1…5.json, stats.json, listings.json
+  functions/      the one Pages Function: api/report.ts, POST /api/report, storing viewer reports in D1
+  tests/          tests for the function (not in functions/, where Pages would take them for routes)
+  wrangler.toml   the Pages project and its D1 binding; reports-schema.sql makes the D1 table
+  .env            the public Turnstile site key for Report Issue
 ```
 
 ## How it works
@@ -56,7 +62,10 @@ starts again while longer ones carry on). Each gets airtime in proportion to its
 no more than 4 times a day or within 3 hours of itself. Programmes go out at times that suit them (morning,
 lunch, afternoon, evening, night, from their Wikipedia summary); films roughly every 16 hours; a random news
 bulletin every day or two in the early evening. A channel's loop is long enough for its biggest run to finish
-(up to a year). Films with nudity or horror wait until 21:00 (23:00 for strong content); TV made for after the
+(up to a year). Breaks come from one catalogue of adverts shared by every profile: uploads of adverts from 1990–2008, British and
+American. Each is tagged with what it's for (toys, cars, insurance, food… or `general`) and whether it aired around
+children's television. Classic keeps to British ones up to 2005, and a children's channel only takes adverts that
+suit children. The guides show each break as a pink "Ads" bar. Films with nudity or horror wait until 21:00 (23:00 for strong content); TV made for after the
 watershed (from its summary, or a hand list in `schedule.py`) airs only at night. Ad breaks are picked from
 adverts closest in year and ITV region.
 
@@ -70,7 +79,7 @@ an upload might use, `(1987-1996)` at the end to limit the years). The crawl sea
 Classic turns away gets a second look under looser rules: American shows and any copy are fine, but a year after 2005
 in the title means a reboot and it stays out. A profile's channels are on all day with adverts of the era between
 every programme, padded (up to 4 minutes) so the next starts on the quarter hour where it can. They have no news and
-no watershed, and film-length uploads of a listed programme go out as films. Its schedules are written to
+no watershed (except for uploads viewers reported as NSFW), and film-length uploads of a listed programme go out as films. Its schedules are written to
 `web/public/<profile>/`. A new profile also needs adding to `PROFILES` in `web/src/lib/profile.ts`.
 
 ```bash
@@ -84,6 +93,11 @@ overlap, the one that started first is kept until it ends. The viewer can change
 are kept in `sessionStorage`, so they last while moving between pages, and a refresh clears them
 (`web/src/lib/stars.ts`).
 
+**Reports.** Under P301, "Report Issue" offers a fixed list: Broken, Not as listed, Poor Quality, NSFW, Freezing,
+Too Loud. Each tab can report a video once, and the button then says "Reported :)". Reports don't change anything
+on the site by themselves: they're pulled and dealt with when `reports` is run (see [Viewer reports](#viewer-reports)),
+and changes go out with the next schedule.
+
 **Playback.** archive.org can take 20s to answer and 10s more to seek, so the player asks for the file from the
 right point, aims ahead by how long seeks have been taking, and closes small gaps by holding the picture or
 playing at 1.25×; it only seeks again when more than 30s out. A standby video element cues the next slot so cuts
@@ -92,7 +106,9 @@ card.
 
 ## Building the schedules
 
-Needs Python 3.10+ and, for loudness, ffmpeg. For development: `python -m pip install -r requirements-dev.txt`.
+Needs Python 3.10+ (standard library only) and, for loudness and the reports tool's checks, ffmpeg and ffprobe.
+`reports` also needs web/'s packages installed and wrangler logged in. For development:
+`python -m pip install -r requirements-dev.txt`.
 
 ```bash
 python -I tools/catalogue.py crawl            # find new uploads, sort everything, check links
@@ -101,6 +117,7 @@ python -I tools/catalogue.py crawl --full     # search the whole archive again, 
 python -I tools/catalogue.py programmes       # rebuild the popular-programme list from Wikipedia (slow)
 python -I tools/catalogue.py loudness         # measure loudness, soonest-airing first (hours; resumable)
 python -I tools/catalogue.py schedule         # write web/public/schedule-N.json, stats.json, listings.json
+python -I tools/catalogue.py reports          # pull viewer reports, act on them, write reports/reports.html
 ```
 
 Crawling and measuring are slow and polite to the free services they use; everything they fetch is cached, so
@@ -159,6 +176,59 @@ cd web && npm run deploy                 # typecheck, build, upload
 ```
 
 `web/public/_headers` sets caching: browsers check the schedules every few minutes and keep the built assets.
+
+## Viewer reports
+
+"Report Issue" on the TV page posts to `/api/report` (`web/functions/api/report.ts`), which Pages deploys with the
+site. It stores id, file, profile, channel, report, video_timestamp and report_timestamp in the D1 database
+`rewind-reports`. Against bots and mass reporting, each report needs:
+
+- a Cloudflare Turnstile token, which is invisible to most people
+- to come from the site's own pages, as small JSON with only the expected fields
+- to be within the sender's allowance: one report per video, 6 an hour, 20 a day
+- to be within the site's allowance of 1000 a day
+
+Senders are told apart by a salted hash of their IP and the day. No address is stored.
+
+Once, to set up (in `web/`):
+
+```bash
+npx wrangler d1 create rewind-reports                                 # put its database_id in wrangler.toml
+npx wrangler d1 execute rewind-reports --remote --file reports-schema.sql
+# Create a Turnstile widget for rewindtv.pages.dev in the Cloudflare dashboard; its site key goes in web/.env
+npx wrangler pages secret put TURNSTILE_SECRET --project-name rewindtv    # the widget's secret key
+npx wrangler pages secret put REPORT_SALT --project-name rewindtv         # optional: any long random string
+```
+
+To check them, run `python -I tools/catalogue.py reports` (`--no-pull` to skip fetching). It pulls new reports with
+wrangler and deals with each video's:
+
+| Report | What happens |
+|---|---|
+| Broken | Checked. If archive.org turns the file away or it's under 90% of its listed length, the file is dropped (`"broken"` in overrides.json). If it plays, it's left for you. |
+| NSFW | Tagged `"nsfw": true`: never on CBBC or a children's themed channel, night only elsewhere, never in a break |
+| Too Loud | Measured again around the reported moments. If it's 1 dB or more louder than on file, its level is updated so the player turns it down |
+| Not as listed, Poor Quality, Freezing | Left for you to decide |
+
+A check that can't be made this time (archive.org being slow) waits for the next run. Changes go into the database
+at once, so `schedule` then deploy is enough, without a crawl. `reports/reports.html` lists every report kept, by
+upload with its total, opening to each reason's count and outcome and then each report. It filters to the last 1,
+3 or 7 days, or all.
+
+A shortcut: a `reports` function in your PowerShell profile (`notepad $PROFILE`) runs it from any folder and opens
+the page.
+
+```powershell
+function reports {
+    param([switch]$NoPull, [switch]$NoOpen)
+    $project = 'C:\path\to\rewindtv'
+    Push-Location $project
+    try {
+        python -I tools/catalogue.py reports $(if ($NoPull) { '--no-pull' })
+        if ($LASTEXITCODE -eq 0 -and -not $NoOpen) { Invoke-Item "$project\reports\reports.html" }
+    } finally { Pop-Location }
+}
+```
 
 ## Checks
 

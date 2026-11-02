@@ -44,6 +44,16 @@ hours to rebuild.
   shows air only at night.
 - News: a random edition every `NEWS_GAP` (36h), between 17:00 and 22:00 UTC (CBBC: its last 3 hours).
 - Breaks: era adverts on ITV and C4, continuity junctions on the BBC channels.
+- Adverts (`tools/rewind/adverts.py`) form one catalogue for every profile: items of kind `advert` from 1990–2008,
+  British and American, searched a year at a time (the search won't page past about 10k results). Each has a
+  `category` (what it's for, from brand and word lists, `general` if unknown), an `audience` (`children` from a
+  kids' block or channel) and a `country`. Uploads with a timed listing get a category per chapter.
+- Each channel's breaks come from `break_reels` + `suits`. Classic takes British adverts up to 2005. Themed channels
+  take British and American adverts to 2008. A channel with `"adverts": "children"` (Alex 5) takes only children's
+  sources or toys, sweets and the like, and never anything naming alcohol, betting, tobacco or adult content.
+  Off-air tapes count as reels only if they're just breaks (`is_break_reel`): no shows in the title and no
+  programme-length chapters.
+- The guides show breaks as pink "Ads" (or "Continuity") blocks. Breaks inside a film fold into the film.
 - Each loop runs until the longest show's run finishes, up to `MAX_LOOP_DAYS` 365.
 - archive.org politeness: item metadata is fetched 4 at a time with a 0.25s pause (`METADATA_AT_ONCE`), and
   programme searches pause 1s between requests.
@@ -62,7 +72,7 @@ hours to rebuild.
 ## Profiles (`tools/rewind/profiles.py`, `web/src/lib/profile.ts`)
 
 - Classic is the five channels above. Alex (`catalogue/profiles/alex.json`) has five themed channels of the user's
-  own lists: 1 Sitcom, 2 Sci-Fi, 3 Variety, 4 Comedy, 5 Children's. Viewers still see "Channel N".
+  own lists: 1 Primetime, 2 Sci-Fi, 3 Variety, 4 Comedy, 5 Children's. Viewers still see "Channel N".
 - The user writes the lists in `alex/*.md` (gitignored, to be deleted once imported) and imports them with
   `profile alex --import alex`. Reports go in `alex/<list>_report.md` (`profile alex --report N`).
 - Matching: Classic's rules first, so nothing leaves Classic. An upload Classic rejects gets a second look under the
@@ -124,6 +134,26 @@ hours to rebuild.
 - When a wrong upload slips through, prefer a general rule in `classify.py` or `programmes.py` (e.g.
   `title_problem`, `US_GAME_SHOW`, `PUBLIC_ACCESS`) with a test. Fall back to an exclude in
   `catalogue/overrides.json`.
+
+## Viewer reports (`web/src/tv/report.ts`, `web/functions/api/report.ts`, `tools/rewind/reports.py`)
+
+- "Report Issue" sits at the foot of P301 with a fixed list (`REASONS` in `web/src/lib/reports.ts`): Broken, Not as
+  listed, Poor Quality, NSFW, Freezing, Too Loud. It sends id, file, profile, channel, report and video_timestamp
+  (seconds into the file). One report per video per tab (`sessionStorage`); after sending, the button says
+  "Reported :)".
+- The site is still static: the one Pages Function `POST /api/report` stores reports in D1 (`rewind-reports`,
+  `web/reports-schema.sql`, binding in `web/wrangler.toml`). It checks the Origin, a Cloudflare Turnstile token
+  (site key in `web/.env`, `TURNSTILE_SECRET` as a Pages secret), the fields, per-sender limits (6 an hour, 20 a
+  day, one per video), and a site-wide 1000 a day. Senders are a salted daily hash of the IP; no address is kept.
+- `python -I tools/catalogue.py reports` pulls new rows with wrangler and acts on each video's reports. Broken is
+  checked (4xx or under 90% of its listed length) and then dropped through `"broken": {file: why}` in overrides.
+  NSFW adds `"nsfw": true`: never on CBBC or Alex 5, night only elsewhere (themed channels too), never in a break.
+  Too Loud is measured again around the reported moments, and the level is raised if it's 1 dB or more louder.
+  Everything else is left for the user to decide. Changes go into the database at once, so a `schedule` is
+  enough, without a crawl.
+- The tool writes `reports/reports.html` from every report kept: uploads by total (most first), expanding to each
+  reason's count and outcome, then each report (channel, video time, report time). It filters to 1, 3, 7 or all
+  days. The data goes in as JSON with `<` escaped and is rendered with `textContent`: titles come from archive.org.
 
 ## Open issues and ideas
 

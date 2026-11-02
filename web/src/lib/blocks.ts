@@ -9,8 +9,10 @@ export interface Block {
   chapter: Chapter;
   slot?: Media;
   film?: boolean;
-  /** Closedown: nothing on. */
+  /** Not a programme: closedown, or a break. */
   off?: boolean;
+  /** A break between programmes: adverts, or continuity on the BBC. */
+  brk?: boolean;
   approx?: boolean;
 }
 
@@ -37,9 +39,9 @@ export function chapterEnd(s: Media & { duration: number }, i: number): number {
 }
 
 /**
- * The programmes on a channel between two moments (seconds since EPOCH). Ad breaks and continuity fold into
- * the programme before them, a film shown in parts is one programme, back-to-back closedowns are one, and a
- * recorded tape is split into the programmes on it.
+ * The programmes on a channel between two moments (seconds since EPOCH), and the breaks between them ("Ads", or
+ * "Continuity" on the BBC). A film shown in parts is one programme, the breaks between its parts included;
+ * back-to-back closedowns are one, and a recorded tape is split into the programmes on it.
  */
 export function programmeBlocks(schedule: Schedule, t0: number, t1: number): Block[] {
   let at = schedule.locate(t0);
@@ -59,9 +61,18 @@ export function programmeBlocks(schedule: Schedule, t0: number, t1: number): Blo
     const s = at.slot;
     const end = t + s.duration;
     const prev = last();
-    if (s.break) extend(end);
-    else if (s.closedown) {
-      if (prev?.off) prev.end = end;
+    if (s.break) {
+      const next = schedule.step(at, 1).slot;
+      if (prev?.film && isFilmPart(next) && next.id === prev.slot?.id)
+        extend(end); // between a film's parts
+      else if (prev?.brk)
+        prev.end = end; // a break of several pieces of reel
+      else {
+        const title = s.title === 'Continuity' ? 'Continuity' : 'Ads';
+        out.push({ start: t, end, off: true, brk: true, title, chapter: { at: 0, title } });
+      }
+    } else if (s.closedown) {
+      if (prev?.off && !prev.brk) prev.end = end;
       else out.push({ start: t, end, off: true, title: 'Closedown', chapter: { at: 0, title: 'Closedown' } });
     } else if (isFilmPart(s) && prev?.film && prev.slot?.id === s.id) prev.end = end;
     else if ((s.chapters?.length ?? 0) > 1) {

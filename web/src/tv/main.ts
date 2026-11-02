@@ -7,6 +7,7 @@ import { allStars, followed, keyOf, pruneStars, starOnNow } from '../lib/stars';
 import { MiniGuide } from './miniGuide';
 import { Captions, NowPanel } from './now';
 import { Player } from './player';
+import { ReportButton } from './report';
 import { Screen } from './screen';
 import { PlayerSize } from './size';
 import { Volume } from './volume';
@@ -17,6 +18,7 @@ const volume = new Volume();
 const size = new PlayerSize();
 const nowPanel = new NowPanel();
 const captions = new Captions(screen);
+const report = new ReportButton();
 const schedules = new Map<number, Schedule>();
 
 // The full guide links here with ?ch=N; otherwise the channel watched last time.
@@ -37,6 +39,7 @@ player.muted = volume.muted;
 player.onSlot = (at) => {
   captions.slotStarted(at);
   nowPanel.update(at);
+  report.update(at);
   guide.render();
 };
 
@@ -82,7 +85,9 @@ function setChannel(n: ChannelNumber): void {
     guide.pick(null);
     player.setSchedule(schedule);
     if (!player.tunedIn) {
-      nowPanel.update(schedule.locate(nowSec()));
+      const at = schedule.locate(nowSec());
+      nowPanel.update(at);
+      report.update(at);
       guide.render();
     }
   });
@@ -151,6 +156,7 @@ setInterval(() => {
   followStars();
   if (!player.current) return;
   nowPanel.update(player.current); // moves on to the next chapter as it starts
+  report.update(player.current);
   captions.tick(player.current);
 }, 1000);
 setChannel(channel);

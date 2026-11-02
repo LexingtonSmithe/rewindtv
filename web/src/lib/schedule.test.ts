@@ -78,12 +78,13 @@ describe('films in parts', () => {
 });
 
 describe('programmeBlocks', () => {
-  it('folds breaks into the programme before, joins film parts and keeps closedown', () => {
+  it('shows breaks between programmes, joins film parts (and the break between them) and keeps closedown', () => {
     const blocks = programmeBlocks(schedule, 0, 7200);
-    expect(blocks.map((b) => [b.title, b.start, b.end])).toEqual([
-      ['Gladiators', 0, 1980],
-      ['Rio Lobo (1970)', 1980, 5160],
-      ['Closedown', 5160, 7200],
+    expect(blocks.map((b) => [b.title, b.start, b.end, !!b.brk])).toEqual([
+      ['Gladiators', 0, 1800, false],
+      ['Ads', 1800, 1980, true],
+      ['Rio Lobo (1970)', 1980, 5160, false],
+      ['Closedown', 5160, 7200, false],
     ]);
   });
 

@@ -157,7 +157,7 @@ function render(): void {
       const key = `${n}:${b.start}`;
       const prog = el(
         'div',
-        ['prog', b.off && 'off', b.film && 'film', b.end <= now && 'past', key === picked && 'sel']
+        ['prog', b.off && 'off', b.brk && 'brk', b.film && 'film', b.end <= now && 'past', key === picked && 'sel']
           .filter(Boolean)
           .join(' '),
       );

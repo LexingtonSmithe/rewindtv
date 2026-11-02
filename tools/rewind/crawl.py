@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 from . import db
-from .archive import FILM_QUERY, QUERIES, cached_identifiers, check_link, search
+from .archive import FILM_QUERY, QUERIES, cached_identifiers, check_link, failed_queries, search
 from .channels import ON_AIR
 from .classify import apply_override, classify
 from .config import DATABASE, OVERRIDES, load_json
@@ -15,6 +15,7 @@ from .programmes import load_programmes, programme_search
 from .summaries import add_summaries
 
 RECHECK_DAYS = 14         # how often a playable video's link is checked again
+LINK_CHECKS_AT_ONCE = 4   # each is a 1 KB request, but there are thousands: a few at a time, politely
 
 
 def hours(tapes):
@@ -79,7 +80,7 @@ def crawl(full=False, quick=False):
     db.set_state("programmes_searched", sorted(searched_names))
     db.set_state("profile_programmes_searched", sorted(picked_searched))
     if not quick:
-        db.set_state("queries_searched", QUERIES + [FILM_QUERY])
+        db.set_state("queries_searched", [q for q in QUERIES + [FILM_QUERY] if q not in failed_queries])
 
     if not quick:
         stale = (date.today() - timedelta(days=RECHECK_DAYS)).isoformat()
@@ -90,7 +91,7 @@ def crawl(full=False, quick=False):
             check_link(t)
             db.update_item(t)   # saved as it goes: a crawl stopped here keeps the checks it made
 
-        with ThreadPoolExecutor(8) as ex:
+        with ThreadPoolExecutor(LINK_CHECKS_AT_ONCE) as ex:
             for i, _ in enumerate(ex.map(check, due), 1):
                 if i % 500 == 0:
                     print(f"  {i} of {len(due)} checked", file=sys.stderr)
@@ -112,6 +113,11 @@ def crawl(full=False, quick=False):
         top = Counter(t["programme"] for t in mine).most_common(6)
         print(f"    {ch:10} {len(mine):5} {hours(mine):6.1f}h  {len({t['programme'] for t in mine}):3} programmes, "
               f"most: {', '.join(f'{n} {c}' for n, c in top)}", file=sys.stderr)
+    ads = [t for t in good if t["kind"] == "advert"]
+    print(f"  adverts   {len(ads):4} files {hours(ads):6.1f}h from {len({t['id'] for t in ads})} uploads: "
+          + ", ".join(f"{k} {n}" for k, n in Counter(t["category"] for t in ads).most_common(8))
+          + f"; children's {sum(t['audience'] == 'children' for t in ads)}, "
+          + ", ".join(f"{k} {n}" for k, n in Counter(t.get("country") or "?" for t in ads).most_common()), file=sys.stderr)
     mine = [t for t in episodes if is_profile_item(t)]
     print(f"    {'profiles':10} {len(mine):5} {hours(mine):6.1f}h  {len({t['programme'] for t in mine}):3} programmes "
           "(catalogued for a profile only)", file=sys.stderr)

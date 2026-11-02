@@ -8,6 +8,9 @@ import sys
 from collections import Counter
 
 from . import db
+from .adverts import SHORTEST as ADVERT_SHORTEST
+from .adverts import YEARS as ADVERT_YEARS
+from .adverts import is_break_reel, suits, tags
 from .channels import ON_AIR
 from .config import PROGRAMMES, ROOT, SCHEDULES, load_json
 from .films import film_name
@@ -245,8 +248,13 @@ def as_film(t, title, year):
 
 
 def watershed(f):
-    """When a film may start: nudity sets it, and horror waits until after 9pm too."""
-    return f.get("nudity") or ("light" if "horror" in f.get("genres", []) else None)
+    """When a film may start: nudity sets it, and horror (or a viewer's NSFW report) waits until after 9pm too."""
+    return f.get("nudity") or ("light" if "horror" in f.get("genres", []) or f.get("nsfw") else None)
+
+
+def themed_watershed(f):
+    """A themed channel has no watershed, except for films viewers reported as NSFW (see reports)."""
+    return "light" if f.get("nsfw") else None
 
 
 def film_fits(length, nudity, clock):
@@ -263,9 +271,11 @@ def cut_reels(reels, rng, length=BREAK_LEN):
     pieces = []
 
     def piece(r, start, length):
-        if length >= 30:
+        # (an advert on its own can be ten seconds; a stray bit of a tape that short is nothing)
+        if length >= (ADVERT_SHORTEST if r["kind"] == "advert" else 30):
             pieces.append({"reel": r, "start": round(start, 2), "duration": round(length, 2),
-                           "year": r.get("year"), "region": r.get("region"), "used": 0})
+                           "year": r.get("year"), "region": r.get("region"), "used": 0,
+                           **tags(r, start, start + length)})
 
     for r in reels:
         if r["chapters"]:
@@ -281,6 +291,17 @@ def cut_reels(reels, rng, length=BREAK_LEN):
                 piece(r, i * r["duration"] / n, r["duration"] / n)
     rng.shuffle(pieces)
     return pieces
+
+
+def break_reels(good, years, british):
+    """What breaks are cut from: the adverts catalogued from `years` (British only if `british`), and off-air tapes of
+    breaks from the commercial channels that are only breaks, not programmes with adverts between."""
+    lo, hi = years
+    ads = [t for t in good if t["kind"] == "advert" and lo <= (t.get("year") or 0) <= hi
+           and (t.get("country") == "uk" or not british)]
+    reels = [t for t in good if t["kind"] == "tape" and t["channel"] in COMMERCIAL and AD_REEL.search(t["title"])
+             and is_break_reel(t) and (not t.get("year") or lo <= t["year"] <= hi)]
+    return ads + reels
 
 
 def pick_break(pieces, year, region):
@@ -425,8 +446,13 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
     good = [t for t in cat["items"] if t["status"] == "ok" and t.get("playable") is not False]
     rng = random.Random(seed)
     # A profile's themed channel (`spec`, see profiles): its own programmes and films of them, adverts between every
-    # programme, on air all day, no news and no watershed.
+    # programme, on air all day, no news and no watershed (except for what viewers reported as NSFW).
     themed = spec is not None
+    # Uploads viewers reported as NSFW (`nsfw`, see reports) never go out on a children's channel; elsewhere they
+    # wait for the night, as after-watershed programmes do, and never go in a break.
+    children = channel == "CBBC" or (themed and spec.get("adverts") == "children")
+    if children:
+        good = [t for t in good if not t.get("nsfw")]
     commercial = themed or channel in COMMERCIAL
     opens, closes = (0, DAY) if themed else ON_AIR_HOURS.get(channel, (0, DAY))
     tapes = [] if themed else [t for t in good if t["kind"] == "tape" and t["channel"] == channel]
@@ -434,6 +460,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
     if themed:
         by_prog = themed_programmes(good, spec["progs"], spec["exclude"])
         films = themed_films(cat["items"], by_prog, spec["progs"], spec["exclude"])
+        films = [f for f in films if not (children and f.get("nsfw"))]   # (these come from every item, not `good`)
         news = []
     else:
         by_prog = {}
@@ -444,7 +471,8 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
             by_prog[name] = sorted(unique_episodes(eps), key=episode_order)
         # The news isn't a run to follow: it goes in a pool of its own, shuffled, and a random edition goes out
         # every now and then in the early evening (see NEWS_GAP).
-        news = [t for name in [n for n, eps in by_prog.items() if eps[0].get("news")] for t in by_prog.pop(name)]
+        news = [t for name in [n for n, eps in by_prog.items() if eps[0].get("news")] for t in by_prog.pop(name)
+                if not t.get("nsfw")]   # (the news goes out in the evening, before the watershed)
         films = [t for t in good if t["kind"] == "film" and channel in t["channels"]]
     random.Random(seed).shuffle(news)
     news_hours = (closes - 3 * 3600, closes) if (opens, closes) != (0, DAY) else NEWS_HOURS
@@ -456,7 +484,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
     films = list(copies.values())
     # A themed channel has only a few films: each comes round about once a week rather than every 16 hours
     film_gap = max(FILM_GAP, FILM_REPEAT / len(films)) if themed and films else FILM_GAP
-    rating = (lambda f: None) if themed else watershed
+    rating = themed_watershed if themed else watershed
     rng = random.Random(seed)
     pieces = []
     # Advert reels become the breaks rather than programmes in their own right. A commercial channel
@@ -467,11 +495,15 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
     tapes = [t for t in tapes if t not in reels and t not in junctions]
     break_len = BREAK_LEN if commercial else JUNCTION_LEN
     if commercial:
-        if not reels:
-            reels = [t for t in good if t["kind"] == "tape" and t["channel"] in COMMERCIAL and AD_REEL.search(t["title"])]
-        pieces = cut_reels(reels + junctions, rng)   # idents and trailers go in the breaks with the adverts
+        # The adverts catalogue (see adverts), and off-air tapes of breaks that are only breaks. Classic keeps to
+        # British adverts up to 2005; a themed channel takes British and American ones to 2008, a children's one only
+        # those that suit children. Idents and trailers go in the breaks with the adverts.
+        rule = spec.get("adverts", "general") if themed else "general"
+        pool = break_reels(good, ADVERT_YEARS if themed else (ADVERT_YEARS[0], 2005), british=not themed)
+        pieces = [p for p in cut_reels(pool + ([] if themed else junctions), rng) if suits(p, rule)]
     else:
         pieces = cut_reels(junctions, rng, JUNCTION_LEN)
+    pieces = [p for p in pieces if not p["reel"].get("nsfw")]   # breaks go out at any time of day
     rng.shuffle(films)
     # Each programme is a queue of its episodes, in order; each off-air tape is a queue of one. Every queue
     # loops on its own: a programme that reaches the end of its run starts again from episode one, as a
@@ -599,7 +631,8 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
             best = min(((part not in suits[n], shown_on.get((n, today), 0) >= MAX_PER_DAY,
                          clock - last_shown.get(n, -DAY) < MIN_REPEAT_GAP,
                          round(aired[n] / (weight[n] * aired_total + 1), 1), last_shown.get(n, -DAY), suits[n] == ANY_TIME, n)
-                        for n in queues if next_up(n)["duration"] <= room and (n not in late or part == "night")),
+                        for n in queues if next_up(n)["duration"] <= room
+                        and ((n not in late and not next_up(n).get("nsfw")) or part == "night")),
                        default=None)
             if not best:
                 if closes - tod < end - clock and (opens, closes) != (0, DAY):

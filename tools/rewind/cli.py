@@ -11,6 +11,7 @@ from .loudness import measure_all
 from .migrate import migrate
 from .profiles import all_profile_ids, import_lists, load_profile, profile_ids, report
 from .programmes import build_programmes
+from .reports import process_reports
 from .schedule import schedule_all
 
 
@@ -32,6 +33,9 @@ def main(argv=None):
     sub.add_parser("programmes", help="rebuild catalogue/programmes.json from Wikipedia")
     sub.add_parser("loudness", help="measure each video's loudness, for levelling the volume (needs ffmpeg)")
     sub.add_parser("migrate", help="import the old JSON catalogue and caches into the database")
+    r = sub.add_parser("reports", help="pull viewers' reports from the site, act on them, and write the reports page")
+    r.add_argument("--no-pull", action="store_true", help="just deal with reports already pulled")
+    r.add_argument("--out", type=Path, help="where the page goes (default: reports/reports.html)")
     ap.epilog = f"Data is kept in {DATABASE.path} (set REWIND_DATABASE to move it)."
     args = ap.parse_args(argv)
     print(f"Database: {DATABASE.path}", file=sys.stderr)
@@ -43,6 +47,8 @@ def main(argv=None):
         build_programmes()
     elif args.cmd == "loudness":
         measure_all()
+    elif args.cmd == "reports":
+        process_reports(not args.no_pull, args.out if not args.out or args.out.is_absolute() else ROOT / args.out)
     elif args.cmd == "profile":
         if args.folder:
             import_lists(args.id, args.folder if args.folder.is_absolute() else ROOT / args.folder)

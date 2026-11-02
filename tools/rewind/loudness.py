@@ -26,10 +26,14 @@ AT_ONCE = 16
 EPOCH = 1767225600   # 2026-01-01T00:00:00Z
 
 
-def measure_loudness(t):
-    """Integrated loudness (LUFS) of a sample from a third of the way in, or None if it can't be read."""
+def measure_loudness(t, around=None):
+    """Integrated loudness (LUFS) of a sample from a third of the way in (or `around` that many seconds in), or None
+    if it can't be read."""
     url = video_url(t)
-    at = min(300, max(0, t["duration"] / 3 - LOUDNESS_SAMPLE / 2))
+    if around is None:
+        at = min(300, max(0, t["duration"] / 3 - LOUDNESS_SAMPLE / 2))
+    else:
+        at = max(0, min(around, t["duration"] - LOUDNESS_SAMPLE) - LOUDNESS_SAMPLE / 2)
     try:
         out = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-ss", str(int(at)), "-t", str(LOUDNESS_SAMPLE), "-i", url,
                               "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-"],

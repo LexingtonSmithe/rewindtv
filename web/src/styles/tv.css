@@ -718,6 +718,69 @@ body:has(.player.fill) {
   color: #fff;
   font-size: 19px;
 }
+/* "Report Issue" at the foot of P301, and its fixed list of problems */
+.report {
+  margin-top: 12px;
+  border-top: 2px dotted #333;
+  padding: 8px 0 12px;
+  font-size: 20px;
+  color: var(--tt-cyan);
+}
+.report[hidden] {
+  display: none;
+}
+.report-row {
+  display: flex;
+  gap: 1ch;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.report button {
+  font:
+    20px VT323,
+    monospace;
+  color: #000;
+  background: var(--tt-cyan);
+  border: none;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+.report button:hover,
+.report button:focus-visible {
+  background: var(--tt-yellow);
+}
+.report button:disabled {
+  cursor: default;
+}
+#reportBtn.done {
+  color: #000;
+  background: var(--tt-green);
+}
+.report-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.report-list[hidden] {
+  display: none;
+}
+.report-list button {
+  color: #fff;
+  background: var(--tt-blue);
+}
+.report-list button:hover,
+.report-list button:focus-visible {
+  color: #000;
+  background: var(--tt-yellow);
+}
+#reportCheck:empty {
+  display: none;
+}
+#reportCheck {
+  margin-top: 8px;
+}
+
 .pick {
   margin-top: 14px;
   background: #000;

@@ -1,5 +1,6 @@
 """archive.org: searching it, fetching (and caching) item metadata, and checking a video still loads."""
 import json
+import sys
 import threading
 import time
 import urllib.error
@@ -24,6 +25,14 @@ QUERIES += [
     f"mediatype:movies AND title:{OTHERS} AND (year:[1984 TO 2005] OR title:({YEARS_84}))",
     f'mediatype:movies AND title:{OTHERS} AND description:(recording OR VHS OR "off air" OR tape OR continuity)',
 ]
+# Adverts of the era, British and American, for every profile's breaks (see adverts)
+# (a year at a time: the search won't page past about 10,000 results, and there are more adverts than that)
+QUERIES += [
+    'mediatype:movies AND title:(advert OR adverts OR advertisements OR commercials OR "ad break" OR "ad breaks" OR '
+    f'"tv ads") AND (title:{y} OR year:{y})'
+    for y in range(1990, 2009)
+]
+failed_queries = set()   # searches that kept failing this crawl: not marked as done, so the next crawl tries again
 FILM_QUERY = "collection:feature_films AND mediatype:movies AND year:[1960 TO 2005]"
 
 
@@ -48,11 +57,22 @@ def search(since=None, done=()):
         while True:
             url = ("https://archive.org/advancedsearch.php?q=" + urllib.parse.quote(q)
                    + f"&fl[]=identifier&rows=1000&page={page}&output=json")
-            r = fetch_json(url, 120)["response"]
+            r = None
+            for attempt in range(3):
+                try:
+                    r = fetch_json(url, 120)["response"]
+                    break
+                except (urllib.error.URLError, KeyError, TimeoutError, ValueError):
+                    time.sleep(10 * (attempt + 1))   # archive.org's search has the odd bad minute
+            if r is None:
+                print(f"  search failed, skipped for now: {q[:100]}…", file=sys.stderr)
+                failed_queries.add(q.split(" AND addeddate:")[0])
+                break
             found.update((d["identifier"], True) for d in r["docs"])
             if page * 1000 >= r["numFound"]:
                 break
             page += 1
+            time.sleep(1)
     return set(found)
 
 

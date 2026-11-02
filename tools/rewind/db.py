@@ -8,6 +8,8 @@ a link check updates one row rather than rewriting the lot, and the data can be 
                  file in the same upload (series uploads are usually recorded at one level)
     archive_meta archive.org's metadata for each item, compressed; kept forever, it doesn't change
     web_cache    answers from Wikipedia and TVmaze, by request
+    reports      viewers' reports pulled from the site's D1 database, by its row number `n`, and what was done
+                 about each (see reports); `handled` is empty until it's dealt with
 
 Each thread gets its own connection (the crawl reads metadata from a dozen threads at once).
 """
@@ -35,6 +37,7 @@ CREATE TABLE IF NOT EXISTS loudness (key TEXT PRIMARY KEY, lufs REAL, estimated 
                                      measured TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS archive_meta (identifier TEXT PRIMARY KEY, meta BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS web_cache (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS reports (n INTEGER PRIMARY KEY, data TEXT NOT NULL, outcome TEXT, handled TEXT);
 """
 
 UPGRADES = ["ALTER TABLE loudness ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0"]
@@ -152,3 +155,30 @@ def web_cache_get(key):
 
 def web_cache_put(key, value):
     connection().execute("INSERT OR REPLACE INTO web_cache (key, value) VALUES (?, ?)", (key, json.dumps(value)))
+
+
+# ---------- viewer reports ----------
+
+def last_report():
+    """The highest report number pulled so far (0 if none): the next pull asks for those after it."""
+    return connection().execute("SELECT COALESCE(MAX(n), 0) FROM reports").fetchone()[0]
+
+
+def save_reports(rows):
+    """Keep reports as pulled; one already kept is left as it is (with what was done about it)."""
+    connection().executemany("INSERT OR IGNORE INTO reports (n, data) VALUES (?, ?)",
+                             [(int(r["n"]), json.dumps(r, ensure_ascii=False)) for r in rows])
+
+
+def pending_reports():
+    return [json.loads(d) for (d,) in connection().execute("SELECT data FROM reports WHERE handled IS NULL ORDER BY n")]
+
+
+def handle_report(n, outcome):
+    connection().execute("UPDATE reports SET outcome = ?, handled = CURRENT_TIMESTAMP WHERE n = ?", (outcome, n))
+
+
+def all_reports():
+    """Every report kept, each with what was done about it (`outcome`, None while pending)."""
+    rows = connection().execute("SELECT data, outcome FROM reports ORDER BY n")
+    return [{**json.loads(d), "outcome": outcome} for d, outcome in rows]

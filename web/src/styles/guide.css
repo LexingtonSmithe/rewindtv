@@ -172,6 +172,11 @@ a.lbl:hover {
   color: #666;
   cursor: default;
 }
+/* A break between programmes: a pink bar, as in the TV's guide */
+.prog.off.brk {
+  background: var(--tt-magenta);
+  color: #fff;
+}
 .prog.sel {
   outline: 3px solid var(--tt-yellow);
   outline-offset: -3px;

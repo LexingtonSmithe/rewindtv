@@ -16,5 +16,6 @@ export default defineConfig({
       },
     },
   },
-  test: { include: ['src/**/*.test.ts'] },
+  // (the Pages Function's tests are in tests/, not functions/, which Pages would take for routes)
+  test: { include: ['src/**/*.test.ts', 'tests/**/*.test.ts'] },
 });

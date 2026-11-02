@@ -19,8 +19,8 @@
  "channels": [
   {
    "number": 1,
-   "theme": "Sitcom",
-   "file": "sitcom.md",
+   "theme": "Primetime",
+   "file": "primetime.md",
    "programmes": []
   },
   {
@@ -44,6 +44,7 @@
   {
    "number": 5,
    "theme": "Children's",
+   "adverts": "children",
    "file": "childrens.md",
    "programmes": [
     "Teenage Mutant Ninja Turtles | TMNT (1987-2002)",

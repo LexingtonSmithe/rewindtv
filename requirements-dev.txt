@@ -1,2 +1,7 @@
+# The tools themselves use only Python's standard library (3.10+); these are for tests and linting.
+# Outside Python, they also need:
+#   ffmpeg and ffprobe on the PATH   loudness, and the reports tool's checks (Broken, Too Loud)
+#   Node 20+ with web/'s packages    the site, and wrangler, which `reports` uses to pull from D1
+#                                    (run `npx wrangler login` in web/ once)
 pytest
 ruff

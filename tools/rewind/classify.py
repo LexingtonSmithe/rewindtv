@@ -2,6 +2,7 @@
 programme, a film, or a rejection with the reason."""
 import re
 
+from .adverts import ADVERT, classify_advert
 from .archive import item_metadata
 from .channels import ITV_RE, tape_channel
 from .films import classify_film, is_film
@@ -97,6 +98,12 @@ def classify(identifier, override, progs, profile_progs=()):
         return [reject(f"excluded by override: {override['exclude']}")]
     if kind == "film":
         return [classify_film(identifier, md, meta.get("files", []), title, desc, reject)]
+    # Uploads of adverts go in the advert catalogue every profile's breaks come from (see adverts); a programme
+    # recorded with its adverts, or a tape of programmes, carries on as below.
+    if ADVERT.search(title) and not override.get("include"):
+        ads = classify_advert(identifier, md, meta.get("files", []), title, desc)
+        if isinstance(ads, list):
+            return ads
     stamped = len(STAMP.findall(desc)) >= 3
     run_order = [] if stamped else parse_run_order(desc)
     forced = override.get("include")
@@ -266,10 +273,15 @@ def classify_tape(identifier, meta, title, desc, stamped, run_order, forced, rej
 
 def apply_override(t, override):
     """Hand corrections from catalogue/overrides.json. Chapter fixes are keyed by chapter number
-    (from 0); a value of null removes that field, e.g. a wrong summary."""
-    for key in ("title", "channel", "channels", "nudity", "region", "date", "description", "timing"):
+    (from 0); a value of null removes that field, e.g. a wrong summary.
+    From viewers' reports (see reports): "nsfw": true keeps the upload off children's channels and before the
+    watershed; "broken": {"file": "why"} drops those files of it."""
+    for key in ("title", "channel", "channels", "nudity", "nsfw", "region", "date", "description", "timing"):
         if key in override:
             t[key] = override[key]
+    broken = override.get("broken") or {}
+    if t.get("file") in broken:
+        t["status"], t["reason"] = "rejected", f"reported broken: {broken[t['file']]}"
     fixes = override.get("chapters")
     if isinstance(fixes, list):
         t["chapters"] = fixes
