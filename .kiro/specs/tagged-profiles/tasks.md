@@ -287,7 +287,7 @@ Decided while writing these (changes to the design):
       135 animated; 355 adult, 191 children, 22 family, 18 pre-school, 10 teen.
   - _Requirements: R4, R11_
 
-- [ ] 17. Ratings
+- [x] 17. Ratings
   - Worked out in order, recording which gave the answer (design 4.3):
     1. hand (`shows.json`, show or season);
     2. TMDB GB;
@@ -305,6 +305,13 @@ Decided while writing these (changes to the design):
   - Viewers' NSFW reports: an upload with `nsfw` in `overrides.json` makes its matched episode 18 (`episodes.data`).
     An unmatched one stays an upload-level flag, as now.
   - Tests: every conversion, each worked-out rule, a hand season rating, and an NSFW-reported episode.
+  - Done as `rating_of`, `guess_rating`, `season_ratings` and `nsfw_episodes` in `tag.py`. GB 12A is 12 and R18 is
+    18; Exempt says nothing. A guessed 18 needs explicit words (erotic, explicit, nudity, graphic, sex scenes,
+    post-watershed) or the after-watershed list: today's bare "sex"/"sexual" is enough to send a programme to the
+    night, not to rate it 18 (Blind Date's innuendo, Jeremy Kyle). Action & Adventure guesses 12 with drama.
+  - First trial: shows 177 tmdb:GB, 73 tmdb:US, 346 guessed; U 209, PG 212, 12 104, 15 53, 18 18 (before the
+    stricter 18). Films 129 GB, 198 US, 438 guessed. Three children's shows above PG, all TMDB GB 12: Goosebumps,
+    New Captain Scarlet, Rocko's Modern Life.
   - _Requirements: R5.1–R5.4_
 
 - [ ] 18. Seasonal, completeness, renown

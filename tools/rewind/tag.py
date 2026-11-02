@@ -9,7 +9,7 @@ import html
 import re
 from collections import Counter
 
-from .schedule import ANY_TIME, PART_RULES
+from .schedule import AFTER_WATERSHED_PROGRAMMES, ANY_TIME, PART_RULES
 from .tags import ENTRIES, GENRES, PARENT, TAKES_SUBJECT, WORDS, most_specific, name_of
 from .text import norm
 
@@ -423,6 +423,76 @@ def film_labels(*, genres, details=None, old_genres=(), summaries=(), rating=Non
                              leads=leads, rating=rating),
         "language": "English",
     }
+
+
+# ---------- ratings (R5, design 4.3) ----------
+
+RATINGS = ("U", "PG", "12", "15", "18")   # British, BBFC-style; only these are stored
+GB_RATINGS = {"U": "U", "UC": "U", "PG": "PG", "12": "12", "12A": "12", "15": "15", "18": "18", "R18": "18"}
+US_RATINGS = {"TV-Y": "U", "TV-Y7": "U", "TV-Y7-FV": "U", "TV-G": "U", "G": "U", "TV-PG": "PG", "PG": "PG",
+              "TV-14": "12", "PG-13": "12", "R": "15", "TV-MA": "18", "NC-17": "18"}
+TWELVE = {"Drama", "Crime", "Sci-Fi & Fantasy", "Action & Adventure", "Horror & Thriller"}   # guessed 12 (else PG)
+# What makes a guessed 18: today's AFTER_WATERSHED without its bare "sex" and "sexual", which is enough to send a
+# programme to the night but not to make it adult (Blind Date's innuendo, Jeremy Kyle's paternity tests)
+EIGHTEEN = re.compile(r"erotic|explicit|nudity|graphic (sex|violence|scenes)|sex scenes|post-watershed", re.I)
+
+
+def check_rating(r):
+    """A hand rating as stored ("12a" -> "12"); raises ValueError for one that isn't British."""
+    got = GB_RATINGS.get(str(r).strip().upper())
+    if not got:
+        raise ValueError(f"shows.json: rating {r!r} isn't one of {', '.join(RATINGS)}")
+    return got
+
+
+def guess_rating(genres, *, name="", summary="", nudity=None, film=False):
+    """A rating worked out when TMDB has none (design 4.3): children's and pre-school U; family PG; today's
+    watershed rules 18 (the AFTER_WATERSHED words in the summary, or the after-watershed list); a film's heavy
+    nudity 18, light nudity or horror 15; otherwise 12 for drama, crime, sci-fi, action and thrillers, PG for the
+    rest (comedy, entertainment, lifestyle, factual, sport, news)."""
+    g = set(genres) | {PARENT[x] for x in genres if x in PARENT}
+    if "Children's" in g:
+        return "U"
+    if "Family" in g:
+        return "PG"
+    if name in AFTER_WATERSHED_PROGRAMMES or EIGHTEEN.search(plain(summary)):
+        return "18"
+    if film and nudity == "heavy":
+        return "18"
+    if (film and nudity == "light") or "Horror" in g:
+        return "15"
+    return "12" if g & TWELVE else "PG"
+
+
+def rating_of(genres, *, ratings=None, hand=None, name="", summary="", nudity=None, film=False):
+    """A show's or film's British rating and where it came from: (rating, source). In order: by hand; TMDB's
+    British rating; TMDB's American one converted (only the British is kept: source tmdb:US); else worked out
+    (guess). `ratings` are TMDB's by country ({"GB": "12", "US": "TV-PG"})."""
+    if hand and hand.get("rating"):
+        return check_rating(hand["rating"]), "hand"
+    ratings = ratings or {}
+    if GB_RATINGS.get(str(ratings.get("GB", "")).upper()):
+        return GB_RATINGS[str(ratings["GB"]).upper()], "tmdb:GB"
+    if US_RATINGS.get(str(ratings.get("US", "")).upper()):
+        return US_RATINGS[str(ratings["US"]).upper()], "tmdb:US"
+    return guess_rating(genres, name=name, summary=summary, nudity=nudity, film=film), "guess"
+
+
+def season_ratings(hand):
+    """A show's seasons rated differently by hand: shows.json {"seasons": {"3": {"rating": "15"}}} -> {3: "15"}.
+    Otherwise a season is its show's rating (R5.1)."""
+    out = {}
+    for number, fix in ((hand or {}).get("seasons") or {}).items():
+        if isinstance(fix, dict) and fix.get("rating"):
+            out[int(number)] = check_rating(fix["rating"])
+    return out
+
+
+def nsfw_episodes(matches, items):
+    """The episodes viewers reported as NSFW (R5.4): every matched episode of an upload with `nsfw` (set from
+    overrides.json by reports) -> rated 18. {(title_key, season, number)}. An unmatched upload keeps its own flag."""
+    return {(m["title"], m["season"], m["number"]) for item, m in matches.items()
+            if m.get("number") is not None and (items.get(item) or {}).get("nsfw")}
 
 
 # ---------- segments ----------

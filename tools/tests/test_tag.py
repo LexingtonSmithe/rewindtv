@@ -213,3 +213,46 @@ def test_show_labels_together():
                  "ratings": {"GB": "12"}, "genres": ["Comedy", "Sci-Fi & Fantasy"]})
     assert labels == {"countries": ["GB"], "first_shown_on": "BBC Two", "format": "series", "animated": False,
                       "audience": "adult", "dayparts": ["evening", "night"], "language": "English"}
+
+
+# ---------- ratings (task 17) ----------
+
+@pytest.mark.parametrize("us, gb", [("TV-Y", "U"), ("TV-Y7", "U"), ("TV-G", "U"), ("G", "U"), ("TV-PG", "PG"),
+                                    ("PG", "PG"), ("TV-14", "12"), ("PG-13", "12"), ("R", "15"), ("TV-MA", "18"),
+                                    ("NC-17", "18")])
+def test_american_ratings_are_converted(us, gb):
+    assert tag.rating_of([], ratings={"US": us}) == (gb, "tmdb:US")
+
+
+def test_the_british_rating_comes_first_and_hand_beats_both():
+    assert tag.rating_of([], ratings={"GB": "12", "US": "TV-MA"}) == ("12", "tmdb:GB")
+    assert tag.rating_of([], ratings={"GB": "12A"}) == ("12", "tmdb:GB")
+    assert tag.rating_of([], ratings={"GB": "E", "US": "TV-PG"}) == ("PG", "tmdb:US")   # Exempt says nothing
+    assert tag.rating_of([], ratings={"GB": "12"}, hand={"rating": "15"}) == ("15", "hand")
+    assert tag.rating_of([], ratings={"DE": "16"}, hand=None)[1] == "guess"
+    with pytest.raises(ValueError, match="isn't one of"):
+        tag.rating_of([], hand={"rating": "PG-13"})
+
+
+def test_worked_out_ratings():
+    assert tag.guess_rating(["Children's", "Sitcom"]) == "U"
+    assert tag.guess_rating(["Family"]) == "PG"
+    assert tag.guess_rating(["Drama"], name="Queer as Folk") == "18"
+    assert tag.guess_rating(["Drama"], summary="A drama with graphic sex scenes.") == "18"
+    assert tag.guess_rating(["Dating"], summary="Known for its sexual innuendo.") == "PG"   # Blind Date
+    assert tag.guess_rating(["Drama"], nudity="heavy", film=True) == "18"
+    assert tag.guess_rating(["Comedy"], nudity="light", film=True) == "15"
+    assert tag.guess_rating(["Horror"], film=True) == "15"
+    assert tag.guess_rating(["Detective"]) == "12" and tag.guess_rating(["Science Fiction"]) == "12"
+    assert tag.guess_rating(["Sitcom"]) == "PG" and tag.guess_rating(["Antiques"]) == "PG"
+    assert tag.guess_rating([]) == "PG"
+
+
+def test_a_season_rated_by_hand_and_nsfw_episodes():
+    assert tag.season_ratings({"seasons": {"3": {"rating": "15"}, "4": {"special": True}}}) == {3: "15"}
+    assert tag.season_ratings(None) == {}
+    matches = {"a": {"title": "tvmaze:1", "season": 2, "number": 5, "how": "numbers"},
+               "b": {"title": "tvmaze:1", "season": None, "number": None, "how": "none"},
+               "c": {"title": "tvmaze:1", "season": 1, "number": 1, "how": "date"}}
+    items = {"a": {"nsfw": True}, "b": {"nsfw": True}, "c": {}}
+    assert tag.nsfw_episodes(matches, items) == {("tvmaze:1", 2, 5)}   # "b" isn't matched: it keeps its flag
