@@ -17,6 +17,9 @@ Then reports/reports.html is written: every report kept, by upload (most reporte
 each reason's count and what was done, then each report's channel, video time and report time; it filters to the
 last 1, 3 or 7 days, or all. Run `schedule` afterwards for the changes to go out. A check that couldn't be made
 (archive.org having a bad day) is left for the next run.
+
+Broken, NSFW and Too Loud only go ahead as above once more than AUTO_AFTER (10) different viewers have reported the
+video for that reason, over every report kept; with fewer, they're flagged for your judgement on the page instead.
 """
 import json
 import shutil
@@ -41,6 +44,8 @@ REPORTS_DIR = ROOT / "reports"
 PULL_AT_ONCE = 5000
 SHORT = 0.9          # a file under 90% of its listed length (and a minute or more short) is broken
 LOUDER_BY = 1.0      # dB louder than the level on file before it's turned down
+AUTOMATIC = {"broken", "nsfw", "too_loud"}   # the reports acted on by themselves...
+AUTO_AFTER = 10      # ...once more than this many different viewers have made them (one per sender per day)
 KINDS = {"broken": "Broken", "not_as_listed": "Not as listed", "poor_quality": "Poor Quality", "nsfw": "NSFW",
          "freezing": "Freezing", "too_loud": "Too Loud"}
 FIELDS = ("n", "id", "file", "profile", "channel", "report", "video_timestamp", "report_timestamp", "reporter")
@@ -160,9 +165,17 @@ def channel_name(profile, number):
         return f"{profile} {number}"
 
 
-def act(reports, items):
+def act(reports, items, kept=None):
     """Deal with each video's reports of each kind. Returns the summary's entries, each a dict with the video, its
-    reports and what happened: `section` is "done", "check" or "later" (left pending for the next run)."""
+    reports and what happened: `section` is "done", "check" or "later" (left pending for the next run).
+
+    Broken, NSFW and Too Loud are only acted on by themselves once more than AUTO_AFTER different viewers have made
+    that report of that video, counting every report kept (`kept`, all of the database's by default), so one person
+    can't empty the catalogue. Until then they're flagged for judgement, and looked at again as more come in."""
+    kept = db.all_reports() if kept is None else kept
+    viewers = defaultdict(set)
+    for r in [*kept, *reports]:
+        viewers[(r["id"], r["file"], r["report"])].add(r["reporter"])
     by_video = defaultdict(list)
     for r in reports:
         by_video[(r["id"], r["file"], r["report"])].append(r)
@@ -170,9 +183,14 @@ def act(reports, items):
     entries = []
     for (identifier, file, kind), group in by_video.items():
         t = next((t for t in items if t["id"] == identifier and t.get("file") == file), None)
-        entry = {"id": identifier, "file": file, "kind": kind, "reports": group, "title": (t or {}).get("title", file)}
+        people = len(viewers[(identifier, file, kind)])
+        entry = {"id": identifier, "file": file, "kind": kind, "reports": group, "title": (t or {}).get("title", file),
+                 "viewers": people}
         if t is None:
             entry.update(section="check", outcome="not in the catalogue (dropped since?)")
+        elif kind in AUTOMATIC and people <= AUTO_AFTER:
+            entry.update(section="check", outcome=f"for your judgement: {people} viewer{'s' if people != 1 else ''} so "
+                                                   f"far (acted on by itself after {AUTO_AFTER})")
         elif kind == "broken":
             verdict, why = verify_broken(t)
             if verdict == "broken":

@@ -146,7 +146,10 @@ hours to rebuild.
   `web/reports-schema.sql`, binding in `web/wrangler.toml`). It checks the Origin, a Cloudflare Turnstile token
   (site key in `web/.env`, `TURNSTILE_SECRET` as a Pages secret), the fields, per-sender limits (6 an hour, 20 a
   day, one per video), and a site-wide 1000 a day. Senders are a salted daily hash of the IP; no address is kept.
-- `python -I tools/catalogue.py reports` pulls new rows with wrangler and acts on each video's reports. Broken is
+- `python -I tools/catalogue.py reports` pulls new rows with wrangler and acts on each video's reports. The
+  automatic ones (Broken, NSFW, Too Loud) only go ahead once more than `AUTO_AFTER` (10) different viewers have made
+  that report of that video, counted over every report kept. With fewer they're flagged "for your judgement". The
+  user asked for this so single reports can't be abused to empty the catalogue; don't lower it without asking. Broken is
   checked (4xx or under 90% of its listed length) and then dropped through `"broken": {file: why}` in overrides.
   NSFW adds `"nsfw": true`: never on CBBC or Alex 5, night only elsewhere (themed channels too), never in a break.
   Too Loud is measured again around the reported moments, and the level is raised if it's 1 dB or more louder.

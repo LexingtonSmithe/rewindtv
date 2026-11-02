@@ -17,6 +17,12 @@ def report(n, identifier, kind, file="a.mp4", reporter="r1", at=60.0):
             "video_timestamp": at, "report_timestamp": "2026-11-02T12:00:00.000Z", "reporter": reporter}
 
 
+def crowd(start, identifier, kind, count=None, first=0):
+    """`count` different viewers' reports of the same video (by default, just enough for it to be acted on)."""
+    count = reports.AUTO_AFTER + 1 if count is None else count
+    return [report(start + i, identifier, kind, reporter=f"v{first + i}") for i in range(count)]
+
+
 def test_parse_d1_reads_wrangler_json():
     out = 'some banner\n[{"results": [{"n": 1, "id": "x", "file": "a.mp4", "report": "nsfw", "extra": 9}], "success": true}]'
     rows = reports.parse_d1(out)
@@ -48,8 +54,9 @@ def test_act_on_each_kind(database, overrides, monkeypatch):
     monkeypatch.setattr(reports, "verify_broken", lambda t: ("broken", "archive.org answers 404") if t["id"] == "gone"
                         else ("plays", "it loads"))
     monkeypatch.setattr(reports, "louder_reading", lambda t, moments: -18.0 if t["id"] == "loud" else -19.5)
-    pending = [report(1, "gone", "broken"), report(2, "gone", "broken", reporter="r2"), report(3, "plays", "broken"),
-               report(4, "rude", "nsfw"), report(5, "loud", "too_loud"), report(6, "quiet", "too_loud"),
+    # Enough viewers for the automatic ones to go ahead
+    pending = [*crowd(100, "gone", "broken"), *crowd(200, "plays", "broken"), *crowd(300, "rude", "nsfw"),
+               *crowd(400, "loud", "too_loud"), *crowd(500, "quiet", "too_loud"),
                report(7, "wrong", "not_as_listed"), report(8, "missing", "freezing")]
     db.save_reports(pending)
     entries = reports.act(db.pending_reports(), db.load_items())
@@ -75,11 +82,45 @@ def test_act_on_each_kind(database, overrides, monkeypatch):
     assert db.pending_reports() == []   # all dealt with
 
     rows = reports.report_rows(db.all_reports(), db.load_items())
-    assert len(rows) == 8
+    assert len(rows) == 5 * (reports.AUTO_AFTER + 1) + 2
     gone = [r for r in rows if r["id"] == "gone"]
-    assert len(gone) == 2 and gone[0]["outcome"] == "removed: archive.org answers 404"
+    assert len(gone) == reports.AUTO_AFTER + 1 and gone[0]["outcome"] == "removed: archive.org answers 404"
     assert gone[0]["at_text"] == "1:00" and gone[0]["video"].endswith("/gone/a.mp4#t=60")
     assert gone[0]["where"] == "ITV"
+
+
+def test_a_few_reports_are_only_flagged(database, overrides, monkeypatch):
+    db.save_items([item("gone"), item("rude"), item("loud")])
+    db.save_loudness("loud/a.mp4", -30.0)
+    checked = []
+    monkeypatch.setattr(reports, "verify_broken", lambda t: checked.append(t) or ("broken", "404"))
+    monkeypatch.setattr(reports, "louder_reading", lambda t, moments: checked.append(t) or -10.0)
+    # Ten viewers, and one of them reporting it again the same day: still ten
+    few = [*crowd(100, "gone", "broken", reports.AUTO_AFTER), report(200, "gone", "broken", reporter="v0"),
+           report(1, "rude", "nsfw"), report(2, "loud", "too_loud")]
+    db.save_reports(few)
+    entries = reports.act(db.pending_reports(), db.load_items())
+
+    assert {e["section"] for e in entries} == {"check"}
+    gone = next(e for e in entries if e["id"] == "gone")
+    assert gone["viewers"] == reports.AUTO_AFTER and gone["outcome"].startswith("for your judgement: 10 viewers")
+    assert checked == []   # not even checked: nothing is done about it yet
+    assert json.loads(overrides.read_text()) == {"_help": ["..."], "other": {"exclude": "why"}}
+    by_id = {t["id"]: t for t in db.load_items()}
+    assert by_id["gone"]["status"] == "ok" and not by_id["rude"].get("nsfw")
+    assert db.loudness()["loud/a.mp4"] == -30.0
+    assert db.pending_reports() == []   # flagged on the page; looked at again when more come in
+
+
+def test_reports_add_up_across_runs(database, overrides, monkeypatch):
+    db.save_items([item("rude")])
+    db.save_reports(crowd(100, "rude", "nsfw", 6))
+    assert reports.act(db.pending_reports(), db.load_items())[0]["section"] == "check"
+    # Later, five more viewers: eleven in all
+    db.save_reports(crowd(200, "rude", "nsfw", 5, first=6))
+    entry = reports.act(db.pending_reports(), db.load_items())[0]
+    assert entry["section"] == "done" and entry["viewers"] == 11
+    assert json.loads(overrides.read_text())["rude"] == {"nsfw": True}
 
 
 def test_reports_page_keeps_titles_as_data():
@@ -96,10 +137,10 @@ def test_reports_page_keeps_titles_as_data():
 def test_a_check_that_could_not_be_made_waits_for_next_time(database, overrides, monkeypatch):
     db.save_items([item("slow")])
     monkeypatch.setattr(reports, "verify_broken", lambda t: (None, "archive.org didn't answer"))
-    db.save_reports([report(1, "slow", "broken")])
+    db.save_reports(crowd(1, "slow", "broken"))
     entries = reports.act(db.pending_reports(), db.load_items())
     assert entries[0]["section"] == "later"
-    assert [r["n"] for r in db.pending_reports()] == [1]
+    assert len(db.pending_reports()) == reports.AUTO_AFTER + 1
     assert "slow" not in json.loads(overrides.read_text())
 
 

@@ -201,7 +201,10 @@ npx wrangler pages secret put REPORT_SALT --project-name rewindtv         # opti
 ```
 
 To check them, run `python -I tools/catalogue.py reports` (`--no-pull` to skip fetching). It pulls new reports with
-wrangler and deals with each video's:
+wrangler and goes through each video's. Broken, NSFW and Too Loud only happen automatically once more than 10
+different viewers have made that report of that video, counting every report kept, so one person can't empty the
+catalogue (`AUTO_AFTER` in `tools/rewind/reports.py`). With fewer, they're flagged on the page for your judgement and
+looked at again as more come in. Once past the threshold:
 
 | Report | What happens |
 |---|---|
