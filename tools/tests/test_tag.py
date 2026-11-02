@@ -291,3 +291,53 @@ def test_completeness_of_a_show_and_its_seasons():
 def test_renown():
     assert tag.renown({"vote_count": 468}, {"views": 51234}) == {"tmdb_votes": 468, "wikipedia_views": 51234}
     assert tag.renown(None, None) == {"tmdb_votes": None, "wikipedia_views": None}
+
+
+# ---------- hand corrections to labels (task 19) ----------
+
+WORKED_OUT = {"countries": ["US"], "first_shown_on": "US Networks", "format": "series", "animated": False,
+              "audience": "family", "dayparts": ["evening", "night"], "language": "English"}
+
+
+def test_each_label_can_be_set_by_hand():
+    hand = {"first_shown_on": "sky one", "countries": ["gb", "us"], "format": "Serial", "animated": True,
+            "audience": "teen"}
+    labels, by_hand = tag.apply_label_hand(WORKED_OUT, hand)
+    assert labels == {**WORKED_OUT, "first_shown_on": "Sky One", "countries": ["GB", "US"], "format": "serial",
+                      "animated": True, "audience": "teen"}
+    assert by_hand == ["first_shown_on", "countries", "format", "animated", "audience"]
+    assert tag.apply_label_hand(WORKED_OUT, {}) == (WORKED_OUT, [])
+    assert tag.apply_label_hand(WORKED_OUT, {"countries": "gb"})[0]["countries"] == ["GB"]
+
+
+@pytest.mark.parametrize("hand, wrong", [({"first_shown_on": "Sky Two"}, "first_shown_on"),
+                                         ({"countries": ["Britain"]}, "countries"),
+                                         ({"format": "film"}, "format"), ({"animated": "yes"}, "animated"),
+                                         ({"audience": "grown-ups"}, "audience")])
+def test_a_wrong_hand_label_is_refused(hand, wrong):
+    with pytest.raises(ValueError, match=wrong):
+        tag.apply_label_hand(WORKED_OUT, hand)
+
+
+def test_specials_by_episode():
+    assert tag.episode_specials({"special": {"0x2": True, "3x4": False}}) == {(0, 2): True, (3, 4): False}
+    assert tag.episode_specials({}) == {}
+    with pytest.raises(ValueError, match="season"):
+        tag.episode_specials({"special": {"S3E4": True}})
+
+
+def test_check_hand_lists_every_problem():
+    assert tag.check_hand({"genres": ["Sitcom"], "rating": "15", "audience": "adult"}) == []
+    problems = tag.check_hand({"genres": ["Sitcm"], "rating": "X", "audience": "grown-ups",
+                               "seasons": {"2": {"rating": "Z"}}, "special": {"bad": True}})
+    assert len(problems) == 5
+
+
+def test_a_hand_correction_survives_re_tagging():
+    hand = {"genres": ["Antiques"], "audience": "family", "rating": "U"}
+    for _ in range(2):   # tag works everything out again each time, then applies the hand values
+        g, _, source = tag.show_genres("Bargain Hunt", tvmaze_type="Reality", hand=hand)
+        labels, by_hand = tag.apply_label_hand(WORKED_OUT, hand)
+        rating = tag.rating_of(g, ratings={"GB": "PG"}, hand=hand)
+        assert (g, source, labels["audience"], by_hand, rating) == (["Antiques"], "hand", "family", ["audience"],
+                                                                     ("U", "hand"))

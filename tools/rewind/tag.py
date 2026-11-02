@@ -555,6 +555,78 @@ def renown(details=None, programme=None):
             "wikipedia_views": (programme or {}).get("views")}
 
 
+# ---------- hand corrections to labels (task 19) ----------
+
+FORMATS_OF = ("series", "serial", "one-off", "short")
+LABEL_CHECKS = {   # shows.json key -> how a hand value is checked and stored
+    "first_shown_on": lambda v: _one_of(v, FIRST_SHOWN_ON, "first_shown_on"),
+    "countries": lambda v: _countries(v),
+    "format": lambda v: _one_of(v, FORMATS_OF, "format"),
+    "animated": lambda v: _flag(v, "animated"),
+    "audience": lambda v: _one_of(v, AUDIENCES, "audience"),
+}
+
+
+def _one_of(v, allowed, key):
+    got = next((a for a in allowed if str(v).strip().lower() == a.lower()), None)
+    if got is None:
+        raise ValueError(f"shows.json: {key} {v!r} isn't one of {', '.join(allowed)}")
+    return got
+
+
+def _countries(v):
+    codes = [v] if isinstance(v, str) else list(v or [])
+    if not codes or not all(isinstance(c, str) and re.fullmatch(r"[A-Za-z]{2}", c) for c in codes):
+        raise ValueError(f"shows.json: countries {v!r} should be two-letter codes, as [\"GB\"]")
+    return [c.upper() for c in codes]
+
+
+def _flag(v, key):
+    if not isinstance(v, bool):
+        raise ValueError(f"shows.json: {key} should be true or false, not {v!r}")
+    return v
+
+
+def apply_label_hand(labels, hand):
+    """A title's labels with its shows.json corrections (R1.6, R10.3): each given label replaces the worked-out
+    one, checked. Returns (labels, the keys set by hand), so the report can mark them. Raises ValueError for a
+    wrong value."""
+    labels, by_hand = dict(labels), []
+    for key, check in LABEL_CHECKS.items():
+        if key in (hand or {}):
+            labels[key] = check(hand[key])
+            by_hand.append(key)
+    return labels, by_hand
+
+
+EPISODE_KEY = re.compile(r"^(\d+)x(\d+)$")
+
+
+def episode_specials(hand):
+    """Episodes made special or regular by hand: shows.json {"special": {"0x2": true, "3x4": false}} ->
+    {(0, 2): True, (3, 4): False}. A special by hand is one exactly as a TVmaze special is (design 4.4)."""
+    out = {}
+    for k, v in ((hand or {}).get("special") or {}).items():
+        m = EPISODE_KEY.match(str(k).strip())
+        if not m or not isinstance(v, bool):
+            raise ValueError(f"shows.json: special {k!r}: {v!r} should be \"<season>x<episode>\": true or false")
+        out[(int(m.group(1)), int(m.group(2)))] = v
+    return out
+
+
+def check_hand(hand):
+    """Every problem with one shows.json entry, so the tag command can list them all at once: [] if it's fine."""
+    problems = []
+    for check in (lambda: apply_hand([], [], hand), lambda: apply_label_hand({}, hand),
+                  lambda: season_ratings(hand), lambda: episode_specials(hand),
+                  lambda: check_rating(hand["rating"]) if hand.get("rating") else None):
+        try:
+            check()
+        except ValueError as e:
+            problems.append(str(e))
+    return problems
+
+
 # ---------- segments ----------
 
 MUSIC_CHANNELS = re.compile(r"\bMTV\b|\bKerrang\b|\bVH-?1\b|\bThe Box\b|\bQ (TV|channel)\b|\bSmash Hits\b", re.I)

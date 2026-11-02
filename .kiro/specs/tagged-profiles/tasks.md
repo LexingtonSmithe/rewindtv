@@ -334,7 +334,7 @@ Decided while writing these (changes to the design):
     quarter. Renown: 541 with TMDB votes, 535 with Wikipedia views.
   - _Requirements: R11 (seasonal), R12_
 
-- [ ] 19. Hand corrections to labels
+- [x] 19. Hand corrections to labels
   - `shows.json` entries take any label:
     - `genres` (replaces), `genres+` and `genres-` (add and take away), and `subjects` (replaces), each checked
       against the table;
@@ -343,6 +343,10 @@ Decided while writing these (changes to the design):
     - `special` by episode (`{"0x2": true}`).
   - A hand value always wins, and the report marks it.
   - Tests: each kind of correction, and that a correction survives re-tagging.
+  - Done as `apply_label_hand`, `episode_specials` and `check_hand` in `tag.py` (genres, subjects and ratings
+    already took hand values in tasks 15 and 17). Values are checked and written as stored: `first_shown_on` from
+    the closed list, two-letter `countries`, `format` and `audience` from theirs, `animated` true or false.
+    `check_hand` lists every problem in an entry, for the `tag` command to report all at once.
   - _Requirements: R1.6, R3.6, R5.3, R10.3_
 
 - [ ] 20. The `tag` command
