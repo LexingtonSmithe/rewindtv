@@ -193,7 +193,7 @@ Decided while writing these (changes to the design):
     the table writes it ("quiz:sport" → "Quiz: Sport"). The words get their real test in task 15.
   - _Requirements: R3.1, R3.2, R3.7, R3.8, R3.9_
 
-- [ ] 15. Working out genres and subjects
+- [x] 15. Working out genres and subjects
   - In order, as design 4.1:
     1. **hand**: `shows.json` `genres`, `genres+`, `genres-`.
     2. **listings**: TVmaze genres and type, then TMDB genres and keywords, through the mapping table. Then the
@@ -235,6 +235,20 @@ Decided while writing these (changes to the design):
     - A Question of Sport is Quiz with the subject Sport, and isn't Sport;
     - Never Mind the Buzzcocks is Panel Show with the subject Music;
     - "football" in a sitcom's summary adds nothing.
+  - Done as `tools/rewind/tag.py` (`show_genres`, `film_genres`, `segment_genres`); the `tag` command (task 20)
+    goes there too. Decided on the real catalogue:
+    - The summaries are Wikipedia's lead (`programmes.json`), TVmaze's and TMDB's. A lead's **kind phrase** ("…is
+      a British television sport programme", up to "about", "in which", a comma…) gives genres even with listings;
+      a summary without "is a…" says nothing about what the programme is. **Formats** a lead names plainly (sitcom,
+      quiz, antiques, motoring, soap opera…) stand without a listing.
+    - **Broad kinds** (Reality, Entertainment & Variety, Documentary & Factual) give way to anything more exact:
+      TVmaze types magazines as Talk Show (Grandstand, Top Gear, Match of the Day).
+    - TMDB's Soap and News are loose (Casualty, Match of the Day), so not used. A panel game drops Quiz and Game
+      Show, and a quiz or panel game's News, Sport or Music is its subject. A scripted comedy up to 35 minutes is a
+      sitcom unless it's also drama or sketches.
+    - Narrowing: a genre already narrowed isn't narrowed again; only Sport keeps the genre alone for two named.
+    - First trial: 558 shows from listings, 21 from the summary, 17 with none (for hand corrections); films 81
+      with none; segments 77 from programmes, 61 from words, 153 none (73 of them breaks and junctions).
   - _Requirements: R3.2–R3.6, R3.10_
 
 - [ ] 16. Countries, first shown on, format, animation, audience, dayparts, language

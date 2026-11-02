@@ -1,0 +1,280 @@
+"""Working out each title's labels (design 4): genres and subjects here, from the listings `match` stored, TMDB's
+cached details, the summaries, today's hand lists, and hand corrections in catalogue/shows.json.
+
+Genres go in order, the first that gives an answer: hand, then listings (TVmaze's genres and type, TMDB's genres
+and keywords, and what the summary's lead says the programme *is*), then the summary alone. A sub-genre's words in
+a summary only narrow a genre the title already has: "football" in a sitcom's summary adds nothing.
+"""
+import html
+import re
+from collections import Counter
+
+from .tags import ENTRIES, GENRES, PARENT, TAKES_SUBJECT, WORDS, most_specific, name_of
+from .text import norm
+
+# ---------- what the listings say ----------
+
+TVMAZE_GENRES = {
+    "Action": "Action & Adventure", "Adventure": "Action & Adventure", "Children": "Children's", "Comedy": "Comedy",
+    "Crime": "Crime", "DIY": "DIY & Home", "Drama": "Drama", "Espionage": "Spy", "Family": "Family",
+    "Fantasy": "Fantasy", "Food": "Cookery", "History": "History", "Horror": "Horror", "Legal": "Legal",
+    "Medical": "Medical", "Music": "Music", "Mystery": "Detective", "Nature": "Nature & Wildlife",
+    "Science-Fiction": "Science Fiction", "Sports": "Sport", "Supernatural": "Supernatural", "Thriller": "Thriller",
+    "Travel": "Travel", "War": "War", "Western": "Western",
+}   # (Anime is the animation flag; Romance and Adult say nothing about the kind of programme)
+TVMAZE_TYPES = {   # ("Talk Show" is also TVmaze's type for magazines: Grandstand, Top Gear, Match of the Day)
+    "Reality": "Reality", "Talk Show": "Entertainment & Variety", "Documentary": "Documentary & Factual",
+    "Game Show": "Game Show & Quiz", "News": "News", "Sports": "Sport", "Variety": "Entertainment & Variety",
+    "Award Show": "Entertainment & Variety", "Panel Show": "Panel Show",
+}   # (Scripted and Animation say nothing about the genre)
+TMDB_TV_GENRES = {
+    "Action & Adventure": "Action & Adventure", "Comedy": "Comedy", "Crime": "Crime",
+    "Documentary": "Documentary & Factual", "Drama": "Drama", "Family": "Family", "Kids": "Children's",
+    "Mystery": "Detective", "Reality": "Reality", "Sci-Fi & Fantasy": "Sci-Fi & Fantasy",
+    "Talk": "Entertainment & Variety", "Western": "Western",   # (Talk: magazines too, as TVmaze's Talk Show)
+}   # (Animation is the flag; War & Politics is either; TMDB's Soap and News are loose (Casualty, Match of the Day):
+#    those come from today's lists, TVmaze's type and the lead)
+TMDB_FILM_GENRES = {
+    "Action": "Action & Adventure", "Adventure": "Action & Adventure", "Comedy": "Comedy", "Crime": "Crime",
+    "Documentary": "Documentary & Factual", "Drama": "Drama", "Family": "Family", "Fantasy": "Fantasy",
+    "History": "Period", "Horror": "Horror", "Music": "Music", "Mystery": "Detective",
+    "Science Fiction": "Science Fiction", "Thriller": "Thriller", "War": "War", "Western": "Western",
+}   # (Animation is the flag; Romance and TV Movie say nothing)
+OLD_FILM_GENRES = {   # films.GENRES, from Wikipedia's lead and the archive's tags
+    "action": "Action & Adventure", "adventure": "Action & Adventure", "war": "War", "western": "Western",
+    "drama": "Drama", "comedy": "Comedy", "family": "Family", "thriller": "Thriller", "horror": "Horror",
+    "crime": "Crime", "mystery": "Detective", "sci-fi": "Science Fiction",
+}
+TMDB_KEYWORDS = {   # keywords that name a kind of programme or film (not what it's about)
+    "sitcom": "Sitcom", "sketch comedy": "Sketch", "stand-up comedy": "Stand-up", "panel show": "Panel Show",
+    "panel game": "Panel Show", "satire": "Satire", "political satire": "Satire", "period drama": "Period",
+    "costume drama": "Period", "medical drama": "Medical", "hospital": "Medical", "legal drama": "Legal",
+    "courtroom": "Legal", "teen drama": "Teen", "police procedural": "Police",
+    "police": "Police", "detective": "Detective", "whodunit": "Detective", "spy": "Spy", "espionage": "Spy",
+    "superhero": "Superhero", "martial arts": "Martial Arts", "kung fu": "Martial Arts", "western": "Western",
+    "slasher": "Horror", "gothic horror": "Horror", "supernatural": "Supernatural", "game show": "Game Show",
+    "quiz show": "Quiz", "quiz": "Quiz", "dating show": "Dating", "talk show": "Chat Show",
+    "chat show": "Chat Show", "talent show": "Talent Show", "magic": "Magic", "hidden camera": "Hidden Camera",
+    "professional wrestling": "Pro Wrestling", "music video": "Music Videos", "concert": "Live Music",
+    "nature documentary": "Nature & Wildlife", "wildlife": "Nature & Wildlife", "cooking": "Cookery",
+    "cooking show": "Cookery", "gardening": "Gardening", "antiques": "Antiques", "home improvement": "DIY & Home",
+    "travel": "Travel", "fashion": "Fashion & Beauty", "cars": "Motoring", "docusoap": "Docusoap",
+    "docuseries": "Documentary & Factual", "reality competition": "Reality Competition",
+}
+
+# What a summary's lead says the programme is ("… is a British antiques programme"): these name a kind of
+# programme plainly enough to stand without a listing genre behind them.
+FORMATS = {
+    "Sitcom": r"\bsit-?com|situation comedy", "Sketch": r"\bsketch (show|comedy|series)",
+    "Stand-up": r"stand-?up comed", "Panel Show": r"panel (game|show)", "Quiz": r"\bquiz",
+    "Game Show": r"game ?show", "Dating": r"dating (game|show)", "Chat Show": r"chat ?show|talk ?show",
+    "Talent Show": r"talent (show|contest|competition)", "Soap": r"\bsoap opera",
+    "Docusoap": r"docu-?soap", "Reality Competition": r"reality (competition|game show)",
+    "Chart Show": r"(music|singles|pop|album) charts?\b|chart show", "Music Videos": r"music videos?",
+    "Cookery": r"cookery|cooking (programme|show|series)", "Gardening": r"gardening",
+    "Antiques": r"\bantiques?\b", "Property": r"property (programme|show|series)", "Motoring": r"\bmotoring\b",
+    "DIY & Home": r"\bdiy\b|home improvement", "Pro Wrestling": WORDS["Pro Wrestling"].pattern,
+    "Nature & Wildlife": r"nature documentary|wildlife (documentary|programme|series)|natural history",
+}
+FORMATS = {k: re.compile(v, re.I) for k, v in FORMATS.items()}
+SITCOM_MINUTES = 35   # a scripted comedy this short is a sitcom, unless its summary says it's sketches
+
+# ---------- summaries ----------
+
+
+def plain(text):
+    """A summary as text: TVmaze's are HTML."""
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", text or ""))).strip()
+
+
+def lead(text):
+    """The first sentence of a summary: what the programme is, before what it's about."""
+    t = plain(text)
+    m = re.search(r"(?<!\b[A-Z])(?<!\bMr)(?<!\bMrs)(?<!\bDr)(?<!\bSt)\.\s", t)
+    return t[: m.start() + 1] if m else t
+
+
+def hits(pattern_by_entry, text):
+    return [e for e, p in pattern_by_entry.items() if text and p.search(text)]
+
+
+# Where a lead stops saying what the programme is and starts on what it's about
+ABOUT = re.compile(r"\s(about|in which|that|which|who|where|following|follows|set in|featuring|based on|starring|"
+                   r"presented by|hosted by|created by|written by|produced by|broadcast|aired|shown|first)\s|[,;(]",
+                   re.I)
+
+
+def kind_phrase(leads):
+    """What each lead says the programme is: "Grandstand is a British television sport programme", not what
+    follows ("…covering football and racing"); "The Lads is a British sitcom", not "about five friends who…"."""
+    out = []
+    for sentence in re.split(r"(?<=\.)\s", leads):
+        m = re.search(r"\b(is|was|are|were)\s+(an?|the)\b", sentence)
+        if m:   # (a lead that doesn't say "is a…", "The adventures of the last human alive…", says nothing here)
+            out.append(ABOUT.split(sentence[m.end():], maxsplit=1)[0])
+    return " ".join(out)
+
+
+# ---------- genres ----------
+
+
+def narrow(genres, leads):
+    """Add sub-genres that the leads name to each genre that has none yet (one the listings or the lead already
+    narrowed stays as it is: Antiques Roadshow "travels the country" but isn't Travel). Several sports named keep
+    Sport alone (Grandstand); in other genres each named sub-genre is kept (a period medical drama is both)."""
+    out = set(genres)
+    for genre in {g for g in genres if g in GENRES} - {PARENT[g] for g in genres if g in PARENT}:
+        named = [s for s in GENRES[genre][1] if WORDS[s].search(leads)]
+        if genre == "Sport" and len(named) > 1:
+            continue
+        out.update(named)
+    return out
+
+
+def listing_genres(tvmaze_genres=(), tvmaze_type=None, tmdb_genres=(), keywords=(), film=False, old_genres=()):
+    """The entries the listings give, before any narrowing by the summary."""
+    out = {TVMAZE_GENRES[g] for g in tvmaze_genres if g in TVMAZE_GENRES}
+    out |= {TVMAZE_TYPES[tvmaze_type]} if tvmaze_type in TVMAZE_TYPES else set()
+    table = TMDB_FILM_GENRES if film else TMDB_TV_GENRES
+    out |= {table[g] for g in tmdb_genres if g in table}
+    out |= {TMDB_KEYWORDS[k.lower()] for k in keywords if k.lower() in TMDB_KEYWORDS}
+    out |= {OLD_FILM_GENRES[g] for g in old_genres if g in OLD_FILM_GENRES}
+    return out
+
+
+SUBJECT_GENRES = {"News", "Sport", "Music", "Documentary & Factual"}   # what a quiz or panel game is about
+BROAD = {"Reality", "Entertainment & Variety", "Documentary & Factual"}   # kinds of TV, more than genres
+
+
+def work_out(listed, leads, text_all="", tvmaze_type=None, runtime=None):
+    """Genres from what the listings gave (`listed`) and the summaries' leads; [] if neither says anything."""
+    formats = set(hits(FORMATS, leads))
+    kind = kind_phrase(leads)
+    genres = set(listed) | formats | {g for g in GENRES if WORDS[g].search(kind)}
+    if not listed:   # the summary alone: the genres its lead names
+        genres |= {g for g in GENRES if WORDS[g].search(leads)}
+    # A scripted comedy of half an hour is a sitcom (Red Dwarf: "science fiction comedy"); a children's drama isn't
+    if ("Comedy" in genres and "Drama" not in genres and tvmaze_type in ("Scripted", "Animation") and runtime
+            and runtime <= SITCOM_MINUTES and not ({"Sketch", "Stand-up", "Panel Show"} & genres)
+            and not FORMATS["Sketch"].search(text_all)):
+        genres.add("Sitcom")
+    genres = narrow(genres, leads)
+    # The broad kinds of TV give way to what the lead (or a sub-genre) says it is more exactly: Top of the Pops
+    # (Reality) is a chart show; Grandstand (TVmaze's Talk Show, its type for magazines too) is a sport programme
+    said = formats | {g for g in GENRES if WORDS[g].search(kind)} | {g for g in genres if g in PARENT}
+    for broad in BROAD & genres:
+        if any(s != broad and PARENT.get(s) != broad for s in said):
+            genres.discard(broad)
+    # A panel game is neither a quiz nor a game show, and what a quiz or panel game is about is its subject
+    if "Panel Show" in genres:
+        genres -= {"Quiz", "Game Show", "Game Show & Quiz"}
+    if TAKES_SUBJECT & genres:
+        genres -= SUBJECT_GENRES | {s for s in genres if PARENT.get(s) in SUBJECT_GENRES - {"Documentary & Factual"}}
+    # Wrestling by the WWF and the like is entertainment, not sport
+    if "Pro Wrestling" in genres:
+        genres -= {"Sport", "Wrestling"}
+    # A lifestyle programme (Antiques Roadshow, Top Gear) is that rather than a documentary or reality show
+    if any(PARENT.get(g) == "Lifestyle" for g in formats):
+        genres -= {"Documentary & Factual", "Reality"} | {g for g in genres if PARENT.get(g) == "Documentary & Factual"}
+    # A soap is a soap, not a drama
+    if "Soap" in genres:
+        genres -= {"Drama"}
+    return most_specific(genres)
+
+
+def subjects_of(genres, text, title=""):
+    """What a quiz or panel show is about (R3.4): the most specific entries its summary (or else its title) names,
+    from the whole table but its own kind ("comedy" in a panel game's summary is no subject). Several sub-genres
+    of one genre give that genre."""
+    if not TAKES_SUBJECT & set(genres):
+        return []
+    own = {"Comedy", "Game Show & Quiz", "Entertainment & Variety"}
+    candidates = [e for e in ENTRIES if e not in own and PARENT.get(e) not in own]
+    for source in (text, title):
+        subs = [e for e in candidates if e in PARENT and WORDS[e].search(source or "")]
+        by_genre = Counter(PARENT[s] for s in subs)
+        found = {PARENT[s] if by_genre[PARENT[s]] > 1 else s for s in subs}
+        if not found:   # no sub-genre named: a genre will do ("a sports quiz", "a music theme")
+            found = {g for g in candidates if g in GENRES and WORDS[g].search(source or "")}
+        if found:
+            return most_specific(found)
+    return []
+
+
+def apply_hand(genres, subjects, hand):
+    """shows.json: "genres" replaces, "genres+" and "genres-" add and take away, "subjects" replaces. Names are
+    checked against the table; a wrong one raises ValueError."""
+    def checked(names):
+        out = []
+        for n in names:
+            e = name_of(n)
+            if not e:
+                raise ValueError(f"shows.json: {n!r} isn't in the genre table")
+            out.append(e)
+        return out
+
+    hand = hand or {}
+    touched = any(k in hand for k in ("genres", "genres+", "genres-"))
+    if "genres" in hand:
+        genres = checked(hand["genres"])
+    genres = [g for g in genres if g not in set(checked(hand.get("genres-", [])))] + checked(hand.get("genres+", []))
+    if "subjects" in hand:
+        subjects = checked(hand["subjects"])
+    return most_specific(genres), most_specific(subjects), touched or "subjects" in hand
+
+
+def show_genres(name, *, tvmaze_genres=(), tvmaze_type=None, runtime=None, tmdb_genres=(), keywords=(),
+                summaries=(), news=False, soap=False, kids=False, hand=None):
+    """A show's (genres, subjects, source). `summaries` are its Wikipedia, TVmaze and TMDB summaries, best first.
+    `news`, `soap` and `kids` come from today's lists (the news bulletins, the soaps, Wikipedia's children's lists).
+    Source: hand, listings, summary, or none."""
+    leads = " ".join(lead(s) for s in summaries if s)
+    text_all = " ".join(plain(s) for s in summaries if s)
+    listed = listing_genres(tvmaze_genres, tvmaze_type, tmdb_genres, keywords)
+    listed |= ({"News"} if news else set()) | ({"Soap"} if soap else set()) | ({"Children's"} if kids else set())
+    genres = work_out(listed, leads, text_all, tvmaze_type, runtime)
+    source = "listings" if listed else "summary" if genres else "none"
+    subjects = subjects_of(genres, leads, name) or subjects_of(genres, text_all, name)
+    genres, subjects, by_hand = apply_hand(genres, subjects, hand)
+    return genres, subjects, "hand" if by_hand else source
+
+
+def film_genres(*, tmdb_genres=(), keywords=(), old_genres=(), summaries=(), hand=None):
+    """A film's (genres, subjects, source): TMDB's genres and keywords, and today's genres from Wikipedia's lead."""
+    leads = " ".join(lead(s) for s in summaries if s)
+    listed = listing_genres(tmdb_genres=tmdb_genres, keywords=keywords, film=True, old_genres=old_genres)
+    genres = work_out(listed, leads)
+    genres, subjects, by_hand = apply_hand(genres, [], hand)
+    return genres, subjects, "hand" if by_hand else "listings" if listed else "summary" if genres else "none"
+
+
+# ---------- segments ----------
+
+MUSIC_CHANNELS = re.compile(r"\bMTV\b|\bKerrang\b|\bVH-?1\b|\bThe Box\b|\bQ (TV|channel)\b|\bSmash Hits\b", re.I)
+MOST_FROM_PROGRAMMES = 3
+
+
+def named_programmes(text, shows):
+    """The shows whose names are in `text` (an off-air tape's title, description or chapter titles). `shows` maps
+    norm(name) -> genres; names of one short word are left out ("News", "Neighbours" would match too much)."""
+    t = f" {norm(text or '')} "
+    return [k for k in shows if (" " in k or len(k) >= 8) and f" {k} " in t]
+
+
+def segment_genres(segment, tape, shows, hand=None):
+    """An off-air tape's rough genres (task 15): (genres, source). By hand; a music channel's tape is Music Videos;
+    else the genres of the programmes it names, the commonest first (at most three); else the words in its title,
+    description and chapters. A tape cut into breaks or junctions has none."""
+    if hand and any(k in hand for k in ("genres", "genres+", "genres-")):
+        return apply_hand([], [], hand)[0], "hand"
+    if segment.get("role") != "programme":
+        return [], "none"
+    text = " ".join([tape.get("title") or "", tape.get("description") or "",
+                     *(c.get("title") or "" for c in tape.get("chapters") or [])])
+    if MUSIC_CHANNELS.search(f"{segment.get('first_shown_on') or ''} {tape.get('title') or ''}"):
+        return ["Music Videos"], "channel"
+    counts = Counter(g for k in named_programmes(text, shows) for g in shows[k])
+    if counts:
+        return most_specific([g for g, _ in counts.most_common(MOST_FROM_PROGRAMMES)]), "programmes"
+    genres = work_out(set(), lead(text) + " " + (tape.get("title") or ""))
+    return genres, "words" if genres else "none"
