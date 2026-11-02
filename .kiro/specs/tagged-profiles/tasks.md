@@ -366,7 +366,7 @@ Decided while writing these (changes to the design):
     HIGNFY), and the hand lists' 0 Wikipedia views count as not known.
   - _Requirements: R3–R6, R11, R12_
 
-- [ ] 21. The tag report
+- [x] 21. The tag report
   - `tag` writes `reports/tags.md`:
     - **Counts:**
       - shows, films and segments per genre and sub-genre, as a two-level table with "genre alone" counts;
@@ -383,6 +383,11 @@ Decided while writing these (changes to the design):
       - films whose TMDB year is far from the upload's.
     - **Every show and film:** a table of genres, subjects, labels, rating with its source, completeness and
       renown, sorted by name, with hand values marked.
+  - Done as `tools/rewind/tag_report.py`, written at the end of every `tag`. Genres show as `Comedy › Sitcom`, the
+    genre table counts shows, films and tapes (parents with their sub-genres, plus "alone"), and ✋ marks a hand
+    value. First run's "To check": 170 guessed 15 or 18 (mostly horror films, and films the crawl found heavy
+    nudity in), 3 children's above PG, 98 with no genre (mostly films TMDB doesn't have), 21 from the summary
+    alone, 7 quizzes or panel shows with no subject, 4 on Other networks (Japanese anime and the like), 12 far films.
   - _Requirements: R9.6_
 
 - [ ] 22. Run it for real and review

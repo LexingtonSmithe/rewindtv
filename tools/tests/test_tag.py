@@ -381,8 +381,12 @@ def test_tag_run_labels_every_title_and_keeps_them_in_the_database(database, mon
     hand = {"red dwarf": {"special": {"1x3": True}, "seasons": {"1": {"rating": "15"}}}}
     monkeypatch.setattr(tag, "hand_corrections", lambda: hand)
 
+    report = database.parent / "tags.md"
     for _ in range(2):   # and again: re-tagging gives the same
-        tag.run()
+        tag.run(report)
+        text = report.read_text(encoding="utf-8")
+        assert "| Red Dwarf | 1988 | Comedy › Sitcom, Sci-Fi & Fantasy › Science Fiction |" in text
+        assert "| › Sitcom | 1 | 0 | 1 |" in text   # the show and the tape
         got = {t["key"]: t for t in db.load_titles()}
         rd = got["tvmaze:368"]
         assert rd["genres"] == ["Sitcom", "Science Fiction"] and rd["rating"] == "12"
@@ -400,7 +404,7 @@ def test_tag_run_labels_every_title_and_keeps_them_in_the_database(database, mon
         seg = got["segment:tape"]
         assert seg["genres"] == ["Sitcom", "Science Fiction"] and seg["genres_source"] == "programmes"
     hand.clear()   # a hand correction taken away goes back to what TVmaze listed
-    tag.run()
+    tag.run(report)
     rd = next(t for t in db.load_titles() if t["key"] == "tvmaze:368")
     eps = {(e["season"], e["number"]): e for e in rd["episodes"]}
     assert not eps[(1, 3)]["special"] and "rating" not in next(s for s in rd["seasons"] if s["number"] == 1)

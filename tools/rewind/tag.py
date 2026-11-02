@@ -15,6 +15,7 @@ from .listings_tv import Unavailable, hand_corrections, name_key
 from .match import details, film_hand, tmdb_details
 from .programmes import load_programmes
 from .schedule import AFTER_WATERSHED_PROGRAMMES, ANY_TIME, PART_RULES
+from .tag_report import write_report
 from .tags import ENTRIES, GENRES, PARENT, TAKES_SUBJECT, WORDS, most_specific, name_of
 from .text import norm
 
@@ -698,10 +699,10 @@ def tag_segment(t, tape, shows, hand):
              **labels, hand=by_hand + (["genres"] if source == "hand" else []))
 
 
-def run():
+def run(out=None):
     """Work out every title's labels, rating and measures from what `match` stored and TMDB's cached details, and
     save them. Anything not yet fetched from TMDB is fetched first; otherwise it asks nothing. Re-running is cheap,
-    so it simply redoes everything."""
+    so it simply redoes everything. Then writes reports/tags.md (or `out`)."""
     hand = hand_corrections()
     problems = {k: v for k, v in ((k, check_hand(h)) for k, h in hand.items()) if v}
     if problems:
@@ -738,9 +739,11 @@ def run():
     for t in titles:
         seasons, episodes = t.pop("seasons"), t.pop("episodes")
         db.save_title(t, seasons, episodes)
+        t["seasons"], t["episodes"] = seasons, episodes
     counts = Counter(t["kind"] for t in titles)
     print(f"Tagged {counts['show']} shows, {counts['film']} films and {counts['segment']} segments"
           + (f" ({skipped} without TMDB's details for now)" if skipped else ""), file=sys.stderr)
+    print(f"Report -> {write_report(titles, out)}", file=sys.stderr)
     return titles
 
 
