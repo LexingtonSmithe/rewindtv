@@ -169,7 +169,7 @@ Decided while writing these (changes to the design):
     TMDB; 374 with keywords; median 8 votes. Films: 634 on TMDB, 545 with keywords; median 31 votes.
   - _Requirements: R1.2, R5.2, R12.2_
 
-- [ ] 14. The two-level genre table, `expand` and `matches`
+- [x] 14. The two-level genre table, `expand` and `matches`
   - `GENRES` and `TAKES_SUBJECT` in a new `tools/rewind/tags.py` (design 4.1): every genre and sub-genre of R3.1,
     each with the summary words that suggest it, in the order the site will show them.
   - A check at import fails if:
@@ -188,6 +188,9 @@ Decided while writing these (changes to the design):
       - Boxing takes neither Grandstand nor Football;
       - `Quiz: Sport` takes A Question of Sport but not Mastermind;
       - excluding Sport keeps A Question of Sport, and excluding `Quiz: Sport` doesn't.
+  - Done as: also `most_specific` (what's stored), `name_of` (an entry as the table writes it, case and
+    punctuation folded) and `qualifies(title, chosen, excluded)` for phase 3; `check_entry` returns the entry as
+    the table writes it ("quiz:sport" → "Quiz: Sport"). The words get their real test in task 15.
   - _Requirements: R3.1, R3.2, R3.7, R3.8, R3.9_
 
 - [ ] 15. Working out genres and subjects
