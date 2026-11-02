@@ -10,9 +10,11 @@ import re
 import sys
 from collections import Counter
 
-from . import db
+from . import db, site_catalogue
+from .copies import available, copies, only_broken, usable
 from .listings_tv import Unavailable, hand_corrections, name_key
-from .match import details, film_hand, tmdb_details
+from .match import details, film_hand, tmdb_details, wanted_programmes
+from .missing_report import write_report as write_missing
 from .programmes import load_programmes
 from .schedule import AFTER_WATERSHED_PROGRAMMES, ANY_TIME, PART_RULES
 from .tag_report import write_report
@@ -564,9 +566,10 @@ def film_seasonal(keywords=(), title=""):
 
 
 def completeness(episodes, matched, listed=True):
-    """How much of a show there is to play (R12): for the show and each season, the regular episodes with at least
-    one upload matched to them, over the regular episodes listed. `matched` is {(season, number)} with an upload.
-    None for a show not on TVmaze (`listed` False), which has no list to measure against."""
+    """How much of a show there is to play (R12, task 26): for the show and each season, the regular episodes
+    available (a copy not known to be broken: see copies), over the regular episodes listed. `matched` is those
+    {(season, number)}. A wanted show with nothing found is 0. None for a show not on TVmaze (`listed` False),
+    which has no list to measure against."""
     if not listed:
         return None
     regular = [(e["season"], e["number"]) for e in episodes if e["season"] and not e.get("special")]
@@ -649,6 +652,8 @@ def episode_specials(hand):
 def check_hand(hand):
     """Every problem with one shows.json entry, so the tag command can list them all at once: [] if it's fine."""
     problems = []
+    if "wanted" in hand and not isinstance(hand["wanted"], bool):
+        problems.append(f"shows.json: wanted should be true or false, not {hand['wanted']!r}")
     for check in (lambda: apply_hand([], [], hand), lambda: apply_label_hand({}, hand),
                   lambda: season_ratings(hand), lambda: episode_specials(hand),
                   lambda: check_rating(hand["rating"]) if hand.get("rating") else None):
@@ -661,8 +666,10 @@ def check_hand(hand):
 
 # ---------- the tag command (task 20) ----------
 
-def tag_show(t, d, p, hand, matched, nsfw):
-    """One show's labels, rating and measures, set on the row and its seasons and episodes (in place)."""
+def tag_show(t, d, p, hand, found, nsfw):
+    """One show's labels, rating and measures, set on the row and its seasons and episodes (in place). `found` is
+    its copies by episode (copies.copies)."""
+    matched = available(found)
     summaries = [p.get("summary"), t.get("summary"), d.get("overview")]
     genres, subjects, source = show_genres(
         t["name"], tvmaze_genres=t.get("tvmaze_genres") or [], tvmaze_type=t.get("tvmaze_type"),
@@ -693,8 +700,14 @@ def tag_show(t, d, p, hand, matched, nsfw):
         if s["number"] in by_season:
             s["rating"] = by_season[s["number"]]   # only where it differs from the show's, by hand
         s["completeness"] = (measured or {}).get("seasons", {}).get(s["number"])
+    regular = [e for e in t["episodes"] if e["season"] and not e.get("special")]
+    t.update(episodes_listed=len(regular) if t.get("tvmaze") else None,
+             episodes_available=sum(1 for e in regular if (e["season"], e["number"]) in matched),
+             copies=sum(len(cs) for cs in found.values()), only_broken=len(only_broken(found)))
     for e in t["episodes"]:
         e["seasonal"] = episode_seasonal(e)
+        here = found.get((e["season"], e["number"]), [])
+        e["copies"], e["available"] = len(here), (e["season"], e["number"]) in matched
         e.pop("rating", None)
         if (t["key"], e["season"], e["number"]) in nsfw:
             e["rating"], e["rating_source"] = "18", "reports"   # viewers' NSFW reports (R5.4)
@@ -748,10 +761,8 @@ def run(out=None):
     items = {t.get("key", t["id"]): t for t in db.load_items()}
     matches = db.load_matches()
     progs = {name_key(p["name"]): p for p in load_programmes()}
-    matched, nsfw = {}, nsfw_episodes(matches, items)
-    for m in matches.values():
-        if m["number"] is not None:
-            matched.setdefault(m["title"], set()).add((m["season"], m["number"]))
+    found, nsfw = copies(matches, items), nsfw_episodes(matches, items)
+    wanted = wanted_programmes(hand=hand)
 
     def cached(t):
         try:
@@ -762,7 +773,8 @@ def run(out=None):
     shows = [t for t in titles if t["kind"] == "show"]
     for t in shows:
         tag_show(t, cached(t), progs.get(name_key(t["name"]), {}), hand.get(name_key(t["name"])),
-                 matched.get(t["key"], set()), nsfw)
+                 found.get(t["key"], {}), nsfw)
+        t["wanted_by"] = sorted((wanted.get(name_key(t["name"])) or {}).get("wanted_by", []))
     by_name = {norm(t["name"]): t["genres"] for t in shows if t["genres"]}
     for t in titles:
         if t["kind"] == "film":
@@ -770,6 +782,9 @@ def run(out=None):
                      film_hand(hand, t["name"], t["year"]))
         elif t["kind"] == "segment":
             tag_segment(t, items.get(t["key"].split(":", 1)[1], {}), by_name, hand.get(name_key(t["name"])))
+        if t["kind"] in ("film", "segment"):   # one piece: there or not
+            mine = [c for cs in found.get(t["key"], {}).values() for c in cs]
+            t.update(copies=len(mine), available=any(usable(c) for c in mine))
     for t in titles:
         seasons, episodes = t.pop("seasons"), t.pop("episodes")
         db.save_title(t, seasons, episodes)
@@ -778,6 +793,12 @@ def run(out=None):
     print(f"Tagged {counts['show']} shows, {counts['film']} films and {counts['segment']} segments"
           + (f" ({skipped} without TMDB's details for now)" if skipped else ""), file=sys.stderr)
     print(f"Report -> {write_report(titles, out)}", file=sys.stderr)
+    missing = (out.parent / "missing.md") if out else None
+    print(f"Report -> {write_missing(titles, missing)}", file=sys.stderr)
+    # The catalogue page's data: every title, and each one's own page (task 28)
+    site = (out.parent / "public") if out else None
+    n = site_catalogue.write(titles, found, progs, site)
+    print(f"Catalogue page: {n} titles -> {site or site_catalogue.OUT}", file=sys.stderr)
     return titles
 
 

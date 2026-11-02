@@ -1,40 +1,60 @@
-// The catalogue: every show, film, news bulletin, tape and reel on Rewind TV, searchable, filterable and sortable,
-// with when each is next on. The list comes from listings.json, which tools/catalogue.py writes with the schedules.
+// The catalogue: every show, film, event and segment on the site, wanted or found, searchable, filterable by type and
+// sortable, with its type, first genres, how complete it is, and (when the chosen profile shows it) its channel and
+// when it's next on. The list is catalogue.json, from tools/catalogue.py tag; the channels and times come from the
+// profile's listings.json and schedules. Each name opens the title's own page.
 import '../styles/base.css';
 import '../styles/catalogue.css';
 import { byId, el, headerMenu, startClock } from '../lib/dom';
 import { dataUrl } from '../lib/profile';
 import { CHANNELS, EPOCH, loadSchedule, nextAirings, nowSec } from '../lib/schedule';
+import {
+  TYPE_NAMES,
+  type TitleSummary,
+  type TitleType,
+  completenessText,
+  completenessWhy,
+  nameKey,
+  titlesUrl,
+} from '../lib/titles';
 
-type Kind = 'show' | 'film' | 'news' | 'tape' | 'reel';
-interface Entry {
+/** One line of a profile's listings.json: what its channels show (its own kinds: show, news, film, tape, reel) */
+interface ListingEntry {
   key: string;
   name: string;
-  kind: Kind;
-  year: number | null;
-  episodes: number;
+  kind: string;
   channels: number[];
+}
+interface Entry extends TitleSummary {
+  /** The channels the chosen profile shows it on (none: not on this profile's schedule) */
+  channels: number[];
+  /** What the schedules call it, to find when it's next on */
+  keys: string[];
   /** When it's next on (seconds since EPOCH), on whichever of its channels comes first */
   next?: number;
   nextChannel?: number;
 }
-type SortKey = 'name' | 'year' | 'episodes' | 'channel' | 'next';
+type Filter = TitleType | 'all';
+type SortKey = 'name' | 'type' | 'tags' | 'year' | 'completeness' | 'channel' | 'next';
 
-const KINDS: [Kind | 'all', string][] = [
+const FILTERS: [Filter, string][] = [
   ['all', 'All'],
   ['show', 'Shows'],
   ['film', 'Films'],
-  ['news', 'News'],
-  ['tape', 'Tapes'],
-  ['reel', 'Ads & continuity'],
+  ['event', 'Events'],
+  ['segment', 'Segments'],
 ];
+const TYPE_ORDER: TitleType[] = ['show', 'film', 'event', 'segment'];
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0–9'];
 const PER_PAGE = 150; // longer than this, and the list is split into a tab per letter
 
+/** "Exclude below X% completeness": X (no limit), then 10% to 90% */
+const LEAST = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90];
+
 const state = {
   search: '',
-  kind: 'all' as Kind | 'all',
-  channel: 0,
+  type: 'all' as Filter,
+  /** Anything less complete than this (per cent) is left out; 0: nothing is */
+  least: 0,
   letter: 'A',
   sort: 'name' as SortKey,
   desc: false,
@@ -72,8 +92,10 @@ function fmtAiring(sec: number): string {
 function compare(a: Entry, b: Entry): number {
   const by: Record<SortKey, (e: Entry) => string | number> = {
     name: (e) => sortName(e.name),
+    type: (e) => TYPE_ORDER.indexOf(e.type),
+    tags: (e) => e.tags[0] ?? '~',
     year: (e) => e.year ?? 9999,
-    episodes: (e) => e.episodes,
+    completeness: (e) => e.completeness,
     channel: (e) => e.channels[0] ?? 9,
     next: (e) => e.next ?? Infinity,
   };
@@ -83,13 +105,18 @@ function compare(a: Entry, b: Entry): number {
   return state.desc ? -c : c;
 }
 
+/** Nothing to watch: greyed, at 0% */
+const missing = (e: Entry) => !e.playable;
+/** The Type column says nothing when the list is one type already */
+const showType = () => state.type === 'all';
+
 function render(): void {
   const q = state.search.trim().toLowerCase();
   const matches = entries.filter(
     (e) =>
-      (state.kind === 'all' || e.kind === state.kind) &&
-      (!state.channel || e.channels.includes(state.channel)) &&
-      (!q || e.name.toLowerCase().includes(q)),
+      (state.type === 'all' || e.type === state.type) &&
+      e.completeness >= state.least &&
+      (!q || e.name.toLowerCase().includes(q) || e.tags.some((t) => t.toLowerCase().includes(q))),
   );
   // A long list (and no search) gets a tab per letter
   const tabbed = !q && matches.length > PER_PAGE;
@@ -119,6 +146,7 @@ function render(): void {
   byId('count').textContent =
     `${matches.length.toLocaleString('en-GB')} of ${entries.length.toLocaleString('en-GB')}` +
     (tabbed ? ` · showing ${shown.length} under ${state.letter}` : '');
+  byId('typeHead').hidden = !showType();
   byId('rows').replaceChildren(...shown.map(row));
   document.querySelectorAll<HTMLElement>('th[data-sort]').forEach((th) => {
     const on = th.dataset.sort === state.sort;
@@ -128,31 +156,41 @@ function render(): void {
 
 function row(e: Entry): HTMLTableRowElement {
   const tr = el('tr');
-  const name = el('td', '', e.name);
-  if (e.kind !== 'show') name.append(el('span', `kind ${e.kind}`, e.kind === 'reel' ? 'ads' : e.kind));
+  if (missing(e)) tr.className = 'missing';
+  const name = el('td');
+  const a = el('a', 'title', e.name);
+  a.href = `title.html?t=${encodeURIComponent(e.slug)}`;
+  name.append(a);
   const next = el('td', 'next');
   if (e.next !== undefined && e.nextChannel) {
-    const a = el('a', '', e.next <= nowSec() ? `On now on ${e.nextChannel}` : fmtAiring(e.next));
-    a.href = `index.html?ch=${e.nextChannel}`;
-    next.append(a);
-  } else next.textContent = '–';
-  tr.append(
-    name,
-    el('td', 'n', e.year ? String(e.year) : '–'),
-    el('td', 'n', String(e.episodes)),
+    const link = el('a', '', e.next <= nowSec() ? `On now on ${e.nextChannel}` : fmtAiring(e.next));
+    link.href = `index.html?ch=${e.nextChannel}`;
+    next.append(link);
+  }
+  const complete = el('td', 'n', completenessText(e));
+  const why = completenessWhy(e);
+  if (why) complete.title = why;
+  const cells = [name];
+  if (showType()) cells.push(el('td', 'type', TYPE_NAMES[e.type]));
+  cells.push(
+    el('td', 'tags', e.tags.join(', ')),
+    el('td', 'n', e.year ? String(e.year) : ''),
+    complete,
     el('td', 'n', e.channels.join(', ')),
     next,
   );
+  tr.append(...cells);
   return tr;
 }
 
 function controls(): void {
   byId('kinds').replaceChildren(
-    ...KINDS.map(([kind, label]) => {
+    ...FILTERS.map(([type, label]) => {
       const b = el('button', '', label);
-      b.setAttribute('aria-pressed', String(kind === state.kind));
+      b.setAttribute('aria-pressed', String(type === state.type));
       b.addEventListener('click', () => {
-        state.kind = kind;
+        state.type = type;
+        if (state.sort === 'type' && type !== 'all') state.sort = 'name';
         byId('kinds')
           .querySelectorAll('button')
           .forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -161,10 +199,17 @@ function controls(): void {
       return b;
     }),
   );
-  const select = byId<HTMLSelectElement>('channel');
-  select.replaceChildren(el('option', '', 'All'), ...CHANNELS.map((n) => el('option', '', String(n))));
-  select.addEventListener('change', () => {
-    state.channel = Number(select.value) || 0;
+  const least = byId<HTMLSelectElement>('least');
+  least.replaceChildren(
+    ...LEAST.map((n) => {
+      const o = el('option', '', n ? `${n}%` : 'X');
+      o.value = String(n);
+      if (!n) o.title = 'No limit';
+      return o;
+    }),
+  );
+  least.addEventListener('change', () => {
+    state.least = Number(least.value) || 0;
     render();
   });
   byId<HTMLInputElement>('search').addEventListener('input', (ev) => {
@@ -181,9 +226,36 @@ function controls(): void {
   );
 }
 
+/** Every title, with the channels the chosen profile shows it on and what its schedules call it. */
+function join(titles: TitleSummary[], listing: ListingEntry[]): Entry[] {
+  const byName = new Map<string, ListingEntry[]>();
+  const byKey = new Map<string, ListingEntry>();
+  for (const l of listing) {
+    byKey.set(l.key, l);
+    const k = nameKey(l.name);
+    byName.set(k, [...(byName.get(k) ?? []), l]);
+  }
+  return titles.map((t) => {
+    const found = [
+      ...t.join.ids.map((id) => byKey.get(id)).filter((l): l is ListingEntry => !!l),
+      ...t.join.names.flatMap((n) => (byName.get(n) ?? []).filter((l) => (t.type === 'film') === (l.kind === 'film'))),
+    ];
+    return {
+      ...t,
+      channels: [...new Set(found.flatMap((l) => l.channels))].sort((a, b) => a - b),
+      keys: found.map((l) => l.key),
+    };
+  });
+}
+
 async function load(): Promise<void> {
-  const listings = (await fetch(dataUrl('listings.json')).then((r) => r.json())) as { entries: Entry[] };
-  entries = listings.entries;
+  const [titles, listings] = await Promise.all([
+    fetch(titlesUrl('catalogue.json')).then((r) => r.json() as Promise<{ titles: TitleSummary[] }>),
+    fetch(dataUrl('listings.json'))
+      .then((r) => r.json() as Promise<{ entries: ListingEntry[] }>)
+      .catch(() => ({ entries: [] as ListingEntry[] })),
+  ]);
+  entries = join(titles.titles, listings.entries);
   render();
   // Then when each is next on: every channel's loop, from now
   const now = nowSec();
@@ -191,10 +263,12 @@ async function load(): Promise<void> {
   const next = new Map(schedules.map((s) => [s.number, nextAirings(s, now)]));
   for (const e of entries) {
     for (const n of e.channels) {
-      const t = next.get(n)?.get(e.key);
-      if (t !== undefined && (e.next === undefined || t < e.next)) {
-        e.next = t;
-        e.nextChannel = n;
+      for (const key of e.keys) {
+        const t = next.get(n)?.get(key);
+        if (t !== undefined && (e.next === undefined || t < e.next)) {
+          e.next = t;
+          e.nextChannel = n;
+        }
       }
     }
   }

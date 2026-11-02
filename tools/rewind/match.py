@@ -18,7 +18,8 @@ from .listings_tv import (
     tvmaze_search,
     tvmaze_show,
 )
-from .profiles import fold
+from .profiles import fold, load_profile_programmes
+from .programmes import load_programmes
 from .schedule import AD_REEL, COMMERCIAL, JUNCTION_REEL, episode_order
 from .text import file_label, find_date, norm, years_in
 
@@ -39,6 +40,42 @@ def programmes(items):
         p["items"].append(t)
         p["british"] |= t.get("channel") in ON_AIR   # on a Classic channel: the British version
         p["years"].update(y for y in [t.get("year"), *years_in(t.get("title"))] if isinstance(y, int) and 1940 < y < 2030)
+    return out
+
+
+def wanted_programmes(classic=None, profile=None, hand=None):
+    """Everything wanted (task 24), by name_key: {"name", "years", "british", "wanted_by"}. Classic's list (the
+    Wikipedia list with the news, soap and hand lists) and each profile's lists, by the name each is listed under;
+    `"wanted": false` in shows.json takes one off. `years` are what the lists say of when it ran, for choosing its
+    version when there are no uploads to go on."""
+    classic = load_programmes() if classic is None else classic
+    profile = load_profile_programmes() if profile is None else profile
+    hand = hand_corrections() if hand is None else hand
+    out = {}
+    for p in classic:
+        w = out.setdefault(name_key(p["name"]), {"name": p["name"], "years": set(), "british": True, "wanted_by": set()})
+        w["wanted_by"].add("classic")
+        w["years"].update(y for y in (p.get("start"), p.get("end")) if isinstance(y, int) and 1940 < y < 2030)
+    for p in profile:
+        name = p.get("show") or p["name"]
+        w = out.setdefault(name_key(name), {"name": name, "years": set(), "british": False, "wanted_by": set()})
+        w["wanted_by"].add(p["profile"])
+        lo, hi = p.get("years") or (None, None)
+        if not w["british"]:   # (Classic's years, where it has them, say more about the version)
+            w["years"].update(y for y in (lo, hi) if isinstance(y, int) and 1940 < y < 2030)
+    return {k: w for k, w in out.items() if (hand.get(k) or {}).get("wanted", True) is not False}
+
+
+def with_wanted(progs, wanted, hand):
+    """The programmes to match: those with uploads, and every wanted one (with no uploads, its list's years). A
+    programme marked `"wanted": false` goes, uploads or not."""
+    out = {k: p for k, p in progs.items() if (hand.get(k) or {}).get("wanted", True) is not False}
+    for k, w in wanted.items():
+        p = out.setdefault(k, {"name": w["name"], "items": [], "years": set(w["years"]), "british": w["british"]})
+        p["wanted_by"] = sorted(w["wanted_by"])
+        if not p["years"]:
+            p["years"] = set(w["years"])
+        p["british"] |= w["british"]
     return out
 
 
@@ -612,6 +649,7 @@ def match_one(prog, hand=None, refresh=False):
             show["matched"] = "hand: not on TVmaze"
         matches = [{"item": t.get("key", t["id"]), "season": None, "number": None, "how": "none"} for t in prog["items"]]
     show["fingerprint"] = fingerprint(prog, hand)
+    show["wanted_by"] = prog.get("wanted_by", [])
     return show, seasons, episodes, matches
 
 
@@ -679,8 +717,9 @@ def run(only=None, refresh=False, out=None):
     """Match every programme not matched yet (or changed since); `only` a name to match just that one. Each is saved as
     it's done, so it can be stopped and run again. Then writes the report."""
     items = db.load_items()
-    progs = programmes(items)
     hand = hand_corrections()
+    # Every programme with uploads, and everything wanted whether or not it has any (task 24)
+    progs = with_wanted(programmes(items), wanted_programmes(hand=hand), hand)
     shows = {name_key(s["name"]): s for s in db.load_titles("show")}
     todo = [k for k in progs if (only is None or k == name_key(only))
             and (refresh or only or k not in shows or shows[k].get("fingerprint") != fingerprint(progs[k], hand.get(k)))]
@@ -704,7 +743,7 @@ def run(only=None, refresh=False, out=None):
         if i % 50 == 0:
             print(f"  {i} of {len(todo)}", file=sys.stderr)
     if only is None:
-        for k, s in shows.items():   # programmes no longer in the catalogue
+        for k, s in shows.items():   # neither wanted nor with uploads any more (losing its uploads isn't enough)
             if k not in progs:
                 db.delete_title(s["key"])
         skipped += match_films(items, hand)

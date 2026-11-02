@@ -378,6 +378,7 @@ def test_tag_run_labels_every_title_and_keeps_them_in_the_database(database, mon
     monkeypatch.setattr(tag, "details", lambda t: tmdb.get(t.get("tmdb")))
     monkeypatch.setattr(tag, "tmdb_details", lambda titles: 0)
     monkeypatch.setattr(tag, "load_programmes", lambda: [{"name": "Red Dwarf", "channel": "BBC Two", "views": 9000}])
+    monkeypatch.setattr(tag, "wanted_programmes", lambda hand=None: {"red dwarf": {"wanted_by": {"classic", "alex"}}})
     hand = {"red dwarf": {"special": {"1x3": True}, "seasons": {"1": {"rating": "15"}}}}
     monkeypatch.setattr(tag, "hand_corrections", lambda: hand)
 
@@ -394,8 +395,13 @@ def test_tag_run_labels_every_title_and_keeps_them_in_the_database(database, mon
         assert rd["rating_source"] == "tmdb:GB" and rd["first_shown_on"] == "BBC Two"
         assert rd["renown"] == {"tmdb_votes": 468, "wikipedia_views": 9000}
         assert rd["completeness"] == 1.0   # episodes 1 and 2 of the two regular ones (3 is a special by hand)
+        assert (rd["episodes_listed"], rd["episodes_available"], rd["copies"]) == (2, 2, 2)
+        assert rd["wanted_by"] == ["alex", "classic"]
+        assert got["tmdb-film:14433"]["copies"] == 1 and got["tmdb-film:14433"]["available"]
         assert next(s for s in rd["seasons"] if s["number"] == 1)["rating"] == "15"
         eps = {(e["season"], e["number"]): e for e in rd["episodes"]}
+        assert (eps[(1, 1)]["copies"], eps[(1, 1)]["available"]) == (1, True)
+        assert (eps[(0, 1)]["copies"], eps[(0, 1)]["available"]) == (0, False)
         assert eps[(1, 3)]["special"] and not eps[(1, 3)]["special_listed"]
         assert eps[(0, 1)]["seasonal"] == ["Christmas"]
         assert eps[(1, 2)]["rating"] == "18" and "rating" not in eps[(1, 1)]   # NSFW-reported

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Rewind TV Catalogue</title>
-    <meta name="description" content="Every show, film, news bulletin and tape on Rewind TV, and when it's next on." />
+    <meta name="description" content="Every show, film, event and segment on Rewind TV, how much of each there is, and when each is next on." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#0000d0" />
     <meta property="og:title" content="Rewind TV Catalogue" />
@@ -45,7 +45,7 @@
         <div class="filters">
           <input type="search" id="search" placeholder="Search…" aria-label="Search the catalogue" autocomplete="off" />
           <div class="chips" id="kinds" role="group" aria-label="What to show"></div>
-          <label class="channel">Channel <select id="channel"></select></label>
+          <label class="least">Exclude below <select id="least" aria-label="Exclude anything less complete than"></select> completeness</label>
         </div>
         <div class="letters" id="letters" role="tablist" aria-label="First letter" hidden></div>
         <div class="count" id="count">Loading the catalogue…</div>
@@ -55,8 +55,10 @@
             <thead>
               <tr>
                 <th data-sort="name" aria-sort="ascending"><button>Name</button></th>
+                <th data-sort="type" id="typeHead"><button>Type</button></th>
+                <th data-sort="tags"><button>Tags</button></th>
                 <th data-sort="year" class="n"><button>Year</button></th>
-                <th data-sort="episodes" class="n"><button>Episodes</button></th>
+                <th data-sort="completeness" class="n"><button>Completeness</button></th>
                 <th data-sort="channel" class="n"><button>Channel</button></th>
                 <th data-sort="next"><button>Next airing</button></th>
               </tr>
@@ -64,6 +66,7 @@
             <tbody id="rows"></tbody>
           </table>
         </div>
+        <p class="estimate">* Any data with this symbol is not guaranteed to reflect actual value, viewer discretion is advised.</p>
       </section>
     </div>
   </body>

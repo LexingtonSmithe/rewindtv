@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rewind TV Catalogue</title>
+    <meta name="description" content="A show or film on Rewind TV: what it is, and which of its episodes there are to watch." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#0000d0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/title/main.ts"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="logo" href="index.html"><span class="mosaic" aria-hidden="true"><i></i><i></i><i></i><i></i></span>REWIND TV</a>
+        <nav class="nav">
+          <a href="index.html">TV</a>
+          <details class="menu">
+            <summary>Teletext</summary>
+            <div class="menu-items">
+              <a href="guide.html">TV Guide</a>
+              <a href="catalogue.html">Catalogue</a>
+              <a href="games.html">Games</a>
+            </div>
+          </details>
+          <details class="menu" id="profileMenu">
+            <summary>Classic</summary>
+            <div class="menu-items"></div>
+          </details>
+          <a href="about.html">About</a>
+        </nav>
+      </header>
+
+      <section class="panel">
+        <div class="ttbar">
+          <span>P305</span><span class="svc" id="svc">Catalogue</span><span class="spacer"></span>
+          <span class="tt-date"></span><span class="tt-clock"></span>
+        </div>
+        <p class="back"><a href="catalogue.html">‹ Catalogue</a></p>
+        <div id="title">
+          <p class="count">Loading…</p>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

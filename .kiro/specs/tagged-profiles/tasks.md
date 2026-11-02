@@ -402,6 +402,53 @@ Decided while writing these (changes to the design):
     `shows.json`'s label corrections.
   - Ask before committing.
 
+## Phase 2b: The catalogue is ours (R1, R12)
+
+Until now a title existed only because uploads of it were found, and lost everything (tags, hand values) when its
+uploads went. From here a title exists because it's **wanted**; uploads are **copies** of it that the crawl finds and
+checks, and what isn't there yet is something to show and to look for. Decided with the owner: done now, before
+phase 3 reads the tables; the wanted list as a file of its own (`wanted.json`, requests) is still phase 5.
+
+- [x] 24. A title for everything wanted
+  - **Wanted** is Classic's list (`load_programmes()`: `programmes.json` with the news, soap and hand lists) and
+    each profile's lists (`load_profile_programmes()`, by the name each is listed under). Each wanted programme
+    gets a title from `match`, uploads or not, matched to TVmaze and TMDB by its name and the years its list gives;
+    a programme with uploads but on no list keeps its title as now.
+  - A title records who wants it: `wanted_by` (`classic`, profile ids).
+  - `shows.json` `"wanted": false` takes a programme off (the 13 the owner turned away in task 22's review).
+  - A title is deleted only when it's neither wanted nor has a copy. Losing its uploads never deletes it.
+  - Tests: a wanted programme with no uploads gets a title, seasons and episodes; one losing its uploads keeps its
+    title; `"wanted": false` drops it.
+  - _Requirements: R1.1, R13.1_
+
+- [x] 25. Copies
+  - Each upload is a **copy** of a title (and episode): its `source` (archive.org; the crawl stamps it), `link`
+    (its archive.org page), and what's known of it: playable, last checked, fails, NSFW, reported broken.
+  - `copies(title)` gives a title's copies by episode (and its own, for a film or tape), from `matches` and the
+    items; an episode is **available** when it has a copy not known to be unplayable.
+  - Tests: an episode with two copies, one unplayable, is available; with only an unplayable one, it isn't.
+  - _Requirements: R1.3, R12.1_
+
+- [x] 26. Completeness from what's available
+  - Completeness counts the regular episodes **available** over those listed (not just matched). A wanted title
+    with no copies is 0 when its episodes are listed, and has none when they aren't (not on TVmaze).
+  - Each title also stores its counts: `episodes_listed`, `episodes_available`, `copies`.
+  - _Requirements: R12.1_
+
+- [x] 27. What's missing
+  - `tag` writes `reports/missing.md`:
+    - **Wanted, not found:** titles with no copy at all, by who wants them, with their years and channel;
+    - **Missing episodes:** for each show, the regular episodes with no available copy, by season, as ranges
+      ("Series 3: 2–4, 6"), most-wanted shows first;
+    - **Only broken copies:** episodes whose every copy is unplayable or reported.
+  - The same, per title, in a form the catalogue page can read (task 28).
+  - _Requirements: R12.1_
+
+- [x] 28. The catalogue page shows what isn't available
+  - The catalogue page shows, for each show, what's there and what isn't: its episodes by season, the missing
+    ones marked, and the wanted titles with nothing yet. (Its design is the owner's call; the browser checks too.)
+  - _Requirements: R12.1_
+
 ## Phase 3: Select (R2, R5, R7, R8, R9.1) — outline
 
 - Profile version 2, with version 1 read for Alex.

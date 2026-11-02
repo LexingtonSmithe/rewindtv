@@ -12,6 +12,7 @@ export default defineConfig({
         guide: resolve(import.meta.dirname, 'guide.html'),
         about: resolve(import.meta.dirname, 'about.html'),
         catalogue: resolve(import.meta.dirname, 'catalogue.html'),
+        title: resolve(import.meta.dirname, 'title.html'),
         games: resolve(import.meta.dirname, 'games.html'),
       },
     },

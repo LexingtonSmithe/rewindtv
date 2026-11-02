@@ -33,6 +33,11 @@ body {
 .filters input {
   flex: 1 1 220px;
 }
+.least {
+  font-size: 20px;
+  color: var(--tt-cyan);
+  white-space: nowrap;
+}
 .filters input:focus,
 .filters select:focus {
   outline: 2px solid var(--tt-yellow);
@@ -62,11 +67,6 @@ body {
   background: var(--tt-yellow);
   color: #000;
 }
-.channel {
-  font-size: 20px;
-  color: var(--tt-cyan);
-}
-
 /* A tab per first letter, when the list is too long for one page */
 .letters {
   display: flex;
@@ -145,23 +145,35 @@ td.next {
 td.next a {
   color: inherit;
 }
-td .kind {
-  font-size: 16px;
-  color: #000;
-  background: var(--tt-cyan);
-  padding: 0 4px;
-  margin-left: 6px;
-}
-td .kind.film {
-  background: #d070d0;
-}
-td .kind.news {
-  background: var(--tt-red);
+td a.title {
   color: #fff;
+  text-decoration: none;
 }
-td .kind.tape,
-td .kind.reel {
-  background: #777;
+td a.title:hover,
+td a.title:focus {
+  color: var(--tt-yellow);
+  text-decoration: underline;
+}
+/* What isn't there yet: in the list, but greyed */
+tr.missing td,
+tr.missing td a.title {
+  color: #888;
+}
+td.tags {
+  font-size: 17px;
+  color: var(--tt-cyan);
+}
+td.type {
+  color: #ccc;
+  white-space: nowrap;
+}
+p.estimate {
+  margin-top: 10px;
+  font-size: 17px;
+  color: #aaa;
+}
+th[hidden] {
+  display: none;
 }
 
 @media (max-width: 600px) {

@@ -3,7 +3,8 @@
   "Hand corrections to shows and films, keyed by the name the catalogue knows them by (case and punctuation don't matter).",
   "Run `python -I tools/catalogue.py match --show NAME` after editing.",
   "{\"tvmaze\": 152} matches the show to that TVmaze show (the number in its tvmaze.com address); {\"tvmaze\": null} says it isn't on TVmaze.",
-  "{\"tmdb\": 326} does the same for TMDB (themoviedb.org)."
+  "{\"tmdb\": 326} does the same for TMDB (themoviedb.org).",
+  "{\"wanted\": false} takes a programme off what's wanted: no title, even if it's on a list."
  ],
  "Sherlock Holmes": {
   "tvmaze": 3255,
@@ -74,5 +75,57 @@
  "Carry On Camping (1969)": {
   "rating": "15",
   "_why": "the owner's call, over the nudity rule's 18"
+ },
+ "100 Greatest": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "After Dark": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "Bill and Ben": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "Body Story": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "Chronicle": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "Food and Drink": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "Grand Prix": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "Holiday": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "Late Night Poker": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "Star Test": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "Techno Games": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "The Money Programme": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
+ },
+ "Wish You Were Here...?": {
+  "wanted": false,
+  "_why": "no genre, not wanted (tags review)"
  }
 }

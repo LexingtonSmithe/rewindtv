@@ -194,6 +194,10 @@ def test_the_match_command_end_to_end(database, monkeypatch, tmp_path):
     monkeypatch.setattr(match, "tvmaze_show", lambda i, refresh=False: SHOWS.get(str(i)))
     monkeypatch.setattr(match, "choose_tmdb", lambda *a: None)
     monkeypatch.setattr(match, "hand_corrections", lambda: {})
+    monkeypatch.setattr(match, "wanted_programmes", lambda hand=None: {})   # just what has uploads
+    monkeypatch.setattr(match, "tmdb_details", lambda titles: 0)
+    from rewind import tag
+    monkeypatch.setattr(tag, "run", lambda *a, **k: None)
     db.save_items([episode("Red Dwarf", "Red Dwarf S01E01 1988", 1988, "rd1"),
                    episode("Red Dwarf", "Red Dwarf - Future Echoes", 1988, "rd2"),
                    episode("Bodger & Badger", "Bodger & Badger 1990", 1990, "bb1")])
@@ -243,6 +247,66 @@ def test_a_longer_name_only_with_a_subtitle():
     assert match.choose_tvmaze("Bargain Hunt", {2010}, search=lambda n: found) == (None, "none")
     assert match.choose_tvmaze("Digimon", {2000}, search=lambda n: found)[0]["id"] == 2
     assert match.choose_tvmaze("A History of Britain", {2001}, search=lambda n: found)[0]["id"] == 3
+
+
+def test_everything_wanted_gets_a_programme_to_match_uploads_or_not():
+    classic = [{"name": "Red Dwarf", "start": 1988, "end": 1999}, {"name": "Food and Drink", "start": 1982, "end": 2002}]
+    profile = [{"name": "Rugrats", "show": "Rugrats", "profile": "alex", "years": (1991, 2004)},
+               {"name": "The Rugrats", "show": "Rugrats", "profile": "alex", "years": (1991, 2004)},
+               {"name": "Red Dwarf", "show": "Red Dwarf", "profile": "alex", "years": (1990, 2008)}]
+    hand = {match.name_key("Food and Drink"): {"wanted": False}}
+    wanted = match.wanted_programmes(classic, profile, hand)
+    assert set(wanted) == {"red dwarf", "rugrats"}                          # Food and Drink turned away
+    assert wanted["red dwarf"]["wanted_by"] == {"classic", "alex"} and wanted["red dwarf"]["years"] == {1988, 1999}
+    assert wanted["rugrats"]["years"] == {1991, 2004} and not wanted["rugrats"]["british"]
+    uploads = {"red dwarf": {"name": "Red Dwarf", "items": [{"id": "a"}], "years": {1993}, "british": True},
+               "food and drink": {"name": "Food and Drink", "items": [{"id": "b"}], "years": {1990}, "british": True},
+               "bodger and badger": {"name": "Bodger & Badger", "items": [{"id": "c"}], "years": {1990}, "british": True}}
+    progs = match.with_wanted(uploads, wanted, hand)
+    assert set(progs) == {"red dwarf", "rugrats", "bodger and badger"}   # uploads on no list still count
+    assert progs["red dwarf"]["years"] == {1993} and progs["red dwarf"]["wanted_by"] == ["alex", "classic"]
+    assert progs["rugrats"]["items"] == [] and progs["rugrats"]["years"] == {1991, 2004}   # wanted, nothing found
+
+
+def test_a_wanted_programme_with_no_uploads_is_matched_to_its_listing(monkeypatch):
+    monkeypatch.setattr(match, "tvmaze_search", lambda n, refresh=False: [SHOWS["368"]])
+    monkeypatch.setattr(match, "tvmaze_show", lambda i, refresh=False: SHOWS["368"])
+    monkeypatch.setattr(match, "choose_tmdb", lambda *a, **k: 326)
+    prog = {"name": "Red Dwarf", "items": [], "years": {1988, 1999}, "british": True, "wanted_by": ["classic"]}
+    show, seasons, episodes, matches = match.match_one(prog)
+    assert show["key"] == "tvmaze:368" and show["wanted_by"] == ["classic"] and matches == []
+    assert seasons and len(episodes) > 50   # every listed episode, though nothing has been found
+
+
+def test_losing_its_uploads_keeps_a_wanted_title_and_unwanted_goes(database, monkeypatch, tmp_path):
+    from rewind import db, tag
+
+    monkeypatch.setattr(match, "tvmaze_search", lambda n, refresh=False: [SHOWS["368"]] if "dwarf" in n.lower() else [])
+    monkeypatch.setattr(match, "tvmaze_show", lambda i, refresh=False: SHOWS["368"])
+    monkeypatch.setattr(match, "choose_tmdb", lambda *a, **k: None)
+    for name in ("match_films", "tmdb_details"):
+        monkeypatch.setattr(match, name, lambda *a, **k: 0)
+    monkeypatch.setattr(match, "match_segments", lambda *a, **k: None)
+    monkeypatch.setattr(tag, "run", lambda *a, **k: None)
+    wanted = {"red dwarf": {"name": "Red Dwarf", "years": {1988}, "british": True, "wanted_by": {"classic"}}}
+    monkeypatch.setattr(match, "wanted_programmes", lambda hand=None: wanted)
+    hand = {}
+    monkeypatch.setattr(match, "hand_corrections", lambda: hand)
+    upload = {"id": "rd", "kind": "episode", "status": "ok", "programme": "Red Dwarf", "title": "Red Dwarf 1x1",
+              "file": "a.mp4", "chapters": [{"at": 0, "title": "Red Dwarf"}]}
+    other = {"id": "bb", "kind": "episode", "status": "ok", "programme": "Bodger & Badger", "title": "Bodger 1x1",
+             "file": "b.mp4", "chapters": [{"at": 0, "title": "Bodger & Badger"}]}
+    db.save_items([upload, other])
+    match.run(out=tmp_path / "matches.md")
+    assert {t["name"] for t in db.load_titles("show")} == {"Red Dwarf", "Bodger & Badger"}
+    db.save_items([])                       # both lose their uploads
+    match.run(out=tmp_path / "matches.md")
+    assert [t["name"] for t in db.load_titles("show")] == ["Red Dwarf"]   # wanted: kept; Bodger & Badger wasn't
+    assert db.load_titles("show")[0]["episodes"] and not db.load_matches()
+    hand[match.name_key("Red Dwarf")] = {"wanted": False}
+    monkeypatch.setattr(match, "wanted_programmes", lambda hand=None: {})
+    match.run(out=tmp_path / "matches.md")
+    assert db.load_titles("show") == []
 
 
 def test_a_name_without_the_animated_series_the_listings_leave_off():

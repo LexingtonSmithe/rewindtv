@@ -69,6 +69,7 @@ def crawl(full=False, quick=False):
     for e in entries:
         prev = known.get(e.get("key", e["id"]), {})
         e["added"] = prev.get("added", today)
+        e["source"] = "archive.org"   # every item is a copy found somewhere (see copies)
         if e["status"] == "ok" and prev.get("file") == e["file"]:
             for k in ("playable", "checked", "fails"):
                 if k in prev:
