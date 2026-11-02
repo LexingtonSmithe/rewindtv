@@ -63,6 +63,23 @@ def test_the_tmdb_key_is_sent_but_never_kept(fake_web):
     assert keys and not any("SECRET" in k for k in keys)
 
 
+def test_tmdb_details_keep_keywords_votes_and_networks(fake_web):
+    """From TMDB's recorded answers for Red Dwarf and Zulu (tools/tests/data/tmdb_details.json)."""
+    from pathlib import Path
+    recorded = json.loads((Path(__file__).parent / "data" / "tmdb_details.json").read_text(encoding="utf-8"))
+    asked, answers = fake_web
+    answers["/tv/326"], answers["/movie/14433"] = recorded["tv_326"], recorded["movie_14433"]
+    tv = listings_tv.tmdb_tv(326)
+    assert tv["name"] == "Red Dwarf" and "BBC Two" in tv["networks"]
+    assert tv["vote_count"] > 100 and 0 < len(tv["keywords"]) <= listings_tv.KEYWORDS
+    assert all(isinstance(k, str) for k in tv["keywords"]) and tv["overview"]
+    assert "keywords" in asked[0]
+    film = listings_tv.tmdb_movie(14433)
+    assert film["title"] == "Zulu" and film["release_date"].startswith("1964")
+    assert film["vote_count"] > 100 and film["keywords"] and film["runtime"]
+    assert "GB" in film["origin_country"] and film["ratings"]
+
+
 def test_no_tmdb_key_means_unavailable(fake_web, monkeypatch):
     monkeypatch.setattr(listings_tv, "tmdb_key", lambda: None)
     with pytest.raises(listings_tv.Unavailable):

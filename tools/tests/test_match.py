@@ -76,6 +76,25 @@ def test_tmdb_through_the_tvmaze_ids(monkeypatch):
     assert match.choose_tmdb(SHOWS["368"], "Red Dwarf", {1993}, {"tmdb": 5}) == 5
 
 
+def test_tmdb_by_name_once_more_without_the_year(monkeypatch):
+    show = {"name": "Bodger & Badger", "premiered": "1989-09-12", "externals": {}}
+    monkeypatch.setattr(match, "tmdb_search_tv", lambda name, year=None: [] if year else [
+        {"id": 7, "name": "Bodger & Badger", "first_air_date": "1990-01-01"},
+        {"id": 8, "name": "Bodger & Badger", "first_air_date": "2010-01-01"}])
+    assert match.choose_tmdb(show, "Bodger & Badger", {1990}) == 7          # TMDB has it a year later
+    monkeypatch.setattr(match, "tmdb_search_tv", lambda name, year=None: [] if year else [
+        {"id": 8, "name": "Bodger & Badger", "first_air_date": "2010-01-01"}])
+    assert match.choose_tmdb(show, "Bodger & Badger", {1990}) is None        # a remake, not this
+
+
+def test_details_for_shows_and_films(monkeypatch):
+    monkeypatch.setattr(match, "tmdb_tv", lambda i: {"tv": i})
+    monkeypatch.setattr(match, "tmdb_movie", lambda i: {"movie": i})
+    assert match.details({"kind": "show", "tmdb": 326}) == {"tv": 326}
+    assert match.details({"kind": "film", "tmdb": 14433}) == {"movie": 14433}
+    assert match.details({"kind": "show", "tmdb": None}) is None
+
+
 def test_seasons_years_and_decades_of_tng():
     show, seasons, episodes = match.matched_show("Star Trek: The Next Generation", SHOWS["491"], None, "exact")
     regular = {s["number"]: s["year"] for s in seasons if s["number"]}

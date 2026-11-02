@@ -158,11 +158,15 @@ Decided while writing these (changes to the design):
     lookups). First run: 291 tapes (218 whole, 13 breaks, 60 junctions), every one with a year.
   - _Requirements: R1.1, R2.3, R10.1_
 
-- [ ] 13. TMDB details for every matched show and film
+- [x] 13. TMDB details for every matched show and film
   - Extend `tmdb_tv` and `tmdb_movie` to keep keywords (up to 30), vote count and networks. Fetch them for every
     matched show and film: about 1,200 requests at 0.3s, around 6 minutes, cached for good.
   - A show matched to TVmaze but not TMDB is looked up on TMDB by name and first year once more.
   - Tests with the recorded Red Dwarf answer, plus a film.
+  - Done as: `tmdb_tv`/`tmdb_movie` also keep the overview (and a film's runtime); `match` fetches details last, and
+    the second TV search takes TMDB's first air date within a year. First run: 1,175 fetched, none skipped (about
+    20 minutes: TMDB answers in about a second). Shows: 541 of 596 on TMDB (535 before), 13 on TVmaze but not
+    TMDB; 374 with keywords; median 8 votes. Films: 634 on TMDB, 545 with keywords; median 31 votes.
   - _Requirements: R1.2, R5.2, R12.2_
 
 - [ ] 14. The two-level genre table, `expand` and `matches`

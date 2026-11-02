@@ -143,14 +143,24 @@ def tmdb_search_tv(name, year=None):
     return _get("tmdb", "/search/tv", params, lambda r: [_tmdb_tv(x) for x in (r or {}).get("results", [])]) or []
 
 
-def tmdb_tv(show_id):
-    """A TMDB show's genres, countries, networks and age ratings by country ({"GB": "12", "US": "TV-PG"})."""
-    return _get("tmdb", f"/tv/{show_id}", {"append_to_response": "content_ratings"}, lambda r: r and {
+KEYWORDS = 30   # TMDB keywords kept per show or film (for genres, audience and seasonal: see tags)
+
+
+def _trim_tv(r):
+    return r and {
         "id": r["id"], "name": r.get("name"), "first_air_date": r.get("first_air_date") or None,
         "genres": [g["name"] for g in r.get("genres", [])], "origin_country": r.get("origin_country") or [],
         "networks": [n["name"] for n in r.get("networks", [])],
         "ratings": {x["iso_3166_1"]: x["rating"] for x in (r.get("content_ratings") or {}).get("results", [])
-                    if x.get("rating")}})
+                    if x.get("rating")},
+        "keywords": [k["name"] for k in (r.get("keywords") or {}).get("results", [])][:KEYWORDS],
+        "vote_count": r.get("vote_count") or 0, "overview": r.get("overview") or None}
+
+
+def tmdb_tv(show_id):
+    """A TMDB show's genres, countries, networks, age ratings by country ({"GB": "12", "US": "TV-PG"}), keywords,
+    vote count (renown) and overview."""
+    return _get("tmdb", f"/tv/{show_id}", {"append_to_response": "content_ratings,keywords"}, _trim_tv)
 
 
 def tmdb_search_movie(title, year=None):
@@ -162,18 +172,27 @@ def tmdb_search_movie(title, year=None):
         for x in (r or {}).get("results", [])]) or []
 
 
-def tmdb_movie(movie_id):
-    """A TMDB film's genres, countries and certificates by country ({"GB": "PG", "US": "PG"})."""
-    def certificates(r):
-        out = {}
-        for c in (r.get("release_dates") or {}).get("results", []):
-            certs = [d.get("certification") for d in c.get("release_dates", []) if d.get("certification")]
-            if certs:
-                out[c["iso_3166_1"]] = certs[0]
-        return out
+def _certificates(r):
+    out = {}
+    for c in (r.get("release_dates") or {}).get("results", []):
+        certs = [d.get("certification") for d in c.get("release_dates", []) if d.get("certification")]
+        if certs:
+            out[c["iso_3166_1"]] = certs[0]
+    return out
 
-    return _get("tmdb", f"/movie/{movie_id}", {"append_to_response": "release_dates"}, lambda r: r and {
+
+def _trim_movie(r):
+    return r and {
         "id": r["id"], "title": r.get("title"), "release_date": r.get("release_date") or None,
         "genres": [g["name"] for g in r.get("genres", [])],
         "origin_country": [c["iso_3166_1"] for c in r.get("production_countries", [])],
-        "ratings": certificates(r)})
+        "ratings": _certificates(r),
+        "keywords": [k["name"] for k in (r.get("keywords") or {}).get("keywords", [])][:KEYWORDS],
+        "vote_count": r.get("vote_count") or 0, "overview": r.get("overview") or None,
+        "runtime": r.get("runtime") or None}
+
+
+def tmdb_movie(movie_id):
+    """A TMDB film's genres, countries, certificates by country ({"GB": "PG", "US": "PG"}), keywords, vote count
+    (renown), overview and runtime."""
+    return _get("tmdb", f"/movie/{movie_id}", {"append_to_response": "release_dates,keywords"}, _trim_movie)

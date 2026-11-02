@@ -11,16 +11,18 @@ from .listings_tv import (
     hand_corrections,
     name_key,
     tmdb_find,
+    tmdb_movie,
     tmdb_search_movie,
     tmdb_search_tv,
+    tmdb_tv,
     tvmaze_search,
     tvmaze_show,
 )
 from .profiles import fold
-from .schedule import episode_order
+from .schedule import AD_REEL, COMMERCIAL, JUNCTION_REEL, episode_order
 from .text import file_label, find_date, norm, years_in
 
-RULES_VERSION = 6   # bump when the matching rules change, so `match` re-matches every show
+RULES_VERSION = 7   # bump when the matching rules change, so `match` re-matches every show
 
 LATEST_ERA_START = 2008   # with no upload years to go on, the version that began by then (the original, not a reboot)
 YEAR_SLACK = 1            # a show may premiere the year after an upload's year says (a pilot, a date read wrong)
@@ -122,9 +124,16 @@ def choose_tmdb(show, name, years, hand=None):
                 if found:
                     return found["id"]
         year = began(show) if show else (min(years) if years else None)
+        names = {name_key(name)} | ({listed_name(show)} if show else set())
         for r in tmdb_search_tv(name, year):
-            if name_key(r["name"]) == name_key(name):
+            if name_key(r["name"]) in names:
                 return r["id"]
+        # Once more without the year: TMDB's first air date can be a year out from TVmaze's (a pilot, a repeat)
+        if year:
+            for r in tmdb_search_tv(name):
+                first = year_of(r.get("first_air_date"))
+                if name_key(r["name"]) in names and first and abs(first - year) <= YEAR_SLACK:
+                    return r["id"]
     except Unavailable:
         pass
     return None
@@ -286,8 +295,6 @@ def segment_role(t):
     """What the schedule does with an off-air tape: cuts its "breaks" (a commercial channel's adverts) or its
     "junctions" (the BBC's continuity, up to 45 minutes) into pieces between programmes, or shows it whole as a
     "programme"."""
-    # (schedule is big; only needed here)
-    from .schedule import AD_REEL, COMMERCIAL, JUNCTION_REEL
     if AD_REEL.search(t["title"]) and t["channel"] in COMMERCIAL:
         return "breaks"
     if JUNCTION_REEL.search(t["title"]) and t["duration"] <= 45 * 60:
@@ -627,6 +634,32 @@ def match_films(items, hand):
     return skipped
 
 
+def details(title):
+    """A matched show's or film's TMDB details (genres, keywords, vote count, ratings…), cached; None if not on
+    TMDB. Raises Unavailable if TMDB can't be asked now."""
+    if not title.get("tmdb"):
+        return None
+    return (tmdb_movie if title["kind"] == "film" else tmdb_tv)(title["tmdb"])
+
+
+def tmdb_details(titles):
+    """Fetch TMDB's details for every title on TMDB, for tag to read from the cache; returns how many couldn't be
+    asked about now. Each is asked once, ever."""
+    on_tmdb = [t for t in titles if t.get("tmdb") and t["kind"] in ("show", "film")]
+    print(f"TMDB details for {len(on_tmdb)} shows and films…", file=sys.stderr)
+    skipped = 0
+    for i, t in enumerate(on_tmdb, 1):
+        try:
+            details(t)
+        except Unavailable as e:
+            skipped += 1
+            if skipped == 1:
+                print(f"  details: {e}; left for next time", file=sys.stderr)
+        if i % 200 == 0:
+            print(f"  {i} of {len(on_tmdb)}", file=sys.stderr)
+    return skipped
+
+
 def run(only=None, refresh=False, out=None):
     """Match every programme not matched yet (or changed since); `only` a name to match just that one. Each is saved as
     it's done, so it can be stopped and run again. Then writes the report."""
@@ -661,6 +694,7 @@ def run(only=None, refresh=False, out=None):
                 db.delete_title(s["key"])
         skipped += match_films(items, hand)
         match_segments(items, hand)
+        skipped += tmdb_details(db.load_titles())
     if skipped:
         print(f"{skipped} couldn't be asked about just now: run match again later", file=sys.stderr)
     from .match_report import write_report
