@@ -495,6 +495,66 @@ def nsfw_episodes(matches, items):
             if m.get("number") is not None and (items.get(item) or {}).get("nsfw")}
 
 
+# ---------- seasonal, completeness, renown (R11, R12; design 4.2, 4.5) ----------
+
+# (Noel the name isn't Christmas: Noel Edmonds, Noel Fielding, Noel Coward…)
+CHRISTMAS = re.compile(r"(?<!jarred )christmas|\bx-?mas\b|\bnoel\b(?!'s| (edmonds|fielding|coward|gallagher|harrison|clarke))"
+                       r"|\bsanta\b|\bnativity\b|\byuletide\b", re.I)
+HALLOWEEN = re.compile(r"hallowe'?en|treehouse of horror", re.I)
+CHRISTMAS_KEYWORDS = {"christmas", "christmas party", "christmas eve", "santa claus", "christmas tree", "holiday"}
+HALLOWEEN_KEYWORDS = {"halloween", "trick or treating"}
+
+
+def episode_seasonal(episode):
+    """When an episode belongs (R11): ["Christmas"] for "Christmas", "Xmas" or "Noel" in its title, or a special
+    aired 20–26 December; ["Halloween"] for "Halloween" (or Treehouse of Horror) in its title, or a special aired on
+    31 October. (By date, only a special: a regular episode that happened to air then isn't seasonal, as Antiques
+    Roadshow on 31 October.) A seasonal regular episode stays a regular episode: Treehouse of Horror isn't a
+    special."""
+    title, aired, special = episode.get("title") or "", episode.get("aired") or "", episode.get("special")
+    out = []
+    if CHRISTMAS.search(title) or (special and "-12-20" <= aired[4:] <= "-12-26"):
+        out.append("Christmas")
+    if HALLOWEEN.search(title) or (special and aired[4:] == "-10-31"):
+        out.append("Halloween")
+    return out
+
+
+def film_seasonal(keywords=(), title=""):
+    """A whole film's season, from TMDB's keywords (or its title: "Santa Claus: The Movie")."""
+    kw = {k.lower() for k in keywords}
+    out = []
+    if kw & CHRISTMAS_KEYWORDS - {"holiday"} or ("holiday" in kw and CHRISTMAS.search(title)) or CHRISTMAS.search(title):
+        out.append("Christmas")
+    if kw & HALLOWEEN_KEYWORDS or HALLOWEEN.search(title):
+        out.append("Halloween")
+    return out
+
+
+def completeness(episodes, matched, listed=True):
+    """How much of a show there is to play (R12): for the show and each season, the regular episodes with at least
+    one upload matched to them, over the regular episodes listed. `matched` is {(season, number)} with an upload.
+    None for a show not on TVmaze (`listed` False), which has no list to measure against."""
+    if not listed:
+        return None
+    regular = [(e["season"], e["number"]) for e in episodes if e["season"] and not e.get("special")]
+    if not regular:
+        return None
+    by_season = {}
+    for s, n in regular:
+        by_season.setdefault(s, []).append((s, n) in matched)
+    have = sum(1 for k in regular if k in matched)
+    return {"show": round(have / len(regular), 3),
+            "seasons": {s: round(sum(v) / len(v), 3) for s, v in sorted(by_season.items())}}
+
+
+def renown(details=None, programme=None):
+    """How well known a title is from outside sources (R12), kept per source: TMDB's vote count, and Wikipedia's
+    pageviews where Classic's list has them. ("Popularity" is kept for the site's own viewers' votes.)"""
+    return {"tmdb_votes": (details or {}).get("vote_count") if details else None,
+            "wikipedia_views": (programme or {}).get("views")}
+
+
 # ---------- segments ----------
 
 MUSIC_CHANNELS = re.compile(r"\bMTV\b|\bKerrang\b|\bVH-?1\b|\bThe Box\b|\bQ (TV|channel)\b|\bSmash Hits\b", re.I)

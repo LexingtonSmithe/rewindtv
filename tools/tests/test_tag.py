@@ -256,3 +256,38 @@ def test_a_season_rated_by_hand_and_nsfw_episodes():
                "c": {"title": "tvmaze:1", "season": 1, "number": 1, "how": "date"}}
     items = {"a": {"nsfw": True}, "b": {"nsfw": True}, "c": {}}
     assert tag.nsfw_episodes(matches, items) == {("tvmaze:1", 2, 5)}   # "b" isn't matched: it keeps its flag
+
+
+# ---------- seasonal, completeness, renown (task 18) ----------
+
+def test_seasonal_episodes():
+    assert tag.episode_seasonal({"title": "Christmas Special", "aired": "1991-12-25"}) == ["Christmas"]
+    assert tag.episode_seasonal({"title": "The Xmas Party"}) == ["Christmas"]
+    assert tag.episode_seasonal({"title": "Noel's House Party", "aired": "1993-05-01"}) == []
+    assert tag.episode_seasonal({"title": "Smeg Ups", "aired": "1994-12-23", "special": True}) == ["Christmas"]
+    assert tag.episode_seasonal({"title": "Back to Reality", "aired": "1988-12-22"}) == []   # regular, not a special
+    assert tag.episode_seasonal({"title": "Treehouse of Horror", "aired": "1990-10-25"}) == ["Halloween"]
+    assert tag.episode_seasonal({"title": "Spooky Special", "aired": "1995-10-31", "special": True}) == ["Halloween"]
+    assert tag.episode_seasonal({"title": "Hornsea", "aired": "2004-10-31"}) == []   # Antiques Roadshow
+    assert tag.episode_seasonal({"title": "Big Brother Special: Jarred Christmas, Brian Belo"}) == []
+
+
+def test_seasonal_films():
+    assert tag.film_seasonal(["christmas", "family"]) == ["Christmas"]
+    assert tag.film_seasonal([], "Santa Claus: The Movie") == ["Christmas"]
+    assert tag.film_seasonal(["halloween", "slasher"]) == ["Halloween"]
+    assert tag.film_seasonal(["holiday", "beach"], "Summer Holiday") == []
+
+
+def test_completeness_of_a_show_and_its_seasons():
+    episodes = [{"season": 1, "number": n} for n in range(1, 7)] + [{"season": 2, "number": n} for n in range(1, 5)]
+    episodes.append({"season": 0, "number": 1, "special": True})
+    matched = {(1, n) for n in range(1, 7)} | {(2, 1), (0, 1)}
+    assert tag.completeness(episodes, matched) == {"show": 0.7, "seasons": {1: 1.0, 2: 0.25}}
+    assert tag.completeness(episodes, matched, listed=False) is None
+    assert tag.completeness([], set()) is None
+
+
+def test_renown():
+    assert tag.renown({"vote_count": 468}, {"views": 51234}) == {"tmdb_votes": 468, "wikipedia_views": 51234}
+    assert tag.renown(None, None) == {"tmdb_votes": None, "wikipedia_views": None}

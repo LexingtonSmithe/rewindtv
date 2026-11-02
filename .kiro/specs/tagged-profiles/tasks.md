@@ -314,7 +314,7 @@ Decided while writing these (changes to the design):
     New Captain Scarlet, Rocko's Modern Life.
   - _Requirements: R5.1–R5.4_
 
-- [ ] 18. Seasonal, completeness, renown
+- [x] 18. Seasonal, completeness, renown
   - **Seasonal (episodes):**
     - Christmas: "Christmas", "Xmas" or "Noel" in the episode title, or a special aired 20–26 December;
     - Halloween: "Halloween", or aired 31 October;
@@ -324,6 +324,14 @@ Decided while writing these (changes to the design):
     regular episodes listed. A show not on TVmaze has none.
   - **Renown:** `{"tmdb_votes": …, "wikipedia_views": …}`, the latter where `programmes.json` has them.
   - Tests on the recorded shows.
+  - Done as `episode_seasonal`, `film_seasonal`, `completeness` and `renown` in `tag.py`. By air date, only a
+    special is seasonal (31 October as well as 20–26 December): a regular episode that happened to air on 31
+    October (Antiques Roadshow, the news) isn't Halloween. "Noel" the name (Noel Edmonds, Noel's House Party) and
+    Jarred Christmas the comedian aren't Christmas.
+  - First trial: 492 Christmas episodes (Halloween fell from 406 once the date rule took specials only); 7
+    Christmas films and 8 Halloween ones from TMDB's keywords (some set at Christmas: Black Christmas, Cash on
+    Demand). Completeness: 483 shows, median 0.08 (most long runs have a few episodes), 106 complete, 281 under a
+    quarter. Renown: 541 with TMDB votes, 535 with Wikipedia views.
   - _Requirements: R11 (seasonal), R12_
 
 - [ ] 19. Hand corrections to labels
