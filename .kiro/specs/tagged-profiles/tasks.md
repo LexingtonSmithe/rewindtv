@@ -349,13 +349,21 @@ Decided while writing these (changes to the design):
     `check_hand` lists every problem in an entry, for the `tag` command to report all at once.
   - _Requirements: R1.6, R3.6, R5.3, R10.3_
 
-- [ ] 20. The `tag` command
+- [x] 20. The `tag` command
   - `python -I tools/catalogue.py tag` works out every show's and film's genres, subjects, labels, rating and
     measures from what `match` stored and the cached TMDB details. It saves them into `titles`, `seasons` and
     `episodes`.
   - It makes no requests of its own beyond task 13's, which it runs first for anything not yet fetched. Re-running
     is cheap, so it simply redoes everything every time.
   - `match` runs `tag` at the end, so the two stay in step.
+  - Done as `tag.run` (`tag_show`, `tag_film`, `tag_segment`). It stops first if `shows.json` has a wrong value,
+    listing every one. It saves into each title's data (genres, subjects, genres_source, the labels, rating and
+    rating_source, completeness, renown, and `hand`: the keys set by hand), each season's (completeness, and a
+    rating only where set by hand) and each episode's (seasonal; special, with TVmaze's kept as `special_listed`
+    so taking a hand correction away goes back to it; 18 from viewers' NSFW reports). Matches are left alone.
+    Segments get a guessed rating (18 if reported). Takes about 4 seconds for 596 shows, 765 films and 291 segments.
+  - On the real run: audience takes "family" from a U rating only (a PG panel game isn't family viewing:
+    HIGNFY), and the hand lists' 0 Wikipedia views count as not known.
   - _Requirements: R3–R6, R11, R12_
 
 - [ ] 21. The tag report

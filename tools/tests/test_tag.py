@@ -192,7 +192,8 @@ def test_audience():
     assert tag.audience(["Family"]) == "family"
     assert tag.audience(["Sitcom", "Family"], leads="Saved by the Bell is an American teen sitcom.") == "teen"
     assert tag.audience(["Children's"], leads="Danger Mouse is a cartoon loved by young children.") == "children"
-    assert tag.audience(["Sitcom"], rating="PG") == "family"
+    assert tag.audience(["Sitcom"], rating="U") == "family"
+    assert tag.audience(["Panel Show"], rating="PG") == "adult"   # HIGNFY
     assert tag.audience(["Sitcom"]) == "adult"
 
 
@@ -291,6 +292,7 @@ def test_completeness_of_a_show_and_its_seasons():
 def test_renown():
     assert tag.renown({"vote_count": 468}, {"views": 51234}) == {"tmdb_votes": 468, "wikipedia_views": 51234}
     assert tag.renown(None, None) == {"tmdb_votes": None, "wikipedia_views": None}
+    assert tag.renown({"vote_count": 468}, {"views": 0})["wikipedia_views"] is None   # a hand list's: not known
 
 
 # ---------- hand corrections to labels (task 19) ----------
@@ -341,3 +343,70 @@ def test_a_hand_correction_survives_re_tagging():
         rating = tag.rating_of(g, ratings={"GB": "PG"}, hand=hand)
         assert (g, source, labels["audience"], by_hand, rating) == (["Antiques"], "hand", "family", ["audience"],
                                                                      ("U", "hand"))
+
+
+# ---------- the tag command (task 20) ----------
+
+def test_tag_run_labels_every_title_and_keeps_them_in_the_database(database, monkeypatch):
+    from rewind import db
+
+    db.save_items([
+        {"id": "rd1", "kind": "episode", "status": "ok", "programme": "Red Dwarf", "title": "Red Dwarf 1x1"},
+        {"id": "rd2", "kind": "episode", "status": "ok", "programme": "Red Dwarf", "title": "Red Dwarf 1x2",
+         "nsfw": True},
+        {"id": "z", "kind": "film", "status": "ok", "title": "Zulu", "year": 1964, "genres": ["war"]},
+        {"id": "tape", "kind": "tape", "status": "ok", "title": "BBC Two 1993 evening", "channel": "BBC Two",
+         "chapters": [{"title": "Red Dwarf"}]},
+    ])
+    episodes = [{"season": 1, "number": n, "title": t, "aired": a} for n, t, a in
+                [(1, "The End", "1988-02-15"), (2, "Future Echoes", "1988-02-22"), (3, "Balance of Power", "1988-02-29")]]
+    episodes.append({"season": 0, "number": 1, "title": "Smeg Ups", "aired": "1994-12-23", "special": True})
+    db.save_title({"key": "tvmaze:368", "kind": "show", "name": "Red Dwarf", "year": 1988, "tvmaze": 368, "tmdb": 326,
+                   "tvmaze_type": "Scripted", "tvmaze_genres": ["Comedy", "Science-Fiction"], "runtime": 30,
+                   "network": "BBC Two", "country": "GB", "language": "English"},
+                  [{"number": 1, "first_aired": "1988-02-15"}, {"number": 0, "first_aired": None}], episodes,
+                  [{"item": "rd1", "season": 1, "number": 1, "how": "numbers"},
+                   {"item": "rd2", "season": 1, "number": 2, "how": "numbers"}])
+    db.save_title({"key": "tmdb-film:14433", "kind": "film", "name": "Zulu", "year": 1964, "tmdb": 14433,
+                   "uploads": ["z"]}, matches=[{"item": "z", "how": "film"}])
+    db.save_title({"key": "segment:tape", "kind": "segment", "name": "BBC Two 1993 evening", "year": 1993,
+                   "first_shown_on": "BBC Two", "role": "programme"}, matches=[{"item": "tape", "how": "segment"}])
+    tmdb = {326: {"genres": ["Comedy", "Sci-Fi & Fantasy"], "ratings": {"GB": "12"}, "vote_count": 468,
+                  "networks": ["BBC Two"], "origin_country": ["GB"], "keywords": ["sitcom"]},
+            14433: {"genres": ["War", "History"], "ratings": {"GB": "PG"}, "vote_count": 592, "origin_country": ["GB"],
+                    "keywords": []}}
+    monkeypatch.setattr(tag, "details", lambda t: tmdb.get(t.get("tmdb")))
+    monkeypatch.setattr(tag, "tmdb_details", lambda titles: 0)
+    monkeypatch.setattr(tag, "load_programmes", lambda: [{"name": "Red Dwarf", "channel": "BBC Two", "views": 9000}])
+    hand = {"red dwarf": {"special": {"1x3": True}, "seasons": {"1": {"rating": "15"}}}}
+    monkeypatch.setattr(tag, "hand_corrections", lambda: hand)
+
+    for _ in range(2):   # and again: re-tagging gives the same
+        tag.run()
+        got = {t["key"]: t for t in db.load_titles()}
+        rd = got["tvmaze:368"]
+        assert rd["genres"] == ["Sitcom", "Science Fiction"] and rd["rating"] == "12"
+        assert rd["rating_source"] == "tmdb:GB" and rd["first_shown_on"] == "BBC Two"
+        assert rd["renown"] == {"tmdb_votes": 468, "wikipedia_views": 9000}
+        assert rd["completeness"] == 1.0   # episodes 1 and 2 of the two regular ones (3 is a special by hand)
+        assert next(s for s in rd["seasons"] if s["number"] == 1)["rating"] == "15"
+        eps = {(e["season"], e["number"]): e for e in rd["episodes"]}
+        assert eps[(1, 3)]["special"] and not eps[(1, 3)]["special_listed"]
+        assert eps[(0, 1)]["seasonal"] == ["Christmas"]
+        assert eps[(1, 2)]["rating"] == "18" and "rating" not in eps[(1, 1)]   # NSFW-reported
+        assert db.load_matches()["rd1"]["title"] == "tvmaze:368"                # matches left alone
+        zulu = got["tmdb-film:14433"]
+        assert zulu["genres"] == ["Period", "War"] and zulu["rating"] == "PG" and zulu["countries"] == ["GB"]
+        seg = got["segment:tape"]
+        assert seg["genres"] == ["Sitcom", "Science Fiction"] and seg["genres_source"] == "programmes"
+    hand.clear()   # a hand correction taken away goes back to what TVmaze listed
+    tag.run()
+    rd = next(t for t in db.load_titles() if t["key"] == "tvmaze:368")
+    eps = {(e["season"], e["number"]): e for e in rd["episodes"]}
+    assert not eps[(1, 3)]["special"] and "rating" not in next(s for s in rd["seasons"] if s["number"] == 1)
+
+
+def test_tag_stops_on_a_wrong_hand_correction(database, monkeypatch):
+    monkeypatch.setattr(tag, "hand_corrections", lambda: {"red dwarf": {"genres": ["Sitcm"]}})
+    with pytest.raises(SystemExit, match="shows.json"):
+        tag.run()

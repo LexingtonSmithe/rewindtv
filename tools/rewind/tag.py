@@ -7,8 +7,13 @@ a summary only narrow a genre the title already has: "football" in a sitcom's su
 """
 import html
 import re
+import sys
 from collections import Counter
 
+from . import db
+from .listings_tv import Unavailable, hand_corrections, name_key
+from .match import details, film_hand, tmdb_details
+from .programmes import load_programmes
 from .schedule import AFTER_WATERSHED_PROGRAMMES, ANY_TIME, PART_RULES
 from .tags import ENTRIES, GENRES, PARENT, TAKES_SUBJECT, WORDS, most_specific, name_of
 from .text import norm
@@ -355,7 +360,7 @@ AUDIENCES = ("pre-school", "children", "teen", "family", "adult")
 
 def audience(genres, *, ratings=None, keywords=(), leads="", rating=None):
     """Who it's for (R11): pre-school (TV-Y, or the lead or keywords say so), children (Children's), teen (Teen, or
-    TV-14 with Children's), family (Family, or a U or PG rating), otherwise adult. `ratings` are TMDB's by country;
+    TV-14 with Children's), family (Family, or a U rating), otherwise adult. `ratings` are TMDB's by country;
     `rating` the British one, once worked out (task 17)."""
     g = set(genres) | {PARENT[x] for x in genres if x in PARENT}
     kw = " ".join(keywords)
@@ -366,7 +371,7 @@ def audience(genres, *, ratings=None, keywords=(), leads="", rating=None):
         return "teen"
     if "Children's" in g or us == "TV-Y7":
         return "children"
-    if "Family" in g or rating in ("U", "PG"):
+    if "Family" in g or rating == "U":   # (not PG: most comedy and panel games are PG, and aren't family viewing)
         return "family"
     return "adult"
 
@@ -552,7 +557,7 @@ def renown(details=None, programme=None):
     """How well known a title is from outside sources (R12), kept per source: TMDB's vote count, and Wikipedia's
     pageviews where Classic's list has them. ("Popularity" is kept for the site's own viewers' votes.)"""
     return {"tmdb_votes": (details or {}).get("vote_count") if details else None,
-            "wikipedia_views": (programme or {}).get("views")}
+            "wikipedia_views": (programme or {}).get("views") or None}   # (the hand lists' 0 means not known)
 
 
 # ---------- hand corrections to labels (task 19) ----------
@@ -625,6 +630,118 @@ def check_hand(hand):
         except ValueError as e:
             problems.append(str(e))
     return problems
+
+
+# ---------- the tag command (task 20) ----------
+
+def tag_show(t, d, p, hand, matched, nsfw):
+    """One show's labels, rating and measures, set on the row and its seasons and episodes (in place)."""
+    summaries = [p.get("summary"), t.get("summary"), d.get("overview")]
+    genres, subjects, source = show_genres(
+        t["name"], tvmaze_genres=t.get("tvmaze_genres") or [], tvmaze_type=t.get("tvmaze_type"),
+        runtime=t.get("runtime"), tmdb_genres=d.get("genres") or [], keywords=d.get("keywords") or [],
+        summaries=summaries, news=bool(p.get("news")), soap=bool(p.get("soap")), kids=bool(p.get("kids")), hand=hand)
+    rating, rating_source = rating_of(genres, ratings=d.get("ratings"), hand=hand, name=t["name"],
+                                      summary=" ".join(s for s in summaries if s))
+    specials = episode_specials(hand)   # (first: what's a special changes what's regular, and so completeness)
+    for e in t["episodes"]:
+        e.setdefault("special_listed", bool(e.get("special")))   # TVmaze's, kept apart from a hand correction
+        e["special"] = specials.get((e["season"], e["number"]), e["special_listed"])
+    regular = sum(1 for e in t["episodes"] if e["season"] and not e.get("special"))
+    labels = show_labels(genres=genres, tvmaze=t, details=d, programme=p, episodes=regular or None,
+                         runtime=t.get("runtime"), rating=rating)
+    labels, by_hand = apply_label_hand(labels, hand)
+    measured = completeness(t["episodes"], matched, bool(t.get("tvmaze")))
+    t.update(genres=genres, subjects=subjects, genres_source=source, rating=rating, rating_source=rating_source,
+             **labels, completeness=measured["show"] if measured else None, renown=renown(d or None, p or None),
+             hand=sorted({*by_hand, *(k for k in ("genres", "genres+", "genres-", "subjects", "rating")
+                                      if k in (hand or {}))}))
+    by_season = season_ratings(hand)
+    for s in t["seasons"]:
+        s.pop("rating", None)
+        if s["number"] in by_season:
+            s["rating"] = by_season[s["number"]]   # only where it differs from the show's, by hand
+        s["completeness"] = (measured or {}).get("seasons", {}).get(s["number"])
+    for e in t["episodes"]:
+        e["seasonal"] = episode_seasonal(e)
+        e.pop("rating", None)
+        if (t["key"], e["season"], e["number"]) in nsfw:
+            e["rating"], e["rating_source"] = "18", "reports"   # viewers' NSFW reports (R5.4)
+        else:
+            e.pop("rating_source", None)
+
+
+def tag_film(t, d, uploads, hand):
+    """One film's labels, rating and measures, set on the row (in place)."""
+    old = sorted({g for i in uploads for g in i.get("genres", [])})
+    nudity = next((i.get("nudity") for i in uploads if i.get("nudity")), None)
+    wiki = next((c.get("summary") for i in uploads for c in i.get("chapters") or [] if c.get("summary")), None)
+    genres, subjects, source = film_genres(tmdb_genres=d.get("genres") or [], keywords=d.get("keywords") or [],
+                                           old_genres=old, summaries=[wiki, d.get("overview")], hand=hand)
+    rating, rating_source = rating_of(genres, ratings=d.get("ratings"), hand=hand, name=t["name"],
+                                      summary=wiki or "", nudity=nudity, film=True)
+    labels, by_hand = apply_label_hand(film_labels(genres=genres, details=d, old_genres=old,
+                                                   summaries=[wiki, d.get("overview")], rating=rating), hand)
+    t.update(genres=genres, subjects=subjects, genres_source=source, rating=rating, rating_source=rating_source,
+             **labels, seasonal=film_seasonal(d.get("keywords") or [], t["name"]), renown=renown(d or None),
+             hand=sorted({*by_hand, *(k for k in ("genres", "genres+", "genres-", "rating") if k in (hand or {}))}))
+
+
+def tag_segment(t, tape, shows, hand):
+    """One off-air tape's rough genres and guessed rating, set on the row (in place)."""
+    genres, source = segment_genres(t, tape, shows, hand)
+    rating = check_rating(hand["rating"]) if (hand or {}).get("rating") else (
+        "18" if tape.get("nsfw") else guess_rating(genres, summary=tape.get("description") or ""))
+    labels, by_hand = apply_label_hand({"countries": ["GB"], "audience": audience(genres, rating=rating)}, hand)
+    t.update(genres=genres, subjects=[], genres_source=source, rating=rating,
+             rating_source="hand" if (hand or {}).get("rating") else "reports" if tape.get("nsfw") else "guess",
+             **labels, hand=by_hand + (["genres"] if source == "hand" else []))
+
+
+def run():
+    """Work out every title's labels, rating and measures from what `match` stored and TMDB's cached details, and
+    save them. Anything not yet fetched from TMDB is fetched first; otherwise it asks nothing. Re-running is cheap,
+    so it simply redoes everything."""
+    hand = hand_corrections()
+    problems = {k: v for k, v in ((k, check_hand(h)) for k, h in hand.items()) if v}
+    if problems:
+        for k, v in problems.items():
+            print(f"catalogue/shows.json, {k!r}:", *(f"\n  {p}" for p in v), file=sys.stderr)
+        sys.exit("Fix catalogue/shows.json, then tag again")
+    titles = db.load_titles()
+    skipped = tmdb_details(titles)
+    items = {t.get("key", t["id"]): t for t in db.load_items()}
+    matches = db.load_matches()
+    progs = {name_key(p["name"]): p for p in load_programmes()}
+    matched, nsfw = {}, nsfw_episodes(matches, items)
+    for m in matches.values():
+        if m["number"] is not None:
+            matched.setdefault(m["title"], set()).add((m["season"], m["number"]))
+
+    def cached(t):
+        try:
+            return details(t) or {}
+        except Unavailable:   # (not fetched, and TMDB can't be asked now: tagged without it, and again next time)
+            return {}
+
+    shows = [t for t in titles if t["kind"] == "show"]
+    for t in shows:
+        tag_show(t, cached(t), progs.get(name_key(t["name"]), {}), hand.get(name_key(t["name"])),
+                 matched.get(t["key"], set()), nsfw)
+    by_name = {norm(t["name"]): t["genres"] for t in shows if t["genres"]}
+    for t in titles:
+        if t["kind"] == "film":
+            tag_film(t, cached(t), [items[k] for k in t.get("uploads", []) if k in items],
+                     film_hand(hand, t["name"], t["year"]))
+        elif t["kind"] == "segment":
+            tag_segment(t, items.get(t["key"].split(":", 1)[1], {}), by_name, hand.get(name_key(t["name"])))
+    for t in titles:
+        seasons, episodes = t.pop("seasons"), t.pop("episodes")
+        db.save_title(t, seasons, episodes)
+    counts = Counter(t["kind"] for t in titles)
+    print(f"Tagged {counts['show']} shows, {counts['film']} films and {counts['segment']} segments"
+          + (f" ({skipped} without TMDB's details for now)" if skipped else ""), file=sys.stderr)
+    return titles
 
 
 # ---------- segments ----------

@@ -699,3 +699,6 @@ def run(only=None, refresh=False, out=None):
         print(f"{skipped} couldn't be asked about just now: run match again later", file=sys.stderr)
     from .match_report import write_report
     write_report(out)
+    # Then tag, so the two stay in step (imported here: tag imports match)
+    from .tag import run as tag
+    tag()
