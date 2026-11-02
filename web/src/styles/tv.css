@@ -774,6 +774,12 @@ body:has(.player.fill) {
   color: #000;
   background: var(--tt-yellow);
 }
+/* "‹ Back" from a reason's details to the reasons */
+.report-list button.back {
+  color: var(--tt-cyan);
+  background: none;
+  border: 1px solid var(--tt-cyan);
+}
 #reportCheck:empty {
   display: none;
 }

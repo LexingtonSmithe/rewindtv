@@ -2,24 +2,24 @@
 
 The site's Pages Function (web/functions/api/report.ts) keeps reports in a D1 database. `reports` pulls the new
 ones with wrangler (logged in to the Cloudflare account), keeps them in the local database, and goes through those
-not yet dealt with, one video at a time:
+not yet dealt with, one video at a time. A report is a reason and what exactly ("broken:freezes", see REASONS):
 
-    broken         checked: if archive.org turns the file away or it's much shorter than listed, the file is dropped
+    Broken: any    checked: if archive.org turns the file away or it's much shorter than listed, the file is dropped
                    (catalogue/overrides.json "broken", and at once in the database); if it plays, it's for you to check
-    nsfw           tagged ("nsfw": true in overrides.json and the database): never on a children's channel, and only
+    NSFW: any      tagged ("nsfw": true in overrides.json and the database): never on a children's channel, and only
                    at night elsewhere (see schedule)
-    too_loud       measured again around the moments reported; if it's louder than its level on file, the level is
+    Quality: Sound measured again around the moments reported; if it's louder than its level on file, the level is
                    updated so the player turns it down; if not, it's for you to check
-    not_as_listed, poor_quality, freezing
-                   for you to check
+    the rest       (Incorrect data, Quality: Image or Data, Site) for you to check
 
 Then reports/reports.html is written: every report kept, by upload (most reported first) with its total, opening to
 each reason's count and what was done, then each report's channel, video time and report time; it filters to the
 last 1, 3 or 7 days, or all. Run `schedule` afterwards for the changes to go out. A check that couldn't be made
 (archive.org having a bad day) is left for the next run.
 
-Broken, NSFW and Too Loud only go ahead as above once more than AUTO_AFTER (10) different viewers have reported the
-video for that reason, over every report kept; with fewer, they're flagged for your judgement on the page instead.
+Broken, NSFW and Quality: Sound only go ahead as above once more than AUTO_AFTER (10) different viewers have reported
+the video for that reason (any of its details), over every report kept; with fewer, they're flagged for your
+judgement on the page instead.
 """
 import json
 import shutil
@@ -44,10 +44,30 @@ REPORTS_DIR = ROOT / "reports"
 PULL_AT_ONCE = 5000
 SHORT = 0.9          # a file under 90% of its listed length (and a minute or more short) is broken
 LOUDER_BY = 1.0      # dB louder than the level on file before it's turned down
-AUTOMATIC = {"broken", "nsfw", "too_loud"}   # the reports acted on by themselves...
+AUTOMATIC = {"broken", "nsfw", "loudness"}   # what's acted on by itself (see action)...
 AUTO_AFTER = 10      # ...once more than this many different viewers have made them (one per sender per day)
-KINDS = {"broken": "Broken", "not_as_listed": "Not as listed", "poor_quality": "Poor Quality", "nsfw": "NSFW",
-         "freezing": "Freezing", "too_loud": "Too Loud"}
+# What viewers can report, as web/src/lib/reports.ts has it: a reason, then what exactly, sent as "reason:detail"
+REASONS = {
+    "broken": ("Broken", {"no_video": "No video", "no_sound": "No sound", "freezes": "Freezes",
+                          "never_loads": "Never loads", "errors": "Errors"}),
+    "incorrect_data": ("Incorrect data", {"title": "Title", "description": "Description", "tags": "Tags",
+                                          "rating": "Rating"}),
+    "quality": ("Quality", {"sound": "Sound", "image": "Image", "data": "Data"}),
+    "nsfw": ("NSFW", {"nudity": "Nudity", "swearing": "Swearing", "gore": "Gore", "horror": "Horror"}),
+    "site": ("Site", {"player": "Player", "controls": "Controls", "navigation": "Navigation", "profiles": "Profiles"}),
+}
+KINDS = {f"{r}:{d}": f"{label}: {dl}" for r, (label, details) in REASONS.items() for d, dl in details.items()}
+
+
+def action(kind):
+    """What a report sets going: "broken" (the file is checked), "nsfw" (tagged), "loudness" (measured again), or
+    "check" (for you to look at). Every Broken detail is checked (a file that loads and is as long as listed is for
+    you, as one that freezes or has no sound will be); every NSFW detail is tagged; Quality: Sound is measured (the
+    player only ever turns a video down, so other sound complaints come to no harm)."""
+    if kind == "quality:sound":
+        return "loudness"
+    reason = kind.split(":", 1)[0]
+    return reason if reason in ("broken", "nsfw") else "check"
 FIELDS = ("n", "id", "file", "profile", "channel", "report", "video_timestamp", "report_timestamp", "reporter")
 
 
@@ -169,23 +189,24 @@ def act(reports, items, kept=None):
     """Deal with each video's reports of each kind. Returns the summary's entries, each a dict with the video, its
     reports and what happened: `section` is "done", "check" or "later" (left pending for the next run).
 
-    Broken, NSFW and Too Loud are only acted on by themselves once more than AUTO_AFTER different viewers have made
+    Broken, NSFW and Quality: Sound are only acted on by themselves once more than AUTO_AFTER different viewers have made
     that report of that video, counting every report kept (`kept`, all of the database's by default), so one person
     can't empty the catalogue. Until then they're flagged for judgement, and looked at again as more come in."""
     kept = db.all_reports() if kept is None else kept
+    # Viewers are counted by what a report sets going, so "Broken: Freezes" and "Broken: Errors" add up
     viewers = defaultdict(set)
     for r in [*kept, *reports]:
-        viewers[(r["id"], r["file"], r["report"])].add(r["reporter"])
+        viewers[(r["id"], r["file"], action(r["report"]))].add(r["reporter"])
     by_video = defaultdict(list)
     for r in reports:
-        by_video[(r["id"], r["file"], r["report"])].append(r)
+        by_video[(r["id"], r["file"], action(r["report"]))].append(r)
     loudness = db.loudness()
     entries = []
     for (identifier, file, kind), group in by_video.items():
         t = next((t for t in items if t["id"] == identifier and t.get("file") == file), None)
         people = len(viewers[(identifier, file, kind)])
         entry = {"id": identifier, "file": file, "kind": kind, "reports": group, "title": (t or {}).get("title", file),
-                 "viewers": people}
+                 "viewers": people, "said": sorted({r["report"] for r in group})}
         if t is None:
             entry.update(section="check", outcome="not in the catalogue (dropped since?)")
         elif kind in AUTOMATIC and people <= AUTO_AFTER:
@@ -203,7 +224,7 @@ def act(reports, items, kept=None):
         elif kind == "nsfw":
             mark_nsfw(items, identifier)
             entry.update(section="done", outcome="tagged NSFW: off children's channels, and night only elsewhere")
-        elif kind == "too_loud":
+        elif kind == "loudness":
             key = f"{identifier}/{file}"
             old = loudness.get(key)
             new = louder_reading(t, [r["video_timestamp"] for r in group])

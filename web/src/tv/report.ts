@@ -69,15 +69,44 @@ export class ReportButton {
   private waiting: ((token: string | null) => void)[] = [];
 
   constructor() {
+    this.showReasons();
+    this.button.addEventListener('click', () => this.toggle());
+  }
+
+  /** The list's first step: what kind of problem. */
+  private showReasons(): void {
+    this.list.setAttribute('aria-label', "What's wrong with it?");
     this.list.replaceChildren(
       ...REASONS.map((r) => {
         const b = el('button', '', r.label);
         b.type = 'button';
-        b.addEventListener('click', () => void this.send(r.key));
+        b.addEventListener('click', () => this.showDetails(r));
         return b;
       }),
     );
-    this.button.addEventListener('click', () => this.toggle());
+    if (!this.list.hidden) this.msg.textContent = "What's wrong?";
+  }
+
+  /** The second step: what exactly, which sends the report; "‹ Back" goes back to the reasons. */
+  private showDetails(reason: (typeof REASONS)[number]): void {
+    this.list.setAttribute('aria-label', `${reason.label}: what exactly?`);
+    const back = el('button', 'back', '‹ Back');
+    back.type = 'button';
+    back.addEventListener('click', () => {
+      this.showReasons();
+      this.list.querySelector('button')?.focus();
+    });
+    this.list.replaceChildren(
+      back,
+      ...reason.details.map((d) => {
+        const b = el('button', '', d.label);
+        b.type = 'button';
+        b.addEventListener('click', () => void this.send(`${reason.key}:${d.key}` as Reason));
+        return b;
+      }),
+    );
+    this.msg.textContent = `${reason.label}: what exactly?`;
+    this.list.querySelectorAll('button')[1]?.focus();
   }
 
   /** Called as what's on changes (and every second, cheaply). */
@@ -107,6 +136,7 @@ export class ReportButton {
 
   private open(): void {
     this.list.hidden = false;
+    this.showReasons();
     this.button.setAttribute('aria-expanded', 'true');
     this.msg.textContent = "What's wrong?";
     void this.prepareCheck();

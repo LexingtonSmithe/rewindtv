@@ -4,16 +4,78 @@
  * tools/rewind/reports.py pulls them and acts on each kind.
  */
 
+/**
+ * What can be reported: a reason, then what exactly. Sent and stored as "reason:detail" ("broken:freezes"), so the
+ * reports table needs no new column.
+ */
 export const REASONS = [
-  { key: 'broken', label: 'Broken' },
-  { key: 'not_as_listed', label: 'Not as listed' },
-  { key: 'poor_quality', label: 'Poor Quality' },
-  { key: 'nsfw', label: 'NSFW' },
-  { key: 'freezing', label: 'Freezing' },
-  { key: 'too_loud', label: 'Too Loud' },
+  {
+    key: 'broken',
+    label: 'Broken',
+    details: [
+      { key: 'no_video', label: 'No video' },
+      { key: 'no_sound', label: 'No sound' },
+      { key: 'freezes', label: 'Freezes' },
+      { key: 'never_loads', label: 'Never loads' },
+      { key: 'errors', label: 'Errors' },
+    ],
+  },
+  {
+    key: 'incorrect_data',
+    label: 'Incorrect data',
+    details: [
+      { key: 'title', label: 'Title' },
+      { key: 'description', label: 'Description' },
+      { key: 'tags', label: 'Tags' },
+      { key: 'rating', label: 'Rating' },
+    ],
+  },
+  {
+    key: 'quality',
+    label: 'Quality',
+    details: [
+      { key: 'sound', label: 'Sound' },
+      { key: 'image', label: 'Image' },
+      { key: 'data', label: 'Data' },
+    ],
+  },
+  {
+    key: 'nsfw',
+    label: 'NSFW',
+    details: [
+      { key: 'nudity', label: 'Nudity' },
+      { key: 'swearing', label: 'Swearing' },
+      { key: 'gore', label: 'Gore' },
+      { key: 'horror', label: 'Horror' },
+    ],
+  },
+  {
+    key: 'site',
+    label: 'Site',
+    details: [
+      { key: 'player', label: 'Player' },
+      { key: 'controls', label: 'Controls' },
+      { key: 'navigation', label: 'Navigation' },
+      { key: 'profiles', label: 'Profiles' },
+    ],
+  },
 ] as const;
 
-export type Reason = (typeof REASONS)[number]['key'];
+type ReasonDef = (typeof REASONS)[number];
+type DetailOf<R extends ReasonDef> = R['details'][number]['key'];
+/** A report as stored: "broken:freezes", "nsfw:gore"… */
+export type Reason = { [R in ReasonDef as R['key']]: `${R['key']}:${DetailOf<R>}` }[ReasonDef['key']];
+
+/** The list as "reason:detail" keys, for checking what's sent. */
+export const REPORT_KEYS: readonly string[] = REASONS.flatMap((r) => r.details.map((d) => `${r.key}:${d.key}`));
+
+/** "Broken: Freezes", for a report key */
+export function reportLabel(key: string): string {
+  const [reason, detail] = key.split(':');
+  const r = REASONS.find((x) => x.key === reason);
+  const d = r?.details.find((x) => x.key === detail);
+  return r && d ? `${r.label}: ${d.label}` : key;
+}
 
 /** What the page sends. The server adds when it arrived (report_timestamp) and who sent it (a salted hash). */
 export interface ReportBody {
@@ -36,7 +98,7 @@ const PROFILE = /^[a-z0-9-]{1,32}$/;
 const BAD_FILE = /[\u0000-\u001f\u007f\\]|(^|\/)\.\.(\/|$)/;
 const LONGEST_VIDEO = 12 * 3600;
 
-export const isReason = (v: unknown): v is Reason => REASONS.some((r) => r.key === v);
+export const isReason = (v: unknown): v is Reason => typeof v === 'string' && REPORT_KEYS.includes(v);
 
 /** A report as sent, checked field by field; anything else is turned away with why. */
 export function parseReport(v: unknown): ReportBody | string {

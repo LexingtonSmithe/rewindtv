@@ -8,7 +8,9 @@ CREATE TABLE IF NOT EXISTS reports (
     file             TEXT NOT NULL,     -- the video file within it
     profile          TEXT NOT NULL,     -- classic, alex...
     channel          INTEGER NOT NULL,  -- 1 to 5, within the profile
-    report           TEXT NOT NULL,     -- broken, not_as_listed, poor_quality, nsfw, freezing, too_loud
+    report           TEXT NOT NULL,     -- "reason:detail" (broken:freezes, nsfw:gore… see src/lib/reports.ts);
+                                        -- before November 2026 a reason alone (broken, not_as_listed, poor_quality,
+                                        -- nsfw, freezing, too_loud)
     video_timestamp  REAL NOT NULL,     -- seconds into the file
     report_timestamp TEXT NOT NULL,     -- when it arrived (ISO, UTC)
     reporter         TEXT NOT NULL      -- salted hash of the sender's IP and the day: no address is kept

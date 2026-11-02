@@ -31,3 +31,16 @@ describe('one report per video per session', () => {
     expect(hasReported({ id: 'a', file: 'b' })).toBe(false);
   });
 });
+
+describe('the reasons', () => {
+  it('are a reason and a detail each', async () => {
+    const { REASONS, REPORT_KEYS, isReason, reportLabel } = await import('./reports');
+    expect(REASONS.map((r) => r.label)).toEqual(['Broken', 'Incorrect data', 'Quality', 'NSFW', 'Site']);
+    expect(REPORT_KEYS).toContain('broken:freezes');
+    expect(REPORT_KEYS).toContain('site:profiles');
+    expect(REPORT_KEYS).toHaveLength(20);
+    expect(isReason('nsfw:gore')).toBe(true);
+    expect(isReason('nsfw')).toBe(false);
+    expect(reportLabel('incorrect_data:rating')).toBe('Incorrect data: Rating');
+  });
+});

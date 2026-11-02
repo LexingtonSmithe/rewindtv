@@ -8,7 +8,7 @@ const good = {
   file: 'Robot Wars S01E06.mp4',
   profile: 'classic',
   channel: 3,
-  report: 'too_loud',
+  report: 'quality:sound',
   video_timestamp: 123.45,
 };
 
@@ -47,6 +47,9 @@ describe('parseReport', () => {
 
   it.each([
     [{ ...good, report: 'spam' }, 'bad report'],
+    [{ ...good, report: 'broken' }, 'bad report'], // a reason needs its detail now
+    [{ ...good, report: 'too_loud' }, 'bad report'], // an old reason: no longer sent
+    [{ ...good, report: 'broken:gore' }, 'bad report'], // a detail of another reason
     [{ ...good, id: '../etc' }, 'bad id'],
     [{ ...good, file: '../other/x.mp4' }, 'bad file'],
     [{ ...good, file: 'a\nb.mp4' }, 'bad file'],
@@ -97,7 +100,7 @@ describe('POST /api/report', () => {
     const store = memoryStore();
     const d = deps(store);
     expect((await handleReport(post({ ...good, token: 'ok' }), d)).status).toBe(204);
-    expect((await handleReport(post({ ...good, report: 'broken', token: 'ok' }), d)).status).toBe(409);
+    expect((await handleReport(post({ ...good, report: 'broken:freezes', token: 'ok' }), d)).status).toBe(409);
     // ...but another viewer can report it too
     const other = post({ ...good, token: 'ok' }, { 'CF-Connecting-IP': '198.51.100.2' });
     expect((await handleReport(other, d)).status).toBe(204);
@@ -118,7 +121,7 @@ describe('POST /api/report', () => {
     const store = memoryStore();
     const now = new Date(Date.UTC(2026, 10, 2, 12)).toISOString();
     for (let i = 0; i < LIMITS.siteDay; i++)
-      store.rows.push({ ...good, id: `t${i}`, report: 'broken', report_timestamp: now, reporter: `r${i}` });
+      store.rows.push({ ...good, id: `t${i}`, report: 'broken:errors', report_timestamp: now, reporter: `r${i}` });
     expect((await handleReport(post({ ...good, token: 'ok' }), deps(store))).status).toBe(503);
   });
 });
