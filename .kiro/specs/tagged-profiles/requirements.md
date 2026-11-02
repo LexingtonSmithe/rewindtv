@@ -100,7 +100,7 @@ list).
    | Family | |
    | Game Show & Quiz | Quiz\*, Game Show, Dating |
    | Entertainment & Variety | Chat Show, Talent Show, Magic, Hidden Camera, Pro Wrestling |
-   | Music | Chart Show, Live Music, Classical |
+   | Music | Chart Show, Live Music, Classical, Music Videos |
    | Documentary & Factual | Nature & Wildlife, History, Science & Technology, Current Affairs, Arts |
    | Lifestyle | Cookery, Gardening, Property, Antiques, DIY & Home, Travel, Fashion & Beauty, Motoring |
    | Reality | Docusoap, Reality Competition |

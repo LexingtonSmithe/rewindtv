@@ -320,6 +320,27 @@ def test_differently_named_uploads_of_one_film_make_one_row():
     assert sorted(m["item"] for m in matches) == ["a", "b", "c"]
 
 
+def test_off_air_tapes_become_segments():
+    tape = {"kind": "tape", "status": "ok", "duration": 3600, "region": "Granada"}
+    items = [{**tape, "id": "a", "title": "ITV Granada 14th March 1994 evening", "channel": "ITV", "year": 1994,
+              "date": "1994-03-14"},
+             {**tape, "id": "b", "title": "Some old tape", "channel": "BBC One", "year": None, "date": None},
+             {**tape, "id": "c", "title": "Channel 4 adverts", "channel": "Channel 4", "year": None, "date": "1992-05-01"},
+             {**tape, "id": "d", "title": "Rejected", "channel": "ITV", "status": "rejected"},
+             {"kind": "film", "status": "ok", "id": "e", "title": "Zulu"}]
+    rows = {row["key"]: (row, matches) for row, matches in match.segment_rows(items, {})}
+    assert set(rows) == {"segment:a", "segment:b", "segment:c"}
+    a, matches = rows["segment:a"]
+    assert (a["kind"], a["year"], a["first_shown_on"], a["role"]) == ("segment", 1994, "ITV", "programme")
+    assert matches == [{"item": "a", "season": None, "number": None, "how": "segment"}]
+    assert rows["segment:b"][0]["year"] is None                      # neither a year nor a date
+    assert rows["segment:c"][0]["year"] == 1992                      # from its date
+    assert rows["segment:c"][0]["role"] == "breaks"
+    fixed = match.segment_rows(items, {match.name_key("Some old tape"): {"year": 1991, "channel": "BBC Two"}})
+    b = next(row for row, _ in fixed if row["key"] == "segment:b")
+    assert (b["year"], b["first_shown_on"], b["hand"]) == (1991, "BBC Two", ["channel", "year"])
+
+
 def test_films_group_copies_and_keep_genre_unknown_ones():
     items = [{"id": "z1", "kind": "film", "status": "ok", "title": "Zulu", "year": 1964, "file": "z.mp4"},
              {"id": "z2", "kind": "film", "status": "ok", "title": "ZULU", "year": 1964, "file": "z.mp4"},

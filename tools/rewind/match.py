@@ -280,6 +280,51 @@ def film_rows(found, chosen):
     return out
 
 
+# ---------- segments ----------
+
+def segment_role(t):
+    """What the schedule does with an off-air tape: cuts its "breaks" (a commercial channel's adverts) or its
+    "junctions" (the BBC's continuity, up to 45 minutes) into pieces between programmes, or shows it whole as a
+    "programme"."""
+    # (schedule is big; only needed here)
+    from .schedule import AD_REEL, COMMERCIAL, JUNCTION_REEL
+    if AD_REEL.search(t["title"]) and t["channel"] in COMMERCIAL:
+        return "breaks"
+    if JUNCTION_REEL.search(t["title"]) and t["duration"] <= 45 * 60:
+        return "junctions"
+    return "programme"
+
+
+def segment_rows(items, hand):
+    """A titles row (kind segment) for each off-air tape that's ok, with its upload's match: [(row, matches)]. Its
+    year and first shown on (the channel recorded from) are the tape's, as the crawl read them from its title and
+    description (else the year of its date); a shows.json entry under its title can correct either."""
+    out = []
+    for t in items:
+        if t["kind"] != "tape" or t["status"] != "ok":
+            continue
+        item = t.get("key", t["id"])
+        fix = hand.get(name_key(t["title"])) or {}
+        year = fix.get("year") or (t["year"] if isinstance(t.get("year"), int) else None) or year_of(t.get("date"))
+        row = {"key": f"segment:{item}", "kind": "segment", "name": t["title"], "year": year, "tvmaze": None,
+               "tmdb": None, "first_shown_on": fix.get("channel") or t["channel"], "region": t.get("region"),
+               "date": t.get("date"), "role": segment_role(t), "hand": sorted(set(fix) & {"year", "channel"})}
+        out.append((row, [{"item": item, "season": None, "number": None, "how": "segment"}]))
+    return out
+
+
+def match_segments(items, hand):
+    """Rebuild the segment rows: no lookups, so every run simply redoes them."""
+    rows = segment_rows(items, hand)
+    keep = {row["key"] for row, _ in rows}
+    for s in db.load_titles("segment"):
+        if s["key"] not in keep:
+            db.delete_title(s["key"])
+    for row, matches in rows:
+        db.save_title(row, [], [], matches)
+    print(f"{len(rows)} off-air tapes as segments", file=sys.stderr)
+
+
 # ---------- seasons and episodes ----------
 
 def decade(year):
@@ -615,6 +660,7 @@ def run(only=None, refresh=False, out=None):
             if k not in progs:
                 db.delete_title(s["key"])
         skipped += match_films(items, hand)
+        match_segments(items, hand)
     if skipped:
         print(f"{skipped} couldn't be asked about just now: run match again later", file=sys.stderr)
     from .match_report import write_report

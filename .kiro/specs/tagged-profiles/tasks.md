@@ -145,7 +145,7 @@ Decided while writing these (changes to the design):
   - Tests with recorded TMDB answers for two films: one straightforward, one with a remake of the same title.
   - _Requirements: R1.2, R2.3, R10.1_
 
-- [ ] 12. Segments: off-air tapes as titles
+- [x] 12. Segments: off-air tapes as titles
   - Each `tape` item that's ok becomes a `titles` row of kind `segment`, keyed from its upload, with its uploads in
     `matches` with `how` = `segment`.
   - Its year, and first shown on (the channel it was recorded from), come from the upload's title and description,
@@ -153,6 +153,9 @@ Decided while writing these (changes to the design):
   - A `shows.json` entry by the upload's name can correct the year and channel.
   - The match report gets a segments section: counts by year and channel, and those with no year or no channel.
   - Tests: a tape titled with a date and channel; one with neither.
+  - Done as: year from the crawl's (else its date's), channel and region as crawled; each also gets a `role` —
+    `programme` (shown whole), `breaks` or `junctions` — by the schedule's own reel patterns. Rebuilt every run (no
+    lookups). First run: 291 tapes (218 whole, 13 breaks, 60 junctions), every one with a year.
   - _Requirements: R1.1, R2.3, R10.1_
 
 - [ ] 13. TMDB details for every matched show and film
@@ -200,6 +203,18 @@ Decided while writing these (changes to the design):
     `subjects`, never in `genres`.
   - News and Soap also come from the hand lists (news bulletins, soaps), so Classic's scheduling has a genre to hang
     on. Films' existing genres (`films.GENRES`) map onto the table.
+  - **Segments** (task 12) get a rough guess, in order:
+    1. **hand**: `shows.json` `genres` under the tape's title;
+    2. **channel**: a music channel's tape (MTV, Kerrang, VH1, The Box, Q, Smash Hits) is Music Videos;
+    3. **programmes**: the genres of matched shows its title or chapters name ("ITV 1994: Gladiators and ads"), the
+       commonest first, at most three;
+    4. **words**: the genre table's summary words in its title, description and chapter titles.
+    - A tape cut into breaks or junctions has no genre: its `role` says what it is.
+    - `genres_source` says which step gave them.
+  - Tests, also:
+    - an MTV tape is Music Videos; a Kerrang one too;
+    - a tape whose chapters are two sitcoms and a quiz is Sitcom and Quiz;
+    - an ad-break reel has no genre.
   - Tests, from R3:
     - Red Dwarf is Sitcom and Science Fiction;
     - The Simpsons is Sitcom, with the animation flag (task 16), not an Animation genre;
@@ -290,7 +305,7 @@ Decided while writing these (changes to the design):
 - [ ] 21. The tag report
   - `tag` writes `reports/tags.md`:
     - **Counts:**
-      - shows and films per genre and sub-genre, as a two-level table with "genre alone" counts;
+      - shows, films and segments per genre and sub-genre, as a two-level table with "genre alone" counts;
       - subjects;
       - ratings, and how each was decided;
       - country, first shown on, format, audience, and animated or not.
@@ -336,6 +351,9 @@ Decided while writing these (changes to the design):
 
 - `wanted.json`, with the news and soap lists moved in from the code.
 - The `request` command (title, person, network and genre; `--to`; `--yes`), `crawl --new`, and the request report.
+- Music channel segments: MTV, Kerrang, VH1, The Box, Q and Smash Hits recognised in `channels.py` (as
+  `first_shown_on`, never one of Classic's five), off-air tapes of them asked for by `wanted.json`, and tagged Music
+  Videos (task 15).
 
 ## Phase 6: Crawl settings (R10.5) — outline
 

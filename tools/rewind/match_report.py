@@ -15,6 +15,24 @@ def upload_years(items):
     return (min(years), max(years)) if years else None
 
 
+def segment_lines(segments):
+    """The Segments section: off-air tapes by year and channel, and those with no year."""
+    roles = Counter(s.get("role") for s in segments)
+    channels = sorted({s.get("first_shown_on") for s in segments}, key=str)
+    by = Counter((s["year"], s.get("first_shown_on")) for s in segments)
+    years = sorted({s["year"] for s in segments if s["year"]})
+    lines = ["", "## Segments", "",
+             f"{len(segments)} off-air tapes: {roles['programme']} shown whole, {roles['breaks']} cut into ad breaks, "
+             f"{roles['junctions']} into BBC junctions. A wrong year or channel is fixed in `catalogue/shows.json` "
+             "under the tape's title: `{\"<title>\": {\"year\": 1994, \"channel\": \"BBC Two\"}}`.", "",
+             "| Year | " + " | ".join(channels) + " |", "|---:|" + "---:|" * len(channels)]
+    lines += [f"| {y} | " + " | ".join(str(by.get((y, c), "")) for c in channels) + " |" for y in years]
+    undated = sorted((s for s in segments if not s["year"]), key=lambda s: s["name"].lower())
+    lines += ["", f"No year ({len(undated)}): a profile's year range can't place these.", ""]
+    lines += [f"- {s['name']} ({s.get('first_shown_on')}, {s.get('role')})" for s in undated] or ["None."]
+    return lines
+
+
 def write_report(out=None):
     out = out or REPORTS / "matches.md"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -95,6 +113,7 @@ def write_report(out=None):
     lines += [f"- {f['name']} ({f['year'] or 'no year'}): {f.get('matched')} "
               f"([TMDB](https://www.themoviedb.org/movie/{f['tmdb']}))"
               for f in film_rows if f.get("matched") in ("loose", "far")] or ["None."]
+    lines += segment_lines([s for s in everything if s["kind"] == "segment"])
     lines += ["", "## Every programme", "",
               "| Programme | On TVmaze as | Years | Seasons | Episodes listed | Episodes with an upload | Specials | "
               + " | ".join(f"By {r}" for r in RULES) + " | Links |",
