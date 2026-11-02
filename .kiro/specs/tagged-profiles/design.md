@@ -54,7 +54,7 @@ schedule anyway.
 ```sql
 CREATE TABLE titles (
     key        TEXT PRIMARY KEY,  -- a stable id: "tvmaze:123", "tmdb-film:456", or from the name when unmatched
-    kind       TEXT NOT NULL,     -- show, film or segment
+    kind       TEXT NOT NULL,     -- show, film, segment or event (event: phase 5)
     name       TEXT NOT NULL,     -- as listed ("Red Dwarf"); what includes and excludes name
     year       INTEGER,           -- first aired (a film's or segment's year)
     tvmaze     INTEGER, tmdb INTEGER,
@@ -82,13 +82,25 @@ CREATE TABLE matches (            -- which upload is which episode, film or segm
 
 The link column is `title_key` rather than `title` because `episodes` already has a `title` (the episode's name).
 
-A **title** is a show, a film or a segment:
+A **title** is a show, a film, a segment or an event:
 - a **show** has seasons and episodes;
 - a **film** is a row (kind `film`) with no seasons; its uploads are matched to it in `matches` with `how` = `film`;
 - a **segment** is an off-air reel block (an evening's recording, a continuity tape) kept whole, a row of kind
   `segment` with its year and first-shown-on channel taken from the recording.
+- an **event** (phase 5) is a one-off broadcast, not part of a run: the Olympics, a coronation or royal wedding,
+  Live Aid, a cup final. Often hours long, sometimes in parts, shown once rather than looped, and a natural fit for
+  its anniversary (seasonal, 4.2). A concert is an event with the genre Live Music: performance isn't a kind of its
+  own, since Live Aid is both.
 
-One table keeps one set of tag, select and correction code for all three.
+One table keeps one set of tag, select and correction code for all of them.
+
+**Kind is shape, genre is content.** The kind says how a title is scheduled (a run in order, one long piece, a
+recording shown whole, a one-off); the genre says what it is, and cuts across every kind. So Sport is a genre, not a
+kind: it comes as shows (Match of the Day), events (an FA Cup final), segments (World of Sport off air) and films
+(Escape to Victory), and a Sport channel takes them all. Competitions (Premier League, Champions League, the
+Olympics, which spans sports) are a label of their own in phase 5, like subjects, not a third genre level: a sport
+title's `competitions`, from a table keyed by sport (and multi-sport ones), written `"Football: Premier League"` or
+`"Sport: Olympics"` by a channel and matched as subjects are.
 
 ### 2.3 Labels on a title
 
@@ -269,8 +281,14 @@ genre and sub-genre has, so thin or empty ones are easy to see (they're kept: R3
 
 - **countries**: TVmaze's network or web channel country, else TMDB's `origin_country`, else GB for Classic's British
   channels.
-- **first shown on**: TVmaze's network name, normalised to one name per channel (BBC1, BBC One → "BBC One"; Granada,
-  Carlton, LWT → "ITV"), else Classic's channel.
+- **first shown on**: one of `tag.FIRST_SHOWN_ON`, a closed list of 13 (BBC One, BBC Two, ITV, Channel 4, Channel 5,
+  CBBC, Sky One, Nickelodeon, Cartoon Network, Disney Channel, Fox Kids, US Networks, Other), so a channel can pick
+  from it. Network names fold in through one table: ITV1–4, CITV, GMTV and the ITV companies are ITV; E4, More4 and
+  S4C are Channel 4; BBC Three, Four, iPlayer, Dave and UKTV are BBC Two (Dave mostly showed old BBC programmes);
+  CBeebies is CBBC; British and American cable (FX, Comedy Central, HBO, Paramount Comedy) is Sky One, as is an
+  American network the table doesn't know; NBC, CBS, ABC, FOX, The WB and syndication are US Networks. From
+  Classic's channel first, then TVmaze's network, unless that's a later home (TVmaze gives today's), then TMDB's
+  first network.
 - **format**: TVmaze type Miniseries → serial; a show of one episode → one-off; a typical episode under 15 minutes →
   short; otherwise series.
 - **animated**: TVmaze type Animation, TMDB genre Animation, or "animated" or "cartoon" in the summary.

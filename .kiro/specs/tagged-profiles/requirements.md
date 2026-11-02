@@ -151,6 +151,10 @@ list).
     - **Soap**: episodes in order, going out in the early evening, and shown from the channel's chosen years rather
       than the soap's first episode (Coronation Street from 1990, not 1960).
     THE owner SHALL be able to set these rules per channel (how often news comes round, for instance).
+11. Sport is a genre, not a kind of title: it comes as shows, events, segments and films alike. A sport title MAY
+    later have **competitions** (Premier League, Champions League, FA Cup, the Olympics), a label of their own like
+    subjects: a channel MAY choose `Football: Premier League` or `Sport: Olympics`. (Phase 5, once there is sport
+    enough to tag.)
 
 ### 4. Country of origin
 
@@ -210,6 +214,7 @@ can have a children's channel, a sci-fi channel and so on (as Alex does).
    - films: yes (one every so often, as now), no, or only (a films channel, such as Child's channel 4)
    - adverts on or off, and which kind (general, children's), as now
    - off-air tapes on or off
+   - events on or off (one-off broadcasts: the Olympics, a coronation, Live Aid), once the catalogue has them
    - hours on air (24 hours, or from and to, as CBBC's 06:00–18:00 today)
    - includes and excludes (requirement 8)
 3. A channel with no tag settings and only includes SHALL be valid (nothing but Red Dwarf and Star Trek: TNG).
@@ -280,7 +285,7 @@ Each is recorded at the level it belongs to, and settable by hand like genres.
 
 | Label | Kind | Level | Values | Source |
 |---|---|---|---|---|
-| **First shown on** | attribute | show (once, even if it moved: Red Dwarf is BBC Two) | the channel or network that first aired it: BBC One, ITV, Channel 4, Fox, Nickelodeon… | TVmaze network, Wikipedia; Classic's British channel |
+| **First shown on** | attribute | show (once, even if it moved: Red Dwarf is BBC Two) | one of a short, closed list, easy to pick: BBC One, BBC Two, ITV, Channel 4, Channel 5, CBBC, Sky One, Nickelodeon, Cartoon Network, Disney Channel, Fox Kids, US Networks, Other. Sister channels and companies fold in (ITV2 and Granada are ITV; E4 is Channel 4; Dave is BBC Two; FX and Comedy Central are Sky One) | TVmaze network, Wikipedia; Classic's British channel |
 | **Format** | attribute | show | series, serial or mini-series, one-off, short (episodes under 15 minutes) | listing, lengths |
 | **Animation** | flag | show | animated or live action | listing genres and type |
 | **Audience** | attribute | show | pre-school, children, family, teen, adult | genre, listing, rating |

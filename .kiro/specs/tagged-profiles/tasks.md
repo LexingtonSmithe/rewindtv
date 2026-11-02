@@ -251,7 +251,7 @@ Decided while writing these (changes to the design):
       with none; segments 77 from programmes, 61 from words, 153 none (73 of them breaks and junctions).
   - _Requirements: R3.2–R3.6, R3.10_
 
-- [ ] 16. Countries, first shown on, format, animation, audience, dayparts, language
+- [x] 16. Countries, first shown on, format, animation, audience, dayparts, language
   - **Countries:** TVmaze's network or web channel country, else TMDB's origin countries, else GB for a Classic
     programme.
   - **First shown on:** TVmaze's network, run through one table of names:
@@ -269,6 +269,22 @@ Decided while writing these (changes to the design):
   - **Dayparts:** today's `parts_for`, worked out per show instead of while laying out.
   - **Language:** TVmaze's language, else English.
   - Tests for each, on the recorded shows, plus small made-up ones for the network table.
+  - Done as `show_labels` and `film_labels` in `tag.py`. Decided on the real catalogue:
+    - **First shown on:** a closed list of 13 (`tag.FIRST_SHOWN_ON`, design 4.2), as the owner asked, so it's easy
+      to pick: sister channels and companies fold in (ITV2, Granada → ITV; E4 → Channel 4; Dave → BBC Two; FX,
+      Comedy Central → Sky One; NBC, The WB → US Networks), anything else Other. Classic's channel (Wikipedia's
+      lists) comes first, then TVmaze's network, then TMDB's first. TVmaze gives a show's *current* network, so a
+      later home (U&Dave, iPlayer, ITVX, Cartoonito, Netflix…) gives way to TMDB's first network (Red Dwarf: BBC
+      Two). Classic's CBBC gives way to TVmaze's network, since CBBC was then a strand on BBC One and Two
+      (Teletubbies: BBC Two).
+    - **Format:** serial from TMDB's "miniseries" keyword or a lead that says serial or "four-part"; TVmaze has no
+      Miniseries type.
+    - **Audience:** teen from a lead's "teen…" alone; "young children" isn't pre-school.
+    - **Dayparts:** `PART_RULES` read the genres' names as well as the summary, so a show with no summary still
+      gets its sitcom or children's times.
+    - First trial: GB 501, US 71; BBC One 163, ITV 138, BBC Two 97, Channel 4 86, CBBC 49, US Networks 36,
+      Nickelodeon 10, Cartoon Network 6, Other 4, Disney Channel 3, Sky One 1, none 3; 79 serials, 33 short;
+      135 animated; 355 adult, 191 children, 22 family, 18 pre-school, 10 teen.
   - _Requirements: R4, R11_
 
 - [ ] 17. Ratings
@@ -372,6 +388,13 @@ Decided while writing these (changes to the design):
 
 - `wanted.json`, with the news and soap lists moved in from the code.
 - The `request` command (title, person, network and genre; `--to`; `--yes`), `crawl --new`, and the request report.
+- Events (design 2.2): the crawl classifies one-off broadcasts (the Olympics, a coronation or royal wedding, Live
+  Aid, cup finals) as items of kind `event`, rather than tapes or turned away; `match` makes them titles of kind
+  `event` with their date, and genres as segments get theirs. A channel's `events` on or off; shown once, and on
+  their anniversary where seasonal.
+- Competitions (R3.11): a table keyed by sport plus multi-sport ones, worked out from titles and summaries ("FA Cup
+  Final 1990"), stored as a title's `competitions`; `matches` takes `"Football: Premier League"` and
+  `"Sport: Olympics"` as it does subjects.
 - Music channel segments: MTV, Kerrang, VH1, The Box, Q and Smash Hits recognised in `channels.py` (as
   `first_shown_on`, never one of Classic's five), off-air tapes of them asked for by `wanted.json`, and tagged Music
   Videos (task 15).

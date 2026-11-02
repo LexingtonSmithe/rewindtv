@@ -9,6 +9,7 @@ import html
 import re
 from collections import Counter
 
+from .schedule import ANY_TIME, PART_RULES
 from .tags import ENTRIES, GENRES, PARENT, TAKES_SUBJECT, WORDS, most_specific, name_of
 from .text import norm
 
@@ -246,6 +247,182 @@ def film_genres(*, tmdb_genres=(), keywords=(), old_genres=(), summaries=(), han
     genres = work_out(listed, leads)
     genres, subjects, by_hand = apply_hand(genres, [], hand)
     return genres, subjects, "hand" if by_hand else "listings" if listed else "summary" if genres else "none"
+
+
+# ---------- the other labels (R4, R11; design 4.2) ----------
+
+# First shown on is one of a short, closed list, so a channel can pick from it easily. Network names as TVmaze and
+# TMDB give them (today's names, mostly) fold into it; the first pattern that matches wins.
+NETWORK_NAMES = [
+    ("CBBC", r"^CBBC|^Children'?s BBC|^CBeebies"),
+    ("BBC One", r"^BBC ?(One|1)\b|^BBC Television$|^BBC$|^BBC News"),
+    # BBC Two's own, and BBC Three, Four, Choice, Knowledge, iPlayer; and Dave, UKTV and Gold, which mostly showed
+    # old BBC programmes again (Red Dwarf, Top Gear)
+    ("BBC Two", r"^BBC ?(Two|2|Three|3|Four|4|Choice|Knowledge|iPlayer|America|Prime)\b|^(U ?& ?)?Dave\b|^UK ?TV|"
+                r"^(UK )?Gold$|^UK (Gold|Play|Style|Horizons)"),
+    ("ITV", r"^ITV|^CITV|^GMTV|^TV-?am|^(Granada|Carlton|LWT|London Weekend|Thames|Central|Yorkshire|Tyne Tees|"
+            r"Anglia|HTV|Meridian|TVS|TSW|Border|Grampian|Westcountry|Scottish|STV|Ulster|UTV|Channel Television)\b"),
+    ("Channel 4", r"^Channel ?4|^C4$|^All ?4$|^E4\b|^More ?4|^Film ?4|^S4C"),
+    ("Channel 5", r"^(Channel )?5$|^Channel 5|^Five\b|^Milkshake"),
+    ("Nickelodeon", r"^Nick(elodeon|toons| Jr)"),
+    ("Cartoon Network", r"^Cartoon Network|^Boomerang|^Cartoonito"),
+    ("Disney Channel", r"^Disney (Channel|XD|Junior)|^Playhouse Disney|^Toon Disney"),
+    ("Fox Kids", r"^Fox Kids|^Jetix"),
+    # Cable and satellite, British and American: shown here on Sky One, mostly
+    ("Sky One", r"^Sky|^Living\b|^Bravo\b|^Challenge\b|^Paramount|^Comedy Central|^FX\b|^HBO|^Showtime|^Starz|"
+                r"^AMC\b|^Sci-?Fi|^Syfy|^USA Network|^TNT\b|^TBS\b|^MTV|^VH1|^Nick at Nite|^Lifetime|^A&E|^Bravo|"
+                r"^Discovery|^History|^National Geographic|^Adult Swim|^Spike|^Cinemax|^E!$|^Fox Family"),
+    ("US Networks", r"^(NBC|CBS|ABC|FOX|The WB|Kids' WB|UPN|PBS|PBS Kids|The CW|Syndication|First-run syndication)$"),
+]
+NETWORK_NAMES = [(name, re.compile(p, re.I)) for name, p in NETWORK_NAMES]
+FIRST_SHOWN_ON = [name for name, _ in NETWORK_NAMES] + ["Other"]   # the closed list
+FIRST_SHOWN_ON.sort(key=["BBC One", "BBC Two", "ITV", "Channel 4", "Channel 5", "CBBC", "Sky One", "Nickelodeon",
+                         "Cartoon Network", "Disney Channel", "Fox Kids", "US Networks", "Other"].index)
+
+
+def channel_name(network, country=None):
+    """A network as one of FIRST_SHOWN_ON: "BBC1" is BBC One; ITV1, ITV2, Granada and Carlton are ITV; Dave is BBC
+    Two; FX and Comedy Central are Sky One. An American one the table doesn't know is Sky One (cable, mostly);
+    anything else, Other."""
+    n = (network or "").strip()
+    if not n:
+        return None
+    return next((name for name, p in NETWORK_NAMES if p.search(n)), "Sky One" if country == "US" else "Other")
+
+
+# Where a revival or a later home is shown now: TVmaze gives a show's current network (Red Dwarf on U&Dave,
+# Fireman Sam on Cartoonito), and these never first showed a programme of the era
+LATER_HOMES = re.compile(r"^(U ?& ?)?Dave$|iPlayer|^ITVX$|^Netflix$|^Cartoonito$|^Acorn TV$|^Amazon|^Prime Video$|"
+                         r"^Disney\+$|^Britbox$|^NOW|^Paramount\+$|^Gold$|^UKTV", re.I)
+
+
+def first_shown_on(tvmaze_network=None, classic_channel=None, tmdb_networks=(), country=None):
+    """Where a show was first shown (once, even if it moved), as one of FIRST_SHOWN_ON: Classic's channel
+    (Wikipedia's lists), else TVmaze's network, unless that's a later home, when TMDB's first network (which lists
+    the original first) is better. `country` is the show's, for a network the table doesn't know."""
+    raw_tmdb = next(iter(tmdb_networks), None)
+    later = bool(tvmaze_network and LATER_HOMES.search(tvmaze_network))
+    # (Classic's CBBC is where Rewind shows children's programmes; then it was a strand on BBC One and Two, so
+    # TVmaze's network says more: Teletubbies was BBC Two)
+    if classic_channel and not (classic_channel == "CBBC" and tvmaze_network and not later):
+        return classic_channel
+    if later and raw_tmdb and not LATER_HOMES.search(raw_tmdb):
+        return channel_name(raw_tmdb, country)
+    return channel_name(tvmaze_network, country) or channel_name(raw_tmdb, country)
+
+
+def countries(tvmaze_country=None, tmdb_countries=(), classic=False):
+    """Where a show or film is from: TVmaze's network country, else TMDB's origin countries, else GB for one of
+    Classic's British programmes."""
+    if tvmaze_country:
+        return [tvmaze_country]
+    if tmdb_countries:
+        return list(dict.fromkeys(tmdb_countries))
+    return ["GB"] if classic else []
+
+
+SERIAL = re.compile(r"\bserial\b|mini-?series|\b(two|three|four|five|six)-part\b", re.I)
+SHORT_MINUTES = 15
+
+
+def format_of(*, episodes=None, runtime=None, keywords=(), leads=""):
+    """serial (a mini-series, or a lead that says serial), one-off (one episode), short (episodes under 15
+    minutes), else series."""
+    if "miniseries" in {k.lower() for k in keywords} or SERIAL.search(kind_phrase(leads) or leads[:200]):
+        return "serial"
+    if episodes == 1:
+        return "one-off"
+    if runtime and runtime < SHORT_MINUTES:
+        return "short"
+    return "series"
+
+
+ANIMATED = re.compile(r"\banimat(ed|ion)\b|\bcartoons?\b|\bstop-motion\b|\bclaymation\b|\bpuppet animation", re.I)
+
+
+def animated(*, tvmaze_type=None, tvmaze_genres=(), tmdb_genres=(), keywords=(), leads=""):
+    """Animated or live action (R11): TVmaze's type Animation or genre Anime, TMDB's Animation, a keyword, or the
+    lead's kind phrase ("…is an American animated sitcom")."""
+    return bool(tvmaze_type == "Animation" or "Anime" in tvmaze_genres or "Animation" in tmdb_genres
+                or {"animation", "cartoon", "stop-motion", "anime", "claymation"} & {k.lower() for k in keywords}
+                or ANIMATED.search(kind_phrase(leads)))
+
+
+PRE_SCHOOL = re.compile(r"pre-?school|\btoddlers?\b|under[- ]fives|\bnursery (rhymes?|children)", re.I)
+TEEN = re.compile(r"\bteen(age|agers?|s)?\b|\badolescen|\bhigh school\b|sixth form", re.I)
+AUDIENCES = ("pre-school", "children", "teen", "family", "adult")
+
+
+def audience(genres, *, ratings=None, keywords=(), leads="", rating=None):
+    """Who it's for (R11): pre-school (TV-Y, or the lead or keywords say so), children (Children's), teen (Teen, or
+    TV-14 with Children's), family (Family, or a U or PG rating), otherwise adult. `ratings` are TMDB's by country;
+    `rating` the British one, once worked out (task 17)."""
+    g = set(genres) | {PARENT[x] for x in genres if x in PARENT}
+    kw = " ".join(keywords)
+    us = (ratings or {}).get("US")
+    if us == "TV-Y" or PRE_SCHOOL.search(leads) or PRE_SCHOOL.search(kw):
+        return "pre-school"
+    if "Teen" in g or TEEN.search(kind_phrase(leads)) or (us == "TV-14" and "Children's" in g):
+        return "teen"
+    if "Children's" in g or us == "TV-Y7":
+        return "children"
+    if "Family" in g or rating in ("U", "PG"):
+        return "family"
+    return "adult"
+
+
+def dayparts(name, summary="", soap=False, genres=()):
+    """The parts of the day a show suits (today's schedule.PART_RULES), worked out once per show from its name,
+    summary and genres ("Sitcom" and "Children's" read as the rules' words): soaps the early evening; anything the
+    rules don't place, any time."""
+    if soap or "Soap" in genres:
+        return ["evening"]
+    text = f"{name} {plain(summary)} {' '.join(genres)}"
+    parts = next((parts for pattern, parts in PART_RULES if re.search(pattern, text, re.I)), ANY_TIME)
+    order = ["morning", "lunch", "afternoon", "evening", "night"]
+    return [p for p in order if p in parts]
+
+
+def language(tvmaze_language=None):
+    return tvmaze_language or "English"
+
+
+def show_labels(*, genres, tvmaze=None, details=None, programme=None, episodes=None, runtime=None, rating=None):
+    """The other labels of a show (design 4.2): `tvmaze` its stored TVmaze fields (network, country, language,
+    type, genres, summary), `details` TMDB's, `programme` its entry in today's lists (programmes.json and the
+    news, soap and hand lists), `episodes` how many regular episodes it has."""
+    tvmaze, details, programme = tvmaze or {}, details or {}, programme or {}
+    summaries = [programme.get("summary"), tvmaze.get("summary"), details.get("overview")]
+    leads = " ".join(lead(s) for s in summaries if s)
+    keywords = details.get("keywords") or []
+    where = countries(tvmaze.get("country"), details.get("origin_country") or [], bool(programme))
+    return {
+        "countries": where,
+        "first_shown_on": first_shown_on(tvmaze.get("network"), programme.get("channel"), details.get("networks") or [],
+                                         where[0] if where else None),
+        "format": format_of(episodes=episodes, runtime=runtime, keywords=keywords, leads=leads),
+        "animated": animated(tvmaze_type=tvmaze.get("tvmaze_type"), tvmaze_genres=tvmaze.get("tvmaze_genres") or [],
+                             tmdb_genres=details.get("genres") or [], keywords=keywords, leads=leads),
+        "audience": audience(genres, ratings=details.get("ratings"), keywords=keywords, leads=leads, rating=rating),
+        "dayparts": dayparts(tvmaze.get("name") or "", " ".join(s for s in summaries if s), bool(programme.get("soap")),
+                             genres),
+        "language": language(tvmaze.get("language")),
+    }
+
+
+def film_labels(*, genres, details=None, old_genres=(), summaries=(), rating=None):
+    """A film's labels: countries from TMDB, animated from TMDB or today's genres, and its audience. (Films are
+    English already: the crawl keeps only those; first shown on is the cinema.)"""
+    details = details or {}
+    leads = " ".join(lead(s) for s in summaries if s)
+    return {
+        "countries": countries(None, details.get("origin_country") or []),
+        "animated": animated(tmdb_genres=details.get("genres") or [], keywords=details.get("keywords") or [],
+                             leads=leads) or "animation" in old_genres,
+        "audience": audience(genres, ratings=details.get("ratings"), keywords=details.get("keywords") or [],
+                             leads=leads, rating=rating),
+        "language": "English",
+    }
 
 
 # ---------- segments ----------

@@ -131,3 +131,85 @@ def test_segments():
     assert set(g) == {"Sitcom", "Quiz", "Science Fiction"} and source == "programmes"
     assert tag.segment_genres({**seg, "role": "breaks"}, {"title": "ITV adverts 1994"}, SHOWS) == ([], "none")
     assert tag.segment_genres(seg, {"title": "Old tape"}, SHOWS, {"genres": ["News"]}) == (["News"], "hand")
+
+
+# ---------- the other labels (task 16) ----------
+
+def test_network_names_fold_into_a_short_list():
+    for given, wanted in [("BBC1", "BBC One"), ("BBC One", "BBC One"), ("BBC Television", "BBC One"),
+                          ("BBC Two Northern Ireland", "BBC Two"), ("BBC Three", "BBC Two"), ("BBC Four", "BBC Two"),
+                          ("U&Dave", "BBC Two"), ("Dave", "BBC Two"), ("UKTV Gold", "BBC Two"),
+                          ("ITV1", "ITV"), ("ITV2", "ITV"), ("ITV3", "ITV"), ("ITVX", "ITV"), ("Granada", "ITV"),
+                          ("Carlton Television", "ITV"), ("LWT", "ITV"), ("CITV", "ITV"), ("GMTV", "ITV"),
+                          ("Channel 4", "Channel 4"), ("E4", "Channel 4"), ("More4", "Channel 4"), ("S4C", "Channel 4"),
+                          ("5", "Channel 5"), ("Five", "Channel 5"), ("CBBC", "CBBC"), ("Children's BBC", "CBBC"),
+                          ("CBeebies", "CBBC"), ("Sky One", "Sky One"), ("Sky1", "Sky One"), ("FX", "Sky One"),
+                          ("Comedy Central", "Sky One"), ("HBO", "Sky One"), ("Paramount Comedy", "Sky One"),
+                          ("Nickelodeon", "Nickelodeon"), ("Nick Jr.", "Nickelodeon"), ("Cartoonito", "Cartoon Network"),
+                          ("Cartoon Network", "Cartoon Network"), ("Toon Disney", "Disney Channel"),
+                          ("Fox Kids", "Fox Kids"), ("Jetix", "Fox Kids"), ("FOX", "US Networks"),
+                          ("NBC", "US Networks"), ("The WB", "US Networks"), ("Syndication", "US Networks"),
+                          ("Fuji TV", "Other"), ("YTV", "Other")]:
+        assert tag.channel_name(given) == wanted, given
+    assert tag.channel_name("Some US Cable", "US") == "Sky One"   # an American one we don't know: cable, mostly
+    assert tag.channel_name(None) is None
+    assert len(tag.FIRST_SHOWN_ON) == 13 and tag.FIRST_SHOWN_ON[0] == "BBC One" and tag.FIRST_SHOWN_ON[-1] == "Other"
+
+
+def test_first_shown_on_and_countries():
+    assert tag.first_shown_on("BBC Two", "BBC One") == "BBC One"          # Classic's channel first
+    assert tag.first_shown_on("Nickelodeon", None, ["Nick Jr."]) == "Nickelodeon"   # else TVmaze's
+    assert tag.first_shown_on(None, None, ["Fox Kids", "FOX"]) == "Fox Kids"         # else TMDB's first
+    assert tag.first_shown_on("U&Dave", None, ["BBC Two", "Dave"]) == "BBC Two"     # a revival's later home
+    assert tag.first_shown_on("Cartoonito", None, ["S4C"]) == "Channel 4"            # Fireman Sam: TMDB's first
+    assert tag.first_shown_on("BBC Two", "CBBC") == "BBC Two"                        # Teletubbies
+    assert tag.first_shown_on("Cartoonito", "CBBC", ["S4C"]) == "CBBC"               # a later home: Classic's
+    assert tag.countries("GB", ["US"]) == ["GB"]
+    assert tag.countries(None, ["US", "CA", "US"]) == ["US", "CA"]
+    assert tag.countries(None, [], classic=True) == ["GB"] and tag.countries() == []
+
+
+def test_format():
+    assert tag.format_of(keywords=["Miniseries"], episodes=6) == "serial"
+    assert tag.format_of(leads="Pride and Prejudice is a 1995 British television drama serial.") == "serial"
+    assert tag.format_of(episodes=1, runtime=90) == "one-off"
+    assert tag.format_of(episodes=52, runtime=5) == "short"            # Bob the Builder-ish
+    assert tag.format_of(episodes=60, runtime=30) == "series"
+
+
+def test_animated():
+    assert tag.animated(tvmaze_type="Animation")
+    assert tag.animated(tmdb_genres=["Animation", "Kids"])
+    assert tag.animated(leads="The Simpsons is an American animated sitcom.")
+    assert not tag.animated(tvmaze_type="Scripted", leads="Red Dwarf is a British sitcom about a cartoon-like crew.")
+
+
+def test_audience():
+    assert tag.audience(["Children's"], leads="Teletubbies is a British pre-school children's programme.") == "pre-school"
+    assert tag.audience(["Children's"], ratings={"US": "TV-Y"}) == "pre-school"
+    assert tag.audience(["Children's"]) == "children"
+    assert tag.audience(["Teen", "Children's"]) == "teen"
+    assert tag.audience(["Family"]) == "family"
+    assert tag.audience(["Sitcom", "Family"], leads="Saved by the Bell is an American teen sitcom.") == "teen"
+    assert tag.audience(["Children's"], leads="Danger Mouse is a cartoon loved by young children.") == "children"
+    assert tag.audience(["Sitcom"], rating="PG") == "family"
+    assert tag.audience(["Sitcom"]) == "adult"
+
+
+def test_dayparts_and_language():
+    assert tag.dayparts("Coronation Street", soap=True) == ["evening"]
+    assert tag.dayparts("Blue Peter", "a British children's television programme") == ["morning", "afternoon"]
+    assert tag.dayparts("Countdown", "a British game show") == ["afternoon", "evening"]
+    assert tag.dayparts("Mystery", "") == ["morning", "lunch", "afternoon", "evening", "night"]
+    assert tag.language("Swedish") == "Swedish" and tag.language(None) == "English"
+
+
+def test_show_labels_together():
+    labels = tag.show_labels(
+        genres=["Sitcom", "Science Fiction"], episodes=52, runtime=30,
+        tvmaze={"name": "Red Dwarf", "network": "BBC Two", "country": "GB", "language": "English",
+                "tvmaze_type": "Scripted", "tvmaze_genres": ["Comedy", "Science-Fiction"]},
+        details={"origin_country": ["GB"], "networks": ["BBC Two", "Dave"], "keywords": ["sitcom", "space"],
+                 "ratings": {"GB": "12"}, "genres": ["Comedy", "Sci-Fi & Fantasy"]})
+    assert labels == {"countries": ["GB"], "first_shown_on": "BBC Two", "format": "series", "animated": False,
+                      "audience": "adult", "dayparts": ["evening", "night"], "language": "English"}
