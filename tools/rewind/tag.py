@@ -16,7 +16,17 @@ from .match import details, film_hand, tmdb_details
 from .programmes import load_programmes
 from .schedule import AFTER_WATERSHED_PROGRAMMES, ANY_TIME, PART_RULES
 from .tag_report import write_report
-from .tags import ENTRIES, GENRES, PARENT, TAKES_SUBJECT, WORDS, most_specific, name_of
+from .tags import (  # noqa: F401 (ESTIMATE_NOTE and shown_rating: for whoever shows a title's labels)
+    ENTRIES,
+    ESTIMATE_NOTE,
+    GENRES,
+    PARENT,
+    TAKES_SUBJECT,
+    WORDS,
+    most_specific,
+    name_of,
+    shown_rating,
+)
 from .text import norm
 
 # ---------- what the listings say ----------
@@ -484,6 +494,22 @@ def rating_of(genres, *, ratings=None, hand=None, name="", summary="", nudity=No
     return guess_rating(genres, name=name, summary=summary, nudity=nudity, film=film), "guess"
 
 
+SOFTER_HORROR_BEFORE = 2000   # horror from before this: an 18 then is a 15 now
+
+
+def as_today(rating, genres, *, year=None, nudity=None):
+    """A rating as it would be given today (the owner's call, task 22): horror has grown softer, so an 18 for horror
+    made before 2000 is a 15 now (unless the crawl found heavy nudity in it); casual nudity outside horror has
+    grown harder (it usually comes with a consent problem: Porky's), so a non-horror film with nudity is 18.
+    (rating, why it changed or None). Not used on a hand rating."""
+    horror = "Horror" in genres or ("Horror & Thriller" in genres and "Thriller" not in genres)
+    if horror and rating == "18" and year and year < SOFTER_HORROR_BEFORE and nudity != "heavy":
+        return "15", "horror is rated softer today"
+    if not horror and nudity in ("light", "heavy") and rating != "18":
+        return "18", "nudity outside horror is rated harder today"
+    return rating, None
+
+
 def season_ratings(hand):
     """A show's seasons rated differently by hand: shows.json {"seasons": {"3": {"rating": "15"}}} -> {3: "15"}.
     Otherwise a season is its show's rating (R5.1)."""
@@ -644,6 +670,10 @@ def tag_show(t, d, p, hand, matched, nsfw):
         summaries=summaries, news=bool(p.get("news")), soap=bool(p.get("soap")), kids=bool(p.get("kids")), hand=hand)
     rating, rating_source = rating_of(genres, ratings=d.get("ratings"), hand=hand, name=t["name"],
                                       summary=" ".join(s for s in summaries if s))
+    rerated = None
+    if rating_source != "hand":
+        rating, rerated = as_today(rating, genres, year=t.get("year"))
+    t["rerated"] = rerated
     specials = episode_specials(hand)   # (first: what's a special changes what's regular, and so completeness)
     for e in t["episodes"]:
         e.setdefault("special_listed", bool(e.get("special")))   # TVmaze's, kept apart from a hand correction
@@ -681,6 +711,10 @@ def tag_film(t, d, uploads, hand):
                                            old_genres=old, summaries=[wiki, d.get("overview")], hand=hand)
     rating, rating_source = rating_of(genres, ratings=d.get("ratings"), hand=hand, name=t["name"],
                                       summary=wiki or "", nudity=nudity, film=True)
+    rerated = None
+    if rating_source != "hand":
+        rating, rerated = as_today(rating, genres, year=t.get("year"), nudity=nudity)
+    t["rerated"] = rerated
     labels, by_hand = apply_label_hand(film_labels(genres=genres, details=d, old_genres=old,
                                                    summaries=[wiki, d.get("overview")], rating=rating), hand)
     t.update(genres=genres, subjects=subjects, genres_source=source, rating=rating, rating_source=rating_source,

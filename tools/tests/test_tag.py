@@ -385,7 +385,8 @@ def test_tag_run_labels_every_title_and_keeps_them_in_the_database(database, mon
     for _ in range(2):   # and again: re-tagging gives the same
         tag.run(report)
         text = report.read_text(encoding="utf-8")
-        assert "| Red Dwarf | 1988 | Comedy › Sitcom, Sci-Fi & Fantasy › Science Fiction |" in text
+        assert "| Red Dwarf | 1988 | Comedy › Sitcom, Sci-Fi & Fantasy › Science Fiction |  | 12 |" in text
+        assert "| BBC Two 1993 evening" not in text and tag.ESTIMATE_NOTE in text   # tapes aren't listed one by one
         assert "| › Sitcom | 1 | 0 | 1 |" in text   # the show and the tape
         got = {t["key"]: t for t in db.load_titles()}
         rd = got["tvmaze:368"]
@@ -414,3 +415,22 @@ def test_tag_stops_on_a_wrong_hand_correction(database, monkeypatch):
     monkeypatch.setattr(tag, "hand_corrections", lambda: {"red dwarf": {"genres": ["Sitcm"]}})
     with pytest.raises(SystemExit, match="shows.json"):
         tag.run()
+
+
+# ---------- ratings as today (task 22, the owner's review) ----------
+
+def test_horror_is_softer_today_and_nudity_harder():
+    assert tag.as_today("18", ["Horror"], year=1980) == ("15", "horror is rated softer today")
+    assert tag.as_today("18", ["Horror"], year=2003) == ("18", None)                  # not old enough
+    assert tag.as_today("18", ["Horror"], year=1980, nudity="heavy") == ("18", None)
+    assert tag.as_today("15", ["Comedy"], nudity="light") == ("18", "nudity outside horror is rated harder today")
+    assert tag.as_today("12", ["Drama"], nudity="heavy")[0] == "18"
+    assert tag.as_today("15", ["Horror"], year=1980, nudity="light") == ("15", None)    # horror keeps its 15
+    assert tag.as_today("PG", ["Comedy"]) == ("PG", None)
+
+
+def test_a_guessed_rating_is_shown_with_an_asterisk():
+    assert tag.shown_rating({"rating": "18", "rating_source": "guess"}) == "18*"
+    assert tag.shown_rating({"rating": "12", "rating_source": "tmdb:GB"}) == "12"
+    assert tag.shown_rating({"rating": "15", "rating_source": "hand"}) == "15"
+    assert tag.shown_rating({}) == ""

@@ -86,6 +86,12 @@ def test_no_tmdb_key_means_unavailable(fake_web, monkeypatch):
         listings_tv.tmdb_search_tv("Red Dwarf")
 
 
+def test_names_without_their_apostrophes_are_the_same():
+    assert listings_tv.name_key("The Queens Nose") == listings_tv.name_key("The Queen's Nose") == "the queens nose"
+    assert listings_tv.name_key("Gardeners’ World") == listings_tv.name_key("Gardeners World")
+    assert listings_tv.name_key("Pokémon") == "pokemon"
+
+
 def test_hand_corrections_match_names_loosely(tmp_path, monkeypatch):
     path = tmp_path / "shows.json"
     path.write_text(json.dumps({"_help": [], "Pokémon": {"tvmaze": 558}, "Chip 'n Dale: Rescue Rangers": {"tvmaze": None}}),

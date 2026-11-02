@@ -245,6 +245,24 @@ def test_a_longer_name_only_with_a_subtitle():
     assert match.choose_tvmaze("A History of Britain", {2001}, search=lambda n: found)[0]["id"] == 3
 
 
+def test_a_name_without_the_animated_series_the_listings_leave_off():
+    found = {"Spider-Man: The Animated Series": [{"id": 4458, "name": "Spider-Man", "premiered": "2003-07-11"}],
+             "Spider-Man": [{"id": 4458, "name": "Spider-Man", "premiered": "2003-07-11"},
+                            {"id": 1932, "name": "Spider-Man", "premiered": "1994-11-19", "ended": "1998-01-31"}]}
+    search = lambda n: found.get(n, [])   # noqa: E731
+    assert match.choose_tvmaze("Spider-Man: The Animated Series", {1994, 1995}, search=search) == (
+        found["Spider-Man"][1], "loose")
+    assert match.choose_tvmaze("Spider-Man (TV series)", {1994}, search=search)[0]["id"] == 1932
+    assert match.choose_tvmaze("The Series", {1994}, search=search) == (None, "none")   # nothing left to look for
+    assert match.GENERIC_SUFFIX.sub("", "Batman: The Animated Series") == "Batman"
+
+
+def test_the_is_optional():
+    found = [{"id": 7324, "name": "Adventures of Sonic the Hedgehog", "premiered": "1993-09-06"}]
+    assert match.choose_tvmaze("The Adventures of Sonic the Hedgehog", {1993}, search=lambda n: found) == (
+        found[0], "exact")
+
+
 def test_a_year_in_brackets_is_no_obstacle():
     found = [{"id": 1, "name": "Top Gear", "premiered": "2002-10-20"},
              {"id": 2, "name": "Top Gear (1977)", "premiered": "1977-04-22", "ended": "2001-12-23"}]

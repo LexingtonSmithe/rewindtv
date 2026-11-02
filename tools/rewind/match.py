@@ -22,7 +22,7 @@ from .profiles import fold
 from .schedule import AD_REEL, COMMERCIAL, JUNCTION_REEL, episode_order
 from .text import file_label, find_date, norm, years_in
 
-RULES_VERSION = 7   # bump when the matching rules change, so `match` re-matches every show
+RULES_VERSION = 9   # bump when the matching rules change, so `match` re-matches every show
 
 LATEST_ERA_START = 2008   # with no upload years to go on, the version that began by then (the original, not a reboot)
 YEAR_SLACK = 1            # a show may premiere the year after an upload's year says (a pilot, a date read wrong)
@@ -57,8 +57,14 @@ def ended(show):
 
 
 def listed_name(show):
-    """A TVmaze name as compared: without a year in brackets ("Top Gear (1977)" is Top Gear)."""
-    return name_key(re.sub(r"\s*\((19|20)\d\d\)\s*$", "", show.get("name") or ""))
+    """A TVmaze name as compared: without a year in brackets ("Top Gear (1977)" is Top Gear), and "The" optional
+    (TVmaze's "Adventures of Sonic the Hedgehog" is The Adventures of Sonic the Hedgehog)."""
+    return compared(re.sub(r"\s*\((19|20)\d\d\)\s*$", "", show.get("name") or ""))
+
+
+def compared(name):
+    """A programme's name as compared with TVmaze's: folded, and without a leading "The"."""
+    return re.sub(r"^the ", "", name_key(name))
 
 
 # A longer name that's the same programme: the name, then a subtitle ("Digimon: Digital Monsters", "Captain Planet
@@ -89,7 +95,7 @@ def choose_tvmaze(name, years, hand=None, search=tvmaze_search, country=None):
         found = [s for s in search(name) if s["id"] == hand["tvmaze"]]
         return (found[0] if found else {"id": hand["tvmaze"], "name": name}), "hand"
     found = search(name)
-    key = name_key(name)
+    key = compared(name)
     exact = [s for s in found if listed_name(s) == key]
     loose = [s for s in found if s not in exact and is_subtitled(name, s)]
     for how, shows in (("exact", exact), ("loose", loose)):
@@ -109,7 +115,16 @@ def choose_tvmaze(name, years, hand=None, search=tvmaze_search, country=None):
             early = [s for s in dated if began(s) <= LATEST_ERA_START]
             if early:
                 return min(early, key=lambda s: (foreign(s), began(s))), how
+    # Uploaders add what the listings leave off: "Spider-Man: The Animated Series" is TVmaze's 1994 "Spider-Man"
+    plain = GENERIC_SUFFIX.sub("", name)
+    if plain != name and plain.strip():
+        show, how = choose_tvmaze(plain, years, None, search, country)
+        return show, ("loose" if show else "none")
     return None, "none"
+
+
+GENERIC_SUFFIX = re.compile(r"\s*[:\-–]?\s*\bthe (animated |cartoon |tv |television )?series$"
+                            r"|\s*\((animated |cartoon |tv |television )?series\)$", re.I)
 
 
 def choose_tmdb(show, name, years, hand=None):
@@ -124,15 +139,15 @@ def choose_tmdb(show, name, years, hand=None):
                 if found:
                     return found["id"]
         year = began(show) if show else (min(years) if years else None)
-        names = {name_key(name)} | ({listed_name(show)} if show else set())
+        names = {compared(name)} | ({listed_name(show)} if show else set())
         for r in tmdb_search_tv(name, year):
-            if name_key(r["name"]) in names:
+            if compared(r["name"]) in names:
                 return r["id"]
         # Once more without the year: TMDB's first air date can be a year out from TVmaze's (a pilot, a repeat)
         if year:
             for r in tmdb_search_tv(name):
                 first = year_of(r.get("first_air_date"))
-                if name_key(r["name"]) in names and first and abs(first - year) <= YEAR_SLACK:
+                if compared(r["name"]) in names and first and abs(first - year) <= YEAR_SLACK:
                     return r["id"]
     except Unavailable:
         pass

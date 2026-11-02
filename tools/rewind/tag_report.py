@@ -3,7 +3,7 @@ in catalogue/shows.json (task 21)."""
 from collections import Counter
 
 from .match_report import REPORTS
-from .tags import GENRES, PARENT, TAKES_SUBJECT, expand
+from .tags import ESTIMATE_MARK, ESTIMATE_NOTE, GENRES, PARENT, TAKES_SUBJECT, expand, shown_rating
 
 KINDS = ("show", "film", "segment")
 
@@ -49,11 +49,13 @@ def to_check(titles):
     checks = [
         ("Guessed 15 or 18", [t for t in titles if t.get("rating_source") == "guess" and t.get("rating") in ("15", "18")
                               and t["kind"] != "segment"]),
+        ("Re-rated as today", [t for t in titles if t.get("rerated")]),
         ("Children's or pre-school rated above PG", [t for t in titles if young(t) and t.get("rating") in ("12", "15", "18")]),
         ("No genre", [t for t in shows + films if not t.get("genres")]),
         ("Genres from the summary alone, no listing behind them", [t for t in shows if t.get("genres_source") == "summary"]),
-        ("Quizzes and panel shows with no subject",
-         [t for t in shows if TAKES_SUBJECT & set(t.get("genres") or []) and not t.get("subjects")]),
+        ("Quizzes and panel shows with no subject (none set by hand)",
+         [t for t in shows if TAKES_SUBJECT & set(t.get("genres") or []) and not t.get("subjects")
+          and "subjects" not in (t.get("hand") or [])]),
         ("First shown on a network the table doesn't know (Other)", [t for t in shows if t.get("first_shown_on") == "Other"]),
         ("Films whose TMDB year is far from the upload's", [t for t in films if t.get("matched") == "far"]),
     ]
@@ -63,7 +65,7 @@ def to_check(titles):
     for heading, found in checks:
         lines += [f"### {heading} ({len(found)})", ""]
         lines += [f"- {t['name']}" + (f" ({t['year']})" if t.get("year") else "")
-                  + f": {_cell(t.get('genres')) or 'no genre'}; {t.get('rating')} ({t.get('rating_source')})"
+                  + f": {_cell(t.get('genres')) or 'no genre'}; {shown_rating(t)}"
                   + (f"; network {t.get('network')}" if heading.startswith("First shown") else "")
                   for t in sorted(found, key=lambda t: t["name"].lower())] or ["None."]
         lines.append("")
@@ -84,7 +86,7 @@ def every_title(titles, kind, heading):
         complete = t.get("completeness")
         lines.append(" | ".join([
             f"| {_cell(t['name'])}", _cell(t.get("year")), genres, _marked(t, "subjects", t.get("subjects")),
-            f"{_marked(t, 'rating', t.get('rating'))} ({t.get('rating_source')})",
+            _marked(t, "rating", shown_rating(t)) + (" ↕" if t.get("rerated") else ""),
             _marked(t, "first_shown_on", t.get("first_shown_on")), _marked(t, "countries", t.get("countries")),
             _marked(t, "format", t.get("format")), _marked(t, "audience", t.get("audience")),
             "yes" if t.get("animated") else "", f"{complete:.0%}" if complete is not None else "",
@@ -100,7 +102,9 @@ def write_report(titles, out=None):
     episodes = [e for t in shows for e in t.get("episodes", [])]
     lines = ["# Tags", "",
              f"{len(shows)} shows, {len(films)} films and {sum(t['kind'] == 'segment' for t in titles)} off-air tapes, "
-             "as `tag` worked them out. ✋ marks a value set by hand in `catalogue/shows.json`.", "",
+             "as `tag` worked them out. ✋ marks a value set by hand in `catalogue/shows.json`; ↕ a rating changed to "
+             "how it would be rated today (horror before 2000 an 18 then, a 15 now; nudity outside horror, 18).", "",
+             f"{ESTIMATE_MARK} {ESTIMATE_NOTE} (A rating worked out here rather than given by TMDB or by hand.)", "",
              "## Genres", "", *genre_table(titles), "",
              "## Counts", "",
              counts("Subjects (quizzes and panel shows)", [s for t in shows for s in t.get("subjects") or []]),
@@ -116,8 +120,10 @@ def write_report(titles, out=None):
              counts("Animated", ["yes" if t.get("animated") else "no" for t in shows + films]),
              counts("Seasonal episodes", [s for e in episodes for s in e.get("seasonal") or []]),
              counts("Seasonal films", [s for t in films for s in t.get("seasonal") or []]),
-             f"- **Episodes rated 18 by viewers' reports:** {sum(1 for e in episodes if e.get('rating') == '18')}", "",
+             f"- **Episodes rated 18 by viewers' reports:** {sum(1 for e in episodes if e.get('rating') == '18')}",
+             counts("Re-rated as today (↕)", [t["rerated"] for t in titles if t.get("rerated")]), "",
              *to_check(titles),
-             *every_title(titles, "show", "show"), *every_title(titles, "film", "film")]
+             *every_title(titles, "show", "show"), *every_title(titles, "film", "film"),
+             f"{ESTIMATE_MARK} {ESTIMATE_NOTE}"]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out

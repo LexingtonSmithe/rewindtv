@@ -214,3 +214,18 @@ def qualifies(title, chosen, excluded=()):
     if any(matches(title, e) for e in excluded):
         return False
     return not chosen or any(matches(title, e) for e in chosen)
+
+
+# ---------- how labels are shown ----------
+# A rating worked out rather than given (source "guess") is shown with an asterisk, and this note goes with it: in
+# the tag report now, and in the site's descriptions of shows later.
+ESTIMATE_MARK = "*"
+ESTIMATE_NOTE = "Any data with this symbol is not guaranteed to reflect actual value, viewer discretion is advised."
+
+
+def shown_rating(title):
+    """A title's rating as shown: "18*" when it was guessed, "12" when TMDB or the owner gave it."""
+    rating = title.get("rating")
+    if not rating:
+        return ""
+    return f"{rating}{ESTIMATE_MARK}" if title.get("rating_source") == "guess" else rating

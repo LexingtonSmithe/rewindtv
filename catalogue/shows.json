@@ -5,6 +5,74 @@
   "{\"tvmaze\": 152} matches the show to that TVmaze show (the number in its tvmaze.com address); {\"tvmaze\": null} says it isn't on TVmaze.",
   "{\"tmdb\": 326} does the same for TMDB (themoviedb.org)."
  ],
- "Sherlock Holmes": {"tvmaze": 3255, "_why": "Granada's 1984-94 series, which TVmaze calls The Adventures of Sherlock Holmes"},
- "Conan the Adventurer": {"tvmaze": 8974, "_why": "the 1992 cartoon, not the 1997 live-action series"}
+ "Sherlock Holmes": {
+  "tvmaze": 3255,
+  "_why": "Granada's 1984-94 series, which TVmaze calls The Adventures of Sherlock Holmes"
+ },
+ "Conan the Adventurer": {
+  "tvmaze": 8974,
+  "_why": "the 1992 cartoon, not the 1997 live-action series"
+ },
+ "Children in Need": {
+  "tvmaze": 4441,
+  "_why": "TVmaze's BBC Children in Need; an event (a one-off night each year) once events come in, phase 5"
+ },
+ "Digimon": {
+  "first_shown_on": "Fox Kids"
+ },
+ "Dogtanian and the Three Muskehounds": {
+  "first_shown_on": "Fox Kids"
+ },
+ "Goosebumps": {
+  "first_shown_on": "Fox Kids"
+ },
+ "Pokémon": {
+  "first_shown_on": "Fox Kids"
+ },
+ "The Weakest Link": {
+  "genres": [
+   "Quiz"
+  ],
+  "subjects": [],
+  "_why": "a general knowledge quiz: no one subject"
+ },
+ "Who Wants to Be a Millionaire?": {
+  "genres": [
+   "Quiz"
+  ],
+  "subjects": [],
+  "_why": "a general knowledge quiz: no one subject"
+ },
+ "Call My Bluff": {
+  "subjects": [],
+  "_why": "a comedy in a quiz's clothes: no subject"
+ },
+ "Give Us a Clue": {
+  "subjects": [],
+  "_why": "a comedy in a quiz's clothes: no subject"
+ },
+ "Shooting Stars": {
+  "subjects": [],
+  "_why": "a comedy in a quiz's clothes: no subject"
+ },
+ "The Alphabet Game": {
+  "subjects": [],
+  "_why": "a comedy in a quiz's clothes: no subject"
+ },
+ "The Brain Drain": {
+  "subjects": [],
+  "_why": "a comedy in a quiz's clothes: no subject"
+ },
+ "Whose Line Is It Anyway?": {
+  "subjects": [],
+  "_why": "a comedy in a quiz's clothes: no subject"
+ },
+ "The Adventures of Sonic the Hedgehog": {
+  "tvmaze": 7324,
+  "_why": "TVmaze's Adventures of Sonic the Hedgehog (1993)"
+ },
+ "Carry On Camping (1969)": {
+  "rating": "15",
+  "_why": "the owner's call, over the nudity rule's 18"
+ }
 }

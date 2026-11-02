@@ -7,6 +7,7 @@ Each answer is trimmed to what's used and kept in the database's web cache, so a
 and we stay well under both.
 """
 import os
+import re
 import sys
 import threading
 import time
@@ -30,8 +31,9 @@ _warned = set()
 
 
 def name_key(name):
-    """How names are compared: case, accents and punctuation folded ("Pokémon" = "pokemon")."""
-    return norm(fold(name or ""))
+    """How names are compared: case, accents and punctuation folded ("Pokémon" = "pokemon"), and apostrophes dropped
+    rather than made a space, as uploaders often leave them out ("The Queens Nose" is The Queen's Nose)."""
+    return norm(re.sub(r"['’‘`]", "", fold(name or "")))
 
 
 def hand_corrections():
