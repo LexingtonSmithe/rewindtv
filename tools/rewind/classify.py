@@ -211,6 +211,7 @@ def classify_episode(identifier, md, files, title, desc, prog):
             "programme": name,
             "channel": prog["channel"],
             **({"news": True} if prog.get("news") else {}),
+            **({"soap": True} if prog.get("soap") else {}),
             "region": region.group(0) if region else None,
             "date": find_date(title) or find_date(desc[:600]),
             "year": year,

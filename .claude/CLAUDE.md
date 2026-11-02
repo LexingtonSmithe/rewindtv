@@ -43,6 +43,10 @@ hours to rebuild.
 - TV watershed: the `AFTER_WATERSHED` regex on summaries plus the `AFTER_WATERSHED_PROGRAMMES` hand list. Those
   shows air only at night.
 - News: a random edition every `NEWS_GAP` (36h), between 17:00 and 22:00 UTC (CBBC: its last 3 hours).
+- Soaps are a hand list (`SOAP_PROGRAMMES` in `programmes.py`) because Wikipedia's decade categories miss the long
+  runners. They are EastEnders and Eldorado (BBC One), Coronation Street, Emmerdale and Crossroads (ITV), and
+  Brookside and Hollyoaks (C4). They're shown from 1990 only, not from their first episode, and go out in the
+  evening. `distinct` names (EastEnders…) count as found with just a year in the title.
 - Breaks: era adverts on ITV and C4, continuity junctions on the BBC channels.
 - Adverts (`tools/rewind/adverts.py`) form one catalogue for every profile: items of kind `advert` from 1990–2008,
   British and American, searched a year at a time (the search won't page past about 10k results). Each has a

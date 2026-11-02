@@ -156,20 +156,41 @@ NEWS_PROGRAMMES = [
 ]
 
 
+# Soap operas: each channel had its own, but the long runners aren't in Wikipedia's decade categories (EastEnders is
+# filed under its 1985 debut), so they're listed by hand, with the years they ran. Unlike other programmes that began
+# before the era, a soap is shown from 1990 rather than its first episode (Coronation Street began in 1960): it's the
+# era that's wanted, not the whole run. They go out in the early evening (see schedule.parts_for).
+SOAP_PROGRAMMES = [
+    ("BBC One", [("EastEnders", 1985, 9999), ("Eldorado", 1992, 1993)]),
+    ("ITV", [("Coronation Street", 1960, 9999), ("Emmerdale", 1972, 9999), ("Crossroads", 1964, 2003)]),
+    ("Channel 4", [("Brookside", 1982, 2003), ("Hollyoaks", 1995, 9999)]),
+]
+# One word, but no other programme is called that: a year from the era is enough to go on ("EastEnders 1995"). Not
+# Crossroads or Eldorado, which are ordinary words (and a 2002 film).
+DISTINCT_NAMES = {"EastEnders", "Emmerdale", "Brookside", "Hollyoaks"}
+
+
+def soap_programmes():
+    return [{"name": name, "channel": channel, "start": start, "end": end, "kids": False, "views": 0, "soap": True,
+             **({"distinct": True} if name in DISTINCT_NAMES else {})}
+            for channel, soaps in SOAP_PROGRAMMES for name, start, end in soaps]
+
+
 def news_programmes():
     return [{"name": name, "channel": channel, "start": 1960, "end": 9999, "kids": channel == "CBBC", "views": 0, "news": True}
             for channel, names in NEWS_PROGRAMMES for name in names]
 
 
 def load_programmes():
-    """The popular programmes from Wikipedia, and the news bulletins."""
+    """The popular programmes from Wikipedia, the news bulletins and the soaps."""
     progs = load_json(PROGRAMMES, [])
-    news = {p["name"]: p for p in news_programmes()}
-    for p in progs:
-        if p["name"] in news:   # on Wikipedia's list too (Newsround): still news
-            p["news"] = True
-            del news[p["name"]]
-    progs += news.values()
+    for flag, hand in (("news", news_programmes()), ("soap", soap_programmes())):
+        listed = {p["name"]: p for p in hand}
+        for p in progs:
+            if p["name"] in listed:   # on Wikipedia's list too (Newsround): still news, or a soap
+                p[flag] = True
+                del listed[p["name"]]
+        progs += listed.values()
     for p in progs:
         p["norm"] = f" {norm(p['name'])} "
     return sorted(progs, key=lambda p: -len(p["norm"]))   # "Bad Girls" before "Girls"
@@ -220,6 +241,8 @@ def window(prog):
     A profile's programme has the years it was listed with (see profiles)."""
     if prog.get("years"):
         return tuple(prog["years"])
+    if prog.get("soap"):
+        return max(1990, prog["start"]), min(2005, prog["end"])   # the era's episodes, not the whole run
     earliest = 1984 if prog["kids"] else 1990
     if prog.get("news"):
         return earliest, 2005   # news is a look back at the era, not a run to follow
@@ -241,8 +264,9 @@ def long_running(prog):
 
 
 def one_word(prog):
-    """'Help', 'Coast', 'The Bill': names that turn up in all sorts of unrelated titles."""
-    return len(prog["norm"].split()) <= 1 + prog["norm"].startswith(" the ")
+    """'Help', 'Coast', 'The Bill': names that turn up in all sorts of unrelated titles (not 'EastEnders', listed as
+    `distinct`)."""
+    return not prog.get("distinct") and len(prog["norm"].split()) <= 1 + prog["norm"].startswith(" the ")
 
 
 def strict(prog):

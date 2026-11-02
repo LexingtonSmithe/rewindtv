@@ -397,6 +397,8 @@ def daypart(clock):
 
 def parts_for(t):
     """The parts of the day a programme or tape suits; any time if nothing says otherwise."""
+    if t.get("soap"):
+        return frozenset({"evening"})   # the soaps went out in the early evening
     if t["kind"] == "episode":
         text, rules = t["programme"] + " " + (t["chapters"][0].get("summary") or ""), PART_RULES
     else:
