@@ -184,6 +184,9 @@ def match_programme(title, progs):
 
 TITLE_HINT = re.compile(r"\bBBC|CBBC|CITV|Channel 4|\bC4\b|\bITV|British|\bUK\b|VHS|off.air|recording|broadcast", re.I)
 UPLOADS_PER_PROGRAMME = 25
+PROFILE_UPLOADS = 60        # ...for a profile's programmes
+PROFILE_SEARCH_PAGES = 5
+SEARCH_PAUSE = 1.0          # seconds between searches
 MODERN_RIP = re.compile(r"web-?dl|web-?rip|\b(720|1080|2160)p\b|iplayer|\bITVX\b|britbox|\bnetflix\b|\bamzn\b", re.I)
 # Straight after the programme's name: "MasterChef Au", "Supermarket Sweep USA"
 FOREIGN_VERSION = re.compile(r"^(au|aus|us|usa|nz|australia|australian|america|american|canada|canadian|new zealand)\b")
@@ -213,7 +216,10 @@ def window(prog):
     """The years whose episodes count, so a programme can be watched as a whole. One that began in the era
     keeps its entire run, later series too (Bargain Hunt). One that began earlier is shown from its very
     first series (Only Fools and Horses from 1981) up to 2005, or to its end if it finished soon after;
-    a long runner's modern episodes stay out (Antiques Roadshow stops at 2005)."""
+    a long runner's modern episodes stay out (Antiques Roadshow stops at 2005).
+    A profile's programme has the years it was listed with (see profiles)."""
+    if prog.get("years"):
+        return tuple(prog["years"])
     earliest = 1984 if prog["kids"] else 1990
     if prog.get("news"):
         return earliest, 2005   # news is a look back at the era, not a run to follow
@@ -240,17 +246,46 @@ def one_word(prog):
 
 
 def strict(prog):
+    if prog.get("profile"):
+        return None   # a hand-picked name: searched as it is, and its uploads sorted by title_problem
     return "year" if long_running(prog) else "hint" if one_word(prog) else None
+
+
+# For a profile's programmes (American shows welcome): the channels and blocks an upload's title may start with,
+# and what shows a short name is the programme ("Doug S01E03", "Recess - Episode 4", "Gargoyles 1994").
+PROFILE_PREFIX_WORD = re.compile(r"^(fox|kids|nick\w*|cartoon|network|cn|disney|abc|nbc|cbs|wb|toonami|tv|"
+                                 r"saturday|morning|cartoons|classic)$")
+PROFILE_EXTRA = re.compile(r"commentary|cutscenes?|gamecube|playstation|\bxbox\b|official game|\bfan ?(film|edit|made)\b",
+                           re.I)
+PROFILE_NOT_ENGLISH = re.compile(r"pel[ií]cula|\bfilme\b|dibujos|completa|tesouro|\båker\b|[ąęłśźżńå]", re.I)
+PROFILE_HINT = re.compile(r"\b(season|episode|ep|series|vhs|cartoon|tv)\b|\bS\d+|\b\d{1,2}x\d{1,3}\b", re.I)
 
 
 def title_problem(title, prog, desc=""):
     """What rules an upload out from its title (and the start of its description), or None."""
+    picked = bool(prog.get("profile"))   # a profile's own programme: anything goes but reboots
     if EXTRA.search(title):
         return "clip or extra, not an episode"
     if NOT_ENGLISH.search(title):
         return "dubbed or not in English"
     if years_in(title) and not in_window(title, prog):
+        if picked:
+            return "a year outside the listed years (after 2005: a reboot)"
         return "outside the programme's run up to 2005"
+    if picked:
+        if PROFILE_EXTRA.search(title):
+            return "clip or extra, not an episode"
+        if PROFILE_NOT_ENGLISH.search(title):
+            return "dubbed or not in English"
+        if US_GAME_SHOW.search(title):
+            return "American game show recording"
+        before = f" {norm(title)} ".split(prog["norm"])[0].split()
+        if not all(PREFIX_WORD.match(w) or PROFILE_PREFIX_WORD.match(w) for w in before):
+            return "programme name not at the start of the title"
+        hints = f"{title} {desc[:600]}"
+        if one_word(prog) and not (years_in(hints) or PROFILE_HINT.search(hints) or EPISODE_MARK.search(hints)):
+            return "common programme name: no year or episode number in the title"
+        return None
     # Uploaders often put the air date in the description rather than the title.
     if long_running(prog) and not years_in(title) and not in_window(desc[:600], prog):
         return "long-running programme: no year up to 2005 in the title or description"
@@ -276,7 +311,9 @@ def programme_search(progs, since=None):
                + f"&fl[]=identifier&fl[]=title&fl[]=description&rows=1000&page={page}&output=json")
         for attempt in range(3):
             try:
-                return fetch_json(url, 120)["response"]
+                r = fetch_json(url, 120)["response"]
+                time.sleep(SEARCH_PAUSE)   # one search at a time, with a breather: archive.org is a free service
+                return r
             except (urllib.error.URLError, KeyError, TimeoutError, ValueError):
                 time.sleep(10 * (attempt + 1))   # archive.org's search has the odd bad minute
         return None
@@ -304,13 +341,16 @@ def programme_search(progs, since=None):
                 prog = match_programme(title, batch)
                 if prog and not title_problem(title, prog, desc):
                     found.setdefault(prog["name"], []).append((d["identifier"], title))
-            if page * 1000 >= r["numFound"]:
+            # A profile's short names ("Doug") match a lot of titles: a few pages is plenty
+            if page * 1000 >= r["numFound"] or (batch[0].get("profile") and page >= PROFILE_SEARCH_PAGES):
                 break
             page += 1
-    # Only a few episodes of each programme go in a loop, so a few dozen uploads is plenty.
-    # Off-air recordings first: a channel or year in the title.
+    # Only a few episodes of each programme go in a loop, so a few dozen uploads is plenty; a profile's hand-picked
+    # programmes are meant to be watched as a whole, so they get more. Off-air recordings first: a channel or year
+    # in the title.
     out = set()
-    for hits in found.values():
+    limits = {p["name"]: PROFILE_UPLOADS if p.get("profile") else UPLOADS_PER_PROGRAMME for p in progs}
+    for name, hits in found.items():
         hits.sort(key=lambda h: (not TITLE_HINT.search(h[1]), not years_in(h[1]), h[0]))
-        out.update(i for i, _ in hits[:UPLOADS_PER_PROGRAMME])
+        out.update(i for i, _ in hits[:limits.get(name, UPLOADS_PER_PROGRAMME)])
     return out

@@ -1,9 +1,12 @@
 # Cloudflare Pages response headers.
 # The schedules change on each deploy, so browsers check back every few minutes; the built JS and CSS have
-# content hashes in their names, so they can be cached for good.
+# content hashes in their names, so they can be cached for good. Each profile other than Classic has its
+# schedules in a folder of its own (/alex/).
 /schedule-*.json
   Cache-Control: public, max-age=300
 /stats.json
+  Cache-Control: public, max-age=300
+/alex/*
   Cache-Control: public, max-age=300
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

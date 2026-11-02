@@ -1,5 +1,6 @@
 """archive.org: searching it, fetching (and caching) item metadata, and checking a video still loads."""
 import json
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -59,11 +60,17 @@ def cached_identifiers():
     return db.archive_identifiers()
 
 
+METADATA_AT_ONCE = threading.BoundedSemaphore(4)   # the crawl sorts on 12 threads, but asks archive.org 4 at a time
+METADATA_PAUSE = 0.25                              # ...each with a moment's pause after
+
+
 def item_metadata(identifier):
     # Cached forever: the crawl re-sorts thousands of items on every run.
     meta = db.archive_meta(identifier)
     if meta is None:
-        meta = fetch_json("https://archive.org/metadata/" + identifier)
+        with METADATA_AT_ONCE:
+            meta = fetch_json("https://archive.org/metadata/" + identifier)
+            time.sleep(METADATA_PAUSE)
         meta = {"metadata": meta.get("metadata", {}), "files": meta.get("files", [])}
         db.save_archive_meta(identifier, meta)
     return meta

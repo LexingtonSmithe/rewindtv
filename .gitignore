@@ -15,3 +15,7 @@ web/dist/
 web/public/schedule-*.json
 web/public/stats.json
 web/public/listings.json
+web/public/alex/
+
+# A profile's lists, while they're being written and imported (catalogue/profiles/ keeps them), and its reports
+alex/

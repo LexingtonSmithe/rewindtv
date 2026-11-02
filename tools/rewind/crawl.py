@@ -10,6 +10,7 @@ from .channels import ON_AIR
 from .classify import apply_override, classify
 from .config import DATABASE, OVERRIDES, load_json
 from .films import CHANNEL_GENRES, film_details
+from .profiles import is_profile_item, load_profile_programmes, search_key
 from .programmes import load_programmes, programme_search
 from .summaries import add_summaries
 
@@ -28,26 +29,32 @@ def crawl(full=False, quick=False):
         by_item.setdefault(t["id"], []).append(t)
     overrides = {k: v for k, v in load_json(OVERRIDES, {}).items() if not k.startswith("_")}
     progs = load_programmes()
+    picked = load_profile_programmes()   # the profiles' hand-picked programmes (see profiles)
     today = date.today().isoformat()
     ids = cached_identifiers() | set(by_item) | set(overrides)
     searched = db.get_state("searched")
     searched_names = set(db.get_state("programmes_searched", []))
+    picked_searched = set(db.get_state("profile_programmes_searched", []))
     if not quick:
         since = None if full or not searched else (date.fromisoformat(searched) - timedelta(days=3)).isoformat()
         new = search(since, set(db.get_state("queries_searched", QUERIES[:3] + [FILM_QUERY])))
         # Programmes added to the list since the last crawl are searched for across the whole archive.
         fresh = [p for p in progs if p["name"] not in searched_names]
         new |= programme_search([p for p in progs if p["name"] in searched_names], since) | programme_search(fresh)
+        fresh_picked = [p for p in picked if search_key(p) not in picked_searched]
+        new |= (programme_search([p for p in picked if search_key(p) in picked_searched], since)
+                | programme_search(fresh_picked))
         new -= ids
-        print(f"Searched {'since ' + since if since else 'the whole archive'} ({len(fresh)} programmes in full): "
-              f"{len(new)} new items", file=sys.stderr)
+        print(f"Searched {'since ' + since if since else 'the whole archive'} ({len(fresh)} programmes and "
+              f"{len(fresh_picked)} profile names in full): {len(new)} new items", file=sys.stderr)
         ids |= new
         searched = today
         searched_names = {p["name"] for p in progs if not p.get("failed")}
+        picked_searched = {search_key(p) for p in picked if not p.get("failed")}
 
     sorted_ids = sorted(ids)
     with ThreadPoolExecutor(12) as ex:
-        results = ex.map(lambda i: classify(i, overrides.get(i, {}), progs), sorted_ids)
+        results = ex.map(lambda i: classify(i, overrides.get(i, {}), progs, picked), sorted_ids)
         entries = [e for i, res in zip(sorted_ids, results) for e in (res if res is not None else by_item.get(i, []))]
 
     for t in entries:  # one at a time: TVmaze and Wikipedia are free services
@@ -70,6 +77,7 @@ def crawl(full=False, quick=False):
     db.set_state("updated", today)
     db.set_state("searched", searched)
     db.set_state("programmes_searched", sorted(searched_names))
+    db.set_state("profile_programmes_searched", sorted(picked_searched))
     if not quick:
         db.set_state("queries_searched", QUERIES + [FILM_QUERY])
 
@@ -104,6 +112,9 @@ def crawl(full=False, quick=False):
         top = Counter(t["programme"] for t in mine).most_common(6)
         print(f"    {ch:10} {len(mine):5} {hours(mine):6.1f}h  {len({t['programme'] for t in mine}):3} programmes, "
               f"most: {', '.join(f'{n} {c}' for n, c in top)}", file=sys.stderr)
+    mine = [t for t in episodes if is_profile_item(t)]
+    print(f"    {'profiles':10} {len(mine):5} {hours(mine):6.1f}h  {len({t['programme'] for t in mine}):3} programmes "
+          "(catalogued for a profile only)", file=sys.stderr)
     print(f"  broken    {len(ok) - len(good):4}", file=sys.stderr)
     print(f"  unchecked {sum(1 for t in good if 'playable' not in t):4}", file=sys.stderr)
     print("Rejected:", file=sys.stderr)

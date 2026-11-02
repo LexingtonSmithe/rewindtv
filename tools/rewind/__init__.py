@@ -4,7 +4,13 @@
     python -I tools/catalogue.py crawl --full    search the whole archive again, not just recent uploads
     python -I tools/catalogue.py crawl --quick   no searching or link checks: re-sort what's already known
                                                  (use after editing the filters or catalogue/overrides.json)
-    python -I tools/catalogue.py schedule        catalogue -> web/public/schedule-N.json for each channel
+    python -I tools/catalogue.py schedule        catalogue -> web/public/schedule-N.json for each channel, and each
+                                                 profile's in web/public/<profile>/ (--profile for just one)
+    python -I tools/catalogue.py profile alex --import alex
+                                                 read a profile's lists of programmes (alex/childrens.md…) into
+                                                 catalogue/profiles/alex.json
+    python -I tools/catalogue.py profile alex --report 5
+                                                 what was found for channel 5's programmes, as Markdown
     python -I tools/catalogue.py programmes      rebuild the list of popular programmes from Wikipedia
     python -I tools/catalogue.py loudness        measure each video's loudness, for levelling the volume
     python -I tools/catalogue.py migrate         import the JSON files used before the database (once)
@@ -26,6 +32,7 @@ Modules, in the order the data flows:
     listings    a tape's programme listing, from timestamps or a running order
     summaries   programme summaries from TVmaze and Wikipedia
     programmes  the popular programmes list from Wikipedia, and matching uploads to it
+    profiles    schedules other than Classic: themed channels of hand-picked programmes
     films       feature films: names, cheap checks, genres
     classify    sorting one archive item into tapes, episodes, a film or a rejection
     crawl       the whole crawl: search, classify, summarise, check links, save the catalogue

@@ -6,7 +6,17 @@ from .archive import item_metadata
 from .channels import ITV_RE, tape_channel
 from .films import classify_film, is_film
 from .listings import STAMP, estimate_chapters, parse_chapters, parse_run_order
-from .programmes import EPISODE_MARK, EXTRA, MODERN_RIP, NOT_ENGLISH, in_window, match_programme, one_word, title_problem
+from .programmes import (
+    EPISODE_MARK,
+    EXTRA,
+    MODERN_RIP,
+    NOT_ENGLISH,
+    PROFILE_HINT,
+    in_window,
+    match_programme,
+    one_word,
+    title_problem,
+)
 from .text import EP_NUMBER, as_list, clean_description, file_label, find_date, norm, programme_name, seconds, years_in
 
 EXCLUDE = re.compile(r"fanmade|full vhs|ident clean|idents clean|logo|dub\b", re.I)
@@ -29,6 +39,8 @@ UK_HINT = re.compile(r"\bBBC|CBBC|Channel 4|\bC4\b|British|\bUK\b|England|Scotla
                      re.I)
 EPISODE_LEN = (10 * 60, 3 * 3600)
 MAX_EPISODES = 60   # per archive item
+PROFILE_SHORTEST = 5 * 60    # a profile's programmes can be short cartoons (I Am Weasel, about 7 minutes)...
+PROFILE_MAX_EPISODES = 200   # ...and a whole series in one upload is welcome
 
 
 def in_period(title, desc, earliest=1990):
@@ -63,9 +75,11 @@ def content_problem(title, desc, stamped, run_order):
     return None
 
 
-def classify(identifier, override, progs):
+def classify(identifier, override, progs, profile_progs=()):
     """Catalogue entries for one archive item: an accepted tape with its listing, a film, one or more
-    episodes of a popular programme, or a rejection with the reason. None if it couldn't be fetched."""
+    episodes of a popular programme, or a rejection with the reason. None if it couldn't be fetched.
+    `profile_progs` are the profiles' hand-picked programmes (see profiles): an upload Classic turns away
+    gets a second look as one of those, under their looser rules."""
     try:
         meta = item_metadata(identifier)
     except Exception:
@@ -89,12 +103,20 @@ def classify(identifier, override, progs):
     problem = None if forced else content_problem(title, desc, stamped, run_order)
     # Uploads of a single programme (not a tape with a listing) are catalogued as episodes.
     prog = None if stamped or run_order or forced else match_programme(title, progs)
+    episodes = None
     if prog:
         episodes = classify_episode(identifier, md, meta.get("files", []), title, desc, prog)
-        if isinstance(episodes, list) or problem:
-            return episodes if isinstance(episodes, list) else [reject(episodes)]
-    if problem:
-        return [reject(problem)]
+        if isinstance(episodes, list):
+            return episodes
+    if problem:   # not for Classic: perhaps a profile's programme
+        picked = None if stamped or run_order or forced else match_programme(title, profile_progs)
+        if picked:
+            mine = classify_episode(identifier, md, meta.get("files", []), title, desc, picked)
+            if isinstance(mine, list):
+                return mine
+            if not prog:
+                return [reject(mine)]   # the reason it isn't the hand-picked programme it's named after
+        return [reject(episodes if prog else problem)]
     return [classify_tape(identifier, meta, title, desc, stamped, run_order, forced, reject)]
 
 
@@ -102,9 +124,12 @@ def classify_episode(identifier, md, files, title, desc, prog):
     """Entries for each episode-length video in an upload named after a popular programme,
     or the reason it doesn't qualify."""
     text = title + " " + desc
-    if EXCLUDE.search(title) or RETAIL.search(title):
+    # A profile's hand-picked programme can be from anywhere, in any copy (a DVD rip will do), short cartoons
+    # included; films of it go out as films (see schedule.themed_films).
+    picked = bool(prog.get("profile"))
+    if EXCLUDE.search(title) or (RETAIL.search(title) and not picked):
         return "shop-bought, fan-made or a logo reel"
-    if NOT_UK.search(text) or US_CALLSIGN.search(text) or PUBLIC_ACCESS.match(identifier):
+    if PUBLIC_ACCESS.match(identifier) or (not picked and (NOT_UK.search(text) or US_CALLSIGN.search(text))):
         return "not British TV"
     problem = title_problem(title, prog, desc)
     if problem:
@@ -112,16 +137,28 @@ def classify_episode(identifier, md, files, title, desc, prog):
     languages = " ".join(as_list(md.get("language"))).lower()
     if languages and not re.search(r"\beng|english", languages):
         return "dubbed or not in English"
-    if one_word(prog) and not years_in(title) and not (UK_HINT.search(text) or ITV_RE.search(text)):
+    if not picked and one_word(prog) and not years_in(title) and not (UK_HINT.search(text) or ITV_RE.search(text)):
         return "programme name too common to trust without a UK mention"
     # A re-uploaded YouTube video ("Doctors To Be SILENCED By New California Law…", a 2022 commentary channel,
     # turned up as BBC Two's Doctors to Be) needs a year from the programme's run or a UK mention to count.
-    if identifier.startswith("youtube-") and not (in_window(text[:1500], prog) or UK_HINT.search(text) or ITV_RE.search(text)):
+    if picked:
+        if identifier.startswith("youtube-") and not (in_window(text[:1500], prog) or PROFILE_HINT.search(title)
+                                                       or EPISODE_MARK.search(title)):
+            return "YouTube re-upload with nothing to show it's the programme"
+    elif identifier.startswith("youtube-") and not (in_window(text[:1500], prog) or UK_HINT.search(text)
+                                                    or ITV_RE.search(text)):
         return "YouTube re-upload with nothing to show it's the British programme"
+    shortest = PROFILE_SHORTEST if picked else EPISODE_LEN[0]
 
     videos = [f for f in files if VIDEO.search(f["name"])]
     picks = []
     originals = [f for f in videos if f.get("source") == "original"]
+    # An upload of two programmes in a folder each ("Street Sharks & Extreme Dinosaurs"): where some folders are
+    # named after a hand-picked programme, the files in the other folders aren't it.
+    def folder(f):
+        return f" {norm(f['name'].rsplit('/', 1)[0])} " if "/" in f["name"] else None
+
+    named = picked and any(prog["norm"] in (folder(f) or "") for f in originals)
     for orig in originals:
         pick = next((f for f in videos if f.get("source") == "derivative" and f.get("original") == orig["name"]
                      and f["name"].lower().endswith(".mp4")), None)
@@ -130,25 +167,28 @@ def classify_episode(identifier, md, files, title, desc, prog):
         length = seconds((pick or {}).get("length") or orig.get("length") or 0)
         label = file_label(orig["name"])
         # In a series upload each file is checked too: uploaders mix in extras and things from other years.
-        if (EXTRA.search(label) or MODERN_RIP.search(label) or NOT_ENGLISH.search(label)
+        if (EXTRA.search(label) or (MODERN_RIP.search(label) and not picked) or NOT_ENGLISH.search(label)
                 or (years_in(label) and not in_window(label, prog))):
             continue
         # ...and in an upload of several files, each should look like an episode of it, not a stray extra.
         if len(originals) > 1 and not (prog["norm"] in f" {norm(label)} " or EPISODE_MARK.search(label)
                                        or EP_NUMBER[1].search(label) or re.match(r"\d", label)):
             continue
-        if pick and EPISODE_LEN[0] <= length <= EPISODE_LEN[1]:
+        if named and folder(orig) and prog["norm"] not in folder(orig):
+            continue
+        if pick and shortest <= length <= EPISODE_LEN[1]:
             picks.append((pick, length))
     if not picks:
         return "no browser-playable episode-length video"
     picks.sort(key=lambda p: p[0]["name"])
     many = len(picks) > 1
     year = (years_in(title) or [None])[0]
+    name = prog.get("show", prog["name"])   # a profile's programme goes by the name it's listed under
     entries = []
-    for pick, length in picks[:MAX_EPISODES]:
+    for pick, length in picks[:PROFILE_MAX_EPISODES if picked else MAX_EPISODES]:
         label = (file_label(pick["name"]) if many
                  else programme_name(re.sub(re.escape(prog["name"]), "", title, flags=re.I)).strip(" -–:|,"))
-        chapter = {"at": 0, "title": prog["name"]}
+        chapter = {"at": 0, "title": name}
         if label:
             chapter["episode"] = label
         if prog.get("summary"):
@@ -159,8 +199,8 @@ def classify_episode(identifier, md, files, title, desc, prog):
             "key": f"{identifier}/{pick['name']}" if many else identifier,
             "kind": "episode",
             "status": "ok",
-            "title": f"{prog['name']}: {label}" if many and label else title,
-            "programme": prog["name"],
+            "title": f"{name}: {label}" if many and label else title,
+            "programme": name,
             "channel": prog["channel"],
             **({"news": True} if prog.get("news") else {}),
             "region": region.group(0) if region else None,

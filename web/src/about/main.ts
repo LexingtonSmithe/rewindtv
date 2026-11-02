@@ -2,6 +2,7 @@
 import '../styles/base.css';
 import '../styles/about.css';
 import { byId, el, headerMenu } from '../lib/dom';
+import { dataUrl } from '../lib/profile';
 
 interface ChannelStats {
   number: number;
@@ -92,7 +93,7 @@ function show(s: Stats): void {
   byId('rFilm').textContent = String(s.rules.film_gap_hours);
 }
 
-fetch('stats.json')
+fetch(dataUrl('stats.json'))
   .then((r) => r.json() as Promise<Stats>)
   .then(show)
   .catch(() => byId('tiles').replaceChildren(tile('–', 'statistics unavailable')));

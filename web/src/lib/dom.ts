@@ -1,3 +1,4 @@
+import { PROFILES, chooseProfile, currentProfile } from './profile';
 import type { Chapter } from './schedule';
 import { type Star, isStarred, toggleStar } from './stars';
 
@@ -79,8 +80,29 @@ export function starButton(star: Star): HTMLButtonElement {
   return b;
 }
 
-/** The header's Teletext menu (a <details>): closes when you click anywhere else. */
+/**
+ * The header's menus (each a <details>), which close when you click anywhere else: Teletext, and the profile menu,
+ * whose button is the profile on now and whose list is the others to change to.
+ */
 export function headerMenu(): void {
+  const menu = document.getElementById('profileMenu');
+  if (menu) {
+    const now = currentProfile();
+    const summary = menu.querySelector('summary');
+    if (summary) {
+      summary.textContent = now.name;
+      summary.title = `Schedule: ${now.name}. Choose another`;
+      summary.setAttribute('aria-label', `Schedule: ${now.name}. Choose another schedule`);
+    }
+    menu.querySelector('.menu-items')?.replaceChildren(
+      ...PROFILES.filter((p) => p.id !== now.id).map((p) => {
+        const b = el('button', '', p.name);
+        b.type = 'button';
+        b.addEventListener('click', () => chooseProfile(p.id));
+        return b;
+      }),
+    );
+  }
   document.addEventListener('click', (e) => {
     document.querySelectorAll<HTMLDetailsElement>('details.menu[open]').forEach((menu) => {
       if (!menu.contains(e.target as Node)) menu.removeAttribute('open');

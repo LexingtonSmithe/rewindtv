@@ -1,6 +1,8 @@
 // Every viewer works out the same "now playing" from the clock: a channel's schedule loops from EPOCH,
 // so the slot on air is (now - EPOCH) mod the loop's length. No server needed.
 
+import { dataUrl } from './profile';
+
 export const EPOCH = Date.UTC(2026, 0, 1);
 export const CHANNELS = [1, 2, 3, 4, 5] as const;
 export type ChannelNumber = (typeof CHANNELS)[number];
@@ -148,11 +150,11 @@ export function sourceUrl(s: Media): string {
 
 const loaded = new Map<number, Promise<Schedule>>();
 
-/** A channel's schedule, fetched once; a missing one comes back as a day of test card. */
+/** A channel's schedule in the current profile, fetched once; a missing one comes back as a day of test card. */
 export function loadSchedule(n: number): Promise<Schedule> {
   let p = loaded.get(n);
   if (!p) {
-    p = fetch(`schedule-${n}.json`)
+    p = fetch(dataUrl(`schedule-${n}.json`))
       .then((r) => (r.ok ? (r.json() as Promise<ScheduleFile>) : Promise.reject(new Error(String(r.status)))))
       .then(Schedule.fromFile)
       .catch(() => Schedule.offAir(n));

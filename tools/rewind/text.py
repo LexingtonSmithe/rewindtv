@@ -71,8 +71,9 @@ def file_label(name):
 
 
 # Series and episode numbers: "S02E05", "2x05", "Series 2, Episode 5"
-EP_NUMBER = [re.compile(r"\bS(\d+)\s?E(\d+)", re.I), re.compile(r"\b(\d{1,2})x(\d{1,3})\b"),
-             re.compile(r"series (\d+)\D{0,20}?episode (\d+)", re.I)]
+# ...and "S1 EP03", "02X05", "Season 3 - Episode 4"
+EP_NUMBER = [re.compile(r"\bS(\d+)\s?EP?\.?\s?(\d+)", re.I), re.compile(r"\b(\d{1,2})x(\d{1,3})\b", re.I),
+             re.compile(r"(?:series|season) (\d+)\D{0,20}?episode (\d+)", re.I)]
 
 
 def as_list(v):

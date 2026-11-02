@@ -63,6 +63,22 @@ adverts closest in year and ITV region.
 **Volume.** Uploads were recorded at all sorts of levels, and archive.org doesn't let a web page process its
 audio, so each video's loudness is measured here with ffmpeg and the player sets its volume to match.
 
+**Profiles.** The header's profile menu switches between sets of schedules, remembered per browser. Classic is the
+five channels above. Each other profile is a file in `catalogue/profiles/` (`alex.json`): five themed channels, each
+a hand-written list of programmes, one per line (`Captain Planet | Captain Planet and the Planeteers` for other names
+an upload might use, `(1987-1996)` at the end to limit the years). The crawl searches for every name. An upload that
+Classic turns away gets a second look under looser rules: American shows and any copy are fine, but a year after 2005
+in the title means a reboot and it stays out. A profile's channels are on all day with adverts of the era between
+every programme, padded (up to 4 minutes) so the next starts on the quarter hour where it can. They have no news and
+no watershed, and film-length uploads of a listed programme go out as films. Its schedules are written to
+`web/public/<profile>/`. A new profile also needs adding to `PROFILES` in `web/src/lib/profile.ts`.
+
+```bash
+python -I tools/catalogue.py profile alex --import alex     # read alex/childrens.md… into catalogue/profiles/alex.json
+python -I tools/catalogue.py profile alex --report 5        # what was found for channel 5, against TVmaze's episode
+                                                            # counts: alex/childrens_report.md
+```
+
 **Stars.** A programme in either guide can be starred, and the TV changes to its channel as it starts. When stars
 overlap, the one that started first is kept until it ends. The viewer can change away and isn't pulled back. Stars
 are kept in `sessionStorage`, so they last while moving between pages, and a refresh clears them

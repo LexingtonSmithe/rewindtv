@@ -3,6 +3,7 @@
 import '../styles/base.css';
 import '../styles/catalogue.css';
 import { byId, el, headerMenu, startClock } from '../lib/dom';
+import { dataUrl } from '../lib/profile';
 import { CHANNELS, EPOCH, loadSchedule, nextAirings, nowSec } from '../lib/schedule';
 
 type Kind = 'show' | 'film' | 'news' | 'tape' | 'reel';
@@ -181,7 +182,7 @@ function controls(): void {
 }
 
 async function load(): Promise<void> {
-  const listings = (await fetch('listings.json').then((r) => r.json())) as { entries: Entry[] };
+  const listings = (await fetch(dataUrl('listings.json')).then((r) => r.json())) as { entries: Entry[] };
   entries = listings.entries;
   render();
   // Then when each is next on: every channel's loop, from now

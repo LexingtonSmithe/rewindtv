@@ -45,6 +45,8 @@ hours to rebuild.
 - News: a random edition every `NEWS_GAP` (36h), between 17:00 and 22:00 UTC (CBBC: its last 3 hours).
 - Breaks: era adverts on ITV and C4, continuity junctions on the BBC channels.
 - Each loop runs until the longest show's run finishes, up to `MAX_LOOP_DAYS` 365.
+- archive.org politeness: item metadata is fetched 4 at a time with a 0.25s pause (`METADATA_AT_ONCE`), and
+  programme searches pause 1s between requests.
 
 ## The user's content rules (follow them strictly)
 
@@ -56,6 +58,30 @@ hours to rebuild.
 - No foreign-language films. Exclude American and Australian versions of formats. Neighbours and Home and Away
   are excluded for now (the user was offered a hand-picked list).
 - News is wanted, occasionally and at random ("what was news one day in 1997, for a laugh").
+
+## Profiles (`tools/rewind/profiles.py`, `web/src/lib/profile.ts`)
+
+- Classic is the five channels above. Alex (`catalogue/profiles/alex.json`) has five themed channels of the user's
+  own lists: 1 Sitcom, 2 Sci-Fi, 3 Variety, 4 Comedy, 5 Children's. Viewers still see "Channel N".
+- The user writes the lists in `alex/*.md` (gitignored, to be deleted once imported) and imports them with
+  `profile alex --import alex`. Reports go in `alex/<list>_report.md` (`profile alex --report N`).
+- Matching: Classic's rules first, so nothing leaves Classic. An upload Classic rejects gets a second look under the
+  looser profile rules (`picked` in `classify_episode`, `title_problem`): American shows and any rip are allowed,
+  5-minute cartoons count, and a title year after 2005 means a reboot. A profile-only item's `channel` is
+  `"alex:N"` (`is_profile_item`), so Classic never sees it. A themed channel takes episodes from either source by
+  name (`themed_programmes`).
+- Themed channels run 24h, with no news and no watershed. Adverts go between every programme, padded to the next
+  quarter hour if that's 30s–4min (`quarter_break`). Uploads of 70 minutes or more, and feature films named after a
+  listed show, go out as films, about once a week each.
+- A profile's `exclude` (id → reason) drops uploads from that profile only: films that just share a show's name,
+  and duplicate uploads.
+- Copies of an episode count once: by series and episode number first (`EP_NUMBER` reads S01E02, S1 EP02, 01X02,
+  "Season 1 … Episode 2" and "E02"), then on themed channels by episode title (`episode_name`, with numbers left
+  out but "Part 2" kept). The report (`profile alex --report 5`) compares each show with TVmaze's episode count for
+  the version nearest its era (`known_episodes`, cached). It flags shows with more episodes than that, naming
+  untitled uploads that are probably copies.
+- Output goes to `web/public/alex/` (schedules, listings, stats). The site's profile menu sits next to Teletext and
+  is stored in `localStorage`. Switching clears stars and reloads.
 
 ## Player (`web/src/tv/player.ts`)
 
