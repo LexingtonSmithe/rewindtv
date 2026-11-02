@@ -115,7 +115,8 @@ hours to rebuild.
   - `cd web && npm run typecheck && npm run lint && npm test`
   - `python -m pytest`
   - `python -m ruff check tools`
-- Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Commit messages end with `Co-Authored-By: AI assistant <noreply@ai.invalid>`: the user wants AI help disclosed,
+  whichever tool it was.
 - The user writes British English and likes plain, short UI copy in a teletext style.
 
 ## Gotchas
