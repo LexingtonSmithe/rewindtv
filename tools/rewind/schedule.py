@@ -482,7 +482,8 @@ def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_t
 
 
 def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=None):
-    good = [t for t in cat["items"] if t["status"] == "ok" and t.get("playable") is not False]
+    # (specials, such as making-ofs and Smeg Ups, wait for channels that choose them: the tagged-profiles change)
+    good = [t for t in cat["items"] if t["status"] == "ok" and t.get("playable") is not False and not t.get("special")]
     rng = random.Random(seed)
     # A profile's themed channel (`spec`, see profiles): its own programmes and films of them, adverts between every
     # programme, on air all day, no news and no watershed (except for what viewers reported as NSFW).

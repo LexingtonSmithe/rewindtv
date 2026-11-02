@@ -105,3 +105,32 @@ def test_news_bulletins_are_listed_by_hand():
     assert news["Newsround"]["channel"] == "CBBC" and news["Newsround"]["kids"]
     assert news["News at Ten"]["channel"] == "ITV"
     assert "Have I Got News for You" not in news
+
+
+def test_extras_kept_as_specials(prog):
+    from rewind.programmes import is_special
+    red_dwarf = prog("Red Dwarf", 1988, 2020, channel="BBC Two")
+    only_fools = prog("Only Fools and Horses", 1981, 2003, channel="BBC One")
+    # A favourite: everything about it, as a special
+    assert title_problem("Red Dwarf Smeg Ups 1994", red_dwarf) is None
+    assert is_special("Red Dwarf Smeg Ups bloopers 1994", red_dwarf)
+    assert is_special("Red Dwarf Smeg Outs (1995 UK VHS)", red_dwarf)
+    assert not is_special("Red Dwarf II: Byte One - Kryten (1992 UK VHS)", red_dwarf)
+    assert title_problem("Red Dwarf X episode 1 2012", red_dwarf) is None   # its whole run, Dave's series too
+    assert title_problem("Red Dwarf - Behind the Scenes 1993", red_dwarf) is None
+    assert title_problem("Red Dwarf outtakes", red_dwarf) is None
+    # ...but not someone else's reaction or review
+    assert title_problem("Red Dwarf reaction video", red_dwarf) == "clip or extra, not an episode"
+    assert title_problem("Red Dwarf review 1993", red_dwarf) == "clip or extra, not an episode"
+    # Any programme: a making-of is a special, bloopers and behind the scenes are still extras
+    assert title_problem("Only Fools and Horses - The Making of 1989", only_fools) is None
+    assert is_special("Only Fools and Horses - The Making of 1989", only_fools)
+    assert title_problem("Only Fools and Horses bloopers 1987", only_fools) == "clip or extra, not an episode"
+    assert title_problem("Only Fools and Horses behind the scenes 1987", only_fools) == "clip or extra, not an episode"
+    assert not is_special("Only Fools and Horses episode 1 1986", only_fools)
+
+
+def test_red_dwarf_is_on_the_list():
+    from rewind.programmes import load_programmes
+    rd = next(p for p in load_programmes() if p["name"] == "Red Dwarf")
+    assert rd["channel"] == "BBC Two" and rd["distinct"]

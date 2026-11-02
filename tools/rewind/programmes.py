@@ -176,6 +176,23 @@ def soap_programmes():
             for channel, soaps in SOAP_PROGRAMMES for name, start, end in soaps]
 
 
+# Programmes missing from Wikipedia's lists that are wanted all the same, with the years they ran. (These move to
+# catalogue/wanted.json with the tagged-profiles change.)
+HAND_PROGRAMMES = [
+    ("BBC Two", [("Red Dwarf", 1988, 2020)]),
+]
+# The owner's favourites: everything about them is welcome, and whatever isn't an episode (Red Dwarf's Smeg Ups, its
+# making-of documentaries, the Children in Need sketch) is kept as a special rather than turned away as an extra.
+FAVOURITES = {"Red Dwarf"}
+DISTINCT_NAMES.add("Red Dwarf")
+
+
+def hand_programmes():
+    return [{"name": name, "channel": channel, "start": start, "end": end, "kids": False, "views": 0,
+             **({"distinct": True} if name in DISTINCT_NAMES else {})}
+            for channel, names in HAND_PROGRAMMES for name, start, end in names]
+
+
 def news_programmes():
     return [{"name": name, "channel": channel, "start": 1960, "end": 9999, "kids": channel == "CBBC", "views": 0, "news": True}
             for channel, names in NEWS_PROGRAMMES for name in names]
@@ -184,7 +201,7 @@ def news_programmes():
 def load_programmes():
     """The popular programmes from Wikipedia, the news bulletins and the soaps."""
     progs = load_json(PROGRAMMES, [])
-    for flag, hand in (("news", news_programmes()), ("soap", soap_programmes())):
+    for flag, hand in (("news", news_programmes()), ("soap", soap_programmes()), ("hand", hand_programmes())):
         listed = {p["name"]: p for p in hand}
         for p in progs:
             if p["name"] in listed:   # on Wikipedia's list too (Newsround): still news, or a soap
@@ -243,6 +260,8 @@ def window(prog):
         return tuple(prog["years"])
     if prog.get("soap"):
         return max(1990, prog["start"]), min(2005, prog["end"])   # the era's episodes, not the whole run
+    if prog.get("name") in FAVOURITES:
+        return prog["start"], prog["end"]   # a favourite's whole run
     earliest = 1984 if prog["kids"] else 1990
     if prog.get("news"):
         return earliest, 2005   # news is a look back at the era, not a run to follow
@@ -285,10 +304,38 @@ PROFILE_NOT_ENGLISH = re.compile(r"pel[ií]cula|\bfilme\b|dibujos|completa|tesou
 PROFILE_HINT = re.compile(r"\b(season|episode|ep|series|vhs|cartoon|tv)\b|\bS\d+|\b\d{1,2}x\d{1,3}\b", re.I)
 
 
+# Never the programme itself, even for a favourite: someone else's reaction, review, game or fan film
+NOT_THE_PROGRAMME = re.compile(r"reaction|\breview\b|remake|parody|gameplay|let'?s play|audio ?book|music video|\bcomic\b"
+                               r"|\bfan[- ]?(made|film|edit)\b|\bgame\b.*\b(pc|ps\d|nes|amiga)"
+                               r"|\b(walkthrough|longplay|playthrough|speedrun|minecraft|roblox|fortnite)\b", re.I)
+MAKING_OF = re.compile(r"\bmaking of\b", re.I)
+
+
+def kept_as_special(title, prog):
+    """Whether an upload that looks like an extra is kept, as a special: a making-of of any programme, or anything at
+    all about a favourite (FAVOURITES), but never someone else's reaction, review, game or fan film."""
+    if NOT_THE_PROGRAMME.search(title):
+        return False
+    return bool(MAKING_OF.search(title)) or prog.get("name") in FAVOURITES
+
+
+# What's outside a favourite's run, though nothing says "extra": Red Dwarf's Smeg Ups, its night on BBC Two
+FAVOURITE_SPECIAL = re.compile(r"\bsmeg ?(ups|outs)\b|\bdocumentary\b|\bnight\b|children in need|comic relief"
+                               r"|\b(christmas )?special\b", re.I)
+
+
+def is_special(title, prog):
+    """An upload kept as a special: one that would otherwise have been turned away as an extra, or a favourite's
+    Smeg Ups and the like."""
+    if not kept_as_special(title, prog):
+        return False
+    return bool(EXTRA.search(title)) or (prog.get("name") in FAVOURITES and bool(FAVOURITE_SPECIAL.search(title)))
+
+
 def title_problem(title, prog, desc=""):
     """What rules an upload out from its title (and the start of its description), or None."""
     picked = bool(prog.get("profile"))   # a profile's own programme: anything goes but reboots
-    if EXTRA.search(title):
+    if EXTRA.search(title) and not kept_as_special(title, prog):
         return "clip or extra, not an episode"
     if NOT_ENGLISH.search(title):
         return "dubbed or not in English"

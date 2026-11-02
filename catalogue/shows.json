@@ -1,0 +1,10 @@
+{
+ "_help": [
+  "Hand corrections to shows and films, keyed by the name the catalogue knows them by (case and punctuation don't matter).",
+  "Run `python -I tools/catalogue.py match --show NAME` after editing.",
+  "{\"tvmaze\": 152} matches the show to that TVmaze show (the number in its tvmaze.com address); {\"tvmaze\": null} says it isn't on TVmaze.",
+  "{\"tmdb\": 326} does the same for TMDB (themoviedb.org)."
+ ],
+ "Sherlock Holmes": {"tvmaze": 3255, "_why": "Granada's 1984-94 series, which TVmaze calls The Adventures of Sherlock Holmes"},
+ "Conan the Adventurer": {"tvmaze": 8974, "_why": "the 1992 cartoon, not the 1997 live-action series"}
+}

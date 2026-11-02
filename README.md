@@ -118,6 +118,7 @@ python -I tools/catalogue.py programmes       # rebuild the popular-programme li
 python -I tools/catalogue.py loudness         # measure loudness, soonest-airing first (hours; resumable)
 python -I tools/catalogue.py schedule         # write web/public/schedule-N.json, stats.json, listings.json
 python -I tools/catalogue.py reports          # pull viewer reports, act on them, write reports/reports.html
+python -I tools/catalogue.py match            # match programmes and uploads to TVmaze and TMDB: reports/matches.md
 ```
 
 Crawling and measuring are slow and polite to the free services they use; everything they fetch is cached, so
@@ -142,6 +143,17 @@ SELECT json_extract(data, '$.reason') AS reason, count(*) FROM items WHERE statu
 SELECT json_extract(data, '$.programme') AS programme, count(*) FROM items
  WHERE kind = 'episode' AND status = 'ok' AND channel = 'Channel 4' GROUP BY 1 ORDER BY 2 DESC;
 ```
+
+### Matching to TVmaze and TMDB
+
+`match` looks each programme up on [TVmaze](https://www.tvmaze.com) (seasons, episodes, air dates, specials) and
+[TMDB](https://www.themoviedb.org) (ratings). It then works out which episode each upload is: by its episode
+numbers, its air date, the episode's own title, or its place in the run. This is the groundwork for tagged profiles
+(`.kiro/specs/tagged-profiles/`); schedules don't use it yet.
+
+TMDB needs a free API key in the `TMDB_API_KEY` environment variable; without one those lookups are skipped. Answers
+are cached in the database, so a show is only asked about once. `reports/matches.md` lists anything doubtful, and a
+wrong match is fixed in `catalogue/shows.json` (`{"Sherlock Holmes": {"tvmaze": 3255}}`).
 
 ## Running the site
 

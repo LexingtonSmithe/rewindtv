@@ -36,6 +36,10 @@ def main(argv=None):
     r = sub.add_parser("reports", help="pull viewers' reports from the site, act on them, and write the reports page")
     r.add_argument("--no-pull", action="store_true", help="just deal with reports already pulled")
     r.add_argument("--out", type=Path, help="where the page goes (default: reports/reports.html)")
+    m = sub.add_parser("match", help="match each programme to TVmaze and TMDB, and each upload to its episode")
+    m.add_argument("--show", metavar="NAME", help="just this programme")
+    m.add_argument("--refresh", action="store_true", help="ask TVmaze and TMDB again instead of using what's cached")
+    m.add_argument("--report-only", action="store_true", help="just write reports/matches.md from what's matched")
     ap.epilog = f"Data is kept in {DATABASE.path} (set REWIND_DATABASE to move it)."
     args = ap.parse_args(argv)
     print(f"Database: {DATABASE.path}", file=sys.stderr)
@@ -47,6 +51,10 @@ def main(argv=None):
         build_programmes()
     elif args.cmd == "loudness":
         measure_all()
+    elif args.cmd == "match":
+        from .match import run
+        from .match_report import write_report
+        write_report() if args.report_only else run(args.show, args.refresh)
     elif args.cmd == "reports":
         process_reports(not args.no_pull, args.out if not args.out or args.out.is_absolute() else ROOT / args.out)
     elif args.cmd == "profile":

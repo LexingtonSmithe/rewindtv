@@ -10,10 +10,13 @@ from .listings import STAMP, estimate_chapters, parse_chapters, parse_run_order
 from .programmes import (
     EPISODE_MARK,
     EXTRA,
+    FAVOURITES,
     MODERN_RIP,
     NOT_ENGLISH,
     PROFILE_HINT,
     in_window,
+    is_special,
+    kept_as_special,
     match_programme,
     one_word,
     title_problem,
@@ -135,7 +138,8 @@ def classify_episode(identifier, md, files, title, desc, prog):
     # A profile's hand-picked programme can be from anywhere, in any copy (a DVD rip will do), short cartoons
     # included; films of it go out as films (see schedule.themed_films).
     picked = bool(prog.get("profile"))
-    if EXCLUDE.search(title) or (RETAIL.search(title) and not picked):
+    # (a favourite's shop-bought releases are welcome too: Red Dwarf's BBC Video tapes, Smeg Ups)
+    if EXCLUDE.search(title) or (RETAIL.search(title) and not picked and prog.get("name") not in FAVOURITES):
         return "shop-bought, fan-made or a logo reel"
     if PUBLIC_ACCESS.match(identifier) or (not picked and (NOT_UK.search(text) or US_CALLSIGN.search(text))):
         return "not British TV"
@@ -175,8 +179,8 @@ def classify_episode(identifier, md, files, title, desc, prog):
         length = seconds((pick or {}).get("length") or orig.get("length") or 0)
         label = file_label(orig["name"])
         # In a series upload each file is checked too: uploaders mix in extras and things from other years.
-        if (EXTRA.search(label) or (MODERN_RIP.search(label) and not picked) or NOT_ENGLISH.search(label)
-                or (years_in(label) and not in_window(label, prog))):
+        if ((EXTRA.search(label) and not kept_as_special(label, prog)) or (MODERN_RIP.search(label) and not picked)
+                or NOT_ENGLISH.search(label) or (years_in(label) and not in_window(label, prog))):
             continue
         # ...and in an upload of several files, each should look like an episode of it, not a stray extra.
         if len(originals) > 1 and not (prog["norm"] in f" {norm(label)} " or EPISODE_MARK.search(label)
@@ -212,6 +216,8 @@ def classify_episode(identifier, md, files, title, desc, prog):
             "channel": prog["channel"],
             **({"news": True} if prog.get("news") else {}),
             **({"soap": True} if prog.get("soap") else {}),
+            # a making-of, or a favourite's Smeg Ups: kept, but only for channels that show specials
+            **({"special": True} if is_special(title, prog) or is_special(file_label(pick["name"]), prog) else {}),
             "region": region.group(0) if region else None,
             "date": find_date(title) or find_date(desc[:600]),
             "year": year,

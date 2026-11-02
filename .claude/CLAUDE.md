@@ -140,6 +140,53 @@ hours to rebuild.
   `title_problem`, `US_GAME_SHOW`, `PUBLIC_ACCESS`) with a test. Fall back to an exclude in
   `catalogue/overrides.json`.
 
+## Matching to TV listings (`tools/rewind/listings_tv.py`, `match.py`, `match_report.py`)
+
+Phase 1 of the tagged-profiles change. The spec is in `.kiro/specs/tagged-profiles/` (requirements, design and
+tasks, with each phase's tasks ticked off as done). Nothing reads these tables yet; schedules are unchanged.
+
+- `python -I tools/catalogue.py match` matches each programme the items have episodes of to a TVmaze show and a TMDB
+  one, reads its seasons and episodes, and matches each upload to its episode. Results go in new tables (`shows`,
+  `seasons`, `episodes`, `matches`), which `save_items` leaves alone. It writes `reports/matches.md` (gitignored).
+  `--show NAME` does one show, `--refresh` asks the listings again, and `--report-only` just rewrites the report.
+- It only re-matches a show when its uploads, its `catalogue/shows.json` entry or `RULES_VERSION` change. Bump
+  `RULES_VERSION` after changing the matching rules.
+- Choosing a version:
+  - same name, or the name plus a subtitle (":", " - ", "and the", "by", "with");
+  - a year in brackets is ignored;
+  - the version whose run covers most upload years wins, then a British one for Classic programmes, then the one
+    that began nearest the earliest upload;
+  - no version covering any upload year means no match.
+  - Hand fixes go in `shows.json` (`{"tvmaze": id}` or `null`).
+- Matching uploads, the first rule that gives one answer: numbers, then date, then title, then order (an absolute
+  number or a "101"-style production code, checked against the upload's own title), then none.
+  - Dates aren't title words: TVmaze titles soap episodes by date.
+  - Years aren't absolute numbers.
+  - "(Episode 2)" picks the second episode on a day with two.
+  - A numbered upload whose title names another episode goes by the title.
+- Specials: TVmaze gives them a type, not a season 0, and has no Smeg Ups for Red Dwarf. Here they're stored in
+  season 0 in air-date order.
+- Uploads kept as specials (`special: true`, matched as `special`):
+  - a making-of of any programme;
+  - anything about a favourite (`FAVOURITES` in `programmes.py`: Red Dwarf, the user's favourite). That covers Smeg
+    Ups and Outs, behind the scenes, the BBC Video tapes and its whole 1988–2020 run, but never reactions, reviews,
+    games or fan films (`NOT_THE_PROGRAMME`).
+  - Bloopers, outtakes and behind the scenes of anything else are still turned away as extras: the user asked for
+    caution there.
+  - Schedules leave specials out until the tagged-profiles change gives channels a specials setting.
+- Red Dwarf is in `HAND_PROGRAMMES` (BBC Two), as it isn't in Wikipedia's lists. Until Classic gets its own years
+  (phase 3), Classic's BBC Two shows its later series too.
+- "Red Dwarf IV: Byte One - Camille": a series number after the show's name narrows the title rule to that series, so
+  a short title will do. "Byte", "volume" and "tape" aren't title words.
+- Lookups are cached for good in `web_cache` (keys never include the TMDB key), one at a time with 0.6s (TVmaze) and
+  0.3s (TMDB) pauses.
+- The TMDB key is the `TMDB_API_KEY` user environment variable, also read from the Windows registry for shells
+  started before it was set. Never put it in git or `web/.env`; that file is committed.
+- Test data: real TVmaze and TMDB answers in `tools/tests/data/` (Red Dwarf, TNG, The Simpsons, Gargoyles, both
+  DuckTales).
+- TVmaze has gaps: Coronation Street has only about 10 episodes a year listed for 1990–2002, and Top Gear has no
+  1977–2001 run. Unmatched uploads keep today's order.
+
 ## Viewer reports (`web/src/tv/report.ts`, `web/functions/api/report.ts`, `tools/rewind/reports.py`)
 
 - "Report Issue" sits at the foot of P301 with a fixed list (`REASONS` in `web/src/lib/reports.ts`): Broken, Not as

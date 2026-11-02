@@ -10,6 +10,13 @@ a link check updates one row rather than rewriting the lot, and the data can be 
     web_cache    answers from Wikipedia and TVmaze, by request
     reports      viewers' reports pulled from the site's D1 database, by its row number `n`, and what was done
                  about each (see reports); `handled` is empty until it's dealt with
+    shows        each show (or film) the catalogue has, as matched to TVmaze and TMDB, with its labels in `data`
+    seasons      each show's seasons: when each first aired (season 0 holds the specials)
+    episodes     each show's episodes as the listing gives them: season, number, title, air date
+    matches      which episode each upload is, and which rule said so (see listings_tv)
+
+The last four are rebuilt by `match` (and later `tag`) from the items and the listings; a crawl's save_items leaves
+them alone.
 
 Each thread gets its own connection (the crawl reads metadata from a dozen threads at once).
 """
@@ -38,6 +45,39 @@ CREATE TABLE IF NOT EXISTS loudness (key TEXT PRIMARY KEY, lufs REAL, estimated 
 CREATE TABLE IF NOT EXISTS archive_meta (identifier TEXT PRIMARY KEY, meta BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS web_cache (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS reports (n INTEGER PRIMARY KEY, data TEXT NOT NULL, outcome TEXT, handled TEXT);
+CREATE TABLE IF NOT EXISTS shows (
+    key      TEXT PRIMARY KEY,   -- "tvmaze:123", or "name:red dwarf" when it isn't on TVmaze
+    kind     TEXT NOT NULL,      -- show or film
+    name     TEXT NOT NULL,      -- as listed ("Red Dwarf"): what includes and excludes name
+    year     INTEGER,            -- first aired (a film's year)
+    tvmaze   INTEGER,
+    tmdb     INTEGER,
+    data     TEXT NOT NULL       -- JSON: labels, rating and its source, measures, summary, link
+);
+CREATE TABLE IF NOT EXISTS seasons (
+    show        TEXT NOT NULL,   -- shows.key
+    number      INTEGER NOT NULL,   -- 0 holds the specials outside the regular seasons
+    first_aired TEXT,            -- its first regular episode's date
+    data        TEXT NOT NULL,   -- JSON: year, decade, rating where it differs from the show's, completeness
+    PRIMARY KEY (show, number)
+);
+CREATE TABLE IF NOT EXISTS episodes (
+    show     TEXT NOT NULL,
+    season   INTEGER NOT NULL,
+    number   INTEGER NOT NULL,
+    title    TEXT,
+    aired    TEXT,
+    data     TEXT NOT NULL,      -- JSON: special, seasonal, a rating raised by viewers' reports, TVmaze id
+    PRIMARY KEY (show, season, number)
+);
+CREATE TABLE IF NOT EXISTS matches (
+    item     TEXT PRIMARY KEY,   -- items.key: the upload (or file of one) that is this episode
+    show     TEXT NOT NULL,
+    season   INTEGER,
+    number   INTEGER,
+    how      TEXT NOT NULL       -- numbers, date, title, order, hand or none
+);
+CREATE INDEX IF NOT EXISTS matches_by_show ON matches (show);
 """
 
 UPGRADES = ["ALTER TABLE loudness ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0"]
@@ -182,3 +222,83 @@ def all_reports():
     """Every report kept, each with what was done about it (`outcome`, None while pending)."""
     rows = connection().execute("SELECT data, outcome FROM reports ORDER BY n")
     return [{**json.loads(d), "outcome": outcome} for d, outcome in rows]
+
+
+# ---------- shows, seasons, episodes and matches ----------
+# A show is a dict of its columns ("key", "kind", "name", "year", "tvmaze", "tmdb") and whatever is in its JSON `data`
+# (labels, rating, measures…); likewise a season ("number", "first_aired") and an episode ("season", "number",
+# "title", "aired"). The JSON keys can't take a column's name.
+
+SHOW_COLUMNS = ("key", "kind", "name", "year", "tvmaze", "tmdb")
+SEASON_COLUMNS = ("number", "first_aired")
+EPISODE_COLUMNS = ("season", "number", "title", "aired")
+
+
+def _split(row, columns):
+    return [row.get(c) for c in columns], json.dumps({k: v for k, v in row.items() if k not in columns},
+                                                     ensure_ascii=False)
+
+
+def save_show(show, seasons=(), episodes=(), matches=None):
+    """Replace one show, its seasons and episodes, and (if given) its matches, in one transaction."""
+    key = show["key"]
+    cols, data = _split(show, SHOW_COLUMNS)
+    with transaction() as conn:
+        conn.execute("INSERT OR REPLACE INTO shows (key, kind, name, year, tvmaze, tmdb, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                     (*cols, data))
+        conn.execute("DELETE FROM seasons WHERE show = ?", (key,))
+        conn.execute("DELETE FROM episodes WHERE show = ?", (key,))
+        conn.executemany("INSERT INTO seasons (show, number, first_aired, data) VALUES (?, ?, ?, ?)",
+                         [(key, *c, d) for c, d in (_split(s, SEASON_COLUMNS) for s in seasons)])
+        conn.executemany("INSERT INTO episodes (show, season, number, title, aired, data) VALUES (?, ?, ?, ?, ?, ?)",
+                         [(key, *c, d) for c, d in (_split(e, EPISODE_COLUMNS) for e in episodes)])
+        if matches is not None:
+            _replace_matches(conn, key, matches)
+
+
+def _replace_matches(conn, show_key, matches):
+    conn.execute("DELETE FROM matches WHERE show = ?", (show_key,))
+    # (an upload re-matched to another show leaves the old show's row: INSERT OR REPLACE moves it)
+    conn.executemany("INSERT OR REPLACE INTO matches (item, show, season, number, how) VALUES (?, ?, ?, ?, ?)",
+                     [(m["item"], show_key, m.get("season"), m.get("number"), m["how"]) for m in matches])
+
+
+def save_matches(show_key, matches):
+    """Replace which episode each of a show's uploads is."""
+    with transaction() as conn:
+        _replace_matches(conn, show_key, matches)
+
+
+def delete_show(key):
+    with transaction() as conn:
+        for table, column in (("shows", "key"), ("seasons", "show"), ("episodes", "show"), ("matches", "show")):
+            conn.execute(f"DELETE FROM {table} WHERE {column} = ?", (key,))
+
+
+def _row(columns, values, data):
+    return {**json.loads(data), **dict(zip(columns, values))}
+
+
+def load_shows():
+    """Every show, each with its "seasons" and "episodes" as lists (in order)."""
+    conn = connection()
+    shows = {r[0]: _row(SHOW_COLUMNS, r[:6], r[6]) for r in conn.execute(
+        "SELECT key, kind, name, year, tvmaze, tmdb, data FROM shows ORDER BY name")}
+    for s in shows.values():
+        s["seasons"], s["episodes"] = [], []
+    for show, number, first, data in conn.execute(
+            "SELECT show, number, first_aired, data FROM seasons ORDER BY show, number"):
+        if show in shows:
+            shows[show]["seasons"].append(_row(SEASON_COLUMNS, (number, first), data))
+    for show, *values, data in conn.execute(
+            "SELECT show, season, number, title, aired, data FROM episodes ORDER BY show, season, number"):
+        if show in shows:
+            shows[show]["episodes"].append(_row(EPISODE_COLUMNS, values, data))
+    return list(shows.values())
+
+
+def load_matches():
+    """items.key -> {"show", "season", "number", "how"}."""
+    return {item: {"show": show, "season": season, "number": number, "how": how}
+            for item, show, season, number, how in connection().execute(
+                "SELECT item, show, season, number, how FROM matches")}
