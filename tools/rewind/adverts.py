@@ -24,9 +24,14 @@ ADVERT = re.compile(r"\badverts?\b|\badvertisements?\b|\bcommercials?\b|\bad ?br
 # Not adverts but programmes recorded with theirs ("Saturday morning cartoons with commercials", "WOC"), or about them
 NOT_AN_ADVERT = re.compile(r"with (the )?(original )?(commercials|adverts|ads)|\bwoc\b|\bepisodes?\b|full (movie|show|episode)"
                            r"|\b(shows?|programmes?|programs?)\b|\bfake\b|\bytp\b|youtube poop|\bspoof\b|\bparody\b"
-                           r"|banned|bloopers|\bmaking of\b|documentary", re.I)
-NOT_UK_OR_US = re.compile(r"Korea|Australia|New Zealand|Canad|Philippin|Ireland's|RT[EÉ]\b|India|Japan|Brazil|Mexic"
-                          r"|Malaysia|Singapore|South Africa|German|French|Dutch|Spanish|Ital", re.I)
+                           r"|banned|bloopers|\bmaking of\b|documentary|\bnews\b(?! (summary|update|headlines))", re.I)
+NOT_UK_OR_US = re.compile(r"Korea|Australia|Aussie|New Zealand|Canad|Philippin|Ireland's|RT[EÉ]\b|India|Japan|Brazil|Mexic"
+                          r"|Malaysia|Singapore|South Africa|German|French|Dutch|Spanish|Ital"
+                          r"|(Channel|Network) (Nine|Seven|Ten)\b"
+                          # Australian stations go by call sign and channel number: "ADS-10", "TVQ-10", "ATV-10"
+                          # (the hyphen and number keep out Britain's ATV)
+                          r"|\b(ADS|ATV|TVQ|NWS|ATN|TCN|GTV|HSV|BTQ|QTQ|TVW|STW|SAS|NBN|WIN|NEW|TEN|SKA|SES|TNT)-\d{1,2}\b",
+                          re.I)
 UK = re.compile(r"\bUK\b|British|Britain|England|Scotland|Wales|\bITV|Channel 4|\bC4\b|\bSky\b|CITV|GMTV|\bBBC", re.I)
 US = re.compile(r"\bUS\b|\bUSA\b|America|\b(NBC|CBS|ABC|Fox|UPN|WB|TBS|TNT|USA Network|Kids'? ?WB|Nick at Nite)\b"
                 r"|\b[KW][A-Z]{3}\b")
@@ -123,7 +128,9 @@ def audience(text):
 
 
 def country(text):
-    return "uk" if UK.search(text) or ITV_RE.search(text) else "us" if US.search(text) else None
+    """"uk" or "us" where the upload says, and says only one of them; else None (Classic takes only "uk")."""
+    uk, us = bool(UK.search(text) or ITV_RE.search(text)), bool(US.search(text))
+    return "uk" if uk and not us else "us" if us and not uk else None
 
 
 def advert_problem(title, desc, year):
@@ -203,8 +210,8 @@ def classify_advert(identifier, md, files, title, desc):
 # ---------- which adverts a channel shows ----------
 
 # Not a reel of adverts but a tape of programmes with adverts on it ("ITV shows plus adverts recorded in…")
-PROGRAMME_TAPE = re.compile(r"\b(shows?|programmes?|programs?|episodes?|films?|movies?|plus|compilation of programmes)\b",
-                            re.I)
+PROGRAMME_TAPE = re.compile(r"\b(shows?|programmes?|programs?|episodes?|films?|movies?|plus|compilation of programmes)\b"
+                            r"|\bnews\b(?! (summary|update|headlines))", re.I)
 BREAK_CHAPTER = re.compile(r"advert|commercial|\bads?\b|break|continuity|ident|trailer|promo|junction|closedown|"
                            r"sponsor|sting|start of tape|weather|\bpif\b", re.I)
 LONGEST_BREAK_CHAPTER = 5 * 60

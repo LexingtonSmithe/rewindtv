@@ -100,7 +100,8 @@ def classify(identifier, override, progs, profile_progs=()):
         return [classify_film(identifier, md, meta.get("files", []), title, desc, reject)]
     # Uploads of adverts go in the advert catalogue every profile's breaks come from (see adverts); a programme
     # recorded with its adverts, or a tape of programmes, carries on as below.
-    if ADVERT.search(title) and not override.get("include"):
+    # (one that names a programme is a recording of it with its adverts: "Channel 4 Archive 1997 (Brookside) and ads")
+    if ADVERT.search(title) and not override.get("include") and not match_programme(title, progs):
         ads = classify_advert(identifier, md, meta.get("files", []), title, desc)
         if isinstance(ads, list):
             return ads

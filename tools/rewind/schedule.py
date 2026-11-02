@@ -8,14 +8,15 @@ import sys
 from collections import Counter
 
 from . import db
+from .adverts import FOR_CHILDREN, is_break_reel, tags
 from .adverts import SHORTEST as ADVERT_SHORTEST
 from .adverts import YEARS as ADVERT_YEARS
-from .adverts import is_break_reel, suits, tags
+from .adverts import suits as advert_suits
 from .channels import ON_AIR
 from .config import PROGRAMMES, ROOT, SCHEDULES, load_json
 from .films import film_name
 from .profiles import CLASSIC, is_profile_item, load_profile, profile_ids
-from .programmes import PROFILE_NOT_ENGLISH, match_programme
+from .programmes import PROFILE_NOT_ENGLISH, load_programmes, match_programme
 from .text import EP_NUMBER, file_label, norm, years_in
 
 FILM_GAP = 16 * 3600      # a film starts every 16 hours or so: at least one a day, never more than two
@@ -293,15 +294,51 @@ def cut_reels(reels, rng, length=BREAK_LEN):
     return pieces
 
 
-def break_reels(good, years, british):
+BREAK_POOL_HOURS = 30   # what a channel's breaks are cut from: a sample of this much of the advert catalogue
+
+
+def might_suit(upload, rule):
+    """Whether some of an upload of adverts could suit a channel (each piece cut from it is checked again by suits):
+    for children, nothing unsuitable named in it and either a children's source or something for children in it."""
+    if rule == "children":
+        return not upload["unsuitable"] and (upload["audience"] == "children" or bool(upload["categories"] & FOR_CHILDREN))
+    return advert_suits(upload, rule)
+
+
+_programmes = []
+
+
+def names_a_programme(title):
+    """Whether a tape's title names one of the popular programmes ("Channel 4 Archive 1997 (Brookside) and ads"):
+    then it's a recording of that, not just breaks."""
+    if not _programmes:
+        _programmes.extend(load_programmes())
+    return match_programme(title, _programmes) is not None
+
+
+def break_reels(good, years, british, rule="general", rng=None):
     """What breaks are cut from: the adverts catalogued from `years` (British only if `british`), and off-air tapes of
-    breaks from the commercial channels that are only breaks, not programmes with adverts between."""
+    breaks from the commercial channels that are only breaks, not programmes with adverts between. The catalogue
+    is far bigger than a channel needs, so it's a sample of about BREAK_POOL_HOURS of those that might suit the
+    channel (`rule`; see adverts.suits): a year at a time in turn, so every year has some, link-checked first."""
     lo, hi = years
     ads = [t for t in good if t["kind"] == "advert" and lo <= (t.get("year") or 0) <= hi
            and (t.get("country") == "uk" or not british)]
     reels = [t for t in good if t["kind"] == "tape" and t["channel"] in COMMERCIAL and AD_REEL.search(t["title"])
-             and is_break_reel(t) and (not t.get("year") or lo <= t["year"] <= hi)]
-    return ads + reels
+             and is_break_reel(t) and not names_a_programme(t["title"]) and (not t.get("year") or lo <= t["year"] <= hi)]
+    pool = [t for t in ads + reels if might_suit(tags(t), rule)]
+    rng = rng or random.Random(1997)
+    by_year = {}
+    for t in sorted(pool, key=lambda t: (t.get("playable") is not True, rng.random())):
+        by_year.setdefault(t.get("year") or 0, []).append(t)
+    sample, total, queues = [], 0.0, [by_year[y] for y in sorted(by_year)]
+    while total < BREAK_POOL_HOURS * 3600 and any(queues):
+        for q in queues:
+            if q and total < BREAK_POOL_HOURS * 3600:
+                t = q.pop(0)
+                sample.append(t)
+                total += min(t["duration"], 3600)   # (a sample from a long compilation counts an hour at most)
+    return sample
 
 
 def pick_break(pieces, year, region):
@@ -499,8 +536,9 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
         # British adverts up to 2005; a themed channel takes British and American ones to 2008, a children's one only
         # those that suit children. Idents and trailers go in the breaks with the adverts.
         rule = spec.get("adverts", "general") if themed else "general"
-        pool = break_reels(good, ADVERT_YEARS if themed else (ADVERT_YEARS[0], 2005), british=not themed)
-        pieces = [p for p in cut_reels(pool + ([] if themed else junctions), rng) if suits(p, rule)]
+        pool = break_reels(good, ADVERT_YEARS if themed else (ADVERT_YEARS[0], 2005), not themed, rule,
+                           random.Random(seed + (spec["number"] if themed else ON_AIR[channel])))
+        pieces = [p for p in cut_reels(pool + ([] if themed else junctions), rng) if advert_suits(p, rule)]
     else:
         pieces = cut_reels(junctions, rng, JUNCTION_LEN)
     pieces = [p for p in pieces if not p["reel"].get("nsfw")]   # breaks go out at any time of day
