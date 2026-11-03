@@ -53,6 +53,9 @@ CREATE TABLE IF NOT EXISTS titles (
     year     INTEGER,            -- first aired (a film's year)
     tvmaze   INTEGER,
     tmdb     INTEGER,
+    origin   TEXT NOT NULL DEFAULT 'discovered',  -- how it got here: 'discovered' (crawl/metadata) or 'requested'
+    links_checked_at TEXT,       -- when archive.org was last searched for a copy of it (ISO), null if never
+    requested_at     TEXT,       -- when it was last requested (ISO), null if never
     data     TEXT NOT NULL       -- JSON: labels, rating and its source, measures, summary, link
 );
 CREATE TABLE IF NOT EXISTS seasons (
@@ -81,7 +84,12 @@ CREATE TABLE IF NOT EXISTS matches (
 CREATE INDEX IF NOT EXISTS matches_by_title ON matches (title_key);
 """
 
-UPGRADES = ["ALTER TABLE loudness ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0"]
+UPGRADES = ["ALTER TABLE loudness ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0",
+            # Title provenance and copy-recheck (incremental-catalogue R3): existing titles all came in via the
+            # pipeline, so origin defaults to 'discovered'; the timestamps are null until the requestor/recheck set them.
+            "ALTER TABLE titles ADD COLUMN origin TEXT NOT NULL DEFAULT 'discovered'",
+            "ALTER TABLE titles ADD COLUMN links_checked_at TEXT",
+            "ALTER TABLE titles ADD COLUMN requested_at TEXT"]
 # Tables replaced since a database was made; what was in them is rebuilt (`match` rebuilds titles from the cache)
 REPLACED = [("shows", ["DROP TABLE IF EXISTS shows", "DROP TABLE IF EXISTS seasons", "DROP TABLE IF EXISTS episodes",
                        "DROP TABLE IF EXISTS matches"])]
@@ -237,7 +245,7 @@ def all_reports():
 # (labels, rating, measures…); likewise a season ("number", "first_aired") and an episode ("season", "number",
 # "title", "aired"). The JSON keys can't take a column's name.
 
-TITLE_COLUMNS = ("key", "kind", "name", "year", "tvmaze", "tmdb")
+TITLE_COLUMNS = ("key", "kind", "name", "year", "tvmaze", "tmdb", "origin", "links_checked_at", "requested_at")
 SEASON_COLUMNS = ("number", "first_aired")
 EPISODE_COLUMNS = ("season", "number", "title", "aired")
 
@@ -250,10 +258,13 @@ def _split(row, columns):
 def save_title(title, seasons=(), episodes=(), matches=None):
     """Replace one title, its seasons and episodes (a show's), and (if given) its matches, in one transaction."""
     key = title["key"]
+    title = {**title, "origin": title.get("origin") or "discovered"}   # a title saved without one is 'discovered'
     cols, data = _split(title, TITLE_COLUMNS)
     with transaction() as conn:
-        conn.execute("INSERT OR REPLACE INTO titles (key, kind, name, year, tvmaze, tmdb, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                     (*cols, data))
+        conn.execute(
+            "INSERT OR REPLACE INTO titles (key, kind, name, year, tvmaze, tmdb, origin, links_checked_at, "
+            "requested_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (*cols, data))
         conn.execute("DELETE FROM seasons WHERE title_key = ?", (key,))
         conn.execute("DELETE FROM episodes WHERE title_key = ?", (key,))
         conn.executemany("INSERT INTO seasons (title_key, number, first_aired, data) VALUES (?, ?, ?, ?)",
@@ -292,8 +303,9 @@ def load_titles(kind=None):
     """Every title (or every one of a `kind`), each with its "seasons" and "episodes" as lists, in order."""
     conn = connection()
     where, args = ("WHERE kind = ?", (kind,)) if kind else ("", ())
-    titles = {r[0]: _row(TITLE_COLUMNS, r[:6], r[6]) for r in conn.execute(
-        f"SELECT key, kind, name, year, tvmaze, tmdb, data FROM titles {where} ORDER BY name", args)}
+    titles = {r[0]: _row(TITLE_COLUMNS, r[:9], r[9]) for r in conn.execute(
+        f"SELECT key, kind, name, year, tvmaze, tmdb, origin, links_checked_at, requested_at, data "
+        f"FROM titles {where} ORDER BY name", args)}
     for t in titles.values():
         t["seasons"], t["episodes"] = [], []
     for key, number, first, data in conn.execute(

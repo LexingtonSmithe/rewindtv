@@ -111,6 +111,45 @@ def test_load_titles_by_kind(database):
     assert len(db.load_titles()) == 2
 
 
+def test_title_origin_defaults_to_discovered(database):
+    show, seasons, episodes = red_dwarf()
+    db.save_title(show, seasons, episodes)   # saved without an origin
+    [loaded] = db.load_titles()
+    assert loaded["origin"] == "discovered"
+    assert loaded["links_checked_at"] is None and loaded["requested_at"] is None
+
+
+def test_title_provenance_round_trips(database):
+    show, seasons, episodes = red_dwarf()
+    requested = {**show, "origin": "requested", "requested_at": "2026-11-02T10:00:00Z",
+                 "links_checked_at": "2026-11-02T10:05:00Z"}
+    db.save_title(requested, seasons, episodes)
+    [loaded] = db.load_titles()
+    assert loaded["origin"] == "requested"
+    assert loaded["requested_at"] == "2026-11-02T10:00:00Z"
+    assert loaded["links_checked_at"] == "2026-11-02T10:05:00Z"
+
+
+def test_a_database_without_the_provenance_columns_is_upgraded(tmp_path, monkeypatch):
+    """A titles table made before the provenance columns gains them, existing rows defaulting to 'discovered'."""
+    import json
+    import sqlite3
+
+    from rewind.config import DATABASE
+    path = tmp_path / "pre_provenance.db"
+    with sqlite3.connect(path) as old:
+        old.execute("CREATE TABLE titles (key TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, "
+                    "year INTEGER, tvmaze INTEGER, tmdb INTEGER, data TEXT NOT NULL)")
+        old.execute("INSERT INTO titles (key, kind, name, year, tvmaze, tmdb, data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    ("tvmaze:152", "show", "Red Dwarf", 1988, 152, 326, json.dumps({"genres": ["Sitcom"]})))
+    old.close()
+    monkeypatch.setattr(DATABASE, "path", path)
+    [loaded] = db.load_titles()
+    assert loaded["name"] == "Red Dwarf" and loaded["genres"] == ["Sitcom"]   # existing data intact
+    assert loaded["origin"] == "discovered"                                   # back-filled by the default
+    assert loaded["links_checked_at"] is None and loaded["requested_at"] is None
+
+
 def test_a_database_from_before_titles_is_upgraded(tmp_path, monkeypatch):
     """A database made with the old shows table gets the titles tables (what was in them is rebuilt by `match`)."""
     import sqlite3
