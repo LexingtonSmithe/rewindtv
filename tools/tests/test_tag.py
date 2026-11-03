@@ -295,6 +295,30 @@ def test_renown():
     assert tag.renown({"vote_count": 468}, {"views": 0})["wikipedia_views"] is None   # a hand list's: not known
 
 
+def test_score_renown_ranks_and_weights_the_sources():
+    titles = [
+        {"renown": {"wikipedia_views": 90000, "tmdb_votes": 2000}},  # top on both sources
+        {"renown": {"wikipedia_views": 40000, "tmdb_votes": 50}},
+        {"renown": {"wikipedia_views": 5000, "tmdb_votes": 5}},      # low, and few votes
+        {"renown": {"wikipedia_views": None, "tmdb_votes": 500}},    # votes only
+        {"renown": {"wikipedia_views": None, "tmdb_votes": None}},   # nothing
+    ]
+    tag.score_renown(titles)
+    scores = [t["renown"]["score"] for t in titles]
+    assert scores[0] == 100 and scores[4] == 0                      # top on both sources, and nothing known
+    assert scores[0] > scores[1] > scores[2]                        # order follows the sources
+    assert titles[4]["renown"]["confidence"] == 0.0
+    # few TMDB votes carry little weight; many carry near-full
+    assert titles[2]["renown"]["confidence"] < titles[0]["renown"]["confidence"]
+    assert titles[0]["renown"]["confidence"] > 0.9                  # 2000 votes: near full weight
+
+
+def test_score_renown_handles_no_data_at_all():
+    titles = [{"renown": {"wikipedia_views": None, "tmdb_votes": None}}, {}]
+    tag.score_renown(titles)
+    assert all(t["renown"]["score"] == 0 and t["renown"]["confidence"] == 0.0 for t in titles)
+
+
 # ---------- hand corrections to labels (task 19) ----------
 
 WORKED_OUT = {"countries": ["US"], "first_shown_on": "US Networks", "format": "series", "animated": False,
@@ -392,7 +416,9 @@ def test_tag_run_labels_every_title_and_keeps_them_in_the_database(database, mon
         rd = got["tvmaze:368"]
         assert rd["genres"] == ["Sitcom", "Science Fiction"] and rd["rating"] == "12"
         assert rd["rating_source"] == "tmdb:GB" and rd["first_shown_on"] == "BBC Two"
-        assert rd["renown"] == {"tmdb_votes": 468, "wikipedia_views": 9000}
+        assert rd["renown"]["tmdb_votes"] == 468 and rd["renown"]["wikipedia_views"] == 9000
+        # top on views (only one with them), below Zulu on votes: a high score, from both sources
+        assert 70 <= rd["renown"]["score"] <= 100 and rd["renown"]["confidence"] > 0
         assert rd["completeness"] == 1.0   # episodes 1 and 2 of the two regular ones (3 is a special by hand)
         assert (rd["episodes_listed"], rd["episodes_available"], rd["copies"]) == (2, 2, 2)
         assert got["tmdb-film:14433"]["copies"] == 1 and got["tmdb-film:14433"]["available"]

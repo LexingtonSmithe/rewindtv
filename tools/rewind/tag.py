@@ -5,6 +5,7 @@ Genres go in order, the first that gives an answer: hand, then listings (TVmaze'
 and keywords, and what the summary's lead says the programme *is*), then the summary alone. A sub-genre's words in
 a summary only narrow a genre the title already has: "football" in a sitcom's summary adds nothing.
 """
+import bisect
 import html
 import re
 import sys
@@ -586,9 +587,46 @@ def completeness(episodes, matched, listed=True):
 
 def renown(details=None, programme=None):
     """How well known a title is from outside sources (R12), kept per source: TMDB's vote count, and Wikipedia's
-    pageviews where Classic's list has them. ("Popularity" is kept for the site's own viewers' votes.)"""
+    pageviews where Classic's list has them. ("Popularity" is kept for the site's own viewers' votes.) A
+    consolidated `score` and `confidence` are added across all titles by `score_renown`."""
     return {"tmdb_votes": (details or {}).get("vote_count") if details else None,
             "wikipedia_views": (programme or {}).get("views") or None}   # (the hand lists' 0 means not known)
+
+
+# How well known a title is, 0–100, from several sources on different scales. Each source is ranked among the
+# titles that have it (a percentile, so the long tail and the different ranges don't matter), then weighted by how
+# much it rests on: Wikipedia pageviews are a big sample, so full weight; TMDB votes count in proportion to how
+# many, half-weight at VOTE_HALF. The score is the weighted mean of the sources a title has; confidence is how much
+# weight they carried. A title with no source scores 0 at confidence 0.
+VOTE_HALF = 30   # TMDB votes count for half their weight at this many
+
+
+def _percentiles(values):
+    """value -> its rank among `values` as 0–1 (the share of values at or below it). Ties share the higher rank."""
+    ranked = sorted(values)
+    n = len(ranked)
+    return {v: bisect.bisect_right(ranked, v) / n for v in set(values)}
+
+
+def score_renown(titles):
+    """Give every title a consolidated renown `score` (0–100) and `confidence` (0–1), in place, from the raw
+    sources already on it. Ranks each source across the titles that have it, weights Wikipedia views fully and TMDB
+    votes by sample size (VOTE_HALF), and takes the weighted mean."""
+    views = [t["renown"]["wikipedia_views"] for t in titles if (t.get("renown") or {}).get("wikipedia_views")]
+    votes = [t["renown"]["tmdb_votes"] for t in titles if (t.get("renown") or {}).get("tmdb_votes")]
+    view_pct = _percentiles(views) if views else {}
+    vote_pct = _percentiles(votes) if votes else {}
+    for t in titles:
+        r = t.setdefault("renown", {"tmdb_votes": None, "wikipedia_views": None})
+        contributions = []   # (percentile 0–1, weight 0–1)
+        if r.get("wikipedia_views"):
+            contributions.append((view_pct[r["wikipedia_views"]], 1.0))   # a large sample: full weight
+        if r.get("tmdb_votes"):
+            n = r["tmdb_votes"]
+            contributions.append((vote_pct[n], n / (n + VOTE_HALF)))
+        weight = sum(w for _, w in contributions)
+        r["score"] = round(100 * sum(p * w for p, w in contributions) / weight) if weight else 0
+        r["confidence"] = round(weight / len(contributions), 2) if contributions else 0.0
 
 
 # ---------- hand corrections to labels (task 19) ----------
@@ -783,6 +821,7 @@ def run(out=None):
         if t["kind"] in ("film", "segment"):   # one piece: there or not
             mine = [c for cs in found.get(t["key"], {}).values() for c in cs]
             t.update(copies=len(mine), available=any(usable(c) for c in mine))
+    score_renown(titles)   # a consolidated score across every title, once they all have their raw sources
     for t in titles:
         seasons, episodes = t.pop("seasons"), t.pop("episodes")
         db.save_title(t, seasons, episodes)

@@ -43,7 +43,7 @@ def named_by(title, lines):
 
 # ---------- the filters (design 6.2) ----------
 
-RENOWN = "tmdb_votes"   # the renown a channel's min_renown and weighting use (design 4.5)
+# min_renown is "at least this consolidated score" (0–100: tag.score_renown, from pageviews and votes)
 
 
 def passes_filters(title, ch):
@@ -66,7 +66,7 @@ def passes_filters(title, ch):
         return False
     if ch["min_completeness"] is not None and (title.get("completeness") or 0) < ch["min_completeness"]:
         return False
-    if ch["min_renown"] is not None and ((title.get("renown") or {}).get(RENOWN) or 0) < ch["min_renown"]:
+    if ch["min_renown"] is not None and ((title.get("renown") or {}).get("score") or 0) < ch["min_renown"]:
         return False
     return True
 

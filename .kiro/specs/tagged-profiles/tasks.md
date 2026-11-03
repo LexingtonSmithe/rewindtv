@@ -489,6 +489,21 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
     stragglers.
   - _Requirements: R2.2, R7, R8.1_
 
+- [x] 30a. A consolidated renown score (refines task 18)
+  - `tag.score_renown(titles)` gives every title a `renown.score` (0–100) and `renown.confidence` (0–1), across all
+    titles, from the raw sources already stored. Each source is ranked among the titles that have it (a percentile,
+    so the different ranges and the long tail don't matter), then weighted by how much it rests on: Wikipedia
+    pageviews full weight (a big sample), TMDB votes by sample size (`n / (n + VOTE_HALF)`, half-weight at 30). The
+    score is the weighted mean; confidence is the weight carried. Raw `tmdb_votes`/`wikipedia_views` are kept.
+  - `min_renown` now means "at least this score (0–100)".
+  - Decided with the owner: TMDB votes alone were too thin for British shows (median 8), clustering every score at
+    the bottom; combining with Wikipedia pageviews (what the popular list is already ranked by) spreads the score
+    evenly 0–90 and makes `min_renown` a usable dial. Trial: of today's 260 BBC One programmes, 255 tag as
+    `first_shown_on` BBC One, so the rule is sound; selection keeps fewer only because most have no matched copy
+    yet (coverage, not the rule).
+  - Tests: ranks and weights the sources; no data scores 0 at confidence 0.
+  - _Requirements: R12_
+
 - [x] 30. Selecting titles for a channel (`select.py`)
   - `select(channel, titles, copies)` returns the titles that qualify, by design 6.2–6.4:
     - **candidates**: all titles, or only those `wanted_by` the channel's `wanted` reasons (`popular`, `news`,

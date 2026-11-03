@@ -16,7 +16,7 @@ GRANDSTAND = show("Grandstand", genres=["Sport"])
 BOXING = show("Fight Night", genres=["Boxing"])
 QUESTION_OF_SPORT = show("A Question of Sport", genres=["Quiz"], subjects=["Sport"])
 RED_DWARF = show("Red Dwarf", genres=["Sitcom", "Science Fiction"], countries=["GB"],
-                 first_shown_on="BBC Two", completeness=0.15, renown={"tmdb_votes": 468})
+                 first_shown_on="BBC Two", completeness=0.15, renown={"score": 60})
 ONLY_FOOLS = show("Only Fools and Horses", genres=["Sitcom"], countries=["GB"], first_shown_on="BBC One")
 SIMPSONS = show("The Simpsons", genres=["Sitcom"], animated=True, countries=["US"], first_shown_on="Sky One")
 ALL = [GRANDSTAND, BOXING, QUESTION_OF_SPORT, RED_DWARF, ONLY_FOOLS, SIMPSONS]
@@ -53,10 +53,11 @@ def test_label_filters():
 
 
 def test_minimum_completeness_and_renown():
-    low = show("Obscure", genres=["Sitcom"], completeness=0.02, renown={"tmdb_votes": 1})
-    pool = [RED_DWARF, low]
-    assert names(select(channel(min_completeness=0.1), pool)) == ["Red Dwarf"]
-    assert names(select(channel(min_renown=100), pool)) == ["Red Dwarf"]
+    popular = show("Popular", genres=["Sitcom"], completeness=0.9, renown={"score": 80})
+    low = show("Obscure", genres=["Sitcom"], completeness=0.02, renown={"score": 5})
+    pool = [popular, low]
+    assert names(select(channel(min_completeness=0.1), pool)) == ["Popular"]
+    assert names(select(channel(min_renown=50), pool)) == ["Popular"]   # min_renown is the 0–100 score
 
 
 def test_no_filters_takes_everything_watchable():
