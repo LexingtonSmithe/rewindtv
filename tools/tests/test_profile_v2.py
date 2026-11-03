@@ -148,3 +148,34 @@ def test_the_real_alex_file_reads():
     assert five["breaks"] is True and five["advert_categories"] == []
     assert five["max_rating"] == "PG" and len(five["include"]) > 70
     assert "the-tick-2001_202606" in p["exclude_items"]
+
+
+def test_the_classic_preset_file_reads():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    data = json.loads((root / "catalogue" / "profiles" / "classic.json").read_text(encoding="utf-8"))
+    p = read("classic", data)
+    channels = p["channels"]
+    assert [c["number"] for c in channels] == [1, 2, 3, 4, 5]
+    assert [c["first_shown_on"] for c in channels] == [["BBC One"], ["BBC Two"], ["ITV"], ["Channel 4"], ["CBBC"]]
+    bbc1, bbc2, itv, c4, cbbc = channels
+    # The BBC channels carry continuity junctions, never adverts; ITV and Channel 4 carry era adverts.
+    for bbc in (bbc1, bbc2, cbbc):
+        assert bbc["junctions"] is True and bbc["breaks"] is False
+    for commercial in (itv, c4):
+        assert commercial["breaks"] is True and commercial["advert_categories"] == []
+    # The era is 1990-2005 inclusive-pre; CBBC reaches back to 1984 (children's content ran earlier).
+    for c in channels:
+        assert c["years_mode"] == "inclusive-pre" and c["min_renown"] == 0
+        assert c["watershed"] is True and c["films"] == "yes" and c["segments"] is True
+    assert bbc1["years"] == [1990, 2005] and cbbc["years"] == [1984, 2005]
+    # CBBC is the children's channel: NSFW-flagged content is kept off it (owner's decision); the rest default on.
+    assert cbbc["nsfw"] is False
+    for c in (bbc1, bbc2, itv, c4):
+        assert c["nsfw"] is True
+    # The task-32a global defaults apply, no override.
+    assert p["settings"]["max_share"] == 0.06 and p["settings"]["films_per_day"] == 1.5
+    # No `wanted` setting anywhere: the wanted list is only the crawl/match seed now (user's decision, R9.1).
+    assert all("wanted" not in c for c in data["channels"])

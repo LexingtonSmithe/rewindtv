@@ -260,6 +260,30 @@ def test_segments_are_suppressed_under_films_only(tmp_path, monkeypatch):
     assert "Evening Block" not in p["queues"]                   # and nothing in the queues
 
 
+# ---------- continuity junctions on a BBC channel ----------
+
+def test_classic_bbc_channel_gets_continuity_junctions(tmp_path, monkeypatch):
+    # A BBC-style channel has no adverts (breaks false), but continuity reels (segments tagged "junctions") become
+    # the junctions between programmes, as the legacy route gives the BBC. Non-commercial, so the layout labels
+    # them continuity rather than ad breaks.
+    ch = channel(genres=["Drama"], breaks=False, junctions=True, segments=True, films="no")
+    junction = segment("Continuity 1995")
+    junction["role"] = "junctions"
+    titles = [show("Alpha", 6), junction]
+    copies = {"Alpha": show_copies("Alpha", 6), "Continuity 1995": film_copy("Continuity 1995")}
+    # A continuity reel item (kind tape), long enough to cut into JUNCTION_LEN pieces.
+    reel = {"id": "Continuity 1995", "key": "Continuity 1995", "file": "continuity.mp4", "kind": "tape",
+            "status": "ok", "title": "BBC One Continuity 1995", "channel": "BBC One", "duration": 360,
+            "chapters": [{"at": 0, "title": "Continuity"}]}
+    items = [ep_item("Alpha", 1, n) for n in range(1, 7)] + [reel]
+    p = plan.build_plan({"items": items}, ch, 1997, titles=titles, copies=copies)
+    assert p["commercial"] is False                       # the BBC has no ad breaks
+    assert p["pieces"], "continuity junctions were cut from the junction reel"
+    assert "Continuity 1995" not in p["queues"]           # a junction reel isn't shown whole
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    assert any(m.get("title") == "Continuity" for _c, m in slots)   # junctions laid out between programmes
+
+
 def test_segments_need_first_shown_on(tmp_path, monkeypatch):
     # Without first_shown_on a channel isn't Classic-style, so segments stay out even with the flag on.
     ch = read_channel({"number": 1, "segments": True, "hours": [0, 24]}, "test")

@@ -446,6 +446,52 @@ def schedule_all(seed=1997, only=None, profile=None):
         schedule_profile(cat, profile_folder(pid), channels, seed, only, loudness, loudness_target, listed, items)
 
 
+def classic_preset():
+    """Classic's version 2 channels, read from catalogue/profiles/classic.json (the task 33 preset). Not the v1
+    list reader (profiles.load_profile): Classic is a version 2 profile, read by profile_v2."""
+    from . import profile_v2
+    path = ROOT / "catalogue" / "profiles" / "classic.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return profile_v2.read(CLASSIC, data)
+
+
+def compare_classic(cat, titles, copies, seed=1997):
+    """List, per Classic channel, the programmes today's legacy route (window()/programmes) schedules against the
+    preset's select route (catalogue/profiles/classic.json), so the differences can be agreed before Classic
+    switches over (task 33, design 5.2). Prints to stdout; writes no schedule file.
+
+    The expected differences are later seasons of era shows (Bargain Hunt, Doctors) and the 2008 grace for shows
+    that ended soon after 2005 (The Royle Family), both of which the preset's inclusive-pre years keep and today's
+    window() may not."""
+    items = [t for t in cat["items"] if not is_profile_item(t)]
+    legacy_cat = {**cat, "items": items}
+    preset = {ch["number"]: ch for ch in classic_preset()["channels"]}
+    print("Classic: today's schedule against the version 2 preset, per channel.", file=sys.stdout)
+    for channel, number in ON_AIR.items():
+        legacy = plan.build_plan(legacy_cat, channel, seed)
+        ch = preset.get(number)
+        select_plan = plan.build_plan(legacy_cat, ch, seed, titles=titles, copies=copies) if ch else {"by_prog": {}}
+        today = {name: len(eps) for name, eps in legacy["by_prog"].items()}
+        preset_by = {name: len(eps) for name, eps in select_plan["by_prog"].items()}
+        only_today = sorted(set(today) - set(preset_by), key=str.lower)
+        only_preset = sorted(set(preset_by) - set(today), key=str.lower)
+        # Shows on both sides but with a different number of episodes: later seasons of era shows (Bargain Hunt,
+        # Doctors) and the 2008 grace (The Royle Family) show up here, as more episodes in the preset.
+        changed = sorted((n for n in set(today) & set(preset_by) if today[n] != preset_by[n]), key=str.lower)
+        print(f"\nChannel {number} ({channel}): {len(today)} programmes today, {len(preset_by)} in the preset.",
+              file=sys.stdout)
+        if only_today:
+            print(f"  Only today ({len(only_today)}): {', '.join(only_today)}", file=sys.stdout)
+        if only_preset:
+            print(f"  Only in the preset ({len(only_preset)}): {', '.join(only_preset)}", file=sys.stdout)
+        if changed:
+            print("  Different episode counts (today -> preset): "
+                  + ", ".join(f"{n} ({today[n]} -> {preset_by[n]})" for n in changed), file=sys.stdout)
+        if not only_today and not only_preset and not changed:
+            print("  The same programmes on both.", file=sys.stdout)
+    return preset
+
+
 def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_target, listed, items):
     """One profile's schedule-N.json, listings.json and stats.json, in `folder`."""
     folder.mkdir(parents=True, exist_ok=True)

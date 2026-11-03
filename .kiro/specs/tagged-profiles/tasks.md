@@ -606,7 +606,17 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
     Output format (`compact`/`SCHEDULE_FIELDS`/`version:2`) and the file destinations are unchanged.
   - _Requirements: R5.6, R6, R7, R11.2, R11.3_
 
-- [ ] 33. Classic as a version 2 preset, compared with today
+- [x] 33. Classic as a version 2 preset, compared with today
+  - Done as: `catalogue/profiles/classic.json` added — a version 2 preset of the five channels, each built from the
+    tagged catalogue by its v2 settings (BBC One/Two/CBBC carry continuity junctions, ITV/Channel 4 carry era
+    adverts; years 1990–2005 inclusive-pre, CBBC 1984–2005; `min_renown: 0` floor; watershed, films, segments on).
+    No `wanted` setting (it was removed — the wanted list is only the crawl/match seed now); CBBC is `nsfw: false`
+    per the owner. `plan._select_plan` grew continuity-junction pieces for a non-commercial `junctions` channel,
+    cut from `role: "junctions"` segments like the legacy route. `schedule.compare_classic` + `schedule --compare`
+    list, per channel, today's legacy programmes against the preset's select route (programmes only on one side and
+    differing episode counts). Classic still builds from the LEGACY route by default: the switch-over waits on the
+    owner's `--compare` review (task 34), so nothing in `window()`/`_legacy_plan` was removed. ruff clean;
+    `python -m pytest -q` 289 passed (284 before, +5: preset reads, BBC junctions, three compare tests).
   - `catalogue/profiles/classic.json` (version 2, design 5.2): five channels, `first_shown_on` each, years
     1990–2005 inclusive-pre (CBBC 1984–2005), `wanted: ["popular", "news", "soap"]`, watershed, films, junctions,
     tapes; ITV and Channel 4 with adverts. It replaces the hard-coded Classic in `schedule()`/`profiles.py`.

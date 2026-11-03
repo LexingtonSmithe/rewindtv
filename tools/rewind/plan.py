@@ -176,10 +176,11 @@ def _select_plan(cat, ch, titles, copies, seed):
                 queues[t["name"]] = eps
                 by_prog[t["name"]] = eps
 
-    def pool(kind):
+    def pool(kind, role=None):
         out = []
         for t in chosen:
-            if t["kind"] != kind:
+            # A segment with no role recorded is shown whole, like one tagged "programme" (match.segment_role).
+            if t["kind"] != kind or (role is not None and (t.get("role") or "programme") != role):
                 continue
             media = _media_for((copies.get(t["key"]) or {}).get((None, None), []), items)
             if media is not None:
@@ -204,9 +205,10 @@ def _select_plan(cat, ch, titles, copies, seed):
         news = [t for t in news if not t.get("nsfw")]
         films = [f for f in films if not f.get("nsfw")]
     # Segments (off-air blocks, shown whole like films): only on a Classic-style channel that asks for them. Each is
-    # a queue of one, like a legacy tape, so the layout shows it whole. A films-"only" channel shows nothing but
-    # films back-to-back, so segments are suppressed too (they would otherwise interleave between the films).
-    segments = pool("segment") if ch["segments"] and classic_style and films_mode != "only" else []
+    # a queue of one, like a legacy tape, so the layout shows it whole. Only `programme`-role segments go whole; a
+    # tape's `breaks` or `junctions` become break pieces below, as the legacy route cuts them. A films-"only"
+    # channel shows nothing but films back-to-back, so segments are suppressed too (they'd interleave between films).
+    segments = pool("segment", role="programme") if ch["segments"] and classic_style and films_mode != "only" else []
     for seg in segments:
         queues[seg.get("key", seg["id"])] = [seg]
 
@@ -220,7 +222,16 @@ def _select_plan(cat, ch, titles, copies, seed):
         pool_reels = s.break_reels(good, (ADVERT_YEARS[0], 2005), True, rule, random.Random(seed + ch["number"]))
         pieces = [p for p in s.cut_reels(pool_reels, rng) if advert_suits(p, rule)]
         pieces = [p for p in pieces if not p["reel"].get("nsfw")]
-    break_len = s.BREAK_LEN
+        break_len = s.BREAK_LEN
+    elif ch.get("junctions") and classic_style:
+        # The BBC had no adverts: short continuity reels (segments tagged `junctions`, first shown on this channel)
+        # become the junctions between programmes, cut to JUNCTION_LEN as the legacy route does. Non-commercial, so
+        # the layout labels them continuity junctions rather than ad breaks.
+        junctions = pool("segment", role="junctions")
+        pieces = [p for p in s.cut_reels(junctions, rng, s.JUNCTION_LEN) if not p["reel"].get("nsfw")]
+        break_len = s.JUNCTION_LEN
+    else:
+        break_len = s.BREAK_LEN
 
     knobs = _channel_knobs(ch)
     news_hours = (closes - 3 * HOUR, closes) if (opens, closes) != (0, DAY) else s.NEWS_HOURS

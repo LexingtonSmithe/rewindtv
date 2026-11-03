@@ -1,0 +1,81 @@
+{
+ "version": 2,
+ "name": "Classic",
+ "_about": "The original five channels (R9.1): 1 BBC One, 2 BBC Two, 3 ITV, 4 Channel 4, 5 CBBC. Each is built from the tagged catalogue by its version 2 settings (design 5.1/5.2) rather than a hand list: a channel takes the shows, films and segments first shown on its network, from 1990 to 2005 (CBBC from 1984, as children's content ran earlier), keeping later seasons of shows that began in the era (inclusive-pre). min_renown is an explicit floor of 0 so everything matching network and years comes through; it can be tuned up later. The BBC channels carry continuity junctions; ITV and Channel 4 carry era adverts. There is no wanted setting: the wanted list is only the crawl and match seed now, not a channel filter.",
+ "settings": {},
+ "channels": [
+  {
+   "number": 1,
+   "name": "BBC One",
+   "first_shown_on": ["BBC One"],
+   "year_from": 1990,
+   "year_to": 2005,
+   "years_mode": "inclusive-pre",
+   "min_renown": 0,
+   "watershed": true,
+   "films": "yes",
+   "segments": true,
+   "breaks": false,
+   "junctions": true
+  },
+  {
+   "number": 2,
+   "name": "BBC Two",
+   "first_shown_on": ["BBC Two"],
+   "year_from": 1990,
+   "year_to": 2005,
+   "years_mode": "inclusive-pre",
+   "min_renown": 0,
+   "watershed": true,
+   "films": "yes",
+   "segments": true,
+   "breaks": false,
+   "junctions": true
+  },
+  {
+   "number": 3,
+   "name": "ITV",
+   "first_shown_on": ["ITV"],
+   "year_from": 1990,
+   "year_to": 2005,
+   "years_mode": "inclusive-pre",
+   "min_renown": 0,
+   "watershed": true,
+   "films": "yes",
+   "segments": true,
+   "breaks": true,
+   "junctions": false,
+   "advert_categories": []
+  },
+  {
+   "number": 4,
+   "name": "Channel 4",
+   "first_shown_on": ["Channel 4"],
+   "year_from": 1990,
+   "year_to": 2005,
+   "years_mode": "inclusive-pre",
+   "min_renown": 0,
+   "watershed": true,
+   "films": "yes",
+   "segments": true,
+   "breaks": true,
+   "junctions": false,
+   "advert_categories": []
+  },
+  {
+   "number": 5,
+   "name": "CBBC",
+   "first_shown_on": ["CBBC"],
+   "year_from": 1984,
+   "year_to": 2005,
+   "years_mode": "inclusive-pre",
+   "min_renown": 0,
+   "watershed": true,
+   "films": "yes",
+   "segments": true,
+   "breaks": false,
+   "junctions": true,
+   "nsfw": false
+  }
+ ]
+}
