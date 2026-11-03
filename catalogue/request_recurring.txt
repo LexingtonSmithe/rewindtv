@@ -1,0 +1,32 @@
+# Recurring / umbrella wishes that are NOT one findable thing: a channel or a competition is one name that
+# spans many broadcasts across years, so the formulaic show-by-show requestor (requests.txt) can't resolve
+# them one-to-one. These need their own fuzzier process: find the many off-air tapes / event broadcasts,
+# segment them, and work out which season/round/edition each is.
+#
+# One per line; alternates after a "|".
+
+# ---- Channels / strands recorded off-air ----
+Kerrang | Kerrang TV
+Scuzz | Scuzz TV
+Animal Planet
+MTV
+VH1
+The Box
+
+# ---- Recurring sport competitions (preset_1 Sport): one umbrella, many broadcasts ----
+FIFA World Cup | World Cup
+UEFA European Championship | Euros
+UEFA Champions League | European Cup
+The FA Cup | FA Cup Final
+Premier League | Football League
+Five Nations | Six Nations
+The Open Championship | The Open
+Wimbledon
+The Grand National
+Formula One | Grand Prix
+World Snooker Championship | Embassy World Championship
+Embassy World Darts | World Darts Championship
+World's Strongest Man
+Boxing | Fight Night
+The Boat Race
+Olympic Games | The Olympics

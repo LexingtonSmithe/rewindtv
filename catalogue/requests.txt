@@ -1,0 +1,633 @@
+# Flat request list for the requestor: one programme per line.
+# Built by picking (roughly) the top 3 per year per genre/audience across the themed channels of
+# presets 1-5, plus every explicit `include`, then deduped. Long-running staples recur across years and
+# collapse to one line here. The requestor pulls data, tags, and searches archive.org for each; it skips
+# anything already in the catalogue. Umbrella wishes (channels, recurring competitions) are in request_recurring.txt.
+#
+# Alternate names after a "|". Nothing here is scheduled; this is acquisition input.
+
+# ---- Sport (preset_1, British, 1965-2005) ----
+Grandstand
+Match of the Day
+World of Sport
+A Question of Sport
+Ski Sunday
+Sportsnight
+Rugby Special
+Test Match Special
+Pot Black
+The Big Match
+Match of the Day 2
+Final Score
+They Think It's All Over
+Gladiators
+Fight Night
+
+# ---- Crime & Action / Detective (preset_1, 1960-2005) ----
+The Sweeney
+The Professionals
+Minder
+Inspector Morse
+Taggart
+A Touch of Frost
+Bergerac
+The Bill
+Prime Suspect
+Cracker
+Between the Lines
+Z-Cars
+Dixon of Dock Green
+The Saint
+The Avengers
+Danger Man
+The Persuaders!
+Lovejoy
+Hamish Macbeth
+Midsomer Murders
+Dalziel and Pascoe
+Jonathan Creek
+Agatha Christie's Poirot | Poirot
+Miss Marple
+The A-Team
+Magnum, P.I. | Magnum PI
+Kojak
+
+# ---- History & Documentaries (preset_1, 1960-2005) ----
+Horizon
+Panorama
+World in Action
+The World at War
+Timewatch
+Arena
+Omnibus
+Tomorrow's World
+QED
+Michael Palin's Pole to Pole | Pole to Pole
+Around the World in 80 Days with Michael Palin
+The Blue Planet
+The Private Life of Plants
+Life on Earth
+The Living Planet
+Walking with Dinosaurs
+Simon Schama's A History of Britain | A History of Britain
+The Ascent of Man
+Cosmos | Cosmos: A Personal Voyage
+Seven Up! | 7 Up
+
+# ---- Comedy (preset_1 & preset_2, British, 1960-2005) ----
+Steptoe and Son
+Dad's Army
+Monty Python's Flying Circus
+Fawlty Towers
+Porridge
+The Good Life
+Yes Minister
+Yes, Prime Minister
+Only Fools and Horses
+Blackadder
+'Allo 'Allo!
+Open All Hours
+Last of the Summer Wine
+Red Dwarf
+One Foot in the Grave
+Keeping Up Appearances
+Men Behaving Badly
+Absolutely Fabulous
+The Vicar of Dibley
+Father Ted
+I'm Alan Partridge
+The Fast Show
+The Royle Family
+The Office
+Peep Show
+The Thin Blue Line
+dinnerladies
+Birds of a Feather
+2point4 Children
+Bottom
+The Young Ones
+
+# ---- Drama (preset_2, British, 1970-2005) ----
+Play for Today
+Brideshead Revisited
+The Jewel in the Crown
+Tinker Tailor Soldier Spy
+Pride and Prejudice
+Our Friends in the North
+This Life
+Cold Feet
+Band of Gold
+Casualty
+Holby City
+Heartbeat
+Peak Practice
+Where the Heart Is
+Ballykissangel
+Soldier Soldier
+London's Burning | Londons Burning
+Middlemarch
+Our Mutual Friend
+Tipping the Velvet
+The Forsyte Saga
+Wives and Daughters
+Clocking Off
+At Home with the Braithwaites
+
+# ---- Soaps (preset_2, 1985-2005) ----
+EastEnders
+Coronation Street
+Brookside
+Emmerdale | Emmerdale Farm
+Hollyoaks
+Family Affairs
+Crossroads
+
+# ---- Lifestyle / Reality / Music (preset_2, 1975-2005) ----
+Changing Rooms
+Ground Force
+Ready Steady Cook
+Can't Cook, Won't Cook
+Food and Drink
+Gardeners' World
+Antiques Roadshow
+The Antiques Show
+A Place in the Sun
+Location, Location, Location
+Grand Designs
+What Not to Wear
+Wife Swap
+Big Brother
+Airport
+Driving School
+The Clothes Show
+Top of the Pops
+The Chart Show
+Later... with Jools Holland
+The Tube
+The Word
+TFI Friday
+CD:UK
+Never Mind the Buzzcocks
+
+# ---- Primetime (preset_3 includes, verbatim) ----
+The Fresh Prince of Bel-Air
+Friends
+ER
+The Simpsons
+Married With Children
+3rd Rock from the Sun | 3rd Rock From The Sun
+Due South
+Alias
+24
+Chuck
+Spooks
+Seinfeld
+Everybody Loves Raymond
+Spin City
+Just Shoot Me!
+Dharma & Greg
+Will & Grace | Will and Grace
+That '70s Show
+The Sopranos
+The Wire
+Desperate Housewives
+Lost
+Prison Break
+Dexter
+Footballers' Wives
+Shameless
+Home Improvement
+The King of Queens
+Have I Got News for You
+Shooting Stars
+QI
+Mock the Week
+Trigger Happy TV
+Brass Eye
+The Day Today
+Nip/Tuck
+Smallville
+The Crystal Maze
+Fort Boyard
+Robot Wars
+Scrapheap Challenge
+Noel's House Party
+
+# ---- Comedy (preset_3 includes, verbatim) ----
+Green Wing
+Spaced
+Coupling
+Black Books
+The League of Gentlemen
+Frasier
+Knowing Me, Knowing You
+The I.T. Crowd
+Arrested Development
+Curb Your Enthusiasm
+Scrubs
+Futurama
+Richard Pryor
+Bill Hicks
+Eddie Izzard
+Billy Connolly
+Stewart Lee
+Lee Evans
+Dave Allen
+Smack the Pony
+Big Train
+That Mitchell and Webb Look
+Goodness Gracious Me
+Harry Enfield and Chums
+Harry Enfield's Television Programme
+A Bit of Fry and Laurie
+French and Saunders
+Not the Nine O'Clock News
+The Armstrong and Miller Show
+At Last the 1938 Show
+
+# ---- Sci-Fi (preset_3 includes, verbatim) ----
+Stargate SG-1
+Star Trek: The Next Generation
+Star Trek: Deep Space Nine
+Star Trek: Voyager
+The X-Files
+Sliders
+Quantum Leap
+Babylon 5
+Space Precinct
+The Outer Limits
+The Twilight Zone
+Farscape
+Doctor Who
+Hercules: The Legendary Journeys
+Xena: Warrior Princess
+Merlin
+The New Adventures of Robin Hood
+Charmed
+Buffy the Vampire Slayer
+Angel
+The Storyteller
+Tales from the Crypt
+Knight Rider
+Miami Vice
+Twin Peaks
+Tales from the Darkside
+Lois & Clark: The New Adventures of Superman
+Lexx
+Andromeda
+Early Edition
+Life on Mars
+Ashes to Ashes
+Eureka
+FlashForward
+Jericho
+
+# ---- Brother's Corner (preset_4 includes, verbatim; wrestling + action) ----
+Dragon Ball Z
+Beyblade
+Yu-Gi-Oh! | Yu-Gi-Oh
+Power Rangers
+Digimon
+
+# ---- Children's (preset_3/4/5 kids, UK + US mix) ----
+# preset_3 children's includes (verbatim)
+Teenage Mutant Ninja Turtles | TMNT
+The Real Ghostbusters
+The Pirates of Dark Water
+Captain Planet
+Earthworm Jim
+The Adventures of Sonic the Hedgehog
+The Magic School Bus
+Doug
+Hey Arnold!
+Dexter's Laboratory
+Johnny Bravo
+Animaniacs
+Tiny Toon Adventures
+Pinky and the Brain
+DuckTales
+Darkwing Duck
+Chip 'n Dale: Rescue Rangers
+Biker Mice from Mars
+X-Men
+Spider-Man: The Animated Series
+Batman: The Animated Series
+Gargoyles
+Street Sharks
+Mighty Max
+The Mask
+Rocko's Modern Life
+Aaahh!!! Real Monsters
+The Angry Beavers
+Cow and Chicken
+I Am Weasel
+The Dreamstone
+The Animals of Farthing Wood
+Count Duckula
+Danger Mouse
+Sharky & George
+SuperTed
+Bucky O'Hare
+Mummies Alive!
+Skeleton Warriors
+Conan the Adventurer
+The Tick
+Freakazoid!
+The Sylvester & Tweety Mysteries
+The New Adventures of Winnie the Pooh
+He-Man and the Masters of the Universe | He-Man
+Thundercats
+Transformers
+Inspector Gadget
+Dogtanian and the Three Muskehounds
+CatDog
+Recess
+The Powerpuff Girls
+Ed, Edd n Eddy
+Pokémon | Pokemon
+The Wild Thornberrys
+Round the Twist
+ZZZap!
+The Queen's Nose
+Bernard's Watch
+The Demon Headmaster
+Aquila
+Finders Keepers
+Fun House
+Art Attack
+Sabrina the Teenage Witch
+Sister, Sister
+Clarissa Explains It All
+Kenan & Kel
+How 2
+The Really Wild Show
+Bodger & Badger
+Wizadora
+Blue Peter
+Newsround
+Record Breakers
+Saved by the Bell
+Goosebumps
+Are You Afraid of the Dark?
+The Sooty Show
+
+# preset_5 kids/teen/toddler, top-by-year UK + US mix 1980-2005
+# Kids live action (UK)
+Grange Hill
+Byker Grove
+Press Gang
+Woof!
+Children's Ward
+Maid Marian and Her Merry Men
+Mike and Angelo
+T-Bag
+Knightmare
+The Girl from Tomorrow
+# Teen / YA
+My So-Called Life
+Dawson's Creek
+As If
+Teenage Health Freak
+# Kids cartoons (US mix, not already above)
+SpongeBob SquarePants
+Rugrats
+The Ren & Stimpy Show
+Rocket Power
+The Fairly OddParents
+Courage the Cowardly Dog
+Samurai Jack
+Scooby-Doo, Where Are You!
+The Flintstones
+Tom and Jerry
+Looney Tunes
+# Kids classics (1950-1979, UK)
+Watch with Mother
+Camberwick Green
+Trumpton
+Bagpuss
+The Clangers
+Mr Benn
+Ivor the Engine
+The Magic Roundabout
+The Wombles
+Rainbow
+Play School
+Jackanory
+Mr Men | The Mr Men Show
+Paddington
+# Toddler / pre-school
+Teletubbies
+Tweenies
+Brum
+Rosie and Jim
+Tots TV
+Fireman Sam
+Postman Pat
+Bob the Builder
+Thomas the Tank Engine | Thomas & Friends
+Pingu
+Noddy | Noddy's Toyland Adventures
+Button Moon
+Bananas in Pyjamas
+Sesame Street
+Barney & Friends
+
+# ---- Films (preset_1/2/4/5 film channels). Two parts:
+#   (A) Iconic films, weighted to older ones that may have lapsed/PD copies on archive.org: ALL of the 60s,
+#       MOST of the 70s, SOME of the 80s. The 90s/2000s blockbusters are omitted - commercially locked,
+#       not on archive.org.
+#   (B) A full 1960-2005 run of more plausibly-available titles: public-domain classics, lapsed-copyright
+#       B-movies, cult/exploitation, old horror and sci-fi, the cheap films that filled late-night/daytime
+#       TV slots. These are what archive.org actually tends to hold. Deduped. ----
+
+# (A) Iconic, older-weighted
+# 1960s (all)
+Psycho
+Spartacus
+Lawrence of Arabia
+The Magnificent Seven
+Dr. No
+From Russia with Love
+Goldfinger
+The Great Escape
+Zulu
+A Hard Day's Night
+The Italian Job
+Bullitt
+2001: A Space Odyssey
+Once Upon a Time in the West
+Butch Cassidy and the Sundance Kid
+The Dirty Dozen
+Where Eagles Dare
+Night of the Living Dead
+Rosemary's Baby
+Planet of the Apes
+Easy Rider
+The Good, the Bad and the Ugly
+Cool Hand Luke
+# 1970s (most)
+Dirty Harry
+The French Connection
+A Clockwork Orange
+The Exorcist
+Rocky
+Taxi Driver
+Alien
+Monty Python and the Holy Grail
+Monty Python's Life of Brian
+Get Carter
+Enter the Dragon
+Carrie
+Close Encounters of the Third Kind
+The Omen
+Live and Let Die
+The Spy Who Loved Me
+# 1980s (some)
+The Shining
+Mad Max 2 | The Road Warrior
+The Terminator
+First Blood
+Withnail and I
+Airplane!
+This Is Spinal Tap
+
+# (B) Plausibly available: public-domain / cult / B-movie / lapsed-copyright, 1960-2005
+# Public-domain classics (many on archive.org)
+Carnival of Souls
+Little Shop of Horrors
+Plan 9 from Outer Space
+The Last Man on Earth
+The Terror
+Dementia 13
+Charade
+His Girl Friday
+D.O.A.
+Detour
+The Hitch-Hiker
+Scarlet Street
+Beat the Devil
+Santa Claus Conquers the Martians
+Reefer Madness
+# Hammer / British horror
+The Curse of Frankenstein
+Horror of Dracula | Dracula
+The Mummy
+The Devil Rides Out
+Quatermass and the Pit
+The Abominable Snowman
+Peeping Tom
+Village of the Damned
+Theatre of Blood
+Witchfinder General
+The Blood on Satan's Claw
+# Corman / AIP / 50s sci-fi / cult
+The Masque of the Red Death
+The Pit and the Pendulum
+The Fall of the House of Usher
+House on Haunted Hill
+The Tingler
+Attack of the 50 Foot Woman
+The Blob
+It Came from Outer Space
+The Incredible Shrinking Man
+Them!
+Forbidden Planet
+The Day the Earth Stood Still
+Invasion of the Body Snatchers
+Godzilla | Gojira
+The Beast from 20,000 Fathoms
+# Cult / midnight / B-movie (60s-80s)
+Faster, Pussycat! Kill! Kill!
+The Omega Man
+Soylent Green
+Phantasm
+Basket Case
+Re-Animator
+The Toxic Avenger
+Death Race 2000
+Rolling Thunder
+Vanishing Point
+Duel
+Dark Star
+Silent Running
+The Last House on the Left
+Shivers
+Scanners
+Zombie Flesh Eaters
+Suspiria
+# British second-feature / cheap home product
+The Blue Lamp
+Hell Drivers
+Sapphire
+Victim
+The Long Good Friday
+Mona Lisa
+Scum
+Quadrophenia
+# Later cult / lower-budget that circulate freely (70s-00s)
+The Rocky Horror Picture Show
+Eraserhead
+Pink Flamingos
+Repo Man
+The Return of the Living Dead
+Street Trash
+The Evil Dead
+Bad Taste
+Braindead | Dead Alive
+Tromeo and Juliet
+Cube
+Pi
+Clerks
+El Mariachi
+Primer
+
+# ---- Family films (preset_4/5): top family/animated films per year, 1960-2005 ----
+One Hundred and One Dalmatians | 101 Dalmatians
+The Jungle Book
+Mary Poppins
+Chitty Chitty Bang Bang
+Bedknobs and Broomsticks
+Willy Wonka & the Chocolate Factory
+Watership Down
+The Many Adventures of Winnie the Pooh
+The Fox and the Hound
+The Dark Crystal
+The Secret of NIMH
+The NeverEnding Story
+The Care Bears Movie
+An American Tail
+The Land Before Time
+Who Framed Roger Rabbit
+The Little Mermaid
+Home Alone
+Beauty and the Beast
+Aladdin
+The Muppet Christmas Carol
+The Nightmare Before Christmas
+The Lion King
+Babe
+Toy Story
+James and the Giant Peach
+The Hunchback of Notre Dame
+Matilda
+Hercules
+Flubber
+Mulan
+A Bug's Life
+The Iron Giant
+Tarzan
+Toy Story 2
+Stuart Little
+Chicken Run
+The Emperor's New Groove
+Shrek
+Monsters, Inc.
+Harry Potter and the Philosopher's Stone
+Ice Age
+Lilo & Stitch
+Finding Nemo
+Shrek 2
+The Incredibles
+Wallace & Gromit: The Curse of the Were-Rabbit
+Chicken Little
+Madagascar
