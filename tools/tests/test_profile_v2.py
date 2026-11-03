@@ -38,7 +38,7 @@ def test_the_defaults_a_bare_channel_gets():
     assert c["genres"] == [] and c["countries"] is None and c["max_rating"] is None
     assert c["watershed"] is False and c["films"] == "yes" and c["breaks"] is False
     assert c["advert_categories"] == [] and c["children_adverts"] is False
-    assert c["hours"] == [0, 24] and c["seasonal"] == "any time"
+    assert c["hours"] == [0, 24] and c["segments"] is False
 
 
 @pytest.mark.parametrize("ch_kw, message", [
@@ -94,15 +94,39 @@ def test_the_classic_preset_reads(tmp_path):
     classic = {"version": 2, "name": "Classic", "channels": [
         {"number": 1, "name": "BBC One", "first_shown_on": ["BBC One"], "year_from": 1990, "year_to": 2005,
          "years_mode": "inclusive-pre", "min_renown": 50, "watershed": True, "films": "yes",
-         "breaks": False, "junctions": True, "tapes": True},
+         "breaks": False, "junctions": True, "segments": True},
         {"number": 5, "name": "CBBC", "first_shown_on": ["CBBC"], "year_from": 1984, "year_to": 2005,
-         "years_mode": "inclusive-pre", "tapes": True}]}
+         "years_mode": "inclusive-pre", "segments": True}]}
     p = read("classic", classic)
     bbc1, cbbc = p["channels"]
     assert bbc1["first_shown_on"] == ["BBC One"] and bbc1["years_mode"] == "inclusive-pre"
     assert bbc1["min_renown"] == 50 and bbc1["junctions"] is True
     assert cbbc["years"] == [1984, 2005]
     assert profile_v2.FIRST_SHOWN_ON[0] == "BBC One"
+
+
+def test_global_settings_default_inherit_and_override():
+    p = read("brother", {"version": 2, "settings": {"max_share": 0.1, "films_per_day": 3},
+                         "channels": [{"number": 1}, {"number": 2, "max_share": 0.5, "min_film_gap": 12}]})
+    assert p["settings"]["max_share"] == 0.1 and p["settings"]["min_film_gap"] == 6   # set, and defaulted
+    one, two = p["channels"]
+    assert one["max_share"] == 0.1 and one["films_per_day"] == 3 and one["max_loop_days"] == 365   # inherited
+    assert two["max_share"] == 0.5 and two["min_film_gap"] == 12 and two["films_per_day"] == 3     # overridden + inherited
+
+
+def test_a_profile_with_no_settings_gets_the_defaults():
+    p = read("brother", {"version": 2, "channels": [{"number": 1}]})
+    assert p["settings"]["max_share"] == 0.06 and p["settings"]["max_per_day"] == 4
+    assert p["channels"][0]["min_film_gap"] == 6
+
+
+def test_a_wrong_global_setting_is_caught():
+    with pytest.raises(ProfileError, match="settings: unknown"):
+        read("brother", {"version": 2, "settings": {"nonsense": 1}, "channels": [{"number": 1}]})
+    with pytest.raises(ProfileError, match="max_share"):
+        read("brother", {"version": 2, "settings": {"max_share": 2}, "channels": [{"number": 1}]})
+    with pytest.raises(ProfileError, match="films_per_day"):
+        read("brother", {"version": 2, "settings": {"films_per_day": 0}, "channels": [{"number": 1}]})
 
 
 def test_exclude_items_are_kept_without_the_about_note():

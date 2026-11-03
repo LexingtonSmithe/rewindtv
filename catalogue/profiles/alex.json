@@ -35,7 +35,7 @@
    "nsfw": true,
    "watershed": false,
    "specials": false,
-   "tapes": false,
+   "segments": false,
    "hours": [0, 24],
    "include": [],
    "exclude": []
@@ -57,7 +57,7 @@
    "nsfw": true,
    "watershed": false,
    "specials": false,
-   "tapes": false,
+   "segments": false,
    "hours": [0, 24],
    "include": [],
    "exclude": []
@@ -79,7 +79,7 @@
    "nsfw": true,
    "watershed": false,
    "specials": false,
-   "tapes": false,
+   "segments": false,
    "hours": [0, 24],
    "include": [],
    "exclude": []
@@ -101,7 +101,7 @@
    "nsfw": true,
    "watershed": false,
    "specials": false,
-   "tapes": false,
+   "segments": false,
    "hours": [0, 24],
    "include": [],
    "exclude": []
@@ -123,7 +123,7 @@
    "nsfw": false,
    "watershed": false,
    "specials": false,
-   "tapes": false,
+   "segments": false,
    "hours": [0, 24],
    "include": [
     "Teenage Mutant Ninja Turtles | TMNT (1987-2002)",

@@ -543,20 +543,45 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
     inclusive-pre, 3 exclusive.
   - _Requirements: R2.2, R2.3, R5.5, R6_
 
+- [x] 32a. Profile-global settings (follows task 29)
+  - A profile has a `settings` block of the layout knobs — tuning, not identity — that every channel inherits and
+    may override per channel (`profile_v2.GLOBAL_SETTINGS`, `read_settings`): `max_share` (0.06), `films_per_day`
+    (1.5), `min_film_gap` (6h), `max_loop_days` (365), `news_every` (36h), `repeat_gap` (3h), `max_per_day` (4).
+  - Decided with the owner, from the pitfalls below: these were constants in `schedule.py`; a 2-show channel needs
+    `max_share` raised to an equal share, a kids channel can't honour dayparts, and the loop length is an output not
+    an input. So they become settings with sensible defaults, and the layout (task 32) applies the floor rules.
+  - Tests: defaults, inherit, override, a wrong value caught.
+  - _Requirements: R7_
+
 - [ ] 32. A channel plan, and the layout reading it
   - `plan(channel, titles, copies)` gathers the lot into one plain structure (design 6.9): queues (each title's
-    episodes as copies, in order), the film pool, the news pool (genre News, not News-as-subject), tapes, break
-    pieces, hours, and the constraints (watershed, seasonal, dayparts, loudness).
+    episodes as copies, in order, from `episodes_for`), the film pool, the news pool (titles with the News genre —
+    not News-as-subject, and not a setting any more), segments, break pieces, hours, and the constraints
+    (watershed, dayparts, loudness) and the channel's layout knobs.
   - `schedule()` is rewritten to lay out a plan, dropping its two branches (Classic and `themed`) for one. Today's
-    behaviour is preserved: the loop length, fair shares, dayparts as a tie-breaker, films every `FILM_GAP`, news in
-    the evening, breaks and junctions, closedown.
-  - Films: `films` "yes" (as now), "no" (none), "only" (empty queues, films back to back). Tapes and breaks only on
-    a channel with `first_shown_on` set (a Classic-style channel).
-  - Watershed generalised: with `watershed` on, anything rated 18 starts only 21:00–end and finishes by 05:30 (not
-    just films and the hand `late` set). Seasonal "in season" holds a seasonal episode until its date comes round in
-    the loop (the loop's days map onto EPOCH dates).
-  - Tests: a plan lays out to the same shape as today for a Classic channel; films "only"; the watershed holds an 18
-    back; a seasonal episode lands in its season.
+    behaviour is preserved where a Classic channel's plan matches today's inputs.
+  - The owner's pitfalls, settled here:
+    - **Fair shares:** `max_share` is a ceiling, but never below an equal split — `max(max_share, 1/shows)`, as
+      `airtime_shares` already does — so a 2-show channel splits 50/50 rather than being starved by 6%.
+    - **Films:** `films_per_day` is a soft target, `min_film_gap` a hard floor; where they conflict the gap wins
+      (10/day with a 12h gap yields 2/day, no error). `films` "yes" (a target cadence), "no" (none), "only" (empty
+      queues, films back to back honouring the gap).
+    - **Dayparts:** a tie-breaker as today, never a hard tier, so an all-kids or includes-only channel that's all
+      one daypart isn't starved. Only a channel that sets `dayparts` as a filter hardens it.
+    - **Loop length:** an output, worked out from the runs against the shares, capped at `max_loop_days` (a ceiling,
+      not a target).
+    - **News:** a title with the News genre, picked like any other; `news_every` is only how often a channel that
+      has news shows one. No "news on/off" flag.
+    - **Segments** (off-air recordings, kind `segment`, role `programme`) are a per-channel flag like films
+      (`segments`), shown whole; the breaks/junction reels stay a separate `breaks` matter. Both only make sense on
+      a channel with `first_shown_on` set (a Classic-style channel), as before.
+    - **Seasonal** is kept as a data point only (the Christmas/Halloween tags from task 18), not acted on in the
+      layout yet — the owner wants to do something with it later. No `seasonal` channel setting.
+  - Watershed generalised, hardcoded for now (the owner may revisit the timings): with `watershed` on, anything
+    rated 18 starts only 21:00–end and finishes by 05:30 (not just films and the hand `late` set).
+  - Tests: a plan lays out to the same shape as today for a Classic channel; a 2-show channel splits evenly; films
+    "only" and the gap-vs-target conflict; the watershed holds an 18 back; news comes from the genre; segments on a
+    Classic-style channel.
   - _Requirements: R5.6, R6, R7, R11.2, R11.3_
 
 - [ ] 33. Classic as a version 2 preset, compared with today

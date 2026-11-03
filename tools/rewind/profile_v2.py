@@ -12,7 +12,6 @@ from .tags import RATINGS as RATING_VALUES
 
 YEAR_MODES = ("exclusive", "inclusive", "inclusive-pre", "inclusive-post")
 FILMS = ("yes", "no", "only")
-SEASONAL = ("in season", "any time")
 SOURCES = ("off-air", "vhs", "dvd", "hd")
 DAYPARTS = ("morning", "lunch", "afternoon", "evening", "night")
 
@@ -128,38 +127,68 @@ SETTINGS = {
     "nsfw": (_bool, True),      # show items viewers reported NSFW? default yes; false on a children's channel
     "specials": (_bool, False),
     "films": (_one_of(FILMS), "yes"),
-    "breaks": (_bool, False),               # show ad breaks between programmes?
+    "breaks": (_bool, False),               # cut ad/continuity reels in between programmes?
     "advert_categories": (_advert_categories, []),   # which to allow; [] means all (less children's exclusions)
     "children_adverts": (_bool, False),     # a children's channel: only child-safe adverts, never alcohol/betting/adult
-    "tapes": (_bool, False),
+    "segments": (_bool, False),             # show off-air recordings (segment titles) whole, like films
     "junctions": (_bool, False),
     "hours": (_hours, [0, 24]),
     "min_completeness": (_number, None),
     "min_renown": (_int, None),
     "weight_by_renown": (_bool, False),
-    "seasonal": (_one_of(SEASONAL), "any time"),
     "dayparts": (_dayparts, None),
-    "news_every": (_int, None),
     "soap_hours": (_hours, None),
     "include": (_str_list, []),
     "exclude": (_str_list, []),
 }
 
 
-def read_channel(ch, pid):
-    """One channel's settings, checked and defaulted. Raises ProfileError naming the channel for a bad value."""
+def _positive(v, where):
+    if not (isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0):
+        raise ProfileError(f"{where}: should be a positive number, not {v!r}")
+    return float(v)
+
+
+# The layout knobs: tuning, not identity. A profile sets them once in `settings`; a channel may override any.
+# (The loop length isn't here: it's worked out from the runs against the shares, capped at max_loop_days.)
+GLOBAL_SETTINGS = {
+    "max_share": (_number, 0.06),      # most of a channel's airtime one show may take (raised to an equal share)
+    "films_per_day": (_positive, 1.5), # a soft target; min_film_gap wins where they conflict
+    "min_film_gap": (_int, 6),         # hours; a hard floor between films, so they don't clump
+    "max_loop_days": (_int, 365),      # a ceiling on the worked-out loop length
+    "news_every": (_int, 36),          # hours between news editions on a channel that has News-genre shows
+    "repeat_gap": (_int, 3),           # hours before a show comes round again while anything else suits
+    "max_per_day": (_int, 4),          # most times a show goes out in a day
+}
+
+
+def read_settings(data, pid):
+    """A profile's global layout settings, checked and defaulted (GLOBAL_SETTINGS). Channels inherit these and may
+    override any (read_channel)."""
+    given = data.get("settings") or {}
+    unknown = set(given) - set(GLOBAL_SETTINGS)
+    if unknown:
+        raise ProfileError(f"profile {pid}, settings: unknown {', '.join(sorted(unknown))}")
+    return {k: (check(given[k], f"profile {pid}, settings, {k}") if k in given and given[k] is not None else default)
+            for k, (check, default) in GLOBAL_SETTINGS.items()}
+
+
+def read_channel(ch, pid, settings=None):
+    """One channel's settings, checked and defaulted, over the profile's global `settings`. Raises ProfileError
+    naming the channel for a bad value."""
     number = ch.get("number")
     if not isinstance(number, int) or not 1 <= number <= 5:
         raise ProfileError(f"profile {pid}: a channel needs a number 1–5, not {number!r}")
     where_base = f"profile {pid}, channel {number}"
-    unknown = set(ch) - set(SETTINGS) - {"number"}
+    settings = settings or {k: default for k, (_, default) in GLOBAL_SETTINGS.items()}
+    unknown = set(ch) - set(SETTINGS) - set(GLOBAL_SETTINGS) - {"number"}
     if unknown:
         raise ProfileError(f"{where_base}: unknown setting{'s' if len(unknown) > 1 else ''} {', '.join(sorted(unknown))}")
-    out = {"number": number, "profile": pid}
-    for key, (check, default) in SETTINGS.items():
-        if key in ch and ch[key] is not None:   # an explicit null means "left out": take the default
+    out = {"number": number, "profile": pid, **settings}   # the global layout knobs, then this channel's overrides
+    for key, (check, default) in {**SETTINGS, **GLOBAL_SETTINGS}.items():
+        if key in ch and ch[key] is not None:   # an explicit null means "left out": take the default (or inherited)
             out[key] = check(ch[key], f"{where_base}, {key}")
-        else:
+        elif key in SETTINGS:
             out[key] = default
     # One range for select.py, from the two settings; its mode says nothing without one
     lo, hi = out.pop("year_from"), out.pop("year_to")
@@ -179,14 +208,15 @@ def read(pid, data):
     channels = data.get("channels")
     if not isinstance(channels, list) or not channels:
         raise ProfileError(f"profile {pid}: no channels")
-    read_channels = [read_channel(ch, pid) for ch in channels]
+    settings = read_settings(data, pid)
+    read_channels = [read_channel(ch, pid, settings) for ch in channels]
     numbers = [c["number"] for c in read_channels]
     if len(set(numbers)) != len(numbers):
         raise ProfileError(f"profile {pid}: two channels share a number")
     # archive.org ids this profile leaves out, for the crawl and select (Classic keeps them); _about and the like dropped
     exclude_items = {k: v for k, v in (data.get("exclude_items") or {}).items() if not k.startswith("_")}
     return {"id": pid, "name": data.get("name", pid.title()), "version": 2, "channels": read_channels,
-            "exclude_items": exclude_items}
+            "settings": settings, "exclude_items": exclude_items}
 
 
 # Alex's settings, the same on every channel: its own list, films of those shows, adverts between every programme
