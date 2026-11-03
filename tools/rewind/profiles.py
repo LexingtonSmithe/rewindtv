@@ -19,7 +19,9 @@ from .text import norm
 PROFILES_DIR = ROOT / "catalogue" / "profiles"
 PROFILE_SUFFIX = "_profile"   # a profile's file is <id>_profile.json; its id (folder, schedule names) is <id>
 YEARS = (1900, 2005)   # a listed programme's default years: anything up to 2005, after that it's a reboot
-LINE_YEARS = re.compile(r"\s*\((\d{4})\s*[-–]\s*(\d{4})?\)\s*$")
+# A trailing year on a line: a single year "(1988)", an open range "(1988-)", or a full range "(1988-1999)".
+# The separator and second year are optional, so a lone year parses (group 2 is None -> the default upper year).
+LINE_YEARS = re.compile(r"\s*\((\d{4})(?:\s*[-–]\s*(\d{4})?)?\)\s*$")
 
 
 def fold(s):
