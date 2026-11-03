@@ -22,6 +22,7 @@ def nothing_written_outside(tmp_path, monkeypatch):
         monkeypatch.setattr(module, "REPORTS", tmp_path / "reports")
     monkeypatch.setattr(site_catalogue, "OUT", tmp_path / "public")
     monkeypatch.setattr(request, "DIVERT_FILE", tmp_path / "requests_unresolved.txt")
+    monkeypatch.setattr(request, "CONFIRM_FILE", tmp_path / "requests_resolved_check.txt")
 
 
 @pytest.fixture

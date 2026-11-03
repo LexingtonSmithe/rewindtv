@@ -353,3 +353,82 @@ def test_the_divert_header_is_written_once_and_names_accumulate(database, resolv
     text = request.DIVERT_FILE.read_text(encoding="utf-8")
     assert text.count("# Names the requestor could not resolve") == 1   # header once
     assert text.index("First") < text.index("Second")                  # both kept, in order
+
+
+# ---------- independent-kind resolve, strongest wins (R2b.5) ----------
+
+# "The Red Dwarf": a real but obscure film whose name only matches "Red Dwarf" once "The" is dropped — a *loose*
+# cross-kind match, not the exact-named show.
+RED_DWARF_FILM = [{"id": 61225, "title": "The Red Dwarf", "original_title": "Le Nain rouge",
+                   "release_date": "1998-09-09"}]
+# A show and a film of the exactly-same name: Fargo (the film 1996, the series 2014) — a genuine exact/exact tie.
+FARGO_SHOW = [{"id": 10090, "name": "Fargo", "premiered": "2014-04-15", "ended": "2024-01-16", "country": "US"}]
+FARGO_FILM = [{"id": 275, "title": "Fargo", "original_title": "Fargo", "release_date": "1996-03-08"}]
+# Two shows of one name, neither with a known country: distinct series, not regional versions.
+NO_COUNTRY_PAIR = [
+    {"id": 701, "name": "Survivors", "premiered": "1975-04-16", "ended": "1977-06-08", "country": None},
+    {"id": 702, "name": "Survivors", "premiered": "1977-01-01", "ended": "1979-01-01", "country": None},
+]
+
+
+def test_a_show_and_a_loose_film_of_one_name_resolves_to_the_show_and_logs_a_confirm_line(
+        database, resolves, monkeypatch, tmp_path):
+    """"Red Dwarf" the show (exact) beats "The Red Dwarf" the film (loose "The"-away match): the show is committed,
+    the film is NOT, and the passed-over film is logged to the confirm file — not the divert file (R2b.5)."""
+    monkeypatch.setattr(request, "tmdb_search_movie", lambda title, year=None: RED_DWARF_FILM)
+    archive_returns(monkeypatch, {})                                   # resolves, finds no copy: a wishlist entry
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+
+    counts = request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+
+    [title] = db.load_titles()                                         # the show committed, the film passed over
+    assert title["kind"] == "show" and title["key"] == "tvmaze:368"
+    assert counts.get("resolved") == 1
+    assert not request.DIVERT_FILE.exists()                            # nothing diverted
+    text = request.CONFIRM_FILE.read_text(encoding="utf-8")            # the film logged for a second look
+    assert "# picked Red Dwarf" in text and "The Red Dwarf" in text
+    assert "\nThe Red Dwarf\n" in text                                 # a re-feedable plain line
+
+
+def test_an_exact_exact_show_and_film_tie_diverts_ambiguous(database, resolves, monkeypatch, tmp_path):
+    """A show and a film that both match the name *exactly* (Fargo) is a genuine tie: divert `ambiguous`, commit
+    nothing, and log nothing to the confirm file (R2b.5)."""
+    monkeypatch.setattr(request, "tvmaze_search", lambda name, refresh=False: FARGO_SHOW)
+    monkeypatch.setattr(request, "tmdb_search_movie", lambda title, year=None: FARGO_FILM)
+    no_commit(monkeypatch)
+
+    # a window covering both the 1996 film and the 2014 series, so each is an in-era, exactly-named candidate
+    counts = request.run(write_list(tmp_path, "Fargo (1996-2014)\n"), "human")
+
+    assert counts.get("ambiguous") == 1 and db.load_titles() == []     # the owner decides, nothing committed
+    text = request.DIVERT_FILE.read_text(encoding="utf-8")
+    assert "# ambiguous:" in text and "\nFargo\n" in text
+    assert "(2014, tvmaze 10090)" in text and "(1996, tmdb 275)" in text   # both kinds listed
+    assert not request.CONFIRM_FILE.exists()                           # a tie is a divert, not a confirm
+
+
+def test_a_none_country_multi_candidate_diverts_ambiguous_not_versions(database, resolves, monkeypatch, tmp_path):
+    """Two shows of one name with no known country are distinct series, not regional versions: they divert
+    `ambiguous`, never `versions` (a None/unknown country is not a distinct version) (R2b.5)."""
+    monkeypatch.setattr(request, "tvmaze_search", lambda name, refresh=False: NO_COUNTRY_PAIR)
+    no_commit(monkeypatch)
+
+    counts = request.run(write_list(tmp_path, "Survivors\n"), "human")
+
+    assert counts.get("ambiguous") == 1 and counts.get("versions") is None
+    text = request.DIVERT_FILE.read_text(encoding="utf-8")
+    assert "# ambiguous:" in text and "# versions:" not in text
+
+
+def test_only_the_changed_titles_are_tagged_not_the_whole_catalogue(database, resolves, monkeypatch, tmp_path):
+    """`--source human` tags only the titles it created/updated this run, passing their keys to tag — not the
+    whole catalogue (R2b.6)."""
+    archive_returns(monkeypatch, {})
+    called = {}
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: called.update(k))
+
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+
+    assert called.get("keys") == ["tvmaze:368"]                        # only the touched title, not all

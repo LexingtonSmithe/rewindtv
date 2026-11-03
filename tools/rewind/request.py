@@ -54,6 +54,17 @@ DIVERT_HEADER = (
     "# year, pick a version, or split it into specific titles — then run `request --source human` on it again.\n"
 )
 
+# Where a resolved name's passed-over cross-kind candidate is logged, as a re-feedable plain line (R2b.5). Distinct
+# from the divert file: the title IS committed — this file is only a note that a weaker show/film of the same name
+# was passed over, so the owner can request it too if the pick was wrong.
+CONFIRM_FILE = ROOT / "catalogue" / "requests_resolved_check.txt"
+CONFIRM_HEADER = (
+    "# Names the requestor resolved by picking the stronger of a show and a film of the same name. The picked\n"
+    "# title is already committed; the passed-over candidate is written below as a re-feedable plain line, with a\n"
+    "# comment saying what was picked over what. If the pick was wrong, feed the line back to `request --source\n"
+    "# human` to request the other one as well — these are different titles, both may legitimately exist.\n"
+)
+
 
 def now_iso():
     """An ISO timestamp (UTC, to the second) for requested_at / links_checked_at."""
@@ -89,6 +100,23 @@ def write_divert(name, reason, candidates, path=None):
     block = f"# {reason}: {listed}\n{name}\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     header = "" if path.exists() else DIVERT_HEADER + "\n"
+    with path.open("a", encoding="utf-8") as f:
+        f.write(header + block)
+
+
+def write_confirm(picked, passed_over, path=None):
+    """Append a resolved name's passed-over cross-kind candidate to requests_resolved_check.txt (R2b.5): a comment
+    naming what was picked over what, then the passed-over candidate's name on its own as a re-feedable plain line.
+    `picked` and `passed_over` are both candidate dicts (name, year, source, id). The header is written once, when
+    the file is first created. The picked title is already committed; this file is informational."""
+    path = CONFIRM_FILE if path is None else path
+
+    def describe(c):
+        return f"{c.get('name')} ({c.get('year') or '?'}, {c.get('source')} {c.get('id')})"
+
+    block = f"# picked {describe(picked)} over {describe(passed_over)}\n{passed_over.get('name')}\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    header = "" if path.exists() else CONFIRM_HEADER + "\n"
     with path.open("a", encoding="utf-8") as f:
         f.write(header + block)
 
@@ -130,26 +158,31 @@ def in_era(lo, hi, start, end):
 
 def show_candidates(name, window, search):
     """The TVmaze shows that plausibly are `name`, in the hinted era: same name ("exact") or name-plus-subtitle
-    ("loose"), dated, their run overlapping the window. Each as {name, year, country, id, source}, so the caller
-    can judge how many contenders there are and whether they are distinct regional versions. Built on
-    choose_tvmaze's own name heuristics (listed_name / is_subtitled), not a reimplementation."""
+    ("loose"), dated, their run overlapping the window. Each as {name, year, country, id, source, exact}: `exact`
+    is True when the listed name IS the requested name (not a subtitled longer one), so the caller can weigh an
+    exact match against a cross-kind film. Built on choose_tvmaze's own name heuristics (listed_name /
+    is_subtitled), not a reimplementation."""
     lo, hi = window if window else (None, None)
     key = re.sub(r"^the ", "", name_key(name))
     out = []
     for s in search(name):
-        same = listed_name(s) == key or is_subtitled(name, s)
-        if same and in_era(lo, hi, began(s), ended(s)):
+        exact = listed_name(s) == key
+        if (exact or is_subtitled(name, s)) and in_era(lo, hi, began(s), ended(s)):
             out.append({"name": s.get("name"), "year": began(s), "country": s.get("country"),
-                        "id": s["id"], "source": "tvmaze"})
+                        "id": s["id"], "source": "tvmaze", "exact": exact})
     return out
 
 
 def film_candidates(name, window, search):
     """The TMDB films that plausibly are `name`, in the hinted era: the same title (English or original, "The"
-    optional), released inside the window. Each as {name, year, id, source}. Mirrors choose_tmdb_film's year-filter
-    confidence — one survivor is confident (R2b.2) — over all of film_queries' cleaned titles."""
+    optional), released inside the window. Each as {name, year, id, source, exact}. Mirrors choose_tmdb_film's
+    year-filter confidence — one survivor is confident (R2b.2) — over all of film_queries' cleaned titles. `exact`
+    is True when a TMDB title matches the requested name *literally* ("The" included: "Fargo" is exact, "The Red
+    Dwarf" for a request of "Red Dwarf" is only loose), so an exact cross-kind show can be told from a weaker
+    "The"-away film of the same stem (R2b.5)."""
     lo, hi = window if window else (None, None)
     wanted = {film_key(name)} | {film_key(q) for q in film_queries(name)}
+    literal = {name_key(name)} | {name_key(q) for q in film_queries(name)}
     seen, out = set(), []
     for q in film_queries(name):
         for r in search(q):
@@ -159,17 +192,43 @@ def film_candidates(name, window, search):
                 continue
             if lo is None or lo - 1 <= yr <= hi + 1:
                 seen.add(rid)
-                out.append({"name": r.get("title"), "year": yr, "id": rid, "source": "tmdb"})
+                exact = bool({name_key(r.get("title")), name_key(r.get("original_title"))} & literal)
+                out.append({"name": r.get("title"), "year": yr, "id": rid, "source": "tmdb", "exact": exact})
     return out
+
+
+def build_show(name, window, hand, refresh):
+    """Build the one confident show from TVmaze (match_one picks that version). (title, seasons, episodes) or
+    (None, [], []) when TVmaze can't be turned into a title."""
+    title, seasons, episodes, _ = match_one(
+        {"name": name, "items": [], "years": set(window) if window else set(), "british": False}, hand, refresh)
+    if title and title.get("tvmaze"):
+        return title, seasons, episodes
+    return None, [], []
+
+
+def build_film(name, window, cand, hand):
+    """Build the one confident film title from its TMDB candidate (year-filter confidence, R2b.2)."""
+    tmdb, how = choose_tmdb_film(name, window[1] if window else None, (hand or {}))
+    if not tmdb:   # the window's upper year didn't pin it; take the single survivor the filter left
+        tmdb, how = cand["id"], "exact"
+    return {"key": f"tmdb-film:{tmdb}", "kind": "film", "name": name, "year": cand["year"], "tvmaze": None,
+            "tmdb": tmdb, "matched": how}
 
 
 def resolve(entry, hand=None, refresh=False):
     """Resolve a requested name, or divert it. Searches TVmaze (show) and TMDB (film) in parallel — each polite to
-    its own API — and only commits when the name resolves to exactly one confident match after the list line's year
-    hint (R2b.1). Returns (title, seasons, episodes, kind, divert): divert is None on a clean resolve, else a
-    (reason, candidates) pair the caller writes to the divert file. A name diverts when several candidates sit in
-    the same era (`ambiguous`), when a show and a film both match (`ambiguous`), when distinct regional versions
-    exist (`versions`), or when nothing matches at all (`unresolved`).
+    its own API. Show and film are resolved **independently** (R2b.5): each kind yields exactly one confident match,
+    several (intra-kind ambiguity → divert) or none. Returns (title, seasons, episodes, kind, divert, confirm):
+    divert is None on a clean resolve, else a (reason, candidates) pair for the divert file; confirm is None unless
+    the winner beat a plausible weaker cross-kind candidate, when it is a (picked, passed_over) pair for the confirm
+    file (R2b.5) — the title is still committed.
+
+    A name is NOT diverted merely because both a show and a film match — those are different titles that can both
+    exist. Instead the **strongest match wins across kinds**: an exact name match beats a loose/subtitle one. A
+    genuine tie (both kinds match exactly, e.g. Fargo show and film) diverts `ambiguous` ("show or film?"). A name
+    diverts when several in-era shows or films of one name sit in the same era (`ambiguous`), when distinct known
+    regional versions of a show exist (`versions`), or when nothing matches at all (`unresolved`).
 
     Films take the year-filter confidence directly (choose_tmdb_film + the window). Shows reuse choose_tvmaze's
     heuristics (exact vs subtitled name, year window, country) rather than a naive filter — TV is less certain, so
@@ -202,38 +261,45 @@ def resolve(entry, hand=None, refresh=False):
         title, seasons, episodes, _ = match_one(
             {"name": name, "items": [], "years": set(window) if window else set(), "british": False}, hand, refresh)
         if title and (title.get("tvmaze") or str(title.get("matched") or "").startswith("hand")):
-            return title, seasons, episodes, "show", None
+            return title, seasons, episodes, "show", None, None
 
     show_cands = show["candidates"]
-    show_ok = len(show_cands) == 1
-    show_versions = len({c["country"] for c in show_cands}) > 1
+    # Distinct KNOWN regional versions of the one name (UK/US The Office): a None/unknown country is not a distinct
+    # version, so it never pushes a name into `versions` (R2b.5).
+    show_versions = len({c["country"] for c in show_cands if c["country"]}) > 1
     show_many = len(show_cands) > 1 and not show_versions
-    film_ok = len(film_cands) == 1
     film_many = len(film_cands) > 1
 
-    # Distinct regional versions of the one name: pick a version (R2b.3 "versions").
+    # An intra-kind ambiguity the owner must settle: several in-era shows (Star Trek → TNG/DS9/Voyager), or several
+    # in-era films, of the one name. The whole name diverts `ambiguous` (R2b.5). Versions first (a more exact say).
     if show_versions:
-        return None, [], [], None, ("versions", show_cands)
-    # Several in-era shows, or several in-era films, or a show and a film both plausible: ambiguous (R2b.3).
-    if show_many or film_many or (show_ok and film_ok):
-        return None, [], [], None, ("ambiguous", show_cands + film_cands)
-    # Exactly one confident show, no competing film: build it from TVmaze (match_one picks that one version).
-    if show_ok:
-        title, seasons, episodes, _ = match_one(
-            {"name": name, "items": [], "years": set(window) if window else set(), "british": False}, hand, refresh)
-        if title and title.get("tvmaze"):
-            return title, seasons, episodes, "show", None
-    # Exactly one confident film, no competing show.
-    if film_ok:
-        f = film_cands[0]
-        tmdb, how = choose_tmdb_film(name, window[1] if window else None, (hand or {}))
-        if not tmdb:   # the window's upper year didn't pin it; take the single survivor the filter left
-            tmdb, how = f["id"], "exact"
-        title = {"key": f"tmdb-film:{tmdb}", "kind": "film", "name": name, "year": f["year"], "tvmaze": None,
-                 "tmdb": tmdb, "matched": how}
-        return title, [], [], "film", None
+        return None, [], [], None, ("versions", show_cands), None
+    if show_many or film_many:
+        return None, [], [], None, ("ambiguous", show_cands + film_cands), None
+
+    # Each kind is now one confident match or nothing. A name that resolves on both kinds is NOT diverted — those
+    # are different titles — the strongest match wins across kinds, exact beating loose (R2b.5).
+    show_cand = show_cands[0] if show_cands else None
+    film_cand = film_cands[0] if film_cands else None
+    if show_cand and film_cand:
+        if show_cand["exact"] and not film_cand["exact"]:   # exact show beats a "The"-away film: take the show
+            title, seasons, episodes = build_show(name, window, hand, refresh)
+            if title:
+                return title, seasons, episodes, "show", None, (show_cand, film_cand)
+        if film_cand["exact"] and not show_cand["exact"]:   # exact film beats a subtitled show: take the film
+            return build_film(name, window, film_cand, hand), [], [], "film", None, (film_cand, show_cand)
+        # Both exact, or both loose — equal strength, no winner to pick: a genuine tie, the owner decides (R2b.5).
+        return None, [], [], None, ("ambiguous", show_cands + film_cands), None
+
+    # One kind only: a silent, obvious resolve — nothing was passed over, so no confirm line.
+    if show_cand:
+        title, seasons, episodes = build_show(name, window, hand, refresh)
+        if title:
+            return title, seasons, episodes, "show", None, None
+    if film_cand:
+        return build_film(name, window, film_cand, hand), [], [], "film", None, None
     # Nothing on either service (R2b.3 "unresolved").
-    return None, [], [], None, ("unresolved", [])
+    return None, [], [], None, ("unresolved", []), None
 
 
 # ---------- searching archive.org for a copy ----------
@@ -294,13 +360,17 @@ def handle_human(entry, hand, refresh=False):
     """`--source human`: resolve the name, create/tag the title, search for a copy, mark it requested (R1.3, R1.5).
     A name that resolves but has no copy is still created and marked requested — a protected wishlist entry (R1.5).
     A name that doesn't resolve cleanly is diverted and skipped entirely — no DB write, no archive search (R2b).
-    Returns (status, title) where status is "resolved", "found", "held", or a divert reason
-    (`ambiguous`/`versions`/`unresolved`)."""
-    title, seasons, episodes, kind, divert = resolve(entry, hand, refresh)
+    When the resolve picked a stronger show or film over a plausible weaker cross-kind candidate, the passed-over
+    one is logged to the confirm file (R2b.5); the title is still committed. Returns (status, title) where status
+    is "resolved", "found", "held", or a divert reason (`ambiguous`/`versions`/`unresolved`)."""
+    title, seasons, episodes, kind, divert, confirm = resolve(entry, hand, refresh)
     if divert:
         reason, candidates = divert
         write_divert(entry["name"], reason, candidates)
         return reason, None
+    if confirm:   # a weaker cross-kind candidate was passed over: note it, the picked title stands (R2b.5)
+        picked, passed_over = confirm
+        write_confirm(picked, passed_over)
     if held(title["key"]):
         return "held", title
     title["episodes"] = episodes
@@ -348,21 +418,22 @@ def run(list_path, source, refresh=False):
     counts = {}
     if source == "human":
         hand = hand_corrections()
-        changed = False
+        touched = []   # the keys of the titles created/updated this run, to tag just those (R2b.6)
         diverted = []
         for i, entry in enumerate(entries, 1):
-            status, _ = handle_human(entry, hand.get(name_key(entry["name"])), refresh)
+            status, title = handle_human(entry, hand.get(name_key(entry["name"])), refresh)
             counts[status] = counts.get(status, 0) + 1
-            changed |= status in ("found", "resolved")
+            if status in ("found", "resolved") and title:
+                touched.append(title["key"])
             if status in ("ambiguous", "versions", "unresolved"):   # diverted, not committed (R2b)
                 diverted.append(entry["name"])
             if i % 25 == 0:
                 print(f"  {i} of {len(entries)}", file=sys.stderr)
         if diverted:   # point at the file so the strict human list can be corrected and fed back (R2b.3)
             print(f"Diverted ({len(diverted)}) to {DIVERT_FILE}: " + ", ".join(diverted), file=sys.stderr)
-        if changed:   # tag the new/updated titles (and the rest), reusing the pipeline's tagger, as match does
+        if touched:   # tag ONLY the new/updated titles, not the whole catalogue (R2b.6)
             from .tag import run as tag
-            tag()
+            tag(keys=touched)
     else:
         titles_by_name = {name_key(t["name"]): t for t in db.load_titles()}
         for i, entry in enumerate(entries, 1):

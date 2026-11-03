@@ -792,10 +792,15 @@ def tag_segment(t, tape, shows, hand):
              **labels, hand=by_hand + (["genres"] if source == "hand" else []))
 
 
-def run(out=None):
+def run(out=None, keys=None):
     """Work out every title's labels, rating and measures from what `match` stored and TMDB's cached details, and
     save them. Anything not yet fetched from TMDB is fetched first; otherwise it asks nothing. Re-running is cheap,
-    so it simply redoes everything. Then writes reports/tags.md (or `out`)."""
+    so it simply redoes everything. Then writes reports/tags.md (or `out`).
+
+    `keys` narrows the run to just those title keys (the requestor's new/updated titles, R2b.6): their labels are
+    worked out and saved, but the whole catalogue is not re-saved and the reports and catalogue page are not
+    rebuilt. The mutable-data guards keep untouched titles' tags durable, so a narrow tag is safe; rebuilding
+    everything is a future enrichment-cleanup service's job. Returns the titles it tagged."""
     hand = hand_corrections()
     problems = {k: v for k, v in ((k, check_hand(h)) for k, h in hand.items()) if v}
     if problems:
@@ -830,13 +835,20 @@ def run(out=None):
             mine = [c for cs in found.get(t["key"], {}).values() for c in cs]
             t.update(copies=len(mine), available=any(usable(c) for c in mine))
     score_renown(titles)   # a consolidated score across every title, once they all have their raw sources
-    for t in titles:
+    # A narrow run saves only the new/updated titles the requestor touched (R2b.6); everything was still worked out
+    # above so cross-title references (segment genres, the renown score) stay right, but untouched rows are left as
+    # they are — their tags are durable through the mutable-data guards.
+    want = set(keys) if keys is not None else None
+    saved = [t for t in titles if want is None or t["key"] in want]
+    for t in saved:
         seasons, episodes = t.pop("seasons"), t.pop("episodes")
         db.save_title(t, seasons, episodes)
         t["seasons"], t["episodes"] = seasons, episodes
-    counts = Counter(t["kind"] for t in titles)
+    counts = Counter(t["kind"] for t in saved)
     print(f"Tagged {counts['show']} shows, {counts['film']} films and {counts['segment']} segments"
           + (f" ({skipped} without TMDB's details for now)" if skipped else ""), file=sys.stderr)
+    if want is not None:   # a narrow run doesn't rebuild the whole-catalogue reports or catalogue page (R2b.6)
+        return saved
     print(f"Report -> {write_report(titles, out)}", file=sys.stderr)
     missing = (out.parent / "missing.md") if out else None
     print(f"Report -> {write_missing(titles, missing)}", file=sys.stderr)
