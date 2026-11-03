@@ -8,6 +8,10 @@
                                                  a folder per profile (--profile for just one)
     python -I tools/catalogue.py match           titles for everything wanted, matched to TVmaze and TMDB; then tag
     python -I tools/catalogue.py tag             genres, labels, ratings, completeness; the catalogue page's data
+    python -I tools/catalogue.py request LIST --source human|recheck
+                                                 acquire the named titles from a flat list: resolve, tag and search
+                                                 archive.org for a copy of each (human); or search known titles only
+                                                 for a fresh copy (recheck). Skips anything already held.
     python -I tools/catalogue.py programmes      rebuild the list of popular programmes from Wikipedia
     python -I tools/catalogue.py loudness        measure each video's loudness, for levelling the volume
     python -I tools/catalogue.py reports         pull viewers' "Report Issue" reports from the site, act on them
@@ -39,6 +43,7 @@ Modules, in the order the data flows:
     adverts     the advert catalogue: what each is for, who it aired to, which channels may show it
     classify    sorting one archive item into tapes, episodes, a film or a rejection
     crawl       the whole crawl: search, classify, summarise, check links, save the catalogue
+    request     the requestor: acquire named titles from a flat list (resolve, tag, one archive search each)
     loudness    measuring each video's loudness with ffmpeg
     schedule    laying each channel's plan out into its loop; reading each profile's version 2 file
     reports     viewers' reports from the site: pulling them, checking and acting on them, the summary

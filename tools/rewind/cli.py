@@ -37,6 +37,12 @@ def main(argv=None):
     m.add_argument("--report-only", action="store_true", help="just write reports/matches.md from what's matched")
     sub.add_parser("tag", help="work out every show's, film's and tape's genres, labels, rating and measures "
                               "(match runs this at the end)")
+    rq = sub.add_parser("request", help="acquire programmes and films from a flat list: resolve, tag and search "
+                                        "archive.org for a copy of each named title")
+    rq.add_argument("list", type=Path, help="the flat list to work through (one name per line, alternates after |)")
+    rq.add_argument("--source", choices=["human", "recheck"], required=True,
+                    help="human: resolve, tag and search each name; recheck: search already-known titles only")
+    rq.add_argument("--refresh", action="store_true", help="ask TVmaze and TMDB again instead of using what's cached")
     ap.epilog = f"Data is kept in {DATABASE.path} (set REWIND_DATABASE to move it)."
     args = ap.parse_args(argv)
     print(f"Database: {DATABASE.path}", file=sys.stderr)
@@ -55,6 +61,9 @@ def main(argv=None):
     elif args.cmd == "tag":
         from .tag import run as tag
         tag()
+    elif args.cmd == "request":
+        from .request import run as request
+        request(args.list if args.list.is_absolute() else ROOT / args.list, args.source, args.refresh)
     elif args.cmd == "reports":
         process_reports(not args.no_pull, args.out if not args.out or args.out.is_absolute() else ROOT / args.out)
     else:

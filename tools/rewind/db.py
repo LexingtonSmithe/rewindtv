@@ -163,6 +163,26 @@ def update_item(e):
                          (e["status"], e.get("channel"), json.dumps(e, ensure_ascii=False), entry_key(e)))
 
 
+def add_items(entries):
+    """Add (or replace) these entries without touching the rest of the catalogue, in one transaction. The crawl
+    replaces everything with save_items; the requestor, which handles one named title at a time, only ever adds the
+    copies it finds, so it uses this (it must never wipe what a crawl found)."""
+    rows = [(entry_key(e), e["id"], e["kind"], e["status"], e.get("channel"), json.dumps(e, ensure_ascii=False)) for e in entries]
+    with transaction() as conn:
+        conn.executemany("INSERT OR REPLACE INTO items (key, id, kind, status, channel, data) VALUES (?, ?, ?, ?, ?, ?)", rows)
+
+
+def items_for(keys):
+    """The entries for these item keys, by key (missing ones left out): the requestor checks whether a title it's
+    about to handle already has a playable copy."""
+    out = {}
+    for key in keys:
+        row = connection().execute("SELECT data FROM items WHERE key = ?", (key,)).fetchone()
+        if row:
+            out[key] = json.loads(row[0])
+    return out
+
+
 def get_state(key, default=None):
     row = connection().execute("SELECT value FROM state WHERE key = ?", (key,)).fetchone()
     return json.loads(row[0]) if row else default

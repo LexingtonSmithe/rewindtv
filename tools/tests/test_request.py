@@ -1,0 +1,219 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from rewind import db, match, request
+
+DATA = Path(__file__).parent / "data"
+SEARCHES = json.loads((DATA / "tvmaze_searches.json").read_text(encoding="utf-8"))
+SHOWS = json.loads((DATA / "tvmaze_shows.json").read_text(encoding="utf-8"))
+
+
+def write_list(tmp_path, text):
+    path = tmp_path / "requests.txt"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def resolves(monkeypatch):
+    """TVmaze's recorded answers, and no TMDB, so names resolve from fixtures with no network. By default a name
+    resolves to a show only if TVmaze has it; nothing resolves as a film."""
+    monkeypatch.setattr(match, "tvmaze_search", lambda name, refresh=False: SEARCHES.get(name, []))
+    monkeypatch.setattr(match, "tvmaze_show", lambda i, refresh=False: SHOWS.get(str(i)))
+    monkeypatch.setattr(match, "choose_tmdb", lambda *a, **k: None)
+    monkeypatch.setattr(match, "hand_corrections", lambda: {})
+    monkeypatch.setattr(request, "hand_corrections", lambda: {})
+    monkeypatch.setattr(request, "choose_tmdb_film", lambda *a, **k: (None, "none"))
+
+
+def copy_item(identifier, programme, playable=True):
+    """A classified episode copy, as classify would return it (file picked, playable)."""
+    return {"id": identifier, "key": identifier, "kind": "episode", "status": "ok", "programme": programme,
+            "title": f"{programme} S01E01", "file": f"{identifier}.mp4", "duration": 1500,
+            "chapters": [{"at": 0, "title": programme}], "playable": playable}
+
+
+def archive_returns(monkeypatch, copies_by_name, checked=True):
+    """Make the archive step return recorded copies for a title's name, with no network. `copies_by_name` maps the
+    requested name to the items its search finds; check_link leaves `playable` as the fixture set it."""
+    def search(title, kind, names):
+        found = copies_by_name.get(title["name"], [])
+        items = [dict(c) for c in found]
+        for t in items:
+            t["source"] = "archive.org"
+            t["channel"] = request.REQUEST_CHANNEL
+        if kind == "show":
+            placed = match.match_uploads(items, title.get("episodes") or [], names)
+            matches = [{**m, "title_key": title["key"]} for m in placed]
+        else:
+            matches = [{"item": t["key"], "season": None, "number": None, "how": "film",
+                        "title_key": title["key"]} for t in items]
+        return items, matches
+
+    monkeypatch.setattr(request, "search_copies", search)
+
+
+# ---------- the list reader ----------
+
+def test_reads_a_flat_list_with_aliases_comments_and_blanks(tmp_path):
+    path = write_list(tmp_path, "# a comment\n\nRed Dwarf\nPoirot | Agatha Christie's Poirot\nRed Dwarf\n")
+    entries = request.read_list(path)
+    assert [e["name"] for e in entries] == ["Red Dwarf", "Poirot"]   # comment, blank and the repeat dropped
+    assert "Agatha Christie's Poirot" in entries[1]["aliases"]
+
+
+# ---------- human: resolve, tag, mark requested ----------
+
+def test_human_adds_a_new_name_tags_it_and_marks_it_requested(database, resolves, monkeypatch, tmp_path):
+    archive_returns(monkeypatch, {"Red Dwarf": [copy_item("rd1", "Red Dwarf")]})
+    tagged = []
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: tagged.append(True))
+
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+
+    [title] = db.load_titles()
+    assert title["name"] == "Red Dwarf" and title["key"] == "tvmaze:368"
+    assert title["origin"] == "requested"
+    assert title["requested_at"] and title["links_checked_at"]        # both timestamps stamped
+    assert tagged == [True]                                           # it was tagged (R1.3)
+    # the copy it found is saved and matched to the title
+    assert db.load_items()[0]["id"] == "rd1"
+    assert db.load_matches()["rd1"]["title"] == "tvmaze:368"
+
+
+def test_a_resolved_name_with_no_copy_is_still_created_and_requested(database, resolves, monkeypatch, tmp_path):
+    archive_returns(monkeypatch, {})                                 # the search finds nothing
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+
+    [title] = db.load_titles()
+    assert title["origin"] == "requested"                            # a protected wishlist entry, not discovered (R1.5)
+    assert title["requested_at"] and title["links_checked_at"]
+    assert db.load_items() == []                                     # nothing found, but the title stands
+
+
+def test_an_unresolved_name_is_left_alone(database, resolves, monkeypatch, tmp_path):
+    archive_returns(monkeypatch, {})
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+
+    counts = request.run(write_list(tmp_path, "Nothing Like It Exists\n"), "human")
+
+    assert db.load_titles() == [] and counts.get("unresolved") == 1
+
+
+def test_a_held_title_is_skipped(database, resolves, monkeypatch, tmp_path):
+    # A title already present with a playable copy
+    show, seasons, episodes, _ = match.match_one({"name": "Red Dwarf", "items": [], "years": set(), "british": False})
+    db.save_title(show, seasons, episodes, [{"item": "held", "season": 1, "number": 1, "how": "numbers"}])
+    db.add_items([copy_item("held", "Red Dwarf", playable=True)])
+
+    searched = []
+    monkeypatch.setattr(request, "search_copies", lambda *a, **k: searched.append(True) or ([], []))
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+
+    counts = request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+
+    assert counts.get("held") == 1 and searched == []               # held: not searched again (R1.2)
+
+
+def test_re_running_human_updates_requested_at(database, resolves, monkeypatch, tmp_path):
+    archive_returns(monkeypatch, {})                                 # resolves, finds no copy: a wishlist entry
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+
+    stamps = iter(["2026-01-01T00:00:00+00:00", "2026-02-02T00:00:00+00:00"])
+    monkeypatch.setattr(request, "now_iso", lambda: next(stamps))
+
+    path = write_list(tmp_path, "Red Dwarf\n")
+    request.run(path, "human")
+    first = db.load_titles()[0]["requested_at"]
+    request.run(path, "human")
+    second = db.load_titles()[0]["requested_at"]
+    assert first == "2026-01-01T00:00:00+00:00" and second == "2026-02-02T00:00:00+00:00"   # re-requested (R2.4)
+
+
+# ---------- recheck: archive search only ----------
+
+def test_recheck_searches_only_and_stamps_without_changing_origin(database, monkeypatch, tmp_path):
+    # A known, already-resolved, discovered title with no copy yet
+    show = {"key": "tvmaze:368", "kind": "show", "name": "Red Dwarf", "year": 1988, "tvmaze": 368, "tmdb": None,
+            "genres": ["Sitcom"]}
+    db.save_title(show, [{"number": 1, "first_aired": "1988-02-15", "year": 1988}],
+                  [{"season": 1, "number": 1, "title": "The End", "aired": "1988-02-15"}])
+
+    # recheck must not re-resolve or re-tag
+    monkeypatch.setattr(request, "match_one", lambda *a, **k: pytest.fail("recheck re-resolved"))
+    monkeypatch.setattr(request, "choose_tmdb_film", lambda *a, **k: pytest.fail("recheck re-resolved"))
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: pytest.fail("recheck re-tagged"))
+    archive_returns(monkeypatch, {"Red Dwarf": [copy_item("rd1", "Red Dwarf")]})
+
+    counts = request.run(write_list(tmp_path, "Red Dwarf\n"), "recheck")
+
+    [title] = db.load_titles()
+    assert title["origin"] == "discovered"                           # left alone (R1.4)
+    assert title["links_checked_at"]                                 # stamped: it was actually checked
+    assert title["requested_at"] is None                             # a recheck is not a request
+    assert title["genres"] == ["Sitcom"]                             # labels kept, not re-tagged
+    assert db.load_matches()["rd1"]["title"] == "tvmaze:368"
+    assert counts.get("found") == 1
+
+
+def test_recheck_keeps_a_requested_titles_origin(database, monkeypatch, tmp_path):
+    show = {"key": "tvmaze:368", "kind": "show", "name": "Red Dwarf", "year": 1988, "tvmaze": 368, "tmdb": None,
+            "origin": "requested", "requested_at": "2026-01-01T00:00:00+00:00"}
+    db.save_title(show, [], [])
+    archive_returns(monkeypatch, {})
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: pytest.fail("recheck re-tagged"))
+
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "recheck")
+
+    [title] = db.load_titles()
+    assert title["origin"] == "requested"                            # one-directional guard, untouched by recheck
+    assert title["requested_at"] == "2026-01-01T00:00:00+00:00"      # not re-stamped
+    assert title["links_checked_at"]                                 # but checked now
+
+
+def test_recheck_of_an_unknown_name_is_a_no_op(database, monkeypatch, tmp_path):
+    archive_returns(monkeypatch, {})
+    counts = request.run(write_list(tmp_path, "Never Heard Of It\n"), "recheck")
+    assert db.load_titles() == [] and counts.get("unknown") == 1
+
+
+def test_search_copies_wires_the_real_primitives(database, resolves, monkeypatch, tmp_path):
+    """Exercise the real search_copies -> programme_search -> classify -> match_uploads -> check_link wiring
+    (not the test double), with only the lowest network primitives stubbed from fixtures."""
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+    monkeypatch.setattr(request, "programme_search", lambda progs: {"rd-up"})
+    meta = {"metadata": {"identifier": "rd-up", "title": "Red Dwarf S01E01 1988"},
+            "files": [{"name": "episode.mp4", "source": "original", "length": "1500"}]}
+    monkeypatch.setattr("rewind.classify.item_metadata", lambda i: meta)
+    checked = []
+    monkeypatch.setattr(request, "check_link", lambda t: checked.append(t["id"]) or t.update(playable=True))
+
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+
+    [title] = db.load_titles()
+    assert title["origin"] == "requested" and title["links_checked_at"]
+    assert checked == ["rd-up"]                                      # the copy was link-checked
+    assert db.load_items()[0]["id"] == "rd-up"                       # classified and saved
+    m = db.load_matches()["rd-up"]
+    assert m["title"] == "tvmaze:368" and (m["season"], m["number"]) == (1, 1)   # matched to the episode
+
+
+def test_held_counts_a_copy_never_checked(database):
+    db.save_title({"key": "tvmaze:368", "kind": "show", "name": "Red Dwarf", "year": 1988, "tvmaze": 368,
+                   "tmdb": None}, [], [], [{"item": "u", "season": 1, "number": 1, "how": "numbers"}])
+    db.add_items([{"id": "u", "key": "u", "kind": "episode", "status": "ok"}])   # no `playable` yet
+    assert request.held("tvmaze:368") is True
+    db.add_items([{"id": "u", "key": "u", "kind": "episode", "status": "ok", "playable": False}])
+    assert request.held("tvmaze:368") is False                       # the only copy failed its check
