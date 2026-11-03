@@ -390,14 +390,14 @@ Decided while writing these (changes to the design):
     alone, 7 quizzes or panel shows with no subject, 4 on Other networks (Japanese anime and the like), 12 far films.
   - _Requirements: R9.6_
 
-- [ ] 22. Run it for real and review
+- [x] 22. Run it for real and review
   - Run `match` (films and TMDB details) and `tag` on the full catalogue, then check the report.
   - Fix systematic problems in the rules, and put one-offs in `shows.json`.
   - Go through the genre counts and the "To check" list with the owner. This is where the genre table gets its final
     shape (a sub-genre nobody has, one that's too broad) before profiles depend on it.
   - _Requirements: R3, R5_
 
-- [ ] 23. Documentation and commit
+- [x] 23. Documentation and commit
   - CLAUDE.md and README: `tag`, the report, the genre table and how to add to it, subjects, the rating order, and
     `shows.json`'s label corrections.
   - Ask before committing.
@@ -481,3 +481,14 @@ phase 3 reads the tables; the wanted list as a file of its own (`wanted.json`, r
 ## Phase 6: Crawl settings (R10.5) — outline
 
 - The year limits move into `catalogue/crawl.json`, with today's values. Widening them is a later step.
+
+## Later
+
+- [ ] Serve titles from an endpoint, not static files, before the catalogue outgrows them
+  - Now: each title's page is a file (`web/public/titles/<slug>.json`, task 28): about 2,170 files and 18 MB, the
+    largest a soap's at 1.1 MB, all re-uploaded after every `tag`. Cloudflare Pages allows 20,000 files per deploy
+    and 25 MB per file, so there's room for now.
+  - When the catalogue nears about 10,000 titles, a page nears 5 MB, or deploys get slow: put the title data in D1
+    (or R2), and serve it from Pages Functions as reports already are: `GET /api/title?t=<slug>`, a paged
+    `GET /api/catalogue` (type, search, least completeness), and a soap's episodes a year at a time.
+  - The site stays static otherwise: the schedules are fine as files.

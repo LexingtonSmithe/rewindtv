@@ -23,12 +23,14 @@ to the user's work accounts.
    then everything) and stores the LUFS.
 4. `schedule` writes `web/public/schedule-N.json` (format v2: `{channel, number, loudness_target, version:2,
    media:[...], slots:[[m, duration, start?]]}`) plus `stats.json` and `listings.json`. None are committed.
-5. The site (`web/`, Vite + strict TypeScript) loads the schedules. `Schedule.locate` binary-searches the slot
+5. `match` (and the `tag` it runs) builds the catalogue's own titles and writes `web/public/catalogue.json` and
+   `web/public/titles/` for the catalogue and title pages. Not committed either.
+6. The site (`web/`, Vite + strict TypeScript) loads the schedules. `Schedule.locate` binary-searches the slot
    for "now"; the player plays it.
 
 The database is `%LOCALAPPDATA%\rewind-tv\rewind.db` (or set `REWIND_DATABASE`). It runs in WAL mode with one
-connection per thread. Tables: items, state, loudness, archive_meta (zlib), web_cache. It's not in git and takes
-hours to rebuild.
+connection per thread. Tables: items, state, loudness, archive_meta (zlib), web_cache, reports, and the catalogue's
+own: titles, seasons, episodes, matches (see "The catalogue" below). It's not in git and takes hours to rebuild.
 
 ## Scheduling rules (`tools/rewind/schedule.py`)
 
@@ -113,8 +115,9 @@ hours to rebuild.
 ## Working with this user
 
 - **Ask before committing, pushing or deploying.** Use the wrap-up question; the user usually answers "Yes,
-  commit and deploy". Deploy is `cd web && npm run deploy`, after `python -I tools/catalogue.py schedule` if the
-  catalogue changed.
+  commit and deploy". Deploy is `cd web && npm run deploy` (run it in the background: it was cut off once in the
+  foreground), after `python -I tools/catalogue.py schedule` if the catalogue changed and `match` (or `tag`) if the
+  titles did: the deploy publishes whatever is in `web/public/`, none of which is in git.
 - **Don't do browser or visual checks.** The user does those to save tokens. Build and run the unit tests only:
   - `cd web && npm run typecheck && npm run lint && npm test`
   - `python -m pytest`
@@ -140,17 +143,89 @@ hours to rebuild.
   `title_problem`, `US_GAME_SHOW`, `PUBLIC_ACCESS`) with a test. Fall back to an exclude in
   `catalogue/overrides.json`.
 
+## The catalogue: titles, copies, tags (`match.py`, `copies.py`, `tag.py`, `tags.py`)
+
+Phases 1, 2 and 2b of the tagged-profiles change. The spec is in `.kiro/specs/tagged-profiles/` (requirements,
+design and tasks, with each phase's tasks ticked off as done). **Schedules don't read any of this yet** (phase 3).
+
+The user's principle: the catalogue is *our* data (titles, their episodes, tags, ratings, what's missing), and the
+uploads are **copies** found of it, one source among others. Don't go back to building the catalogue from uploads.
+
+- **Titles** (`titles` table, `kind` show | film | segment; event comes in phase 5): one row each, with `seasons`
+  and `episodes` for shows, and `matches` linking each upload (item) to a title and episode (`title_key`, since
+  `episodes` has its own `title`). A title's labels live in its JSON `data`.
+- **Wanted** (`match.wanted_programmes`): Classic's list (`load_programmes()`: `programmes.json` with the news,
+  soap and hand lists) and every profile's lists. Every wanted programme gets a title, uploads or not; a programme
+  with uploads on no list keeps one too. `"wanted": false` in `shows.json` takes one off. A title is deleted only
+  when neither wanted nor uploaded: losing its uploads never deletes it.
+- **Copies** (`copies.py`): a title's uploads by episode, from `matches` and the items (source, link, playable,
+  checked, fails, nsfw). An episode is **available** when a copy isn't known to be unplayable. Completeness counts
+  available regular episodes over those listed.
+- **Films** are titles of kind film, matched to TMDB by title and year (`choose_tmdb_film`): the upload's title,
+  then cleaned of junk ("★★½ CC:", cast lists, "WIDESCREEN") and its alternatives; "loose" for a TMDB title the
+  upload's starts with, "far" for the one film of that title up to 5 years out. Uploads of one TMDB film share a row.
+- **Segments** are off-air tapes, one title each, with a `role`: programme (shown whole), breaks or junctions.
+- `match` then fetches TMDB's details for every title on it (keywords, votes, networks, overview), cached for good,
+  and runs `tag` at the end.
+
+`python -I tools/catalogue.py tag` (about 4 seconds; no requests beyond details not yet fetched) works everything
+out again each time and saves it on the titles, seasons and episodes. It stops first if `shows.json` has a wrong
+value, listing every one.
+
+- **Genres** (`tags.py`): one two-level table, `GENRES` (17 genres, each with its sub-genres and the summary words
+  for each) and `TAKES_SUBJECT` (Quiz, Panel Show). **To add a genre or sub-genre**, add one line to `GENRES`;
+  nothing else names them, and a check at import refuses a sub-genre under two genres, two names that fold alike,
+  or words that don't compile. A title stores its most specific entries (`["Antiques"]`, not Lifestyle too);
+  `expand` adds parents when read. Channels, excludes and requests name an entry as a genre, a sub-genre, or
+  `"Quiz: Sport"`, through `matches` and `qualifies` (R3.7, R3.8: Sport takes Grandstand and boxing; excluding
+  Sport keeps A Question of Sport; excluding `Quiz: Sport` doesn't).
+- **Working genres out** (`tag.show_genres`): by hand first; else the listings (TVmaze's genres and type, TMDB's
+  genres and keywords, through `TVMAZE_GENRES`, `TVMAZE_TYPES`, `TMDB_TV_GENRES`, `TMDB_KEYWORDS`), plus what the
+  lead of a summary says the programme **is** (the "kind phrase": "…is a British television sport programme", up to
+  "about", "in which" or a comma) and **formats** it names plainly (sitcom, quiz, antiques, soap opera…); else the
+  summary alone. Sub-genre words only narrow a genre the title already has ("football" in a sitcom adds nothing).
+  Broad kinds (Reality, Entertainment & Variety, Documentary & Factual) give way to anything more exact: TVmaze
+  types magazines as Talk Show. TMDB's Soap and News aren't used (too loose). A panel game is neither quiz nor
+  game show, and a quiz's or panel game's News, Sport or Music is its **subject**, not its genre.
+- **Labels:** countries; **first shown on**, a closed list of 13 (`tag.FIRST_SHOWN_ON`: BBC One, BBC Two, ITV,
+  Channel 4, Channel 5, CBBC, Sky One, Nickelodeon, Cartoon Network, Disney Channel, Fox Kids, US Networks, Other),
+  networks folding in through `NETWORK_NAMES` (ITV2 and Granada are ITV; Dave is BBC Two; FX is Sky One). The user
+  wants it kept tight, so add to the table rather than the list. Classic's channel first, then TVmaze's network
+  unless it's a later home (U&Dave, iPlayer…), then TMDB's first. Also format, animated, audience, dayparts,
+  language, seasonal episodes (Christmas, Halloween; by date only for specials), completeness and renown (TMDB
+  votes and Wikipedia views, kept apart; "popularity" is saved for the site's own votes later).
+- **Ratings**, British only (U, PG, 12, 15, 18), in order: by hand; TMDB's GB rating; TMDB's US one converted
+  (TV-Y, TV-Y7, TV-G, G → U; TV-PG, PG → PG; TV-14, PG-13 → 12; R → 15; TV-MA, NC-17 → 18); else guessed
+  (`guess_rating`). Then, unless by hand, **as rated today** (the user's call): horror before 2000 rated 18 is 15
+  (unless heavy nudity), and a non-horror film with nudity is 18. A guessed value is shown with `*`
+  (`tags.ESTIMATE_MARK`) and the user's note `tags.ESTIMATE_NOTE`, wherever ratings or guessed completeness are
+  shown; keep that when tags and ratings go into the site's descriptions. Viewers' NSFW reports rate the matched
+  episode 18.
+- **Hand corrections** in `catalogue/shows.json`, by the title's name (a film's as "Title (Year)"): `tvmaze`,
+  `tmdb`, `wanted`, `genres` (replaces), `genres+`, `genres-`, `subjects`, `rating`, `seasons`
+  (`{"3": {"rating": "15"}}`), `special` (`{"0x2": true}`), `first_shown_on`, `countries`, `format`, `animated`,
+  `audience`. Each is checked. `_why` is a note to self.
+- **Reports** (gitignored `reports/`): `matches.md` (from match), `tags.md` (genre counts, the "To check" lists,
+  every show and film, ✋ for hand values, ↕ for "as rated today"), and `missing.md` (wanted and not found, missing
+  episodes by series, only broken copies).
+- **The catalogue page's data** (gitignored, like the schedules): `web/public/catalogue.json` (one line per title)
+  and `web/public/titles/<slug>.json` (one title's page), written by `tag` (`site_catalogue.py`). Completeness there:
+  0% (greyed) is nothing to watch; measured percentages round normally; with nothing to measure against (no episode
+  list, or copies that couldn't be put to episodes) it's a point per copy to watch, 100 from 100 up, marked `*`.
+- Tests write their reports and page data to their own folders (an autouse fixture in `tools/tests/conftest.py`);
+  keep it that way, as a test once overwrote the real reports.
+
 ## Matching to TV listings (`tools/rewind/listings_tv.py`, `match.py`, `match_report.py`)
 
-Phase 1 of the tagged-profiles change. The spec is in `.kiro/specs/tagged-profiles/` (requirements, design and
-tasks, with each phase's tasks ticked off as done). Nothing reads these tables yet; schedules are unchanged.
-
-- `python -I tools/catalogue.py match` matches each programme the items have episodes of to a TVmaze show and a TMDB
-  one, reads its seasons and episodes, and matches each upload to its episode. Results go in new tables (`shows`,
-  `seasons`, `episodes`, `matches`), which `save_items` leaves alone. It writes `reports/matches.md` (gitignored).
-  `--show NAME` does one show, `--refresh` asks the listings again, and `--report-only` just rewrites the report.
+- `python -I tools/catalogue.py match` matches each programme (wanted or with uploads) to a TVmaze show and a TMDB
+  one, reads its seasons and episodes, and matches each upload to its episode; then films, segments, TMDB details
+  and `tag`. `save_items` leaves these tables alone. `--show NAME` does one show, `--refresh` asks the listings
+  again, and `--report-only` just rewrites `reports/matches.md`. A full run with new programmes takes a couple of
+  hours, one request at a time; afterwards it's minutes, from the cache.
 - It only re-matches a show when its uploads, its `catalogue/shows.json` entry or `RULES_VERSION` change. Bump
   `RULES_VERSION` after changing the matching rules.
+- Names compare folded, without apostrophes ("The Queens Nose" is The Queen's Nose), with "The" optional, and
+  without what uploaders add and the listings leave off (": The Animated Series").
 - Choosing a version:
   - same name, or the name plus a subtitle (":", " - ", "and the", "by", "with");
   - a year in brackets is ignored;
@@ -189,21 +264,30 @@ tasks, with each phase's tasks ticked off as done). Nothing reads these tables y
 
 ## Viewer reports (`web/src/tv/report.ts`, `web/functions/api/report.ts`, `tools/rewind/reports.py`)
 
-- "Report Issue" sits at the foot of P301 with a fixed list (`REASONS` in `web/src/lib/reports.ts`): Broken, Not as
-  listed, Poor Quality, NSFW, Freezing, Too Loud. It sends id, file, profile, channel, report and video_timestamp
-  (seconds into the file). One report per video per tab (`sessionStorage`); after sending, the button says
-  "Reported :)".
+- "Report Issue" sits at the foot of P301 with a fixed list (`REASONS` in `web/src/lib/reports.ts`, mirrored in
+  `tools/rewind/reports.py`): a reason, then what exactly, sent as `"reason:detail"`.
+  - Broken: no video, no sound, freezes, never loads, errors
+  - Incorrect data: title, description, tags, rating
+  - Quality: sound, image, data
+  - NSFW: nudity, swearing, gore, horror
+  - Site: player, controls, navigation, profiles
+
+  It sends id, file, profile, channel, report and video_timestamp (seconds into the file). One report per video per
+  tab (`sessionStorage`); after sending, the button says "Reported :)". The user cleared the old reasons' reports
+  (November 2026): there's no backward compatibility to keep.
 - The site is still static: the one Pages Function `POST /api/report` stores reports in D1 (`rewind-reports`,
   `web/reports-schema.sql`, binding in `web/wrangler.toml`). It checks the Origin, a Cloudflare Turnstile token
   (site key in `web/.env`, `TURNSTILE_SECRET` as a Pages secret), the fields, per-sender limits (6 an hour, 20 a
   day, one per video), and a site-wide 1000 a day. Senders are a salted daily hash of the IP; no address is kept.
 - `python -I tools/catalogue.py reports` pulls new rows with wrangler and acts on each video's reports. The
-  automatic ones (Broken, NSFW, Too Loud) only go ahead once more than `AUTO_AFTER` (10) different viewers have made
-  that report of that video, counted over every report kept. With fewer they're flagged "for your judgement". The
+  automatic ones (any Broken detail, any NSFW detail, Quality: Sound) only go ahead once more than `AUTO_AFTER`
+  (10) different viewers have made that report of that video (a reason's details count together), counted over
+  every report kept. With fewer they're flagged "for your judgement". The
   user asked for this so single reports can't be abused to empty the catalogue; don't lower it without asking. Broken is
   checked (4xx or under 90% of its listed length) and then dropped through `"broken": {file: why}` in overrides.
   NSFW adds `"nsfw": true`: never on CBBC or Alex 5, night only elsewhere (themed channels too), never in a break.
-  Too Loud is measured again around the reported moments, and the level is raised if it's 1 dB or more louder.
+  Quality: Sound is measured again around the reported moments, and the level is raised if it's 1 dB or more louder
+  (the player only ever turns a video down, so other sound complaints come to no harm).
   Everything else is left for the user to decide. Changes go into the database at once, so a `schedule` is
   enough, without a crawl.
 - The tool writes `reports/reports.html` from every report kept: uploads by total (most first), expanding to each
@@ -211,6 +295,16 @@ tasks, with each phase's tasks ticked off as done). Nothing reads these tables y
   days. The data goes in as JSON with `<` escaped and is rendered with `textContent`: titles come from archive.org.
 
 ## Open issues and ideas
+
+- **To do: serve titles from an endpoint rather than static files, before the catalogue outgrows them.** Each
+  title's page is a file (`web/public/titles/`), about 2,170 files and 18 MB now, the largest a soap's at 1.1 MB.
+  Cloudflare Pages allows 20,000 files per deploy and 25 MB per file, and every `tag` changes and re-uploads them
+  all. When the catalogue nears about 10,000 titles, or a page nears 5 MB, move title data into D1 (or R2) and
+  serve it from Pages Functions (`/api/title?t=…`, and a paged `/api/catalogue`), as reports already are. Soaps'
+  episode lists could also be loaded a year at a time. (Tracked in the tagged-profiles tasks, "Later".)
+- Wrong matches to fix by hand: Click (2007 uploads dated against TVmaze's 2012–17 listing), Doug (the uploads
+  are wrestling), This Week (the American programme). 148 shows have uploads that couldn't be put to episodes
+  (Live & Kicking's "Live & Kicking: 00"), so their completeness is a guess.
 
 - Daytime favourites are missing from `programmes.json` (Countdown, Changing Rooms, Ground Force, Countryfile,
   Flog It!, Animal Hospital, Going for a Song). They're probably in Wikipedia categories that aren't read yet.

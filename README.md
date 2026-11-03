@@ -25,19 +25,22 @@ tools/          Python: builds the catalogue from archive.org and Wikipedia, and
   catalogue.py    the command-line entry point (a thin shim over the package)
   rewind/         the package: archive, programmes, classify, films, crawl, schedule, loudness, reports, db, cli…
   tests/          pytest tests (no network)
-catalogue/      in git: overrides.json (hand corrections) and programmes.json (the popular-programme list)
-reports/        (not committed) reports.html, the viewer reports page written by `reports`
+catalogue/      in git: overrides.json (hand corrections to uploads), shows.json (to titles: matches, tags,
+                ratings), programmes.json (the popular-programme list), profiles/ (each profile's channels)
+reports/        (not committed) reports.html (viewer reports), matches.md, tags.md and missing.md (from match and tag)
 web/            the site: Vite + TypeScript, five pages
   index.html      the TV: the set, controls, P301 (what's on now, and Report Issue) and P302 (the next three hours)
   guide.html      the full guide: every channel, a day per tab, today and the six days after
-  catalogue.html  every show, film, news programme, tape and reel: search, filter, sort, next airing
+  catalogue.html  every show, film, event and segment wanted or found: type, tags, completeness, next airing
+  title.html      one title: what it is, and its episodes a series (a soap's a year) at a time, ticked where found
   about.html      where the programmes come from (and a donate link), the numbers, how it works
   games.html      a "coming soon" placeholder: games are to link to ones hosted elsewhere
   src/lib/        shared, tested code: schedule loading and lookup, programme blocks, formatting, DOM helpers
   src/tv/         the player, screen effects (snow, test card, captions), volume, panels
-  src/guide/, src/catalogue/, src/about/, src/games/
+  src/guide/, src/catalogue/, src/title/, src/about/, src/games/
   src/styles/     base.css shared by every page, one file per page
-  public/         favicon, Cloudflare _headers, and (not committed) schedule-1…5.json, stats.json, listings.json
+  public/         favicon, Cloudflare _headers, and (not committed) schedule-1…5.json, stats.json, listings.json,
+                  catalogue.json and titles/ (one file per title, for title.html)
   functions/      the one Pages Function: api/report.ts, POST /api/report, storing viewer reports in D1
   tests/          tests for the function (not in functions/, where Pages would take them for routes)
   wrangler.toml   the Pages project and its D1 binding; reports-schema.sql makes the D1 table
@@ -93,8 +96,10 @@ overlap, the one that started first is kept until it ends. The viewer can change
 are kept in `sessionStorage`, so they last while moving between pages, and a refresh clears them
 (`web/src/lib/stars.ts`).
 
-**Reports.** Under P301, "Report Issue" offers a fixed list: Broken, Not as listed, Poor Quality, NSFW, Freezing,
-Too Loud. Each tab can report a video once, and the button then says "Reported :)". Reports don't change anything
+**Reports.** Under P301, "Report Issue" offers five reasons, each opening to what exactly: Broken (no video, no
+sound, freezes, never loads, errors), Incorrect data (title, description, tags, rating), Quality (sound, image,
+data), NSFW (nudity, swearing, gore, horror) and Site (player, controls, navigation, profiles). Each tab can
+report a video once, and the button then says "Reported :)". Reports don't change anything
 on the site by themselves: they're pulled and dealt with when `reports` is run (see [Viewer reports](#viewer-reports)),
 and changes go out with the next schedule.
 
@@ -118,7 +123,8 @@ python -I tools/catalogue.py programmes       # rebuild the popular-programme li
 python -I tools/catalogue.py loudness         # measure loudness, soonest-airing first (hours; resumable)
 python -I tools/catalogue.py schedule         # write web/public/schedule-N.json, stats.json, listings.json
 python -I tools/catalogue.py reports          # pull viewer reports, act on them, write reports/reports.html
-python -I tools/catalogue.py match            # match programmes and uploads to TVmaze and TMDB: reports/matches.md
+python -I tools/catalogue.py match            # titles for everything wanted, matched to TVmaze and TMDB; then tag
+python -I tools/catalogue.py tag              # genres, labels, ratings, completeness; the catalogue page's data
 ```
 
 Crawling and measuring are slow and polite to the free services they use; everything they fetch is cached, so
@@ -144,16 +150,61 @@ SELECT json_extract(data, '$.programme') AS programme, count(*) FROM items
  WHERE kind = 'episode' AND status = 'ok' AND channel = 'Channel 4' GROUP BY 1 ORDER BY 2 DESC;
 ```
 
-### Matching to TVmaze and TMDB
+### The catalogue: titles, copies and tags
 
-`match` looks each programme up on [TVmaze](https://www.tvmaze.com) (seasons, episodes, air dates, specials) and
-[TMDB](https://www.themoviedb.org) (ratings). It then works out which episode each upload is: by its episode
-numbers, its air date, the episode's own title, or its place in the run. This is the groundwork for tagged profiles
-(`.kiro/specs/tagged-profiles/`); schedules don't use it yet.
+The catalogue is its own data, not a list of uploads. Every programme that's **wanted** (Classic's list, with the
+news, soap and hand lists, and every profile's lists) is a **title**, whether or not anything has been found; films
+and off-air tapes are titles too. Each upload found on archive.org is a **copy** of a title, and of one of its
+episodes where that can be worked out. So the catalogue knows what's missing as well as what's there, and a
+title's tags and corrections stay put when its uploads come and go. This is the groundwork for tagged profiles
+(`.kiro/specs/tagged-profiles/`); the schedules don't use it yet.
 
-TMDB needs a free API key in the `TMDB_API_KEY` environment variable; without one those lookups are skipped. Answers
-are cached in the database, so a show is only asked about once. `reports/matches.md` lists anything doubtful, and a
-wrong match is fixed in `catalogue/shows.json` (`{"Sherlock Holmes": {"tvmaze": 3255}}`).
+`match` looks each title up on [TVmaze](https://www.tvmaze.com) (seasons, episodes, air dates, specials) and
+[TMDB](https://www.themoviedb.org) (ratings, genres, keywords, votes), and works out which episode each upload is:
+by its episode numbers, its air date, the episode's own title, or its place in the run. TMDB needs a free API key in
+the `TMDB_API_KEY` environment variable; without one those lookups are skipped. Answers are cached in the database,
+so each title is only asked about once. `match` then runs `tag`.
+
+`tag` works out, for every title:
+
+- **Genres**, from one two-level table in `tools/rewind/tags.py` (`GENRES`): 17 genres, most with sub-genres
+  (Comedy › Sitcom, Lifestyle › Antiques, Sport › Football…). A title keeps the most specific that fit; a channel
+  choosing Sport takes all of them, choosing Boxing takes only boxing. To add a genre or sub-genre, add one line to
+  `GENRES` with the words that suggest it. Quizzes and panel shows also get a **subject**, what they're about (A
+  Question of Sport is a Quiz about Sport, and isn't a Sport show); a channel can ask for `"Quiz: Sport"`.
+- **Labels**: countries, first shown on (one of a short list: BBC One, BBC Two, ITV, Channel 4, Channel 5, CBBC,
+  Sky One, Nickelodeon, Cartoon Network, Disney Channel, Fox Kids, US Networks, Other), format, animated or not,
+  audience, times of day, language, and Christmas or Halloween episodes.
+- **A rating**, British only (U, PG, 12, 15, 18): set by hand, else TMDB's British one, else its American one
+  converted, else worked out from the genres and summary. Then as it would be rated today: old horror rated 18 is
+  15, and nudity outside horror is 18. A worked-out rating is shown with an asterisk, `18*`, and the note "Any data
+  with this symbol is not guaranteed to reflect actual value, viewer discretion is advised."
+- **Completeness** (episodes with a copy that plays, of those listed) and **renown** (TMDB's votes and Wikipedia's
+  pageviews).
+
+It writes three reports to check: `reports/matches.md`, `reports/tags.md` (genre counts, a "To check" list, every
+show and film) and `reports/missing.md` (what's wanted and not found, and each show's missing episodes). It also
+writes the catalogue page's data, `web/public/catalogue.json` and `web/public/titles/`, which go out with the next
+deploy.
+
+Corrections go in `catalogue/shows.json`, under the title's name (a film's as "Title (Year)"):
+
+```json
+{
+ "Sherlock Holmes": {"tvmaze": 3255, "_why": "Granada's series, which TVmaze calls The Adventures of Sherlock Holmes"},
+ "Wish You Were Here...?": {"wanted": false},
+ "Antiques Roadshow": {"genres": ["Antiques"]},
+ "Gladiators": {"genres+": ["Game Show"], "genres-": ["Sport"]},
+ "Have I Got News for You": {"subjects": ["Current Affairs"]},
+ "Carry On Camping (1969)": {"rating": "15"},
+ "Red Dwarf": {"seasons": {"3": {"rating": "15"}}, "special": {"0x2": true}},
+ "Pokémon": {"first_shown_on": "Fox Kids", "countries": ["JP"], "format": "series", "animated": true, "audience": "children"}
+}
+```
+
+`tvmaze`/`tmdb` fix a match (`null`: not listed there); `wanted: false` takes a programme off; `genres` replaces,
+`genres+` and `genres-` add and take away; every value is checked against its list, and `tag` stops and lists any
+that aren't. Then run `match --show NAME` (for a match) or `tag` (for anything else).
 
 ## Running the site
 
@@ -184,8 +235,12 @@ Each release:
 
 ```bash
 python -I tools/catalogue.py schedule    # rebuild the schedules from the latest catalogue and loudness
+python -I tools/catalogue.py tag         # rebuild the catalogue page's data (match does this too)
 cd web && npm run deploy                 # typecheck, build, upload
 ```
+
+Everything in `web/public/` that's generated (schedules, listings, catalogue and title pages) is built here and
+uploaded as it is, so a deploy publishes whatever the last `schedule` and `tag` wrote.
 
 `web/public/_headers` sets caching: browsers check the schedules every few minutes and keep the built assets.
 
@@ -213,17 +268,19 @@ npx wrangler pages secret put REPORT_SALT --project-name rewindtv         # opti
 ```
 
 To check them, run `python -I tools/catalogue.py reports` (`--no-pull` to skip fetching). It pulls new reports with
-wrangler and goes through each video's. Broken, NSFW and Too Loud only happen automatically once more than 10
+wrangler and goes through each video's. Broken, NSFW and Quality: Sound only happen automatically once more than 10
 different viewers have made that report of that video, counting every report kept, so one person can't empty the
 catalogue (`AUTO_AFTER` in `tools/rewind/reports.py`). With fewer, they're flagged on the page for your judgement and
 looked at again as more come in. Once past the threshold:
 
 | Report | What happens |
 |---|---|
-| Broken | Checked. If archive.org turns the file away or it's under 90% of its listed length, the file is dropped (`"broken"` in overrides.json). If it plays, it's left for you. |
-| NSFW | Tagged `"nsfw": true`: never on CBBC or a children's themed channel, night only elsewhere, never in a break |
-| Too Loud | Measured again around the reported moments. If it's 1 dB or more louder than on file, its level is updated so the player turns it down |
-| Not as listed, Poor Quality, Freezing | Left for you to decide |
+| Broken (any) | Checked. If archive.org turns the file away or it's under 90% of its listed length, the file is dropped (`"broken"` in overrides.json). If it plays, it's left for you. |
+| NSFW (any) | Tagged `"nsfw": true`: never on CBBC or a children's themed channel, night only elsewhere, never in a break |
+| Quality: Sound | Measured again around the reported moments. If it's 1 dB or more louder than on file, its level is updated so the player turns it down |
+| Incorrect data, Quality: Image or Data, Site | Left for you to decide |
+
+A reason's details count together: six viewers reporting NSFW: Nudity and five NSFW: Swearing make eleven.
 
 A check that can't be made this time (archive.org being slow) waits for the next run. Changes go into the database
 at once, so `schedule` then deploy is enough, without a crawl. `reports/reports.html` lists every report kept, by
