@@ -115,6 +115,14 @@ GENRES = {
 
 TAKES_SUBJECT = {"Quiz", "Panel Show"}   # sub-genres that may have a subject (R3.4)
 
+# The fixed sets a channel, a hand correction or a profile picks from (shared by tag.py and profile_v2.py).
+AUDIENCES = ("pre-school", "children", "teen", "family", "adult")
+FORMATS_OF = ("series", "serial", "one-off", "short")
+RATINGS = ("U", "PG", "12", "15", "18")   # British, BBFC-style; only these are stored
+# What a show was first shown on, a closed list (design 4.2); tag.py's NETWORK_NAMES fold every network into one.
+FIRST_SHOWN_ON = ("BBC One", "BBC Two", "ITV", "Channel 4", "Channel 5", "CBBC", "Sky One", "Nickelodeon",
+                  "Cartoon Network", "Disney Channel", "Fox Kids", "US Networks", "Other")
+
 
 def key(name):
     """How entry names are compared: "sci-fi & fantasy", "Sci-Fi & Fantasy" and "SCI FI & FANTASY" are one."""

@@ -456,7 +456,7 @@ settings into a **plan** (what's in each queue and the rules for laying it out);
 whoever built it. Classic becomes a version 2 preset built from the same rules, switched over once its programmes
 match today's. Nothing in the catalogue tables changes; this is where they're first read to build schedules.
 
-- [ ] 29. Profile version 2 and the reader
+- [x] 29. Profile version 2 and the reader
   - `load_profile` reads a version 2 file (design 5.1): per channel `number`, `name`, `years` + `years_mode`,
     `genres`, `exclude_genres`, `countries`, `first_shown_on`, `format`, `animated`, `audience`, `source`,
     `max_rating`, `watershed`, `specials`, `films`, `adverts`, `tapes`, `junctions`, `hours`, `min_completeness`,
@@ -471,6 +471,22 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
     unchanged until phase 4 renames it.
   - Tests: a v2 file round-trips; each wrong value is caught with a clear message; a v1 file reads as the same
     channels it makes today.
+  - Done as `tools/rewind/profile_v2.py` (`read`, `read_channel`, `to_v2`, `ProfileError`). The value lists shared
+    with tagging (`AUDIENCES`, `FORMATS_OF`, `RATINGS`, `FIRST_SHOWN_ON`) moved into `tags.py` so both read them
+    without the heavy import chain; `tag.py` imports them. A setting left out, or present as `null`, gets its
+    default (None = no filter); an unknown setting or a bad value is a `ProfileError` naming the channel.
+  - Schema decided with the owner (changes from design 5.1): years are two settings, `year_from` and `year_to`
+    (either may be null, kept as a `years` pair internally), clearer to hand-edit than one list; a new per-channel
+    `nsfw` (show items viewers reported NSFW — default true, false on a children's channel); adverts split into
+    `breaks` (a boolean: show ad breaks at all), `advert_categories` (which of the tagged categories to allow, []
+    means all, checked against `adverts.CATEGORY_NAMES`) and `children_adverts` (the child-safe rule), so a channel
+    can later say "only toys and sweets"; the profile's id-exclusions are `exclude_items` (the design's `exclude`,
+    renamed so it doesn't clash with the per-channel `exclude` name list). Every channel carries the full schema, so
+    a channel pulls shows in by genres/years/first_shown_on as well as by `include`.
+  - Alex rewritten as a real v2 file (`catalogue/profiles/alex.json`): five channels with the whole schema, channel
+    5 keeping its include list, `adverts: children`, `nsfw: false`, `max_rating: PG`. `load_profile` isn't switched
+    to the reader yet — `schedule()` still uses the v1 path until task 32 lays out plans. `to_v2` stays for any
+    stragglers.
   - _Requirements: R2.2, R7, R8.1_
 
 - [ ] 30. Selecting titles for a channel (`select.py`)

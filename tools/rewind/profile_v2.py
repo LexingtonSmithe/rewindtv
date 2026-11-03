@@ -1,0 +1,220 @@
+"""Profile version 2 (design 5.1, task 29): a profile is channels, each a set of settings over the tagged
+catalogue. `read(pid, data)` turns a profile file into channels ready for `select.py`, checking every value as it
+goes so a mistake fails the build rather than quietly emptying a channel.
+
+A version 1 file (Alex today, a list of programmes per channel) is read as version 2 by turning each channel's list
+into its `include` and giving it Alex's settings. So Alex keeps working until phase 4 renames it to Brother.
+"""
+import re
+
+from .tags import AUDIENCES, FIRST_SHOWN_ON, FORMATS_OF, check_entry
+from .tags import RATINGS as RATING_VALUES
+
+YEAR_MODES = ("exclusive", "inclusive", "inclusive-pre", "inclusive-post")
+FILMS = ("yes", "no", "only")
+SEASONAL = ("in season", "any time")
+SOURCES = ("off-air", "vhs", "dvd", "hd")
+DAYPARTS = ("morning", "lunch", "afternoon", "evening", "night")
+
+
+class ProfileError(Exception):
+    """A profile file that can't be used: a wrong value, named so it can be fixed."""
+
+
+def _one_of(allowed):
+    def check(v, where):
+        got = next((a for a in allowed if str(v).strip().lower() == a.lower()), None)
+        if got is None:
+            raise ProfileError(f"{where}: {v!r} isn't one of {', '.join(allowed)}")
+        return got
+    return check
+
+
+def _bool(v, where):
+    if not isinstance(v, bool):
+        raise ProfileError(f"{where}: should be true or false, not {v!r}")
+    return v
+
+
+def _entries(v, where):
+    """A list of genre entries (genres, sub-genres, "Quiz: Sport"), each checked and tidied by tags.check_entry."""
+    if not isinstance(v, list):
+        raise ProfileError(f"{where}: should be a list of genres, not {v!r}")
+    out = []
+    for e in v:
+        try:
+            out.append(check_entry(e))
+        except ValueError as exc:
+            raise ProfileError(f"{where}: {exc}") from None
+    return out
+
+
+def _codes(v, where):
+    codes = [v] if isinstance(v, str) else list(v or [])
+    if not codes or not all(isinstance(c, str) and re.fullmatch(r"[A-Za-z]{2}", c) for c in codes):
+        raise ProfileError(f"{where}: countries should be two-letter codes, as [\"GB\"]")
+    return [c.upper() for c in codes]
+
+
+def _str_list(v, where):
+    if isinstance(v, str):
+        v = [v]
+    if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+        raise ProfileError(f"{where}: should be a list of names")
+    return [x for x in (s.strip() for s in v) if x]
+
+
+def _year(v, where):
+    if v is not None and (not isinstance(v, int) or isinstance(v, bool) or not 1900 <= v <= 2100):
+        raise ProfileError(f"{where}: should be a year like 1990, or null")
+    return v
+
+
+def _int(v, where):
+    if not isinstance(v, int) or isinstance(v, bool) or v < 0:
+        raise ProfileError(f"{where}: should be a whole number of hours, not {v!r}")
+    return v
+
+
+def _number(v, where):
+    if not (isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1):
+        raise ProfileError(f"{where}: should be between 0 and 1, not {v!r}")
+    return float(v)
+
+
+def _hours(v, where):
+    if (not isinstance(v, list) or len(v) != 2 or not all(isinstance(h, int) and 0 <= h <= 24 for h in v)
+            or v[0] >= v[1]):
+        raise ProfileError(f"{where}: hours should be [open, close] in 0–24, as [6, 18]")
+    return list(v)
+
+
+def _dayparts(v, where):
+    return [_one_of(DAYPARTS)(p, where) for p in (v if isinstance(v, list) else [v])]
+
+
+def _advert_categories(v, where):
+    """Which advert categories a channel allows (empty: all). Checked against adverts.CATEGORY_NAMES, imported here
+    so the reader doesn't pull in the advert module's chain."""
+    from .adverts import CATEGORY_NAMES
+
+    if not isinstance(v, list):
+        raise ProfileError(f"{where}: should be a list of advert categories, or [] for all")
+    out = []
+    for c in v:
+        name = next((n for n in CATEGORY_NAMES if str(c).strip().lower() == n.lower()), None)
+        if name is None:
+            raise ProfileError(f"{where}: {c!r} isn't an advert category ({', '.join(CATEGORY_NAMES)})")
+        out.append(name)
+    return out
+
+
+def _wanted(v, where):
+    out = []
+    for r in v if isinstance(v, list) else [v]:
+        if not isinstance(r, str) or not r.strip():
+            raise ProfileError(f"{where}: a wanted reason should be a word (popular, news, soap, or a profile id)")
+        out.append(r.strip().lower())
+    return out
+
+
+# setting -> (checker, default). A setting left out gets its default: None means "no filter".
+SETTINGS = {
+    "name": (lambda v, w: str(v), None),
+    "year_from": (_year, None),
+    "year_to": (_year, None),
+    "years_mode": (_one_of(YEAR_MODES), "inclusive"),
+    "genres": (_entries, []),
+    "exclude_genres": (_entries, []),
+    "countries": (_codes, None),
+    "first_shown_on": (lambda v, w: [_one_of(FIRST_SHOWN_ON)(x, w) for x in (v if isinstance(v, list) else [v])], None),
+    "format": (lambda v, w: [_one_of(FORMATS_OF)(x, w) for x in (v if isinstance(v, list) else [v])], None),
+    "animated": (_bool, None),
+    "audience": (lambda v, w: [_one_of(AUDIENCES)(x, w) for x in (v if isinstance(v, list) else [v])], None),
+    "source": (lambda v, w: [_one_of(SOURCES)(x, w) for x in (v if isinstance(v, list) else [v])], None),
+    "max_rating": (_one_of(RATING_VALUES), None),
+    "watershed": (_bool, False),
+    "nsfw": (_bool, True),      # show items viewers reported NSFW? default yes; false on a children's channel
+    "specials": (_bool, False),
+    "films": (_one_of(FILMS), "yes"),
+    "breaks": (_bool, False),               # show ad breaks between programmes?
+    "advert_categories": (_advert_categories, []),   # which to allow; [] means all (less children's exclusions)
+    "children_adverts": (_bool, False),     # a children's channel: only child-safe adverts, never alcohol/betting/adult
+    "tapes": (_bool, False),
+    "junctions": (_bool, False),
+    "hours": (_hours, [0, 24]),
+    "min_completeness": (_number, None),
+    "min_renown": (_int, None),
+    "weight_by_renown": (_bool, False),
+    "seasonal": (_one_of(SEASONAL), "any time"),
+    "dayparts": (_dayparts, None),
+    "news_every": (_int, None),
+    "soap_hours": (_hours, None),
+    "wanted": (_wanted, None),
+    "include": (_str_list, []),
+    "exclude": (_str_list, []),
+}
+
+
+def read_channel(ch, pid):
+    """One channel's settings, checked and defaulted. Raises ProfileError naming the channel for a bad value."""
+    number = ch.get("number")
+    if not isinstance(number, int) or not 1 <= number <= 5:
+        raise ProfileError(f"profile {pid}: a channel needs a number 1–5, not {number!r}")
+    where_base = f"profile {pid}, channel {number}"
+    unknown = set(ch) - set(SETTINGS) - {"number"}
+    if unknown:
+        raise ProfileError(f"{where_base}: unknown setting{'s' if len(unknown) > 1 else ''} {', '.join(sorted(unknown))}")
+    out = {"number": number, "profile": pid}
+    for key, (check, default) in SETTINGS.items():
+        if key in ch and ch[key] is not None:   # an explicit null means "left out": take the default
+            out[key] = check(ch[key], f"{where_base}, {key}")
+        else:
+            out[key] = default
+    # One range for select.py, from the two settings; its mode says nothing without one
+    lo, hi = out.pop("year_from"), out.pop("year_to")
+    if lo is not None and hi is not None and lo > hi:
+        raise ProfileError(f"{where_base}: year_from {lo} is after year_to {hi}")
+    out["years"] = [lo, hi] if (lo is not None or hi is not None) else None
+    if out["years"] is None:
+        out["years_mode"] = None
+    return out
+
+
+def read(pid, data):
+    """A profile file -> {"id", "name", "version": 2, "channels": [checked channel, …]}. Raises ProfileError.
+    A version 1 file is converted first (to_v2)."""
+    if data.get("version") != 2:
+        data = to_v2(pid, data)
+    channels = data.get("channels")
+    if not isinstance(channels, list) or not channels:
+        raise ProfileError(f"profile {pid}: no channels")
+    read_channels = [read_channel(ch, pid) for ch in channels]
+    numbers = [c["number"] for c in read_channels]
+    if len(set(numbers)) != len(numbers):
+        raise ProfileError(f"profile {pid}: two channels share a number")
+    # archive.org ids this profile leaves out, for the crawl and select (Classic keeps them); _about and the like dropped
+    exclude_items = {k: v for k, v in (data.get("exclude_items") or {}).items() if not k.startswith("_")}
+    return {"id": pid, "name": data.get("name", pid.title()), "version": 2, "channels": read_channels,
+            "exclude_items": exclude_items}
+
+
+# Alex's settings, the same on every channel: its own list, films of those shows, adverts between every programme
+# (children's on channel 5), on all day, no news and no watershed.
+def to_v2(pid, data):
+    """A version 1 profile (per-channel `programmes` lists) as a version 2 one: each channel's list becomes its
+    `include`, with Alex's settings. Keeps Alex working until phase 4."""
+    channels = []
+    for ch in data.get("channels", []):
+        channels.append({
+            "number": ch["number"],
+            "name": ch.get("theme", f"Channel {ch['number']}"),
+            "include": ch.get("programmes", []),
+            "films": "yes",
+            "breaks": True,
+            "children_adverts": ch["number"] == 5,
+            "watershed": False,
+            "nsfw": ch["number"] != 5,
+            "hours": [0, 24],
+        })
+    return {"version": 2, "name": data.get("name", pid.title()), "channels": channels}

@@ -104,6 +104,7 @@ CATEGORIES = [
                            r"anti-?smoking|think!|coi|government|charity|appeal|nspcc|barnardo'?s|unicef)\b"),
 ]
 CATEGORY_RES = [(name, re.compile(pattern, re.I)) for name, pattern in CATEGORIES]
+CATEGORY_NAMES = tuple(name for name, _ in CATEGORIES) + ("general",)   # what a channel's advert_categories picks from
 # Never on a children's channel, whatever the source
 NOT_FOR_CHILDREN = {"alcohol", "tobacco", "betting", "adult"}
 # What a children's channel takes from a general source

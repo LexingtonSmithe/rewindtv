@@ -19,10 +19,14 @@ from .programmes import load_programmes
 from .schedule import AFTER_WATERSHED_PROGRAMMES, ANY_TIME, PART_RULES
 from .tag_report import write_report
 from .tags import (  # noqa: F401 (ESTIMATE_NOTE and shown_rating: for whoever shows a title's labels)
+    AUDIENCES,
     ENTRIES,
     ESTIMATE_NOTE,
+    FIRST_SHOWN_ON,
+    FORMATS_OF,
     GENRES,
     PARENT,
+    RATINGS,
     TAKES_SUBJECT,
     WORDS,
     most_specific,
@@ -293,9 +297,8 @@ NETWORK_NAMES = [
     ("US Networks", r"^(NBC|CBS|ABC|FOX|The WB|Kids' WB|UPN|PBS|PBS Kids|The CW|Syndication|First-run syndication)$"),
 ]
 NETWORK_NAMES = [(name, re.compile(p, re.I)) for name, p in NETWORK_NAMES]
-FIRST_SHOWN_ON = [name for name, _ in NETWORK_NAMES] + ["Other"]   # the closed list
-FIRST_SHOWN_ON.sort(key=["BBC One", "BBC Two", "ITV", "Channel 4", "Channel 5", "CBBC", "Sky One", "Nickelodeon",
-                         "Cartoon Network", "Disney Channel", "Fox Kids", "US Networks", "Other"].index)
+# Every name in the table folds into one of the closed list (tags.FIRST_SHOWN_ON); anything else is Other.
+assert {name for name, _ in NETWORK_NAMES} <= set(FIRST_SHOWN_ON)
 
 
 def channel_name(network, country=None):
@@ -368,7 +371,6 @@ def animated(*, tvmaze_type=None, tvmaze_genres=(), tmdb_genres=(), keywords=(),
 
 PRE_SCHOOL = re.compile(r"pre-?school|\btoddlers?\b|under[- ]fives|\bnursery (rhymes?|children)", re.I)
 TEEN = re.compile(r"\bteen(age|agers?|s)?\b|\badolescen|\bhigh school\b|sixth form", re.I)
-AUDIENCES = ("pre-school", "children", "teen", "family", "adult")
 
 
 def audience(genres, *, ratings=None, keywords=(), leads="", rating=None):
@@ -445,7 +447,6 @@ def film_labels(*, genres, details=None, old_genres=(), summaries=(), rating=Non
 
 # ---------- ratings (R5, design 4.3) ----------
 
-RATINGS = ("U", "PG", "12", "15", "18")   # British, BBFC-style; only these are stored
 GB_RATINGS = {"U": "U", "UC": "U", "PG": "PG", "12": "12", "12A": "12", "15": "15", "18": "18", "R18": "18"}
 US_RATINGS = {"TV-Y": "U", "TV-Y7": "U", "TV-Y7-FV": "U", "TV-G": "U", "G": "U", "TV-PG": "PG", "PG": "PG",
               "TV-14": "12", "PG-13": "12", "R": "15", "TV-MA": "18", "NC-17": "18"}
@@ -592,7 +593,6 @@ def renown(details=None, programme=None):
 
 # ---------- hand corrections to labels (task 19) ----------
 
-FORMATS_OF = ("series", "serial", "one-off", "short")
 LABEL_CHECKS = {   # shows.json key -> how a hand value is checked and stored
     "first_shown_on": lambda v: _one_of(v, FIRST_SHOWN_ON, "first_shown_on"),
     "countries": lambda v: _countries(v),
