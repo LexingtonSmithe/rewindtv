@@ -210,6 +210,49 @@ def test_search_copies_wires_the_real_primitives(database, resolves, monkeypatch
     assert m["title"] == "tvmaze:368" and (m["season"], m["number"]) == (1, 1)   # matched to the episode
 
 
+def test_a_hand_matched_show_not_on_tvmaze_is_kept_as_a_show(database, resolves, monkeypatch, tmp_path):
+    """A show named by hand with no TVmaze listing ({"tvmaze": null}) must resolve as a show, not fall through to
+    the TMDB film branch and be mis-resolved."""
+    archive_returns(monkeypatch, {})
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+    monkeypatch.setattr(request, "hand_corrections", lambda: {"some hand show": {"tvmaze": None}})
+    # Even when TMDB would also resolve it as a film, the hand-matched show must win (it is a show, not a film).
+    monkeypatch.setattr(request, "choose_tmdb_film", lambda *a, **k: (9999, "exact"))
+
+    request.run(write_list(tmp_path, "Some Hand Show\n"), "human")
+
+    [title] = db.load_titles()
+    assert title["kind"] == "show" and title["tvmaze"] is None       # kept as a show, no TVmaze id
+    assert title["key"].startswith("name:")                          # a hand-only show, not a tmdb-film: key
+    assert title["origin"] == "requested"
+
+
+def test_a_clean_in_period_copy_is_matched_not_filed_as_a_tape(database, resolves, monkeypatch, tmp_path):
+    """A copy that passes Classic's own quality gate (a UK channel in the title, an in-period date, a clean mp4)
+    must still be matched to the requested title as an episode, not filed as an off-air tape. This is the
+    clean-copy path through the real classifier: content_problem returns None here, so only the unconditional
+    prog match catches it."""
+    import rewind.classify as classifymod
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+    monkeypatch.setattr(request, "programme_search", lambda progs: {"rd-clean"})
+    # A genuine, well-named off-air recording: BBC Two in the title, an in-period year, a clean episode-length mp4.
+    meta = {"metadata": {"identifier": "rd-clean", "title": "Red Dwarf BBC Two 1993 off-air recording",
+                         "description": "An off-air recording of Red Dwarf from BBC Two, taped from broadcast in 1993."},
+            "files": [{"name": "episode.mp4", "source": "original", "length": "1500"}]}
+    # Sanity: this upload clears Classic's gate, so without the fix it would be classified as a tape, not an episode.
+    assert classifymod.content_problem(meta["metadata"]["title"], meta["metadata"]["description"], False, []) is None
+    monkeypatch.setattr("rewind.classify.item_metadata", lambda i: meta)
+    monkeypatch.setattr(request, "check_link", lambda t: t.update(playable=True))
+
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+
+    [item] = db.load_items()
+    assert item["id"] == "rd-clean" and item["kind"] == "episode"   # an episode of the title, not a tape
+    assert db.load_matches()["rd-clean"]["title"] == "tvmaze:368"   # matched to the requested title
+
+
 def test_held_counts_a_copy_never_checked(database):
     db.save_title({"key": "tvmaze:368", "kind": "show", "name": "Red Dwarf", "year": 1988, "tvmaze": 368,
                    "tmdb": None}, [], [], [{"item": "u", "season": 1, "number": 1, "how": "numbers"}])

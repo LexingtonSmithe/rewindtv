@@ -78,7 +78,11 @@ def resolve(entry, hand=None, refresh=False):
     def as_show():
         try:
             show, seasons, episodes, _ = match_one(prog, hand, refresh)
-            return (show, seasons, episodes) if show and show.get("tvmaze") else None
+            # A show counts as resolved when TVmaze has it, or when a hand correction names it as a show with no
+            # TVmaze listing (match_one marks it "hand: not on TVmaze"); otherwise it isn't a show and may be a film.
+            if show and (show.get("tvmaze") or str(show.get("matched") or "").startswith("hand")):
+                return show, seasons, episodes
+            return None
         except Unavailable:
             return None
 
@@ -116,8 +120,13 @@ def request_prog(name, kind):
 
 def classify_found(identifier, prog):
     """Classify one archive upload for a requested title: the episode(s) or film it holds, or [] if it's not a
-    usable copy of the title. Reuses the crawl's classifier (file picking, quality, language) without the crawl."""
-    entries = classify(identifier, {}, {}, [prog]) or []
+    usable copy of the title. Reuses the crawl's classifier (file picking, quality, language) without the crawl.
+
+    The requested prog is passed as `progs` so classify's unconditional match (`match_programme(title, progs)`)
+    catches a clean, in-period, channel-bearing copy — not only one that trips classify's quality gate; it is also
+    passed as `profile_progs` so a copy that *does* trip the gate still gets the second look under the looser
+    request rules. Either way the `profile` flag on the prog selects those looser episode rules in classify."""
+    entries = classify(identifier, {}, [prog], [prog]) or []
     return [e for e in entries if e.get("status") == "ok" and e.get("file")]
 
 
@@ -208,12 +217,17 @@ def run(list_path, source, refresh=False):
     if source == "human":
         hand = hand_corrections()
         changed = False
+        unresolved = []
         for i, entry in enumerate(entries, 1):
             status, _ = handle_human(entry, hand.get(name_key(entry["name"])), refresh)
             counts[status] = counts.get(status, 0) + 1
             changed |= status in ("found", "resolved")
+            if status == "unresolved":
+                unresolved.append(entry["name"])
             if i % 25 == 0:
                 print(f"  {i} of {len(entries)}", file=sys.stderr)
+        if unresolved:   # name them, so a strict human list can be corrected (not just counted)
+            print(f"Unresolved ({len(unresolved)}): " + ", ".join(unresolved), file=sys.stderr)
         if changed:   # tag the new/updated titles (and the rest), reusing the pipeline's tagger, as match does
             from .tag import run as tag
             tag()
