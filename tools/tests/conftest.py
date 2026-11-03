@@ -16,11 +16,12 @@ def prog():
 @pytest.fixture(autouse=True)
 def nothing_written_outside(tmp_path, monkeypatch):
     """Every test's reports and catalogue page data go to its own folder, never reports/ or web/public/."""
-    from rewind import match_report, missing_report, site_catalogue, tag_report
+    from rewind import match_report, missing_report, request, site_catalogue, tag_report
 
     for module in (match_report, missing_report, tag_report):
         monkeypatch.setattr(module, "REPORTS", tmp_path / "reports")
     monkeypatch.setattr(site_catalogue, "OUT", tmp_path / "public")
+    monkeypatch.setattr(request, "DIVERT_FILE", tmp_path / "requests_unresolved.txt")
 
 
 @pytest.fixture

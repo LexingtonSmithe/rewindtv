@@ -24,6 +24,10 @@ web/public/schedules/
 web/public/catalogue.json
 web/public/titles/
 
+# Written by `request --source human`: names it could not resolve cleanly, for the owner to disambiguate and
+# feed back (rebuilt each run, not a shipped artefact)
+catalogue/requests_unresolved.txt
+
 # The owner's working notes, draft content for a preset's channels (used to build a profile, then gone)
 alex/
 

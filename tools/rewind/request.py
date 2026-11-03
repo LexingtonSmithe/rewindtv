@@ -12,6 +12,7 @@ archive.org search and the item classification (programme_search, classify), tag
 own, built around the strict list, not shaped to fit the crawl's whole-archive sweep. It is polite and cached like
 the rest, and safe to stop and re-run: each title is saved as it is done.
 """
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -19,9 +20,24 @@ from datetime import datetime, timezone
 from . import db
 from .archive import check_link
 from .classify import classify
-from .listings_tv import Unavailable, hand_corrections, name_key
-from .match import choose_tmdb_film, match_one, match_uploads
-from .profiles import parse_line
+from .config import ROOT
+from .listings_tv import Unavailable, hand_corrections, name_key, tmdb_search_movie, tvmaze_search
+from .match import (
+    LATEST_ERA_START,
+    YEAR_SLACK,
+    began,
+    choose_tmdb_film,
+    ended,
+    film_key,
+    film_queries,
+    film_titles,
+    is_subtitled,
+    listed_name,
+    match_one,
+    match_uploads,
+    year_of,
+)
+from .profiles import YEARS, parse_line
 from .programmes import programme_search
 from .text import norm
 
@@ -29,6 +45,14 @@ SOURCES = ("human", "recheck")
 # The requestor's own "channel" marks every copy it finds as a profile-only item (is_profile_item), so a requested
 # title's copies never leak into the Classic channels; the requestor decides a title's home through its tags.
 REQUEST_CHANNEL = "request:0"
+
+# Where ambiguous and unresolvable names are diverted to, as re-feedable plain lines (R2b.3).
+DIVERT_FILE = ROOT / "catalogue" / "requests_unresolved.txt"
+DIVERT_HEADER = (
+    "# Names the requestor could not resolve cleanly. Each is a re-feedable plain line, with a comment above\n"
+    "# listing the candidates it found (name, year, source and id). Disambiguate by editing the line — add a\n"
+    "# year, pick a version, or split it into specific titles — then run `request --source human` on it again.\n"
+)
 
 
 def now_iso():
@@ -51,6 +75,24 @@ def read_list(path):
     return out
 
 
+# ---------- diverting a name that doesn't resolve cleanly ----------
+
+def write_divert(name, reason, candidates, path=None):
+    """Append a diverted name to requests_unresolved.txt (R2b.3): a comment line naming the reason and every
+    candidate (name, year, source and id), then the name on its own as a re-feedable plain line. The header is
+    written once, when the file is first created, so the owner can open the file, correct the lines and feed them
+    back to `request --source human`. Appending over a run keeps earlier diverts."""
+    path = DIVERT_FILE if path is None else path
+    listed = " | ".join(
+        f"{c.get('name') or name} ({c.get('year') or '?'}, {c.get('source')} {c.get('id')})" for c in candidates
+    ) or "nothing found"
+    block = f"# {reason}: {listed}\n{name}\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    header = "" if path.exists() else DIVERT_HEADER + "\n"
+    with path.open("a", encoding="utf-8") as f:
+        f.write(header + block)
+
+
 # ---------- is it already held? ----------
 
 def held(title_key, matches=None, items=None):
@@ -67,45 +109,131 @@ def held(title_key, matches=None, items=None):
 
 # ---------- resolving a name ----------
 
+def year_hint(entry):
+    """The list line's year hint as a (lo, hi) window, or None when the line carried no year. parse_line gives a
+    bare line the default YEARS window, which says nothing about the title's era — treat that as "no hint" so a
+    bare name is resolved with no year to narrow it (and so diverts more readily, which is correct for TV)."""
+    years = entry.get("years")
+    return None if not years or tuple(years) == tuple(YEARS) else (years[0], years[1])
+
+
+def in_era(lo, hi, start, end):
+    """Whether a run `start`–`end` sits in the hinted window `lo`–`hi` (with the usual year's slack). With no
+    window, a run counts as in-era when it began by the era the tool cares about (LATEST_ERA_START): this mirrors
+    choose_tvmaze's no-years branch, so a bare name's contenders are the originals, not every later reboot."""
+    if start is None:
+        return False
+    if lo is None:
+        return start <= LATEST_ERA_START
+    return start <= hi + YEAR_SLACK and (end or 9999) >= lo - YEAR_SLACK
+
+
+def show_candidates(name, window, search):
+    """The TVmaze shows that plausibly are `name`, in the hinted era: same name ("exact") or name-plus-subtitle
+    ("loose"), dated, their run overlapping the window. Each as {name, year, country, id, source}, so the caller
+    can judge how many contenders there are and whether they are distinct regional versions. Built on
+    choose_tvmaze's own name heuristics (listed_name / is_subtitled), not a reimplementation."""
+    lo, hi = window if window else (None, None)
+    key = re.sub(r"^the ", "", name_key(name))
+    out = []
+    for s in search(name):
+        same = listed_name(s) == key or is_subtitled(name, s)
+        if same and in_era(lo, hi, began(s), ended(s)):
+            out.append({"name": s.get("name"), "year": began(s), "country": s.get("country"),
+                        "id": s["id"], "source": "tvmaze"})
+    return out
+
+
+def film_candidates(name, window, search):
+    """The TMDB films that plausibly are `name`, in the hinted era: the same title (English or original, "The"
+    optional), released inside the window. Each as {name, year, id, source}. Mirrors choose_tmdb_film's year-filter
+    confidence — one survivor is confident (R2b.2) — over all of film_queries' cleaned titles."""
+    lo, hi = window if window else (None, None)
+    wanted = {film_key(name)} | {film_key(q) for q in film_queries(name)}
+    seen, out = set(), []
+    for q in film_queries(name):
+        for r in search(q):
+            rid = r["id"]
+            yr = year_of(r.get("release_date"))
+            if rid in seen or yr is None or not (film_titles(r) & wanted):
+                continue
+            if lo is None or lo - 1 <= yr <= hi + 1:
+                seen.add(rid)
+                out.append({"name": r.get("title"), "year": yr, "id": rid, "source": "tmdb"})
+    return out
+
+
 def resolve(entry, hand=None, refresh=False):
-    """Resolve a requested name to a title: a show (TVmaze) or a film (TMDB), tried in parallel as the task asks
-    (the two services are independent, each polite to its own API). Returns (title, seasons, episodes, kind) or
-    (None, [], [], None) if neither resolves. A show wins over a film when both do: most of the list is programmes,
-    and TVmaze is the firmer match."""
+    """Resolve a requested name, or divert it. Searches TVmaze (show) and TMDB (film) in parallel — each polite to
+    its own API — and only commits when the name resolves to exactly one confident match after the list line's year
+    hint (R2b.1). Returns (title, seasons, episodes, kind, divert): divert is None on a clean resolve, else a
+    (reason, candidates) pair the caller writes to the divert file. A name diverts when several candidates sit in
+    the same era (`ambiguous`), when a show and a film both match (`ambiguous`), when distinct regional versions
+    exist (`versions`), or when nothing matches at all (`unresolved`).
+
+    Films take the year-filter confidence directly (choose_tmdb_film + the window). Shows reuse choose_tvmaze's
+    heuristics (exact vs subtitled name, year window, country) rather than a naive filter — TV is less certain, so
+    shows divert more often, which is correct, not a failure (R2b.2)."""
     name = entry["name"]
-    prog = {"name": name, "items": [], "years": set(), "british": False}
+    window = year_hint(entry)
 
-    def as_show():
+    def show_side():
+        """The in-era TVmaze contenders, and whether a hand correction names this as a show. Candidates come from
+        the search alone, so the ambiguity decision stands whether or not a full show is later built."""
         try:
-            show, seasons, episodes, _ = match_one(prog, hand, refresh)
-            # A show counts as resolved when TVmaze has it, or when a hand correction names it as a show with no
-            # TVmaze listing (match_one marks it "hand: not on TVmaze"); otherwise it isn't a show and may be a film.
-            if show and (show.get("tvmaze") or str(show.get("matched") or "").startswith("hand")):
-                return show, seasons, episodes
-            return None
+            cands = show_candidates(name, window, lambda n: tvmaze_search(n, refresh))
+            return {"candidates": cands, "hand": bool(hand and "tvmaze" in hand)}
         except Unavailable:
-            return None
+            return {"candidates": [], "hand": bool(hand and "tvmaze" in hand)}
 
-    def as_film():
+    def film_side():
         try:
-            tmdb, how = choose_tmdb_film(name, None, (hand or {}))
-            return (tmdb, how) if tmdb else None
+            return film_candidates(name, window, lambda q: tmdb_search_movie(q, None))
         except Unavailable:
-            return None
+            return []
 
     with ThreadPoolExecutor(2) as ex:
-        show_future, film_future = ex.submit(as_show), ex.submit(as_film)
-        show, film = show_future.result(), film_future.result()
+        show_future, film_future = ex.submit(show_side), ex.submit(film_side)
+        show, film_cands = show_future.result(), film_future.result()
 
-    if show:
-        title, seasons, episodes = show
-        return title, seasons, episodes, "show"
-    if film:
-        tmdb, how = film
-        title = {"key": f"tmdb-film:{tmdb}", "kind": "film", "name": name, "year": None, "tvmaze": None,
+    # A hand correction is a deliberate answer: resolve the named show (via match_one, which honours it), whatever
+    # the search turned up, and let it win outright over any film.
+    if show["hand"]:
+        title, seasons, episodes, _ = match_one(
+            {"name": name, "items": [], "years": set(window) if window else set(), "british": False}, hand, refresh)
+        if title and (title.get("tvmaze") or str(title.get("matched") or "").startswith("hand")):
+            return title, seasons, episodes, "show", None
+
+    show_cands = show["candidates"]
+    show_ok = len(show_cands) == 1
+    show_versions = len({c["country"] for c in show_cands}) > 1
+    show_many = len(show_cands) > 1 and not show_versions
+    film_ok = len(film_cands) == 1
+    film_many = len(film_cands) > 1
+
+    # Distinct regional versions of the one name: pick a version (R2b.3 "versions").
+    if show_versions:
+        return None, [], [], None, ("versions", show_cands)
+    # Several in-era shows, or several in-era films, or a show and a film both plausible: ambiguous (R2b.3).
+    if show_many or film_many or (show_ok and film_ok):
+        return None, [], [], None, ("ambiguous", show_cands + film_cands)
+    # Exactly one confident show, no competing film: build it from TVmaze (match_one picks that one version).
+    if show_ok:
+        title, seasons, episodes, _ = match_one(
+            {"name": name, "items": [], "years": set(window) if window else set(), "british": False}, hand, refresh)
+        if title and title.get("tvmaze"):
+            return title, seasons, episodes, "show", None
+    # Exactly one confident film, no competing show.
+    if film_ok:
+        f = film_cands[0]
+        tmdb, how = choose_tmdb_film(name, window[1] if window else None, (hand or {}))
+        if not tmdb:   # the window's upper year didn't pin it; take the single survivor the filter left
+            tmdb, how = f["id"], "exact"
+        title = {"key": f"tmdb-film:{tmdb}", "kind": "film", "name": name, "year": f["year"], "tvmaze": None,
                  "tmdb": tmdb, "matched": how}
-        return title, [], [], "film"
-    return None, [], [], None
+        return title, [], [], "film", None
+    # Nothing on either service (R2b.3 "unresolved").
+    return None, [], [], None, ("unresolved", [])
 
 
 # ---------- searching archive.org for a copy ----------
@@ -165,10 +293,14 @@ def match_names(title):
 def handle_human(entry, hand, refresh=False):
     """`--source human`: resolve the name, create/tag the title, search for a copy, mark it requested (R1.3, R1.5).
     A name that resolves but has no copy is still created and marked requested — a protected wishlist entry (R1.5).
-    Returns (status, title) where status is "resolved", "found", "held" or "unresolved"."""
-    title, seasons, episodes, kind = resolve(entry, hand, refresh)
-    if not title:
-        return "unresolved", None
+    A name that doesn't resolve cleanly is diverted and skipped entirely — no DB write, no archive search (R2b).
+    Returns (status, title) where status is "resolved", "found", "held", or a divert reason
+    (`ambiguous`/`versions`/`unresolved`)."""
+    title, seasons, episodes, kind, divert = resolve(entry, hand, refresh)
+    if divert:
+        reason, candidates = divert
+        write_divert(entry["name"], reason, candidates)
+        return reason, None
     if held(title["key"]):
         return "held", title
     title["episodes"] = episodes
@@ -217,17 +349,17 @@ def run(list_path, source, refresh=False):
     if source == "human":
         hand = hand_corrections()
         changed = False
-        unresolved = []
+        diverted = []
         for i, entry in enumerate(entries, 1):
             status, _ = handle_human(entry, hand.get(name_key(entry["name"])), refresh)
             counts[status] = counts.get(status, 0) + 1
             changed |= status in ("found", "resolved")
-            if status == "unresolved":
-                unresolved.append(entry["name"])
+            if status in ("ambiguous", "versions", "unresolved"):   # diverted, not committed (R2b)
+                diverted.append(entry["name"])
             if i % 25 == 0:
                 print(f"  {i} of {len(entries)}", file=sys.stderr)
-        if unresolved:   # name them, so a strict human list can be corrected (not just counted)
-            print(f"Unresolved ({len(unresolved)}): " + ", ".join(unresolved), file=sys.stderr)
+        if diverted:   # point at the file so the strict human list can be corrected and fed back (R2b.3)
+            print(f"Diverted ({len(diverted)}) to {DIVERT_FILE}: " + ", ".join(diverted), file=sys.stderr)
         if changed:   # tag the new/updated titles (and the rest), reusing the pipeline's tagger, as match does
             from .tag import run as tag
             tag()

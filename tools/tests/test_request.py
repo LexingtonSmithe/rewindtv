@@ -26,6 +26,10 @@ def resolves(monkeypatch):
     monkeypatch.setattr(match, "hand_corrections", lambda: {})
     monkeypatch.setattr(request, "hand_corrections", lambda: {})
     monkeypatch.setattr(request, "choose_tmdb_film", lambda *a, **k: (None, "none"))
+    # resolve's divert decision searches both services from fixtures too (request's own copies of the search
+    # functions): TVmaze's recorded answers for the show candidates, and no film by default.
+    monkeypatch.setattr(request, "tvmaze_search", lambda name, refresh=False: SEARCHES.get(name, []))
+    monkeypatch.setattr(request, "tmdb_search_movie", lambda title, year=None: [])
 
 
 def copy_item(identifier, programme, playable=True):
@@ -260,3 +264,92 @@ def test_held_counts_a_copy_never_checked(database):
     assert request.held("tvmaze:368") is True
     db.add_items([{"id": "u", "key": "u", "kind": "episode", "status": "ok", "playable": False}])
     assert request.held("tvmaze:368") is False                       # the only copy failed its check
+
+
+# ---------- resolve cleanly or divert (R2b) ----------
+
+# Several in-era shows of the one name: Star Trek -> TNG/DS9/Voyager, all US, all pre-2008.
+STAR_TREK = [
+    {"id": 491, "name": "Star Trek: The Next Generation", "premiered": "1987-09-28", "ended": "1994-05-23",
+     "country": "US"},
+    {"id": 580, "name": "Star Trek: Deep Space Nine", "premiered": "1993-01-03", "ended": "1999-06-02",
+     "country": "US"},
+    {"id": 556, "name": "Star Trek: Voyager", "premiered": "1995-01-16", "ended": "2001-05-23", "country": "US"},
+]
+# The one name with two regional versions premiering close together: The Office UK and US.
+THE_OFFICE = [
+    {"id": 528, "name": "The Office", "premiered": "2001-07-09", "ended": "2003-12-27", "country": "GB"},
+    {"id": 526, "name": "The Office", "premiered": "2005-03-24", "ended": "2013-05-16", "country": "US"},
+]
+
+
+def no_commit(monkeypatch):
+    """Make any DB write or archive search during the test fail loudly: a diverted name must do neither (R2b.4)."""
+    monkeypatch.setattr(request, "search_copies", lambda *a, **k: pytest.fail("diverted name searched archive"))
+    monkeypatch.setattr(request.db, "save_title", lambda *a, **k: pytest.fail("diverted name saved to the DB"))
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+
+
+def test_a_year_tagged_name_with_one_survivor_resolves_and_commits(database, resolves, monkeypatch, tmp_path):
+    """A film name with a year hint that leaves exactly one candidate after the year filter resolves and commits
+    (R2b.1): The Italian Job's 1969 original, not the 2003 remake."""
+    films = json.loads((DATA / "tmdb_film_searches.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(request, "tmdb_search_movie",
+                        lambda title, year=None: films.get(title, []))   # both Italian Jobs come back
+    archive_returns(monkeypatch, {})                                     # resolves, finds no copy: a wishlist entry
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+
+    request.run(write_list(tmp_path, "The Italian Job (1969-1970)\n"), "human")
+
+    [title] = db.load_titles()                                           # one survivor committed
+    assert title["kind"] == "film" and title["tmdb"] == 10536            # the 1969 film, not 2003's
+    assert title["origin"] == "requested"
+    assert not request.DIVERT_FILE.exists()                              # nothing diverted
+
+
+def test_a_bare_name_with_several_in_era_candidates_diverts_ambiguous(database, resolves, monkeypatch, tmp_path):
+    monkeypatch.setattr(request, "tvmaze_search", lambda name, refresh=False: STAR_TREK)
+    no_commit(monkeypatch)
+
+    counts = request.run(write_list(tmp_path, "Star Trek\n"), "human")
+
+    assert counts.get("ambiguous") == 1 and db.load_titles() == []      # nothing committed (R2b.4)
+    text = request.DIVERT_FILE.read_text(encoding="utf-8")
+    assert "\nStar Trek\n" in text                                      # a re-feedable plain line
+    assert text.count("# ambiguous:") == 1                             # the reason, with the candidates
+    for show in STAR_TREK:                                             # every candidate named with year/source/id
+        assert f"{show['name']} ({request.began(show)}, tvmaze {show['id']})" in text
+
+
+def test_a_uk_us_pair_diverts_versions(database, resolves, monkeypatch, tmp_path):
+    monkeypatch.setattr(request, "tvmaze_search", lambda name, refresh=False: THE_OFFICE)
+    no_commit(monkeypatch)
+
+    counts = request.run(write_list(tmp_path, "The Office\n"), "human")
+
+    assert counts.get("versions") == 1 and db.load_titles() == []
+    text = request.DIVERT_FILE.read_text(encoding="utf-8")
+    assert "# versions:" in text and "\nThe Office\n" in text
+    assert "GB" not in text and "(2001, tvmaze 528)" in text and "(2005, tvmaze 526)" in text
+
+
+def test_an_unmatchable_name_diverts_unresolved(database, resolves, monkeypatch, tmp_path):
+    no_commit(monkeypatch)                                             # resolves fixture: nothing on either service
+
+    counts = request.run(write_list(tmp_path, "Nothing Like It Exists\n"), "human")
+
+    assert counts.get("unresolved") == 1 and db.load_titles() == []
+    text = request.DIVERT_FILE.read_text(encoding="utf-8")
+    assert "# unresolved: nothing found" in text and "\nNothing Like It Exists\n" in text
+
+
+def test_the_divert_header_is_written_once_and_names_accumulate(database, resolves, monkeypatch, tmp_path):
+    """Appending over a run keeps earlier diverts; the header is written only when the file is first created."""
+    no_commit(monkeypatch)
+    request.write_divert("First", "unresolved", [])
+    request.write_divert("Second", "unresolved", [])
+    text = request.DIVERT_FILE.read_text(encoding="utf-8")
+    assert text.count("# Names the requestor could not resolve") == 1   # header once
+    assert text.index("First") < text.index("Second")                  # both kept, in order
