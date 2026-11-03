@@ -13,7 +13,7 @@ from collections import Counter
 from . import db, site_catalogue
 from .copies import available, copies, only_broken, usable
 from .listings_tv import Unavailable, hand_corrections, name_key
-from .match import details, film_hand, tmdb_details, wanted_programmes
+from .match import details, film_hand, tmdb_details
 from .missing_report import write_report as write_missing
 from .programmes import load_programmes
 from .schedule import AFTER_WATERSHED_PROGRAMMES, ANY_TIME, PART_RULES
@@ -762,7 +762,6 @@ def run(out=None):
     matches = db.load_matches()
     progs = {name_key(p["name"]): p for p in load_programmes()}
     found, nsfw = copies(matches, items), nsfw_episodes(matches, items)
-    wanted = wanted_programmes(hand=hand)
 
     def cached(t):
         try:
@@ -774,7 +773,6 @@ def run(out=None):
     for t in shows:
         tag_show(t, cached(t), progs.get(name_key(t["name"]), {}), hand.get(name_key(t["name"])),
                  found.get(t["key"], {}), nsfw)
-        t["wanted_by"] = sorted((wanted.get(name_key(t["name"])) or {}).get("wanted_by", []))
     by_name = {norm(t["name"]): t["genres"] for t in shows if t["genres"]}
     for t in titles:
         if t["kind"] == "film":

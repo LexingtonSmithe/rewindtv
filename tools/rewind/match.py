@@ -44,22 +44,21 @@ def programmes(items):
 
 
 def wanted_programmes(classic=None, profile=None, hand=None):
-    """Everything wanted (task 24), by name_key: {"name", "years", "british", "wanted_by"}. Classic's list (the
-    Wikipedia list with the news, soap and hand lists) and each profile's lists, by the name each is listed under;
-    `"wanted": false` in shows.json takes one off. `years` are what the lists say of when it ran, for choosing its
-    version when there are no uploads to go on."""
+    """The wanted list, by name_key: {"name", "years", "british"}. The list of programmes to look for — Classic's
+    (the Wikipedia list with the news, soap and hand lists) and each profile's — so each gets a title whether or not
+    uploads are found, and isn't deleted when uploads vanish. Being wanted is this list, not a fact kept on a title:
+    a channel is built from the title's tags, not from why it was looked for. `"wanted": false` in shows.json takes
+    one off. `years` are what the lists say of when it ran, for choosing its version when there's nothing else."""
     classic = load_programmes() if classic is None else classic
     profile = load_profile_programmes() if profile is None else profile
     hand = hand_corrections() if hand is None else hand
     out = {}
     for p in classic:
-        w = out.setdefault(name_key(p["name"]), {"name": p["name"], "years": set(), "british": True, "wanted_by": set()})
-        w["wanted_by"].add("classic")
+        w = out.setdefault(name_key(p["name"]), {"name": p["name"], "years": set(), "british": True})
         w["years"].update(y for y in (p.get("start"), p.get("end")) if isinstance(y, int) and 1940 < y < 2030)
     for p in profile:
         name = p.get("show") or p["name"]
-        w = out.setdefault(name_key(name), {"name": name, "years": set(), "british": False, "wanted_by": set()})
-        w["wanted_by"].add(p["profile"])
+        w = out.setdefault(name_key(name), {"name": name, "years": set(), "british": False})
         lo, hi = p.get("years") or (None, None)
         if not w["british"]:   # (Classic's years, where it has them, say more about the version)
             w["years"].update(y for y in (lo, hi) if isinstance(y, int) and 1940 < y < 2030)
@@ -67,12 +66,11 @@ def wanted_programmes(classic=None, profile=None, hand=None):
 
 
 def with_wanted(progs, wanted, hand):
-    """The programmes to match: those with uploads, and every wanted one (with no uploads, its list's years). A
-    programme marked `"wanted": false` goes, uploads or not."""
+    """The programmes to match: those with uploads, and every one on the wanted list (with no uploads, its list's
+    years). A programme marked `"wanted": false` goes, uploads or not."""
     out = {k: p for k, p in progs.items() if (hand.get(k) or {}).get("wanted", True) is not False}
     for k, w in wanted.items():
         p = out.setdefault(k, {"name": w["name"], "items": [], "years": set(w["years"]), "british": w["british"]})
-        p["wanted_by"] = sorted(w["wanted_by"])
         if not p["years"]:
             p["years"] = set(w["years"])
         p["british"] |= w["british"]
@@ -649,7 +647,6 @@ def match_one(prog, hand=None, refresh=False):
             show["matched"] = "hand: not on TVmaze"
         matches = [{"item": t.get("key", t["id"]), "season": None, "number": None, "how": "none"} for t in prog["items"]]
     show["fingerprint"] = fingerprint(prog, hand)
-    show["wanted_by"] = prog.get("wanted_by", [])
     return show, seasons, episodes, matches
 
 

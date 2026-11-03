@@ -11,7 +11,7 @@ def ep(season, number, aired, available=False, special=False):
 RED_DWARF = {"key": "tvmaze:368", "kind": "show", "name": "Red Dwarf", "year": 1988, "years": [1988, 2020],
              "tvmaze": 368, "tmdb": 326, "link": "https://www.tvmaze.com/shows/368/red-dwarf",
              "genres": ["Sitcom", "Science Fiction"], "rating": "12", "rating_source": "tmdb:GB",
-             "episodes_listed": 3, "episodes_available": 2, "copies": 3, "wanted_by": ["classic"],
+             "episodes_listed": 3, "episodes_available": 2, "copies": 3,
              "summary": "<p>The last human alive.</p>",
              "episodes": [ep(1, 1, "1988-02-15", True), ep(1, 2, "1988-02-22"), ep(2, 1, "1988-09-06", True),
                           ep(0, 1, "1994-12-23", special=True)]}

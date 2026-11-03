@@ -109,15 +109,6 @@ def _advert_categories(v, where):
     return out
 
 
-def _wanted(v, where):
-    out = []
-    for r in v if isinstance(v, list) else [v]:
-        if not isinstance(r, str) or not r.strip():
-            raise ProfileError(f"{where}: a wanted reason should be a word (popular, news, soap, or a profile id)")
-        out.append(r.strip().lower())
-    return out
-
-
 # setting -> (checker, default). A setting left out gets its default: None means "no filter".
 SETTINGS = {
     "name": (lambda v, w: str(v), None),
@@ -150,7 +141,6 @@ SETTINGS = {
     "dayparts": (_dayparts, None),
     "news_every": (_int, None),
     "soap_hours": (_hours, None),
-    "wanted": (_wanted, None),
     "include": (_str_list, []),
     "exclude": (_str_list, []),
 }

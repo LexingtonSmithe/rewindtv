@@ -93,14 +93,14 @@ def test_a_v1_file_reads_as_the_same_channels():
 def test_the_classic_preset_reads(tmp_path):
     classic = {"version": 2, "name": "Classic", "channels": [
         {"number": 1, "name": "BBC One", "first_shown_on": ["BBC One"], "year_from": 1990, "year_to": 2005,
-         "years_mode": "inclusive-pre", "wanted": ["popular", "news", "soap"], "watershed": True, "films": "yes",
+         "years_mode": "inclusive-pre", "min_renown": 50, "watershed": True, "films": "yes",
          "breaks": False, "junctions": True, "tapes": True},
         {"number": 5, "name": "CBBC", "first_shown_on": ["CBBC"], "year_from": 1984, "year_to": 2005,
-         "years_mode": "inclusive-pre", "wanted": ["popular"], "tapes": True}]}
+         "years_mode": "inclusive-pre", "tapes": True}]}
     p = read("classic", classic)
     bbc1, cbbc = p["channels"]
     assert bbc1["first_shown_on"] == ["BBC One"] and bbc1["years_mode"] == "inclusive-pre"
-    assert bbc1["wanted"] == ["popular", "news", "soap"] and bbc1["junctions"] is True
+    assert bbc1["min_renown"] == 50 and bbc1["junctions"] is True
     assert cbbc["years"] == [1984, 2005]
     assert profile_v2.FIRST_SHOWN_ON[0] == "BBC One"
 

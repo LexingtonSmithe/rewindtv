@@ -257,14 +257,14 @@ def test_everything_wanted_gets_a_programme_to_match_uploads_or_not():
     hand = {match.name_key("Food and Drink"): {"wanted": False}}
     wanted = match.wanted_programmes(classic, profile, hand)
     assert set(wanted) == {"red dwarf", "rugrats"}                          # Food and Drink turned away
-    assert wanted["red dwarf"]["wanted_by"] == {"classic", "alex"} and wanted["red dwarf"]["years"] == {1988, 1999}
+    assert wanted["red dwarf"]["years"] == {1988, 1999} and wanted["red dwarf"]["british"]
     assert wanted["rugrats"]["years"] == {1991, 2004} and not wanted["rugrats"]["british"]
     uploads = {"red dwarf": {"name": "Red Dwarf", "items": [{"id": "a"}], "years": {1993}, "british": True},
                "food and drink": {"name": "Food and Drink", "items": [{"id": "b"}], "years": {1990}, "british": True},
                "bodger and badger": {"name": "Bodger & Badger", "items": [{"id": "c"}], "years": {1990}, "british": True}}
     progs = match.with_wanted(uploads, wanted, hand)
     assert set(progs) == {"red dwarf", "rugrats", "bodger and badger"}   # uploads on no list still count
-    assert progs["red dwarf"]["years"] == {1993} and progs["red dwarf"]["wanted_by"] == ["alex", "classic"]
+    assert progs["red dwarf"]["years"] == {1993}
     assert progs["rugrats"]["items"] == [] and progs["rugrats"]["years"] == {1991, 2004}   # wanted, nothing found
 
 
@@ -272,9 +272,9 @@ def test_a_wanted_programme_with_no_uploads_is_matched_to_its_listing(monkeypatc
     monkeypatch.setattr(match, "tvmaze_search", lambda n, refresh=False: [SHOWS["368"]])
     monkeypatch.setattr(match, "tvmaze_show", lambda i, refresh=False: SHOWS["368"])
     monkeypatch.setattr(match, "choose_tmdb", lambda *a, **k: 326)
-    prog = {"name": "Red Dwarf", "items": [], "years": {1988, 1999}, "british": True, "wanted_by": ["classic"]}
+    prog = {"name": "Red Dwarf", "items": [], "years": {1988, 1999}, "british": True}
     show, seasons, episodes, matches = match.match_one(prog)
-    assert show["key"] == "tvmaze:368" and show["wanted_by"] == ["classic"] and matches == []
+    assert show["key"] == "tvmaze:368" and matches == []
     assert seasons and len(episodes) > 50   # every listed episode, though nothing has been found
 
 
@@ -288,7 +288,7 @@ def test_losing_its_uploads_keeps_a_wanted_title_and_unwanted_goes(database, mon
         monkeypatch.setattr(match, name, lambda *a, **k: 0)
     monkeypatch.setattr(match, "match_segments", lambda *a, **k: None)
     monkeypatch.setattr(tag, "run", lambda *a, **k: None)
-    wanted = {"red dwarf": {"name": "Red Dwarf", "years": {1988}, "british": True, "wanted_by": {"classic"}}}
+    wanted = {"red dwarf": {"name": "Red Dwarf", "years": {1988}, "british": True}}
     monkeypatch.setattr(match, "wanted_programmes", lambda hand=None: wanted)
     hand = {}
     monkeypatch.setattr(match, "hand_corrections", lambda: hand)

@@ -489,7 +489,7 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
     stragglers.
   - _Requirements: R2.2, R7, R8.1_
 
-- [ ] 30. Selecting titles for a channel (`select.py`)
+- [x] 30. Selecting titles for a channel (`select.py`)
   - `select(channel, titles, copies)` returns the titles that qualify, by design 6.2–6.4:
     - **candidates**: all titles, or only those `wanted_by` the channel's `wanted` reasons (`popular`, `news`,
       `soap`, or a profile id);
@@ -502,6 +502,11 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
   - Tests, from design 6.2: Sport takes Grandstand and Boxing; Boxing takes neither; Quiz: Sport takes A Question
     of Sport; exclude_genres wins; an unknown genre entry already errored in task 29; min_completeness and
     min_renown; an include overrides the filters.
+  - Done as `tools/rewind/select.py` (`select`, `passes_filters`, `wanted_candidate`, `watchable`, `named_by`).
+    An include/exclude line is matched by its folded names (its other names after `|`); the years and "series N"
+    are stripped here (they steer episodes, task 31). `min_completeness` compares the title's 0–1 fraction;
+    `min_renown` uses `tmdb_votes`. Trial on the real catalogue: Comedy 249 (many films — the `films` setting
+    decides those in the layout, task 32), Sport 7 (little sport tagged), wanted classic 284.
   - _Requirements: R3.7, R3.8, R5.5, R7.1, R8.2, R8.3_
 
 - [ ] 31. Years and episodes

@@ -2,8 +2,6 @@
 missing from the shows that have some, and episodes whose only copies don't play."""
 from .match_report import REPORTS
 
-WANTED_BY = {"classic": "Classic"}   # anything else is a profile id, shown as it is
-
 
 def ranges(numbers):
     """[2, 3, 4, 6] -> "2–4, 6"."""
@@ -39,10 +37,6 @@ def renown_key(t):
     return (-(r.get("wikipedia_views") or 0), -(r.get("tmdb_votes") or 0), t["name"].lower())
 
 
-def who(t):
-    return ", ".join(WANTED_BY.get(w, w.title()) for w in t.get("wanted_by") or []) or "no list (uploads only)"
-
-
 def write_report(titles, out=None):
     out = out or REPORTS / "missing.md"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -57,16 +51,16 @@ def write_report(titles, out=None):
              f"{len(none_found)} with nothing found yet. Of the {listed:,} regular episodes listed for shows on TVmaze, "
              f"{there:,} have a copy ({there / listed:.0%}).", "" if listed else "",
              f"## Wanted, not found ({len(none_found)})", "",
-             "Nothing found on archive.org yet. Most wanted first (Wikipedia's pageviews, then TMDB's votes).", "",
-             "| Show | Years | First shown on | Episodes listed | Wanted by |", "|---|---|---|---:|---|"]
+             "On the wanted list, nothing found on archive.org yet. Best known first (Wikipedia's pageviews, then "
+             "TMDB's votes).", "",
+             "| Show | Years | First shown on | Episodes listed |", "|---|---|---|---:|"]
     for t in none_found:
         years = t.get("years") or ([t["year"]] if t.get("year") else [])
         span = f"{years[0]}–{years[-1]}" if len(years) > 1 and years[0] != years[-1] else (str(years[0]) if years else "")
         lines.append(f"| {t['name']} | {span} | {t.get('first_shown_on') or ''} | "
-                     f"{t.get('episodes_listed') if t.get('episodes_listed') is not None else 'not on TVmaze'} | "
-                     f"{who(t)} |")
+                     f"{t.get('episodes_listed') if t.get('episodes_listed') is not None else 'not on TVmaze'} |")
     lines += ["", f"## Missing episodes ({len(partial)} shows)", "",
-              "Regular episodes with no copy that plays, by series. Most wanted first.", ""]
+              "Regular episodes with no copy that plays, by series. Best known first.", ""]
     for t in partial:
         gaps = missing_by_season(t)
         lines.append(f"- **{t['name']}** ({t.get('episodes_available')} of {t.get('episodes_listed')}): "

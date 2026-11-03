@@ -1,0 +1,84 @@
+from rewind.profile_v2 import read_channel
+from rewind.select import select
+
+
+def channel(**kw):
+    return read_channel({"number": 1, **kw}, "test")
+
+
+def show(name, **kw):
+    t = {"key": f"show:{name}", "kind": "show", "name": name, "genres": [], "subjects": [], "episodes_available": 3}
+    t.update(kw)
+    return t
+
+
+GRANDSTAND = show("Grandstand", genres=["Sport"])
+BOXING = show("Fight Night", genres=["Boxing"])
+QUESTION_OF_SPORT = show("A Question of Sport", genres=["Quiz"], subjects=["Sport"])
+RED_DWARF = show("Red Dwarf", genres=["Sitcom", "Science Fiction"], countries=["GB"],
+                 first_shown_on="BBC Two", completeness=0.15, renown={"tmdb_votes": 468})
+ONLY_FOOLS = show("Only Fools and Horses", genres=["Sitcom"], countries=["GB"], first_shown_on="BBC One")
+SIMPSONS = show("The Simpsons", genres=["Sitcom"], animated=True, countries=["US"], first_shown_on="Sky One")
+ALL = [GRANDSTAND, BOXING, QUESTION_OF_SPORT, RED_DWARF, ONLY_FOOLS, SIMPSONS]
+
+
+def names(titles):
+    return sorted(t["name"] for t in titles)
+
+
+def test_a_genre_takes_everything_under_it():
+    assert names(select(channel(genres=["Sport"]), ALL)) == ["Fight Night", "Grandstand"]
+    assert names(select(channel(genres=["Boxing"]), ALL)) == ["Fight Night"]
+    assert names(select(channel(genres=["Comedy"]), ALL)) == ["Only Fools and Horses", "Red Dwarf", "The Simpsons"]
+
+
+def test_a_subject_is_not_the_genre():
+    assert "A Question of Sport" not in names(select(channel(genres=["Sport"]), ALL))
+    assert names(select(channel(genres=["Quiz: Sport"]), ALL)) == ["A Question of Sport"]
+
+
+def test_exclude_genres_wins():
+    assert "Red Dwarf" not in names(select(channel(genres=["Comedy"], exclude_genres=["Sci-Fi & Fantasy"]), ALL))
+    assert "Only Fools and Horses" in names(select(channel(genres=["Comedy"], exclude_genres=["Sci-Fi & Fantasy"]), ALL))
+    # excluding Sport keeps A Question of Sport (Sport is only its subject)
+    assert names(select(channel(genres=["Quiz"], exclude_genres=["Sport"]), ALL)) == ["A Question of Sport"]
+    assert names(select(channel(genres=["Quiz"], exclude_genres=["Quiz: Sport"]), ALL)) == []
+
+
+def test_label_filters():
+    assert names(select(channel(countries=["US"]), ALL)) == ["The Simpsons"]
+    assert names(select(channel(first_shown_on=["BBC One", "BBC Two"]), ALL)) == ["Only Fools and Horses", "Red Dwarf"]
+    assert names(select(channel(animated=True), ALL)) == ["The Simpsons"]
+    assert "The Simpsons" not in names(select(channel(animated=False), ALL))
+
+
+def test_minimum_completeness_and_renown():
+    low = show("Obscure", genres=["Sitcom"], completeness=0.02, renown={"tmdb_votes": 1})
+    pool = [RED_DWARF, low]
+    assert names(select(channel(min_completeness=0.1), pool)) == ["Red Dwarf"]
+    assert names(select(channel(min_renown=100), pool)) == ["Red Dwarf"]
+
+
+def test_no_filters_takes_everything_watchable():
+    assert len(select(channel(), ALL)) == len(ALL)
+
+
+def test_excludes_then_includes_by_name():
+    assert "Red Dwarf" not in names(select(channel(genres=["Comedy"], exclude=["Red Dwarf"]), ALL))
+    # an include comes whatever the filters
+    assert "Grandstand" in names(select(channel(genres=["Comedy"], include=["Grandstand"]), ALL))
+    # an include's other names and years are stripped when matching
+    assert "Red Dwarf" in names(select(channel(genres=["Sport"], include=["Red Dwarf | Red Dwarf USA (1988-1999)"]), ALL))
+
+
+def test_nothing_to_watch_is_dropped_unless_an_include():
+    empty = show("Wanted Not Found", genres=["Sitcom"], episodes_available=0)
+    assert "Wanted Not Found" not in names(select(channel(genres=["Comedy"]), [empty]))
+    assert "Wanted Not Found" in names(select(channel(include=["Wanted Not Found"]), [empty]))
+
+
+def test_films_and_segments_are_watchable_by_a_copy():
+    film = {"key": "f", "kind": "film", "name": "Zulu", "genres": ["War"], "subjects": [], "available": True}
+    none = {"key": "g", "kind": "film", "name": "Lost Film", "genres": ["War"], "subjects": [], "available": False,
+            "copies": 0}
+    assert names(select(channel(genres=["War"]), [film, none])) == ["Zulu"]
