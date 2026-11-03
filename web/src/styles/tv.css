@@ -774,11 +774,28 @@ body:has(.player.fill) {
   color: #000;
   background: var(--tt-yellow);
 }
-/* "‹ Back" from a reason's details to the reasons */
-.report-list button.back {
-  color: var(--tt-cyan);
-  background: none;
-  border: 1px solid var(--tt-cyan);
+/* the reason whose detail options are showing underneath */
+.report-list button.active {
+  color: #000;
+  background: var(--tt-cyan);
+}
+/* the detail options for the chosen reason, below the reasons */
+.report-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.report-details[hidden] {
+  display: none;
+}
+.report-details button {
+  color: #000;
+  background: var(--tt-cyan);
+}
+.report-details button:hover,
+.report-details button:focus-visible {
+  background: var(--tt-yellow);
 }
 #reportCheck:empty {
   display: none;

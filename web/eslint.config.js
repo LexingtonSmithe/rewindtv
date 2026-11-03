@@ -4,7 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'public', 'node_modules'] },
+  { ignores: ['dist', 'public', 'node_modules', '.wrangler'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   prettier,

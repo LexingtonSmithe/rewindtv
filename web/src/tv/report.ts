@@ -60,7 +60,9 @@ export class ReportButton {
   private readonly box = byId('report');
   private readonly button = byId<HTMLButtonElement>('reportBtn');
   private readonly list = byId('reportList');
+  private readonly details = byId('reportDetails');
   private readonly msg = byId('reportMsg');
+  private reasonButtons = new Map<string, HTMLButtonElement>();
   private at: At | null = null;
   private shown = '';
   private sending = false;
@@ -69,35 +71,36 @@ export class ReportButton {
   private waiting: ((token: string | null) => void)[] = [];
 
   constructor() {
-    this.showReasons();
+    this.buildReasons();
     this.button.addEventListener('click', () => this.toggle());
   }
 
-  /** The list's first step: what kind of problem. */
-  private showReasons(): void {
-    this.list.setAttribute('aria-label', "What's wrong with it?");
+  /** The reason buttons, built once; they stay on screen while the list is open. */
+  private buildReasons(): void {
+    this.reasonButtons = new Map();
     this.list.replaceChildren(
       ...REASONS.map((r) => {
         const b = el('button', '', r.label);
         b.type = 'button';
+        b.setAttribute('aria-expanded', 'false');
+        b.setAttribute('aria-controls', 'reportDetails');
         b.addEventListener('click', () => this.showDetails(r));
+        this.reasonButtons.set(r.key, b);
         return b;
       }),
     );
-    if (!this.list.hidden) this.msg.textContent = "What's wrong?";
   }
 
-  /** The second step: what exactly, which sends the report; "‹ Back" goes back to the reasons. */
+  /** Below the reasons: the detail options for the chosen reason, which send the report when picked. */
   private showDetails(reason: (typeof REASONS)[number]): void {
-    this.list.setAttribute('aria-label', `${reason.label}: what exactly?`);
-    const back = el('button', 'back', '‹ Back');
-    back.type = 'button';
-    back.addEventListener('click', () => {
-      this.showReasons();
-      this.list.querySelector('button')?.focus();
-    });
-    this.list.replaceChildren(
-      back,
+    for (const [key, b] of this.reasonButtons) {
+      const active = key === reason.key;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-expanded', String(active));
+    }
+    this.details.hidden = false;
+    this.details.setAttribute('aria-label', `${reason.label}: what exactly?`);
+    this.details.replaceChildren(
       ...reason.details.map((d) => {
         const b = el('button', '', d.label);
         b.type = 'button';
@@ -105,8 +108,17 @@ export class ReportButton {
         return b;
       }),
     );
-    this.msg.textContent = `${reason.label}: what exactly?`;
-    this.list.querySelectorAll('button')[1]?.focus();
+    this.details.querySelector('button')?.focus();
+  }
+
+  /** Clears any chosen reason and hides the detail options. */
+  private clearDetails(): void {
+    for (const b of this.reasonButtons.values()) {
+      b.classList.remove('active');
+      b.setAttribute('aria-expanded', 'false');
+    }
+    this.details.hidden = true;
+    this.details.replaceChildren();
   }
 
   /** Called as what's on changes (and every second, cheaply). */
@@ -136,14 +148,15 @@ export class ReportButton {
 
   private open(): void {
     this.list.hidden = false;
-    this.showReasons();
+    this.clearDetails();
     this.button.setAttribute('aria-expanded', 'true');
-    this.msg.textContent = "What's wrong?";
+    this.list.querySelector('button')?.focus();
     void this.prepareCheck();
   }
 
   private close(): void {
     this.list.hidden = true;
+    this.clearDetails();
     this.button.setAttribute('aria-expanded', 'false');
   }
 
@@ -200,6 +213,7 @@ export class ReportButton {
     const { slot } = at;
     this.sending = true;
     this.list.hidden = true;
+    this.details.hidden = true;
     this.msg.textContent = 'Sending…';
     const body: ReportBody = {
       id: slot.id,
@@ -232,7 +246,7 @@ export class ReportButton {
       }
     } catch {
       this.msg.textContent = "Couldn't send. Try again";
-      this.list.hidden = videoKey(slot) !== this.shown;
+      if (videoKey(slot) === this.shown) this.open();
     } finally {
       this.sending = false;
       if (this.widget) window.turnstile?.reset(this.widget); // each token is good for one report
