@@ -465,11 +465,12 @@ def check_rating(r):
     return got
 
 
-def guess_rating(genres, *, name="", summary="", nudity=None, film=False):
+def guess_rating(genres, *, name="", summary="", nudity=None, film=False, keywords=(), leads="", ratings=None):
     """A rating worked out when TMDB has none (design 4.3): children's and pre-school U; family PG; today's
     watershed rules 18 (the AFTER_WATERSHED words in the summary, or the after-watershed list); a film's heavy
-    nudity 18, light nudity or horror 15; otherwise 12 for drama, crime, sci-fi, action and thrillers, PG for the
-    rest (comedy, entertainment, lifestyle, factual, sport, news)."""
+    nudity 18, light nudity or horror 15; News a mild default (U for a children's audience like Newsround, PG
+    otherwise), so it flows through as a normal programme rather than going unrated; otherwise 12 for drama, crime,
+    sci-fi, action and thrillers, PG for the rest (comedy, entertainment, lifestyle, factual, sport)."""
     g = set(genres) | {PARENT[x] for x in genres if x in PARENT}
     if "Children's" in g:
         return "U"
@@ -481,13 +482,17 @@ def guess_rating(genres, *, name="", summary="", nudity=None, film=False):
         return "18"
     if (film and nudity == "light") or "Horror" in g:
         return "15"
+    if "News" in g:   # a children's news show (Newsround) is U, other news PG; only News defaults this way for now
+        return "U" if audience(genres, ratings=ratings, keywords=keywords, leads=leads) in ("children", "pre-school") \
+            else "PG"
     return "12" if g & TWELVE else "PG"
 
 
-def rating_of(genres, *, ratings=None, hand=None, name="", summary="", nudity=None, film=False):
+def rating_of(genres, *, ratings=None, hand=None, name="", summary="", nudity=None, film=False, keywords=(), leads=""):
     """A show's or film's British rating and where it came from: (rating, source). In order: by hand; TMDB's
     British rating; TMDB's American one converted (only the British is kept: source tmdb:US); else worked out
-    (guess). `ratings` are TMDB's by country ({"GB": "12", "US": "TV-PG"})."""
+    (guess). `ratings` are TMDB's by country ({"GB": "12", "US": "TV-PG"}); `keywords` and `leads` only help the
+    guess work out a News show's audience."""
     if hand and hand.get("rating"):
         return check_rating(hand["rating"]), "hand"
     ratings = ratings or {}
@@ -495,7 +500,8 @@ def rating_of(genres, *, ratings=None, hand=None, name="", summary="", nudity=No
         return GB_RATINGS[str(ratings["GB"]).upper()], "tmdb:GB"
     if US_RATINGS.get(str(ratings.get("US", "")).upper()):
         return US_RATINGS[str(ratings["US"]).upper()], "tmdb:US"
-    return guess_rating(genres, name=name, summary=summary, nudity=nudity, film=film), "guess"
+    return guess_rating(genres, name=name, summary=summary, nudity=nudity, film=film,
+                        keywords=keywords, leads=leads, ratings=ratings), "guess"
 
 
 SOFTER_HORROR_BEFORE = 2000   # horror from before this: an 18 then is a 15 now
@@ -714,7 +720,9 @@ def tag_show(t, d, p, hand, found, nsfw):
         runtime=t.get("runtime"), tmdb_genres=d.get("genres") or [], keywords=d.get("keywords") or [],
         summaries=summaries, news=bool(p.get("news")), soap=bool(p.get("soap")), kids=bool(p.get("kids")), hand=hand)
     rating, rating_source = rating_of(genres, ratings=d.get("ratings"), hand=hand, name=t["name"],
-                                      summary=" ".join(s for s in summaries if s))
+                                      summary=" ".join(s for s in summaries if s),
+                                      keywords=d.get("keywords") or [],
+                                      leads=" ".join(lead(s) for s in summaries if s))
     rerated = None
     if rating_source != "hand":
         rating, rerated = as_today(rating, genres, year=t.get("year"))

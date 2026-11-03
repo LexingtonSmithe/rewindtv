@@ -249,6 +249,19 @@ def test_worked_out_ratings():
     assert tag.guess_rating([]) == "PG"
 
 
+def test_news_defaults_to_a_mild_rating():
+    assert tag.guess_rating(["News"]) == "PG"                                   # the Six O'Clock News
+    assert tag.guess_rating(["News", "Children's"]) == "U"                      # Newsround, by the Children's genre
+    assert tag.guess_rating(["News"], ratings={"US": "TV-Y7"}) == "U"           # a children's-audience news bulletin
+    assert tag.guess_rating(["News"], leads="A pre-school news round-up.") == "U"
+    # the News default is the guess step, and doesn't override a rating from listings or by hand
+    assert tag.rating_of(["News"], keywords=[], leads="") == ("PG", "guess")
+    assert tag.rating_of(["News"], leads="A pre-school news round-up.") == ("U", "guess")
+    assert tag.rating_of(["News"], ratings={"GB": "15"}) == ("15", "tmdb:GB")
+    assert tag.rating_of(["News"], hand={"rating": "12"}) == ("12", "hand")
+    assert tag.guess_rating(["Antiques"]) == "PG"   # other unrated genres are unchanged
+
+
 def test_a_season_rated_by_hand_and_nsfw_episodes():
     assert tag.season_ratings({"seasons": {"3": {"rating": "15"}, "4": {"special": True}}}) == {3: "15"}
     assert tag.season_ratings(None) == {}
