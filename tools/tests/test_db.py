@@ -130,6 +130,43 @@ def test_title_provenance_round_trips(database):
     assert loaded["links_checked_at"] == "2026-11-02T10:05:00Z"
 
 
+def test_save_title_keeps_provenance_when_rewritten_without_it(database):
+    """match rebuilds a title row knowing nothing of the provenance columns; the rewrite must not lose them."""
+    show, seasons, episodes = red_dwarf()
+    db.save_title({**show, "origin": "requested", "requested_at": "2026-11-02T10:00:00Z",
+                   "links_checked_at": "2026-11-02T10:05:00Z"}, seasons, episodes)
+    # a provenance-blind rewrite (as match does): fresh row, no origin/timestamps, changed label
+    db.save_title({**show, "genres": ["Sitcom"]}, seasons, episodes)
+    [loaded] = db.load_titles()
+    assert loaded["genres"] == ["Sitcom"]                       # the rebuild's change took
+    assert loaded["origin"] == "requested"                      # ...but provenance was carried forward
+    assert loaded["requested_at"] == "2026-11-02T10:00:00Z"
+    assert loaded["links_checked_at"] == "2026-11-02T10:05:00Z"
+
+
+def test_origin_is_one_directional(database):
+    show, seasons, episodes = red_dwarf()
+    db.save_title({**show, "origin": "requested"}, seasons, episodes)
+    db.save_title({**show, "origin": "discovered"}, seasons, episodes)   # a rebuild can't revert it
+    assert db.load_titles()[0]["origin"] == "requested"
+
+
+def test_a_requested_title_is_not_auto_deleted(database):
+    show, seasons, episodes = red_dwarf()
+    db.save_title({**show, "origin": "requested"}, seasons, episodes)
+    assert db.delete_title(show["key"]) is False          # kept: it records a human's request
+    assert len(db.load_titles()) == 1
+    assert db.delete_title(show["key"], force=True) is True   # an explicit removal still works
+    assert db.load_titles() == []
+
+
+def test_a_discovered_title_is_deleted_normally(database):
+    show, seasons, episodes = red_dwarf()
+    db.save_title(show, seasons, episodes)                # origin defaults to discovered
+    assert db.delete_title(show["key"]) is True
+    assert db.load_titles() == []
+
+
 def test_a_database_without_the_provenance_columns_is_upgraded(tmp_path, monkeypatch):
     """A titles table made before the provenance columns gains them, existing rows defaulting to 'discovered'."""
     import json

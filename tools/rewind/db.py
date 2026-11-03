@@ -255,12 +255,35 @@ def _split(row, columns):
                                                      ensure_ascii=False)
 
 
+PROVENANCE_COLUMNS = ("origin", "links_checked_at", "requested_at")
+
+
+def _keep_provenance(conn, title):
+    """Carry a title's provenance forward when it's rewritten (incremental-catalogue R3). `match` rebuilds a title
+    row from the listings and knows nothing of these columns, so without this a re-match would revert a `requested`
+    title to `discovered` and null its timestamps. Any column the caller sets explicitly wins; otherwise the stored
+    value is kept. `origin` is one-directional: once `requested`, it never reverts to `discovered`."""
+    row = conn.execute("SELECT origin, links_checked_at, requested_at FROM titles WHERE key = ?",
+                       (title["key"],)).fetchone()
+    prior = dict(zip(PROVENANCE_COLUMNS, row)) if row else {}
+    merged = dict(title)
+    for col in PROVENANCE_COLUMNS:
+        if title.get(col) is None and prior.get(col) is not None:
+            merged[col] = prior[col]
+    # once requested, stays requested, whatever a later rebuild claims
+    if prior.get("origin") == "requested" or title.get("origin") == "requested":
+        merged["origin"] = "requested"
+    merged["origin"] = merged.get("origin") or "discovered"   # a title saved without one is 'discovered'
+    return merged
+
+
 def save_title(title, seasons=(), episodes=(), matches=None):
-    """Replace one title, its seasons and episodes (a show's), and (if given) its matches, in one transaction."""
+    """Replace one title, its seasons and episodes (a show's), and (if given) its matches, in one transaction.
+    Provenance columns (origin, links_checked_at, requested_at) are carried forward on a rewrite (_keep_provenance)."""
     key = title["key"]
-    title = {**title, "origin": title.get("origin") or "discovered"}   # a title saved without one is 'discovered'
-    cols, data = _split(title, TITLE_COLUMNS)
     with transaction() as conn:
+        title = _keep_provenance(conn, title)
+        cols, data = _split(title, TITLE_COLUMNS)
         conn.execute(
             "INSERT OR REPLACE INTO titles (key, kind, name, year, tvmaze, tmdb, origin, links_checked_at, "
             "requested_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -288,11 +311,19 @@ def save_matches(title_key, matches):
         _replace_matches(conn, title_key, matches)
 
 
-def delete_title(key):
+def delete_title(key, force=False):
+    """Remove a title and its seasons/episodes/matches. A `requested` title is kept (it records a human's request,
+    so losing its only copy mustn't silently erase it) unless `force` (an explicit removal, e.g. a hand `wanted:
+    false`). Returns True if it was deleted."""
     with transaction() as conn:
+        if not force:
+            row = conn.execute("SELECT origin FROM titles WHERE key = ?", (key,)).fetchone()
+            if row and row[0] == "requested":
+                return False
         for table, column in (("titles", "key"), ("seasons", "title_key"), ("episodes", "title_key"),
                               ("matches", "title_key")):
             conn.execute(f"DELETE FROM {table} WHERE {column} = ?", (key,))
+    return True
 
 
 def _row(columns, values, data):

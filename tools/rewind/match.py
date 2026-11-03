@@ -742,7 +742,9 @@ def run(only=None, refresh=False, out=None):
     if only is None:
         for k, s in shows.items():   # neither wanted nor with uploads any more (losing its uploads isn't enough)
             if k not in progs:
-                db.delete_title(s["key"])
+                # an explicit `wanted: false` removes it even if requested; otherwise a requested title is kept
+                forced = (hand.get(k) or {}).get("wanted") is False
+                db.delete_title(s["key"], force=forced)
         skipped += match_films(items, hand)
         match_segments(items, hand)
         skipped += tmdb_details(db.load_titles())
