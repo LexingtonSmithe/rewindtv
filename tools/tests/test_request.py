@@ -391,6 +391,25 @@ def test_a_show_and_a_loose_film_of_one_name_resolves_to_the_show_and_logs_a_con
     assert "\nThe Red Dwarf\n" in text                                 # a re-feedable plain line
 
 
+def test_an_exact_show_beats_several_loose_films(database, resolves, monkeypatch, tmp_path):
+    """The exact-named show wins even when the loose cross-kind side has MORE THAN ONE candidate. Two "The Red
+    Dwarf" films (both loose, "The"-away) must not trip an intra-film ambiguity divert while a single exact show
+    exists — the decision is on exact matches, not raw candidate counts (the smoke-test regression)."""
+    two_loose = [{"id": 61225, "title": "The Red Dwarf", "original_title": "Le Nain rouge", "release_date": "1998-09-09"},
+                 {"id": 1481950, "title": "The Red Dwarf", "original_title": "The Red Dwarf", "release_date": "1917-01-01"}]
+    monkeypatch.setattr(request, "tmdb_search_movie", lambda title, year=None: two_loose)
+    archive_returns(monkeypatch, {})
+    import rewind.tag as tagmod
+    monkeypatch.setattr(tagmod, "run", lambda *a, **k: None)
+
+    counts = request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+
+    [title] = db.load_titles()
+    assert title["kind"] == "show" and title["key"] == "tvmaze:368"    # the exact show still wins
+    assert counts.get("resolved") == 1
+    assert not request.DIVERT_FILE.exists()                            # NOT diverted as film-ambiguous
+
+
 def test_an_exact_exact_show_and_film_tie_diverts_ambiguous(database, resolves, monkeypatch, tmp_path):
     """A show and a film that both match the name *exactly* (Fargo) is a genuine tie: divert `ambiguous`, commit
     nothing, and log nothing to the confirm file (R2b.5)."""

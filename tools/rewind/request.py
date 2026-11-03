@@ -264,40 +264,54 @@ def resolve(entry, hand=None, refresh=False):
             return title, seasons, episodes, "show", None, None
 
     show_cands = show["candidates"]
+    all_cands = show_cands + film_cands
+
     # Distinct KNOWN regional versions of the one name (UK/US The Office): a None/unknown country is not a distinct
-    # version, so it never pushes a name into `versions` (R2b.5).
-    show_versions = len({c["country"] for c in show_cands if c["country"]}) > 1
-    show_many = len(show_cands) > 1 and not show_versions
-    film_many = len(film_cands) > 1
-
-    # An intra-kind ambiguity the owner must settle: several in-era shows (Star Trek → TNG/DS9/Voyager), or several
-    # in-era films, of the one name. The whole name diverts `ambiguous` (R2b.5). Versions first (a more exact say).
-    if show_versions:
+    # version, so it never pushes a name into `versions` (R2b.5). Several exact shows across known countries is the
+    # versions case; it is settled before anything else.
+    exact_shows = [c for c in show_cands if c["exact"]]
+    if len(exact_shows) > 1 and len({c["country"] for c in exact_shows if c["country"]}) > 1:
         return None, [], [], None, ("versions", show_cands), None
-    if show_many or film_many:
-        return None, [], [], None, ("ambiguous", show_cands + film_cands), None
 
-    # Each kind is now one confident match or nothing. A name that resolves on both kinds is NOT diverted — those
-    # are different titles — the strongest match wins across kinds, exact beating loose (R2b.5).
-    show_cand = show_cands[0] if show_cands else None
-    film_cand = film_cands[0] if film_cands else None
-    if show_cand and film_cand:
-        if show_cand["exact"] and not film_cand["exact"]:   # exact show beats a "The"-away film: take the show
+    # The decision turns on EXACT matches, not raw candidate counts: loose matches (a show reached only via a
+    # subtitle, a film reached only by dropping "The") only matter when there is no single exact winner. So an
+    # exact show wins over any number of merely-loose "The Red Dwarf" films; an exact film wins over subtitled
+    # shows. (R2b.5)
+    exact = [c for c in all_cands if c["exact"]]
+
+    if len(exact) == 1:
+        # One exact match across both kinds: it wins. Anything loose it beat is passed over (confirm-logged, since
+        # the owner might have meant the other). With nothing loose beaten, it is a silent, obvious resolve.
+        winner = exact[0]
+        passed = next((c for c in all_cands if c is not winner), None)
+        confirm = (winner, passed) if passed else None
+        if winner["source"] == "tvmaze":
             title, seasons, episodes = build_show(name, window, hand, refresh)
             if title:
-                return title, seasons, episodes, "show", None, (show_cand, film_cand)
-        if film_cand["exact"] and not show_cand["exact"]:   # exact film beats a subtitled show: take the film
-            return build_film(name, window, film_cand, hand), [], [], "film", None, (film_cand, show_cand)
-        # Both exact, or both loose — equal strength, no winner to pick: a genuine tie, the owner decides (R2b.5).
-        return None, [], [], None, ("ambiguous", show_cands + film_cands), None
+                return title, seasons, episodes, "show", None, confirm
+            # the exact show couldn't be built into a title; fall back to a film if there is a single one
+            if len(film_cands) == 1:
+                return build_film(name, window, film_cands[0], hand), [], [], "film", None, None
+            return None, [], [], None, ("unresolved", all_cands), None
+        return build_film(name, window, winner, hand), [], [], "film", None, confirm
 
-    # One kind only: a silent, obvious resolve — nothing was passed over, so no confirm line.
-    if show_cand:
-        title, seasons, episodes = build_show(name, window, hand, refresh)
-        if title:
-            return title, seasons, episodes, "show", None, None
-    if film_cand:
-        return build_film(name, window, film_cand, hand), [], [], "film", None, None
+    if len(exact) > 1:
+        # Several exact matches — a genuine tie (Fargo show + Fargo film, or two exact shows): the owner decides.
+        return None, [], [], None, ("ambiguous", all_cands), None
+
+    # No exact match. A single loose candidate of one kind resolves quietly; anything more (several loose, or loose
+    # of both kinds) is too weak to pick between — divert for the owner.
+    loose = all_cands
+    if len(loose) == 1:
+        only = loose[0]
+        if only["source"] == "tvmaze":
+            title, seasons, episodes = build_show(name, window, hand, refresh)
+            if title:
+                return title, seasons, episodes, "show", None, None
+            return None, [], [], None, ("unresolved", all_cands), None
+        return build_film(name, window, only, hand), [], [], "film", None, None
+    if loose:
+        return None, [], [], None, ("ambiguous", all_cands), None
     # Nothing on either service (R2b.3 "unresolved").
     return None, [], [], None, ("unresolved", []), None
 
