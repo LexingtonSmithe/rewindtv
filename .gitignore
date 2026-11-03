@@ -23,3 +23,9 @@ web/public/schedules/
 # ...and by `tag`: the catalogue page's list of every title, and each title's own page
 web/public/catalogue.json
 web/public/titles/
+
+# The owner's working notes, draft content for a preset's channels (used to build a profile, then gone)
+alex/
+
+# Specs are the owner's working planning docs, not shipped artefacts; kept on disk, out of git
+.kiro/specs/
