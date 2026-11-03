@@ -129,6 +129,15 @@ def _legacy_plan(cat, channel, seed, spec):
     }
 
 
+def _rated(media, rating):
+    """A copy of a resolved media item carrying its effective rating, so the layout's watershed can read it. The
+    flat crawl item has no rating of its own; the rating lives on the tagged title/season/episode. A shallow copy
+    keeps the shared crawl item untouched. No rating leaves the media unchanged."""
+    if not rating:
+        return media
+    return {**media, "rating": rating}
+
+
 def _media_for(copy_list, items):
     """The media item for a title's best copy: the link-checked one first, resolved by the copy's `item` key against
     the flat crawl items. None if none is usable or none resolves."""
@@ -159,7 +168,10 @@ def _select_plan(cat, ch, titles, copies, seed):
             for e in select.episodes_for(t, ch):
                 media = _media_for((copies.get(t["key"]) or {}).get((e["season"], e["number"]), []), items)
                 if media is not None:
-                    eps.append(media)
+                    # Carry the episode's effective rating (episode -> season -> show) onto the media the layout
+                    # slots, so the generalised watershed can hold an 18 back — the crawl item has no rating of its
+                    # own.
+                    eps.append(_rated(media, select.effective_rating(e, t)))
             if eps:
                 queues[t["name"]] = eps
                 by_prog[t["name"]] = eps
@@ -171,7 +183,8 @@ def _select_plan(cat, ch, titles, copies, seed):
                 continue
             media = _media_for((copies.get(t["key"]) or {}).get((None, None), []), items)
             if media is not None:
-                out.append(media)
+                # A film or segment's effective rating is its own; carry it so the watershed holds an 18 back.
+                out.append(_rated(media, t.get("rating")))
         return out
 
     # The news pool: titles with the News genre (not News as a subject), picked like any other show.
@@ -182,7 +195,7 @@ def _select_plan(cat, ch, titles, copies, seed):
                 for e in select.episodes_for(t, ch):
                     media = _media_for((copies.get(t["key"]) or {}).get((e["season"], e["number"]), []), items)
                     if media is not None and not media.get("nsfw"):
-                        news.append(media)
+                        news.append(_rated(media, select.effective_rating(e, t)))
     random.Random(seed).shuffle(news)
 
     films = [] if films_mode == "no" else pool("film")
@@ -191,8 +204,9 @@ def _select_plan(cat, ch, titles, copies, seed):
         news = [t for t in news if not t.get("nsfw")]
         films = [f for f in films if not f.get("nsfw")]
     # Segments (off-air blocks, shown whole like films): only on a Classic-style channel that asks for them. Each is
-    # a queue of one, like a legacy tape, so the layout shows it whole.
-    segments = pool("segment") if ch["segments"] and classic_style else []
+    # a queue of one, like a legacy tape, so the layout shows it whole. A films-"only" channel shows nothing but
+    # films back-to-back, so segments are suppressed too (they would otherwise interleave between the films).
+    segments = pool("segment") if ch["segments"] and classic_style and films_mode != "only" else []
     for seg in segments:
         queues[seg.get("key", seg["id"])] = [seg]
 
@@ -227,8 +241,10 @@ def _select_plan(cat, ch, titles, copies, seed):
 
 
 def _rating_18(item):
-    """The generalised watershed (design 6.9): anything rated 18 waits for the night, like today's nudity. Returns a
-    `schedule.WATERSHED` key ("light") for an 18, else None, so `film_fits` can hold it to 21:00-05:30."""
+    """The generalised watershed (design 6.9): anything rated 18 waits for the night, like today's nudity. Reads the
+    effective rating `_select_plan` stamped onto the media (episode -> season -> show via `select.effective_rating`,
+    a film/segment's own rating), since the flat crawl item carries no rating itself. Returns a `schedule.WATERSHED`
+    key ("light") for an 18, else None, so `film_fits` can hold it to 21:00-05:30."""
     if item.get("nsfw"):
         return "light"
     return "light" if item.get("rating") == "18" else None

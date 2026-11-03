@@ -594,13 +594,16 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
     driving `schedule()` with a dict channel.
   - Pitfalls as settled: fair shares reuse `airtime_shares`' equal-split floor fed the channel's `max_share`; the
     film cadence is `max(DAY/films_per_day, min_film_gap)` so the gap wins over the target, with `films` yes/no/only
-    (only empties the queues and waits out the gap between films); dayparts stay a tie-breaker via `parts_for`, hard
-    only when the channel sets `dayparts`; the loop length stays an output capped at `max_loop_days`; news comes
-    from the News genre and is pooled, never a flag; segments are a per-channel flag shown whole as one-item queues,
-    only on a `first_shown_on` channel. Watershed is generalised: with `watershed` on, any item rated `18` (and the
-    hand `late` set and the summary rule) is held to the night, films by `film_fits`. Seasonal is untouched — no
-    setting, no layout effect. Output format (`compact`/`SCHEDULE_FIELDS`/`version:2`) and the file destinations are
-    unchanged.
+    (only empties the queues and waits out the gap between films — segments are suppressed under "only" too, so
+    nothing interleaves between the films); dayparts stay a tie-breaker via `parts_for`, hard only when the channel
+    sets `dayparts`; the loop length stays an output capped at `max_loop_days`; news comes from the News genre and
+    is pooled, never a flag; segments are a per-channel flag shown whole as one-item queues, only on a
+    `first_shown_on` channel. Watershed is generalised: with `watershed` on, any item rated `18` (and the hand
+    `late` set and the summary rule) is held to the night, films by `film_fits`. The rating lives on the tagged
+    title/season/episode, not the flat crawl media the layout slots, so the select route resolves each item's
+    effective rating by the episode -> season -> show precedence (`select.effective_rating`) and stamps it onto a
+    shallow copy of the media; the layout reads it there. Seasonal is untouched — no setting, no layout effect.
+    Output format (`compact`/`SCHEDULE_FIELDS`/`version:2`) and the file destinations are unchanged.
   - _Requirements: R5.6, R6, R7, R11.2, R11.3_
 
 - [ ] 33. Classic as a version 2 preset, compared with today

@@ -183,7 +183,9 @@ def test_the_watershed_holds_an_eighteen_back(tmp_path, monkeypatch):
     mild = show("Mild", 6)
     titles = [strong, mild]
     copies = {"Strong": show_copies("Strong", 6), "Mild": show_copies("Mild", 6)}
-    items = ([ep_item("Strong", 1, n, rating="18") for n in range(1, 7)]
+    # The rating lives on the tagged title, not the flat media item: the plan resolves it onto the media so the
+    # watershed can read it. The items deliberately carry no rating of their own.
+    items = ([ep_item("Strong", 1, n) for n in range(1, 7)]
              + [ep_item("Mild", 1, n) for n in range(1, 7)])
     slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
     strong_at = [c for c, m in slots if prog_of(m) == "Strong"]
@@ -191,11 +193,25 @@ def test_the_watershed_holds_an_eighteen_back(tmp_path, monkeypatch):
     assert all(daypart(c % DAY) == "night" for c in strong_at)   # only at night
 
 
+def test_the_watershed_resolves_a_season_rating(tmp_path, monkeypatch):
+    # The 18 is on the season, not the episode or the show: effective_rating's episode -> season -> show precedence
+    # must still hold it to the night.
+    ch = channel(genres=["Drama"], watershed=True, films="no")
+    strong = show("Strong", 6)
+    strong["seasons"][0]["rating"] = "18"   # season-level 18
+    titles = [strong, show("Mild", 6)]
+    copies = {"Strong": show_copies("Strong", 6), "Mild": show_copies("Mild", 6)}
+    items = [ep_item("Strong", 1, n) for n in range(1, 7)] + [ep_item("Mild", 1, n) for n in range(1, 7)]
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    strong_at = [c for c, m in slots if prog_of(m) == "Strong"]
+    assert strong_at and all(daypart(c % DAY) == "night" for c in strong_at)
+
+
 def test_off_the_watershed_does_not_hold_an_eighteen_back(tmp_path, monkeypatch):
     ch = channel(genres=["Drama"], watershed=False, films="no")
     titles = [show("Strong", 20, rating="18")]
     copies = {"Strong": show_copies("Strong", 20)}
-    items = [ep_item("Strong", 1, n, rating="18") for n in range(1, 21)]
+    items = [ep_item("Strong", 1, n) for n in range(1, 21)]
     slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
     parts = {daypart(c % DAY) for c, m in slots if prog_of(m) == "Strong"}
     assert len(parts) > 1   # with the watershed off, the 18 isn't confined to the night
@@ -229,6 +245,19 @@ def test_segments_show_whole_on_a_classic_style_channel(tmp_path, monkeypatch):
     assert [s["key"] for s in p["segments"]] == ["Evening Block"]   # the segment is in the plan, shown whole
     slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
     assert any(m.get("id") == "Evening Block" for _c, m in slots)   # and laid out
+
+
+def test_segments_are_suppressed_under_films_only(tmp_path, monkeypatch):
+    # A films-"only" channel shows nothing but films back-to-back, so the segments flag is suppressed too — segment
+    # blocks must not interleave between the films.
+    ch = channel(genres=["War"], segments=True, films="only")
+    seg = segment("Evening Block", genres=["War"])
+    titles = [film("Zulu"), seg]
+    copies = {"Zulu": film_copy("Zulu"), "Evening Block": film_copy("Evening Block")}
+    items = [film_item("Zulu"), film_item("Evening Block", duration=3600)]
+    p = plan.build_plan({"items": items}, ch, 1997, titles=titles, copies=copies)
+    assert p["segments"] == []                                  # no segments under "only"
+    assert "Evening Block" not in p["queues"]                   # and nothing in the queues
 
 
 def test_segments_need_first_shown_on(tmp_path, monkeypatch):

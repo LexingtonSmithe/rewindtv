@@ -152,7 +152,6 @@ def episodes_for(title, ch):
     soap = "Soap" in (title.get("genres") or [])
     keep = None if soap else seasons_in_range(title, ch["years"], ch["years_mode"])
     cap = RATINGS.index(ch["max_rating"]) if ch.get("max_rating") else None
-    show_rating = title.get("rating")
     out = []
     for e in title.get("episodes", []):
         if not e.get("available"):
@@ -164,14 +163,19 @@ def episodes_for(title, ch):
                 continue
             if soap and ch["years"] and not in_years(year_of(e.get("aired")), ch["years"]):
                 continue
-        if cap is not None and _too_strong(e, title, cap, show_rating):
+        if cap is not None and _too_strong(e, title, cap):
             continue
         out.append(e)
     return out
 
 
-def _too_strong(episode, title, cap, show_rating):
-    """Whether an episode is rated above the channel's cap: its own rating, else its season's, else the show's."""
+def effective_rating(episode, title):
+    """An episode's effective rating by the precedence episode -> season -> show (design 6). None if none is set."""
     season = next((s for s in title.get("seasons", []) if s["number"] == episode["season"]), {})
-    rating = episode.get("rating") or season.get("rating") or show_rating
+    return episode.get("rating") or season.get("rating") or title.get("rating")
+
+
+def _too_strong(episode, title, cap):
+    """Whether an episode is rated above the channel's cap: its own rating, else its season's, else the show's."""
+    rating = effective_rating(episode, title)
     return rating in RATINGS and RATINGS.index(rating) > cap
