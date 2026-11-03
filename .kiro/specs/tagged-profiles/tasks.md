@@ -524,7 +524,7 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
     decides those in the layout, task 32), Sport 7 (little sport tagged), wanted classic 284.
   - _Requirements: R3.7, R3.8, R5.5, R7.1, R8.2, R8.3_
 
-- [ ] 31. Years and episodes
+- [x] 31. Years and episodes
   - For a channel with `years` from–to, a title qualifies if any season began in range; its seasons are kept by the
     mode (design 6.3, R2.2): exclusive none outside, inclusive both sides, inclusive-pre earlier too, inclusive-post
     later too. A film is in range by its year, a segment by its date.
@@ -535,6 +535,12 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
     soap's first episode (R3.10) — today's soap behaviour, now from the tags.
   - Tests: TNG 1990–1999 exclusive is seasons 4–7; inclusive-pre adds 1–3; a soap takes only its in-range episodes;
     an 18 episode is dropped under max_rating 15.
+  - Done in `select.py` (`seasons_in_range`, `qualifies_by_year`, `episodes_for`, `in_years`). `passes_filters` also
+    drops a title with no season begun in range. `episodes_for` gives a channel its episodes: kept seasons by the
+    mode, specials only with `specials`, rated at or under `max_rating` (episode, else season, else show), only
+    those with a copy. A soap takes only its in-range episodes whatever the mode. Trial on the real catalogue:
+    Top Gear (years 2002–2022) keeps its 2002–2005 seasons under 1990–2005 inclusive-pre; Red Dwarf keeps 6 seasons
+    inclusive-pre, 3 exclusive.
   - _Requirements: R2.2, R2.3, R5.5, R6_
 
 - [ ] 32. A channel plan, and the layout reading it

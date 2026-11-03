@@ -10,6 +10,7 @@ title was once wanted (that list is the crawl's input, not a property of a title
 import re
 
 from .profiles import fold
+from .tags import RATINGS
 from .tags import matches as genre_matches
 from .text import norm
 
@@ -68,6 +69,8 @@ def passes_filters(title, ch):
         return False
     if ch["min_renown"] is not None and ((title.get("renown") or {}).get("score") or 0) < ch["min_renown"]:
         return False
+    if not qualifies_by_year(title, ch["years"], ch["years_mode"]):
+        return False
     return True
 
 
@@ -90,3 +93,85 @@ def watchable(title):
     if title["kind"] == "show":
         return bool(title.get("episodes_available"))
     return bool(title.get("available") or title.get("copies"))
+
+
+# ---------- years and episodes (design 6.3, 6.5, task 31) ----------
+
+def year_of(date):
+    try:
+        return int((date or "")[:4])
+    except (TypeError, ValueError):
+        return None
+
+
+def in_years(year, years):
+    """Whether a year is within a channel's [from, to] (either end may be None: open)."""
+    lo, hi = years
+    return (lo is None or (year is not None and year >= lo)) and (hi is None or (year is not None and year <= hi))
+
+
+def seasons_in_range(title, years, mode):
+    """Which of a show's regular seasons a channel takes (R2.2, design 6.3). A show qualifies if any season began in
+    range; then the mode says which of the others come: exclusive none, inclusive both sides, inclusive-pre the
+    earlier ones too, inclusive-post the later ones too. Returns the set of season numbers, or None when there's no
+    range (take them all)."""
+    if years is None:
+        return None
+    regular = [s for s in title.get("seasons", []) if s["number"]]
+    in_range = {s["number"] for s in regular if in_years(s.get("year"), years)}
+    if not in_range:
+        return set()   # nothing began in range: the show doesn't qualify (checked by `qualifies_by_year`)
+    lo, hi = years
+    keep = set(in_range)
+    for s in regular:
+        y = s.get("year")
+        before = lo is not None and y is not None and y < lo
+        after = hi is not None and y is not None and y > hi
+        if before and mode in ("inclusive", "inclusive-pre"):
+            keep.add(s["number"])
+        if after and mode in ("inclusive", "inclusive-post"):
+            keep.add(s["number"])
+    return keep
+
+
+def qualifies_by_year(title, years, mode):
+    """Whether a title is in a channel's years at all (design 6.3): a show with a season begun in range; a film or
+    segment by its year/date. No range: always."""
+    if years is None:
+        return True
+    if title["kind"] == "show":
+        return bool(seasons_in_range(title, years, mode))
+    when = title.get("year") or year_of(title.get("date"))
+    return in_years(when, years) if when is not None else False
+
+
+def episodes_for(title, ch):
+    """A show's episodes for a channel, in order (design 6.5): each kept season's episodes (TVmaze order, then the
+    unmatched in today's order), specials only if `specials`, nothing rated above `max_rating`, and for a soap only
+    the episodes aired in the channel's years whatever the mode (R3.10). Only episodes with a copy to watch."""
+    soap = "Soap" in (title.get("genres") or [])
+    keep = None if soap else seasons_in_range(title, ch["years"], ch["years_mode"])
+    cap = RATINGS.index(ch["max_rating"]) if ch.get("max_rating") else None
+    show_rating = title.get("rating")
+    out = []
+    for e in title.get("episodes", []):
+        if not e.get("available"):
+            continue
+        if e.get("special") and not ch["specials"]:
+            continue
+        if not e.get("special"):
+            if keep is not None and e["season"] not in keep:
+                continue
+            if soap and ch["years"] and not in_years(year_of(e.get("aired")), ch["years"]):
+                continue
+        if cap is not None and _too_strong(e, title, cap, show_rating):
+            continue
+        out.append(e)
+    return out
+
+
+def _too_strong(episode, title, cap, show_rating):
+    """Whether an episode is rated above the channel's cap: its own rating, else its season's, else the show's."""
+    season = next((s for s in title.get("seasons", []) if s["number"] == episode["season"]), {})
+    rating = episode.get("rating") or season.get("rating") or show_rating
+    return rating in RATINGS and RATINGS.index(rating) > cap
