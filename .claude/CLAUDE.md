@@ -7,7 +7,7 @@ the layout, how it works and the commands. This file adds what isn't obvious fro
 
 Five always-on channels of 1990–2005 British TV, played from archive.org. Live at https://rewindtv.pages.dev
 (Cloudflare Pages, project `rewindtv`). Viewers see "Channel 1–5": 1 = BBC One, 2 = BBC Two, 3 = ITV,
-4 = Channel 4, 5 = CBBC (on air 06–18 UTC). Every viewer sees the same moment: playback position comes from the
+4 = Channel 4, 5 = CBBC. Every viewer sees the same moment: playback position comes from the
 clock and a fixed EPOCH (2026-01-01 UTC), with no server.
 
 The code is in the **private personal** GitHub repo `LexingtonSmithe/rewindtv`. Never push it anywhere connected
@@ -22,7 +22,9 @@ to the user's work accounts.
 3. `loudness` runs ffmpeg `ebur128` over each video in airing order (two passes: one file per upload first,
    then everything) and stores the LUFS.
 4. `schedule` writes `web/public/schedule-N.json` (format v2: `{channel, number, loudness_target, version:2,
-   media:[...], slots:[[m, duration, start?]]}`) plus `stats.json` and `listings.json`. None are committed.
+   media:[...], slots:[[m, duration, start?]]}`) plus `stats.json` and `listings.json`. None are committed. Every
+   profile — Classic included — is built from the tagged catalogue (titles + copies) through `select.py`/`plan.py`
+   (see "Profiles" and "Selection").
 5. `match` (and the `tag` it runs) builds the catalogue's own titles and writes `web/public/catalogue.json` and
    `web/public/titles/` for the catalogue and title pages. Not committed either.
 6. The site (`web/`, Vite + strict TypeScript) loads the schedules. `Schedule.locate` binary-searches the slot
@@ -32,35 +34,46 @@ The database is `%LOCALAPPDATA%\rewind-tv\rewind.db` (or set `REWIND_DATABASE`).
 connection per thread. Tables: items, state, loudness, archive_meta (zlib), web_cache, reports, and the catalogue's
 own: titles, seasons, episodes, matches (see "The catalogue" below). It's not in git and takes hours to rebuild.
 
-## Scheduling rules (`tools/rewind/schedule.py`)
+## Scheduling rules (`tools/rewind/select.py`, `plan.py`, `schedule.py`)
+
+Each channel is a version 2 profile channel (`profile_v2`). `select.select` picks the titles it takes from the
+tagged catalogue and `select.episodes_for` which of their episodes (playable copies only); `plan.build_plan`
+gathers those into one plan (queues, film/news/segment pools, break pieces, the layout flags and the profile's
+layout knobs); `schedule.schedule` lays any plan out. There is one route: the old legacy route (Classic's
+hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 
 - Each show loops on its own, episodes in order; it repeats when its run ends while other shows carry on. Don't
   trim shows to make the loop shorter: the user rejected that.
-- Each show's airtime is proportional to its size, capped at `MAX_SHARE` 0.06. Fairness compares each show's aired
-  fraction of its own share. Limits: `MAX_PER_DAY` 4 and `MIN_REPEAT_GAP` 3h.
-- Dayparts (UTC): night, morning, lunch, afternoon, evening. `PART_RULES` works from Wikipedia summaries,
-  `TAPE_PART_RULES` from tape titles. A daypart match is a tie-breaker, not a hard tier (as a hard tier it
-  starved shows).
-- Films come roughly every `FILM_GAP` (16h). Nudity and horror follow the watershed (below).
-- TV watershed: the `AFTER_WATERSHED` regex on summaries plus the `AFTER_WATERSHED_PROGRAMMES` hand list. Those
-  shows air only at night.
-- News: a random edition every `NEWS_GAP` (36h), between 17:00 and 22:00 UTC (CBBC: its last 3 hours).
+- The layout knobs are per-profile settings now (`profile_v2.GLOBAL_SETTINGS`, in the profile's `settings` block,
+  inherited per channel): `max_share` (0.06; airtime per show, floored at an equal split), `max_per_day` (4),
+  `repeat_gap` (3h), `films_per_day` (1.5) with `min_film_gap` (the hard floor; the gap wins over the target),
+  `news_every` (36h), `max_loop_days` (365, a ceiling — the loop length is an output). `schedule.FILM_GAP` (16h)
+  is only a fallback when a channel sets no `films_per_day`.
+- Dayparts (UTC): night, morning, lunch, afternoon, evening. `PART_RULES` works from summaries (and the title for
+  tapes). A daypart match is a tie-breaker, not a hard tier (as a hard tier it starved shows); a channel that sets
+  `dayparts` hardens it to a filter.
+- Watershed, generalised: with a channel's `watershed` on, anything rated 18 (episode → season → show, via
+  `select.effective_rating`, stamped onto the media `plan._rating_18` reads) airs only at night, as do shows the
+  `AFTER_WATERSHED` summary regex or the `AFTER_WATERSHED_PROGRAMMES` hand list catch. With `watershed` off, only
+  uploads viewers reported NSFW are held to the night (`schedule.no_watershed`).
+- News comes from titles with the News genre, pooled and shown a random edition every `news_every`, between 17:00
+  and 22:00 UTC (or a channel's last 3 hours if it has limited `hours`).
 - Soaps are a hand list (`SOAP_PROGRAMMES` in `programmes.py`) because Wikipedia's decade categories miss the long
   runners. They are EastEnders and Eldorado (BBC One), Coronation Street, Emmerdale and Crossroads (ITV), and
   Brookside and Hollyoaks (C4). They're shown from 1990 only, not from their first episode, and go out in the
   evening. `distinct` names (EastEnders…) count as found with just a year in the title.
-- Breaks: era adverts on ITV and C4, continuity junctions on the BBC channels.
+- Breaks: a channel with `breaks` cuts era adverts (ITV, Channel 4); a non-commercial channel with `junctions`
+  cuts continuity reels (`segment` titles tagged `junctions`) into the gaps (the BBC channels, CBBC).
 - Adverts (`tools/rewind/adverts.py`) form one catalogue for every profile: items of kind `advert` from 1990–2008,
   British and American, searched a year at a time (the search won't page past about 10k results). Each has a
   `category` (what it's for, from brand and word lists, `general` if unknown), an `audience` (`children` from a
   kids' block or channel) and a `country`. Uploads with a timed listing get a category per chapter.
-- Each channel's breaks come from `break_reels` + `suits`. Classic takes British adverts up to 2005. Themed channels
-  take British and American adverts to 2008. A channel with `"adverts": "children"` (Alex 5) takes only children's
-  sources or toys, sweets and the like, and never anything naming alcohol, betting, tobacco or adult content.
-  Off-air tapes count as reels only if they're just breaks (`is_break_reel`): no shows in the title and no
-  programme-length chapters.
+- A commercial channel's breaks come from `break_reels` + `suits`. Classic takes British adverts up to 2005. A
+  channel with `children_adverts` on takes only children's sources or toys, sweets and the like, and never
+  anything naming alcohol, betting, tobacco or adult content. Off-air tapes count as reels only if they're just
+  breaks (`is_break_reel`): no shows in the title and no programme-length chapters.
 - The guides show breaks as pink "Ads" (or "Continuity") blocks. Breaks inside a film fold into the film.
-- Each loop runs until the longest show's run finishes, up to `MAX_LOOP_DAYS` 365.
+- Each loop runs until the longest show's run finishes, up to the profile's `max_loop_days` (365).
 - archive.org politeness: item metadata is fetched 4 at a time with a 0.25s pause (`METADATA_AT_ONCE`), and
   programme searches pause 1s between requests.
 
@@ -75,29 +88,37 @@ own: titles, seasons, episodes, matches (see "The catalogue" below). It's not in
   are excluded for now (the user was offered a hand-picked list).
 - News is wanted, occasionally and at random ("what was news one day in 1997, for a laugh").
 
-## Profiles (`tools/rewind/profiles.py`, `web/src/lib/profile.ts`)
+## Profiles (`tools/rewind/profile_v2.py`, `select.py`, `plan.py`, `web/src/lib/profile.ts`)
 
-- Classic is the five channels above. Alex (`catalogue/profiles/alex.json`) has five themed channels of the user's
-  own lists: 1 Primetime, 2 Sci-Fi, 3 Variety, 4 Comedy, 5 Children's. Viewers still see "Channel N".
-- The user writes the lists in `alex/*.md` (gitignored, to be deleted once imported) and imports them with
-  `profile alex --import alex`. Reports go in `alex/<list>_report.md` (`profile alex --report N`).
-- Matching: Classic's rules first, so nothing leaves Classic. An upload Classic rejects gets a second look under the
-  looser profile rules (`picked` in `classify_episode`, `title_problem`): American shows and any rip are allowed,
-  5-minute cartoons count, and a title year after 2005 means a reboot. A profile-only item's `channel` is
-  `"alex:N"` (`is_profile_item`), so Classic never sees it. A themed channel takes episodes from either source by
-  name (`themed_programmes`).
-- Themed channels run 24h, with no news and no watershed. Adverts go between every programme, padded to the next
-  quarter hour if that's 30s–4min (`quarter_break`). Uploads of 70 minutes or more, and feature films named after a
-  listed show, go out as films, about once a week each.
-- A profile's `exclude` (id → reason) drops uploads from that profile only: films that just share a show's name,
-  and duplicate uploads.
-- Copies of an episode count once: by series and episode number first (`EP_NUMBER` reads S01E02, S1 EP02, 01X02,
-  "Season 1 … Episode 2" and "E02"), then on themed channels by episode title (`episode_name`, with numbers left
-  out but "Part 2" kept). The report (`profile alex --report 5`) compares each show with TVmaze's episode count for
-  the version nearest its era (`known_episodes`, cached). It flags shows with more episodes than that, naming
-  untitled uploads that are probably copies.
-- Output goes to `web/public/alex/` (schedules, listings, stats). The site's profile menu sits next to Teletext and
-  is stored in `localStorage`. Switching clears stars and reloads.
+- Every scheduled profile is a **version 2** file in `catalogue/profiles/`, read by `profile_v2.read` (which
+  checks every value and fails the build on a bad one) and built from the tagged catalogue by `select.py`. There
+  is no version 1 / hand-list path any more (task 34): **Alex has been removed entirely** (its file, the crawl's
+  second-look "picked" scheduling, `profile --import`/`--report`, the `to_v2` converter, and the themed layout),
+  and Classic's old hard-coded `window()`/programmes route is gone with it.
+- A channel is a set of settings over the tags (`profile_v2.SETTINGS`): `first_shown_on`, `genres`,
+  `exclude_genres`, `year_from`/`year_to` + `years_mode` (exclusive/inclusive/inclusive-pre/inclusive-post),
+  `countries`, `format`, `audience`, `animated`, `max_rating`, `min_completeness`, `min_renown`,
+  `weight_by_renown`, `watershed`, `nsfw` (false = children's, keeps NSFW uploads off), `specials`, `films`
+  (yes/no/only), `breaks`, `advert_categories`, `children_adverts`, `segments`, `junctions`, `hours`, `dayparts`,
+  `soap_hours`, and `include`/`exclude` name lists. The profile's `settings` block holds the shared layout knobs
+  (`GLOBAL_SETTINGS`), inherited per channel and overridable.
+- `select.select(channel, titles)` returns the titles a channel takes (candidates → label filters → excludes →
+  includes); `select.episodes_for` which of their episodes, by `years_mode`, dropping anything over `max_rating`
+  and specials unless `specials`, **playable copies only**. `plan.build_plan` resolves each chosen copy to its
+  crawl media item (by the copy's `item` key) and emits one plan; `schedule.schedule` lays it out.
+- **Classic is the preset** `catalogue/profiles/classic.json` (read by `schedule.read_profile`/`classic_preset`),
+  built the same way as any other profile. Channels 1–4 take their network and `exclude_genres` Children's;
+  children's content routes to channel 5 (CBBC) by `genres: ["Children's"]` with an empty `first_shown_on`. Years
+  1990–2005 inclusive-pre (CBBC 1984–2005), `min_renown: 0` floor; BBC channels carry continuity junctions, ITV
+  and Channel 4 carry era adverts; CBBC is `nsfw: false`. The counts are playable copies only; getting more
+  episodes is a later crawl concern. There is no `wanted` setting: the wanted list is only the crawl/match seed.
+- The crawl/match seed in `profiles.py` (`load_profile_programmes`, `channel_programmes`, `search_key`,
+  `is_profile_item`) still exists for any future profile that carries hand-picked programme lists to look for; with
+  no such profile present it yields nothing. `schedule.episode_order` is kept as a shared helper the match pipeline
+  (`match.segment_role`, season inference, copy ordering) uses — not a scheduling parser any more.
+- A profile's schedules go in `web/public/<profile>/`, Classic's in `web/public/` itself. The site's profile menu
+  sits next to Teletext, is stored in `localStorage`; switching clears stars and reloads. A new profile needs
+  adding to `PROFILES` in `web/src/lib/profile.ts`.
 
 ## Player (`web/src/tv/player.ts`)
 
@@ -146,7 +167,8 @@ own: titles, seasons, episodes, matches (see "The catalogue" below). It's not in
 ## The catalogue: titles, copies, tags (`match.py`, `copies.py`, `tag.py`, `tags.py`)
 
 Phases 1, 2 and 2b of the tagged-profiles change. The spec is in `.kiro/specs/tagged-profiles/` (requirements,
-design and tasks, with each phase's tasks ticked off as done). **Schedules don't read any of this yet** (phase 3).
+design and tasks, with each phase's tasks ticked off as done). **The schedules are built from this now** (phase 3,
+task 34): every channel, Classic's included, is chosen from these tagged titles and their playable copies.
 
 The user's principle: the catalogue is *our* data (titles, their episodes, tags, ratings, what's missing), and the
 uploads are **copies** found of it, one source among others. Don't go back to building the catalogue from uploads.
@@ -249,8 +271,8 @@ value, listing every one.
   - Bloopers, outtakes and behind the scenes of anything else are still turned away as extras: the user asked for
     caution there.
   - Schedules leave specials out until the tagged-profiles change gives channels a specials setting.
-- Red Dwarf is in `HAND_PROGRAMMES` (BBC Two), as it isn't in Wikipedia's lists. Until Classic gets its own years
-  (phase 3), Classic's BBC Two shows its later series too.
+- Red Dwarf is in `HAND_PROGRAMMES` (BBC Two), as it isn't in Wikipedia's lists. Classic now takes a show by its
+  tagged network and years (1990–2005 inclusive-pre), so BBC Two keeps Red Dwarf's in-era and earlier series.
 - "Red Dwarf IV: Byte One - Camille": a series number after the show's name narrows the title rule to that series, so
   a short title will do. "Byte", "volume" and "tape" aren't title words.
 - Lookups are cached for good in `web_cache` (keys never include the TMDB key), one at a time with 0.6s (TVmaze) and
@@ -285,7 +307,7 @@ value, listing every one.
   every report kept. With fewer they're flagged "for your judgement". The
   user asked for this so single reports can't be abused to empty the catalogue; don't lower it without asking. Broken is
   checked (4xx or under 90% of its listed length) and then dropped through `"broken": {file: why}` in overrides.
-  NSFW adds `"nsfw": true`: never on CBBC or Alex 5, night only elsewhere (themed channels too), never in a break.
+  NSFW adds `"nsfw": true`: never on a children's channel (`nsfw: false`, e.g. CBBC), night only elsewhere, never in a break.
   Quality: Sound is measured again around the reported moments, and the level is raised if it's 1 dB or more louder
   (the player only ever turns a video down, so other sound complaints come to no harm).
   Everything else is left for the user to decide. Changes go into the database at once, so a `schedule` is

@@ -633,10 +633,37 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
   - Tests: the preset reads and plans; `--compare` reports a known difference on a small catalogue.
   - _Requirements: R9.1_
 
-- [ ] 34. Run, review and commit
-  - Build every profile's schedules from plans, and go through Classic's `--compare` with the owner.
-  - Update CLAUDE.md and README: profile v2, the settings, `select.py` and plans, Classic as a preset.
-  - Ask before committing.
+- [x] 34. Run, review and commit
+  - Done as: Classic switched over to build from the version 2 preset (`catalogue/profiles/classic.json`) through
+    the select route by default — `schedule_all` now reads every profile (Classic included) with
+    `schedule.read_profile`/`profile_v2` and builds it from the tagged catalogue (`db.load_titles` +
+    `copies.copies`) through `select`/`plan`, and `schedule()` drops its `spec`/channel-string arguments. The
+    **legacy route is gone**: `plan._legacy_plan`, the themed branch and `build_plan`'s two-route split; the
+    schedule.py helpers that only served it (`themed_programmes`, `themed_films`, `unique_episodes`, `film_title`,
+    `is_film_of`, `as_film`, `watershed`, the legacy film-of regexes, `quarter_break`, `break_slots`, and the
+    `ON_AIR_HOURS`/`CLOSED_TEXT`/`QUARTER`/`FILM_LENGTH`/`FILM_REPEAT`/`MAX_SHARE`/`MAX_PER_DAY`/`MIN_REPEAT_GAP`/
+    `MAX_LOOP_DAYS`/`NEWS_GAP` constants). **Alex is removed entirely**: `catalogue/profiles/alex.json`,
+    `profile_v2.to_v2` (v1 conversion — `read` now rejects a non-v2 file), the v1 list machinery and `report`/
+    `import_lists`/`known_episodes` in `profiles.py`, and the `profile` + `schedule --compare` CLI commands and
+    `compare_classic`. `themed_watershed` became `schedule.no_watershed` (films reported NSFW on a watershed-off
+    channel). The per-profile layout knobs now live in the profile's `settings` and the stats `rules` are written
+    from them.
+  - **Kept, and why** (shared helpers a non-legacy path still needs): `programmes.window()`/`in_window()`/
+    `long_running()` — the crawl's classifier uses them, not the schedule; `schedule.episode_order` and
+    `JUNCTION_REEL`/`AD_REEL`/`COMMERCIAL` — the match pipeline uses them (`match.segment_role`, season inference,
+    copy ordering); `profiles.load_profile_programmes`/`channel_programmes`/`search_key`/`is_profile_item` — the
+    crawl/match seed of hand-picked lists (yields nothing with no v1-list profile present). The select route now
+    drops NSFW uploads from a children's channel's queues and segments too, matching the old legacy behaviour.
+  - Ran the real `schedule` against the live DB: wrote `web/public/schedule-1.json … schedule-5.json` + stats.json
+    (all version 2, compact). Per channel (shows / episodes, playable copies only; tapes = segments; 0 films on
+    every channel, as few films are tagged to a Classic network — a later crawl concern, out of scope):
+    ch1 BBC One 56/639 (50 tapes, 47-day loop); ch2 BBC Two 35/376 (29, 38d); ch3 ITV 39/781 (56, 101d);
+    ch4 Channel 4 35/444 (19, 42d); ch5 CBBC 140/4503 (0 tapes, 68d). `python -m ruff check tools` clean;
+    `python -m pytest -q` 285 passed (289 before: −3 compare, −2 Alex/v1, −1 watershed, +2 new, and a stale CBBC
+    preset assertion corrected to the final genre-routed preset).
+  - Updated CLAUDE.md and README: profile v2 and its settings, `select.py` and plans, Classic as a version 2
+    preset built from the tagged catalogue (playable-copies-only), and that the legacy `window()`/programmes path
+    and Alex/the v1 path are gone.
   - _Requirements: R7, R8, R9.1_
 
 ## Phase 4: Brother and the presets (R9) — outline

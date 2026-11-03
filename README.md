@@ -14,7 +14,7 @@ Issue" reports, which a single Cloudflare Pages Function stores in a D1 database
 | 2 | BBC Two | 24 hours | BBC continuity junctions |
 | 3 | ITV | 24 hours | adverts of the era |
 | 4 | Channel 4 | 24 hours | adverts of the era |
-| 5 | CBBC | 06:00–18:00 UTC | BBC continuity junctions |
+| 5 | CBBC | 24 hours | BBC continuity junctions |
 
 Viewers only ever see "Channel 1–5"; the real names are used internally to find and sort recordings.
 
@@ -26,7 +26,8 @@ tools/          Python: builds the catalogue from archive.org and Wikipedia, and
   rewind/         the package: archive, programmes, classify, films, crawl, schedule, loudness, reports, db, cli…
   tests/          pytest tests (no network)
 catalogue/      in git: overrides.json (hand corrections to uploads), shows.json (to titles: matches, tags,
-                ratings), programmes.json (the popular-programme list), profiles/ (each profile's channels)
+                ratings), programmes.json (the popular-programme list), profiles/ (each profile's version 2
+                channels, Classic included: classic.json)
 reports/        (not committed) reports.html (viewer reports), matches.md, tags.md and missing.md (from match and tag)
 web/            the site: Vite + TypeScript, five pages
   index.html      the TV: the set, controls, P301 (what's on now, and Report Issue) and P302 (the next three hours)
@@ -57,8 +58,10 @@ feature films. Uploads are filtered hard: the title must start with the programm
 other countries' versions, American game shows and public-access channels, modern rips and unrelated YouTube
 re-uploads are turned away. `catalogue/overrides.json` handles what the rules can't.
 
-**Which episodes.** A show that started in the era keeps its whole run; one that started earlier is shown from
-its first series up to 2005; news is a random edition from 1990–2005.
+**Which episodes.** Each channel is chosen from the tagged catalogue by its version 2 settings (see Profiles).
+Classic's channels take the shows, films and segments first shown on their network from 1990–2005 (CBBC children's
+content from 1984), keeping later series of shows that began in the era (inclusive-pre). The counts are of
+**playable copies only**: an episode is in a channel's queue when a copy of it has been found and plays.
 
 **The schedule.** Each programme is a queue of its episodes, in order, that loops on its own (a finished run
 starts again while longer ones carry on). Each gets airtime in proportion to its size, capped at 6% of a channel,
@@ -75,21 +78,28 @@ adverts closest in year and ITV region.
 **Volume.** Uploads were recorded at all sorts of levels, and archive.org doesn't let a web page process its
 audio, so each video's loudness is measured here with ffmpeg and the player sets its volume to match.
 
-**Profiles.** The header's profile menu switches between sets of schedules, remembered per browser. Classic is the
-five channels above. Each other profile is a file in `catalogue/profiles/` (`alex.json`): five themed channels, each
-a hand-written list of programmes, one per line (`Captain Planet | Captain Planet and the Planeteers` for other names
-an upload might use, `(1987-1996)` at the end to limit the years). The crawl searches for every name. An upload that
-Classic turns away gets a second look under looser rules: American shows and any copy are fine, but a year after 2005
-in the title means a reboot and it stays out. A profile's channels are on all day with adverts of the era between
-every programme, padded (up to 4 minutes) so the next starts on the quarter hour where it can. They have no news and
-no watershed (except for uploads viewers reported as NSFW), and film-length uploads of a listed programme go out as films. Its schedules are written to
-`web/public/<profile>/`. A new profile also needs adding to `PROFILES` in `web/src/lib/profile.ts`.
+**Profiles.** The header's profile menu switches between sets of schedules, remembered per browser. Every profile
+is a **version 2** file in `catalogue/profiles/` — Classic included (`classic.json`) — read by
+`tools/rewind/profile_v2.py` and built from the tagged catalogue by `tools/rewind/select.py`. A profile is five
+channels, each a set of settings over the catalogue's tags (design 5.1): `first_shown_on`, `genres` and
+`exclude_genres`, `year_from`/`year_to` with a `years_mode` (exclusive, inclusive, inclusive-pre, inclusive-post),
+`countries`, `format`, `audience`, `animated`, `max_rating`, `min_completeness`, `min_renown`, `watershed`,
+`nsfw`, `films` (yes/no/only), `breaks`, `junctions`, `segments`, `specials`, `hours`, `dayparts`, and
+`include`/`exclude` lists by name. The profile's `settings` block holds the shared layout knobs (`max_share`,
+`films_per_day`, `min_film_gap`, `max_loop_days`, `news_every`, `repeat_gap`, `max_per_day`), which each channel
+inherits and may override. `select.py` turns a channel's settings into the titles it takes (and which of their
+episodes); `plan.py` gathers those into a **plan** (queues, film/news/segment pools, break pieces and the layout
+knobs) and one layout in `schedule.py` lays any plan out. Classic's schedules go in `web/public/` itself; every
+other profile's in `web/public/<profile>/`. A new profile also needs adding to `PROFILES` in
+`web/src/lib/profile.ts`.
 
-```bash
-python -I tools/catalogue.py profile alex --import alex     # read alex/childrens.md… into catalogue/profiles/alex.json
-python -I tools/catalogue.py profile alex --report 5        # what was found for channel 5, against TVmaze's episode
-                                                            # counts: alex/childrens_report.md
-```
+**Classic as a preset.** `classic.json` is the five channels above as a version 2 preset: each built from the
+tagged catalogue by its network and years rather than a hand list. The first four channels take their network and
+exclude the Children's genre; children's content is routed to channel 5 (CBBC) by that genre, so nothing has to be
+listed twice. It counts **playable copies only**, which is what the counts below reflect. The old hard-coded
+Classic scheduling path (`window()`/programmes) has been removed, along with **Alex** and the whole version 1
+profile path (hand lists converted to channels, the crawl's second-look "picked" scheduling, `profile --import`
+and `--report`): there is one route now, and every profile schedules through it.
 
 **Stars.** A programme in either guide can be starred, and the TV changes to its channel as it starts. When stars
 overlap, the one that started first is kept until it ends. The viewer can change away and isn't pulled back. Stars
@@ -156,8 +166,8 @@ The catalogue is its own data, not a list of uploads. Every programme that's **w
 news, soap and hand lists, and every profile's lists) is a **title**, whether or not anything has been found; films
 and off-air tapes are titles too. Each upload found on archive.org is a **copy** of a title, and of one of its
 episodes where that can be worked out. So the catalogue knows what's missing as well as what's there, and a
-title's tags and corrections stay put when its uploads come and go. This is the groundwork for tagged profiles
-(`.kiro/specs/tagged-profiles/`); the schedules don't use it yet.
+title's tags and corrections stay put when its uploads come and go. The schedules are built from it: every
+channel, Classic's included, is chosen from these tagged titles and their playable copies (see Profiles).
 
 `match` looks each title up on [TVmaze](https://www.tvmaze.com) (seasons, episodes, air dates, specials) and
 [TMDB](https://www.themoviedb.org) (ratings, genres, keywords, votes), and works out which episode each upload is:
@@ -276,7 +286,7 @@ looked at again as more come in. Once past the threshold:
 | Report | What happens |
 |---|---|
 | Broken (any) | Checked. If archive.org turns the file away or it's under 90% of its listed length, the file is dropped (`"broken"` in overrides.json). If it plays, it's left for you. |
-| NSFW (any) | Tagged `"nsfw": true`: never on CBBC or a children's themed channel, night only elsewhere, never in a break |
+| NSFW (any) | Tagged `"nsfw": true`: never on a children's channel (`nsfw: false`, e.g. CBBC), night only elsewhere, never in a break |
 | Quality: Sound | Measured again around the reported moments. If it's 1 dB or more louder than on file, its level is updated so the player turns it down |
 | Incorrect data, Quality: Image or Data, Site | Left for you to decide |
 

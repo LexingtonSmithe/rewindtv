@@ -195,7 +195,7 @@ def hand_for(name):
 
 # ---------- films ----------
 
-FILM_REASONS = {None, "film: genre unknown"}   # also catalogued: turned away only for a genre (see themed_films)
+FILM_REASONS = {None, "film: genre unknown"}   # also catalogued: a feature film turned away only for a genre
 
 
 def films(items):

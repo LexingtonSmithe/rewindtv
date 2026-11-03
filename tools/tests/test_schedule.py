@@ -8,8 +8,8 @@ from rewind.schedule import (
     daypart,
     episode_order,
     film_fits,
+    no_watershed,
     parts_for,
-    watershed,
 )
 
 H = 3600
@@ -89,11 +89,12 @@ def test_compact():
     }
 
 
-def test_watershed():
-    assert watershed({"nudity": "heavy", "genres": ["horror"]}) == "heavy"
-    assert watershed({"nudity": None, "genres": ["horror"]}) == "light"   # horror waits until after 9pm
-    assert watershed({"genres": ["comedy"]}) is None
-    assert watershed({}) is None
+def test_no_watershed():
+    # A channel with the watershed off still keeps a film viewers reported NSFW to the night; nothing else is held.
+    assert no_watershed({"nsfw": True}) == "light"
+    assert no_watershed({"nsfw": False}) is None
+    assert no_watershed({"rating": "18"}) is None   # the watershed being off, an 18 isn't held back
+    assert no_watershed({}) is None
 
 
 @pytest.mark.parametrize("length, nudity, start, fits", [

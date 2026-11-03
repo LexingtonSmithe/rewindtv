@@ -1,0 +1,260 @@
+{
+ "updated": "2026-11-02",
+ "items_examined": 61147,
+ "accepted": 34889,
+ "tapes": 291,
+ "episodes": 21735,
+ "films": 649,
+ "programmes": 582,
+ "hours": 13993,
+ "uploads": 14261,
+ "years": [
+  1959,
+  2026
+ ],
+ "programmes_listed": 1108,
+ "rules": {
+  "max_share": 0.06,
+  "max_per_day": 4,
+  "repeat_gap_hours": 3,
+  "film_gap_hours": 6,
+  "max_loop_days": 365
+ },
+ "channels": [
+  {
+   "number": 1,
+   "loop_days": 47,
+   "hours_on_air": 1128,
+   "programmes": 56,
+   "episodes": 639,
+   "episode_hours": 455,
+   "tapes": 50,
+   "tape_hours": 60,
+   "films": 0,
+   "films_shown": 0,
+   "breaks": 1317,
+   "break_kind": "continuity junctions",
+   "break_reels": 21,
+   "repeating": 106,
+   "hours": [
+    0,
+    24
+   ],
+   "biggest": [
+    {
+     "name": "All Creatures Great and Small",
+     "episodes": 73,
+     "share": 0.143
+    },
+    {
+     "name": "Randall & Hopkirk (Deceased)",
+     "episodes": 13,
+     "share": 0.058
+    },
+    {
+     "name": "Waking the Dead",
+     "episodes": 44,
+     "share": 0.054
+    },
+    {
+     "name": "Wildlife on One",
+     "episodes": 70,
+     "share": 0.053
+    },
+    {
+     "name": "Blankety Blank",
+     "episodes": 54,
+     "share": 0.049
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "loop_days": 38,
+   "hours_on_air": 912,
+   "programmes": 35,
+   "episodes": 376,
+   "episode_hours": 287,
+   "tapes": 29,
+   "tape_hours": 45,
+   "films": 0,
+   "films_shown": 0,
+   "breaks": 1048,
+   "break_kind": "continuity junctions",
+   "break_reels": 7,
+   "repeating": 64,
+   "hours": [
+    0,
+    24
+   ],
+   "biggest": [
+    {
+     "name": "Red Dwarf",
+     "episodes": 11,
+     "share": 0.078
+    },
+    {
+     "name": "Top Gear",
+     "episodes": 53,
+     "share": 0.073
+    },
+    {
+     "name": "Timewatch",
+     "episodes": 20,
+     "share": 0.073
+    },
+    {
+     "name": "Robot Wars",
+     "episodes": 53,
+     "share": 0.073
+    },
+    {
+     "name": "Horizon",
+     "episodes": 57,
+     "share": 0.07
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "loop_days": 101,
+   "hours_on_air": 2424,
+   "programmes": 39,
+   "episodes": 781,
+   "episode_hours": 493,
+   "tapes": 56,
+   "tape_hours": 59,
+   "films": 0,
+   "films_shown": 0,
+   "breaks": 3048,
+   "break_kind": "ad breaks",
+   "break_reels": 899,
+   "repeating": 95,
+   "hours": [
+    0,
+    24
+   ],
+   "biggest": [
+    {
+     "name": "Ant & Dec's Saturday Night Takeaway",
+     "episodes": 23,
+     "share": 0.118
+    },
+    {
+     "name": "Capital City",
+     "episodes": 21,
+     "share": 0.072
+    },
+    {
+     "name": "Hell's Kitchen",
+     "episodes": 21,
+     "share": 0.063
+    },
+    {
+     "name": "Van der Valk",
+     "episodes": 32,
+     "share": 0.051
+    },
+    {
+     "name": "Sherlock Holmes",
+     "episodes": 41,
+     "share": 0.049
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "loop_days": 42,
+   "hours_on_air": 1008,
+   "programmes": 35,
+   "episodes": 444,
+   "episode_hours": 265,
+   "tapes": 19,
+   "tape_hours": 25,
+   "films": 0,
+   "films_shown": 0,
+   "breaks": 1496,
+   "break_kind": "ad breaks",
+   "break_reels": 872,
+   "repeating": 54,
+   "hours": [
+    0,
+    24
+   ],
+   "biggest": [
+    {
+     "name": "Scrapheap Challenge",
+     "episodes": 56,
+     "share": 0.074
+    },
+    {
+     "name": "Supernanny",
+     "episodes": 15,
+     "share": 0.069
+    },
+    {
+     "name": "Celebrity Big Brother",
+     "episodes": 18,
+     "share": 0.067
+    },
+    {
+     "name": "The Crystal Maze",
+     "episodes": 60,
+     "share": 0.061
+    },
+    {
+     "name": "Whose Line Is It Anyway?",
+     "episodes": 56,
+     "share": 0.06
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "loop_days": 68,
+   "hours_on_air": 1632,
+   "programmes": 140,
+   "episodes": 4503,
+   "episode_hours": 1539,
+   "tapes": 0,
+   "tape_hours": 0,
+   "films": 0,
+   "films_shown": 0,
+   "breaks": 0,
+   "break_kind": "continuity junctions",
+   "break_reels": 0,
+   "repeating": 131,
+   "hours": [
+    0,
+    24
+   ],
+   "biggest": [
+    {
+     "name": "The Real Ghostbusters",
+     "episodes": 139,
+     "share": 0.033
+    },
+    {
+     "name": "He-Man",
+     "episodes": 129,
+     "share": 0.029
+    },
+    {
+     "name": "Sister, Sister",
+     "episodes": 119,
+     "share": 0.027
+    },
+    {
+     "name": "Captain Planet",
+     "episodes": 113,
+     "share": 0.027
+    },
+    {
+     "name": "Power Rangers",
+     "episodes": 99,
+     "share": 0.025
+    }
+   ]
+  }
+ ]
+}

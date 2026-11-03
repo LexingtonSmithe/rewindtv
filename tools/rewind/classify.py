@@ -135,8 +135,8 @@ def classify_episode(identifier, md, files, title, desc, prog):
     """Entries for each episode-length video in an upload named after a popular programme,
     or the reason it doesn't qualify."""
     text = title + " " + desc
-    # A profile's hand-picked programme can be from anywhere, in any copy (a DVD rip will do), short cartoons
-    # included; films of it go out as films (see schedule.themed_films).
+    # A profile's hand-picked programme (the crawl/match seed in profiles.py) can be from anywhere, in any copy
+    # (a DVD rip will do), short cartoons included.
     picked = bool(prog.get("profile"))
     # (a favourite's shop-bought releases are welcome too: Red Dwarf's BBC Video tapes, Smeg Ups)
     if EXCLUDE.search(title) or (RETAIL.search(title) and not picked and prog.get("name") not in FAVOURITES):

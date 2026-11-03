@@ -1,9 +1,7 @@
 """Profile version 2 (design 5.1, task 29): a profile is channels, each a set of settings over the tagged
 catalogue. `read(pid, data)` turns a profile file into channels ready for `select.py`, checking every value as it
-goes so a mistake fails the build rather than quietly emptying a channel.
-
-A version 1 file (Alex today, a list of programmes per channel) is read as version 2 by turning each channel's list
-into its `include` and giving it Alex's settings. So Alex keeps working until phase 4 renames it to Brother.
+goes so a mistake fails the build rather than quietly emptying a channel. Every scheduled profile — Classic
+included (task 34) — is a version 2 file; the version 1 conversion for Alex's hand lists was removed with Alex.
 """
 import re
 
@@ -202,9 +200,9 @@ def read_channel(ch, pid, settings=None):
 
 def read(pid, data):
     """A profile file -> {"id", "name", "version": 2, "channels": [checked channel, …]}. Raises ProfileError.
-    A version 1 file is converted first (to_v2)."""
+    Only version 2 files are read now; the version 1 list conversion went with Alex (task 34)."""
     if data.get("version") != 2:
-        data = to_v2(pid, data)
+        raise ProfileError(f"profile {pid}: not a version 2 profile (version {data.get('version')!r})")
     channels = data.get("channels")
     if not isinstance(channels, list) or not channels:
         raise ProfileError(f"profile {pid}: no channels")
@@ -217,24 +215,3 @@ def read(pid, data):
     exclude_items = {k: v for k, v in (data.get("exclude_items") or {}).items() if not k.startswith("_")}
     return {"id": pid, "name": data.get("name", pid.title()), "version": 2, "channels": read_channels,
             "settings": settings, "exclude_items": exclude_items}
-
-
-# Alex's settings, the same on every channel: its own list, films of those shows, adverts between every programme
-# (children's on channel 5), on all day, no news and no watershed.
-def to_v2(pid, data):
-    """A version 1 profile (per-channel `programmes` lists) as a version 2 one: each channel's list becomes its
-    `include`, with Alex's settings. Keeps Alex working until phase 4."""
-    channels = []
-    for ch in data.get("channels", []):
-        channels.append({
-            "number": ch["number"],
-            "name": ch.get("theme", f"Channel {ch['number']}"),
-            "include": ch.get("programmes", []),
-            "films": "yes",
-            "breaks": True,
-            "children_adverts": ch["number"] == 5,
-            "watershed": False,
-            "nsfw": ch["number"] != 5,
-            "hours": [0, 24],
-        })
-    return {"version": 2, "name": data.get("name", pid.title()), "channels": channels}

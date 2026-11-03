@@ -171,14 +171,38 @@ def test_pulls_carry_on_from_the_last_report(database):
     assert len(db.pending_reports()) == 2
 
 
-# ---------- NSFW in the schedules ----------
+# ---------- NSFW in the schedules (now a version 2 select-route channel, task 34) ----------
 
-def run_channel(tmp_path, monkeypatch, channel, items, spec=None):
+def _channel(**kw):
+    from rewind.profile_v2 import read_channel
+    base = {"number": 1, "first_shown_on": "BBC One", "hours": [0, 24], "films": "no"}
+    return read_channel({**base, **kw}, "test")
+
+
+def _show(name, episodes, **extra):
+    eps = [{"season": 1, "number": n, "available": True, "special": False} for n in range(1, episodes + 1)]
+    return {"key": name, "kind": "show", "name": name, "genres": ["Drama"], "subjects": [],
+            "first_shown_on": "BBC One", "seasons": [{"number": 1, "year": 1995}], "episodes": eps,
+            "episodes_available": episodes, **extra}
+
+
+def _ep_item(name, number, nsfw=False):
+    key = f"{name}-s1e{number}"
+    return {"id": key, "key": key, "file": f"{name}-{number}.mp4", "kind": "episode", "status": "ok",
+            "title": f"{name} 1x{number}", "channel": "BBC One", "duration": 1800, "nsfw": nsfw,
+            "chapters": [{"at": 0, "title": name}], "programme": name}
+
+
+def _copies(name, episodes, nsfw_first=False):
+    return {(1, n): [{"item": f"{name}-s1e{n}", "source": "archive.org", "link": "", "file": "", "playable": True,
+                      "checked": None, "fails": 0, "nsfw": nsfw_first and n == 1}] for n in range(1, episodes + 1)}
+
+
+def run_channel(tmp_path, monkeypatch, ch, titles, copies, items):
     monkeypatch.setattr(schedule, "SCHEDULES", tmp_path)
     monkeypatch.setattr(schedule, "ROOT", tmp_path)
-    schedule.schedule({"items": items}, channel, spec=spec)
-    number = spec["number"] if spec else schedule.ON_AIR[channel]
-    s = json.loads((tmp_path / f"schedule-{number}.json").read_text())
+    schedule.schedule({"items": items}, ch, titles=titles, copies=copies)
+    s = json.loads((tmp_path / ch["profile"] / f"schedule-{ch['number']}.json").read_text())
     clock, out = 0.0, []
     for m, length, *_ in s["slots"]:
         out.append((clock, s["media"][m]))
@@ -186,21 +210,27 @@ def run_channel(tmp_path, monkeypatch, channel, items, spec=None):
     return out
 
 
-def classic_items(channel):
-    eps = [item(f"show{p}", f"{p}-{i}.mp4", channel=channel, programme=f"Show {p}",
-                chapters=[{"at": 0, "title": f"Show {p}"}]) for p in range(4) for i in range(6)]
-    eps[0]["nsfw"] = True   # Show 0, episode one
-    return eps
+def nsfw_fixture():
+    """Two shows, 6 episodes each; Alpha's episode one is reported NSFW (on both its copy and its crawl item)."""
+    titles = [_show("Alpha", 6), _show("Beta", 6)]
+    copies = {"Alpha": _copies("Alpha", 6, nsfw_first=True), "Beta": _copies("Beta", 6)}
+    items = ([_ep_item("Alpha", n, nsfw=(n == 1)) for n in range(1, 7)]
+             + [_ep_item("Beta", n) for n in range(1, 7)])
+    return titles, copies, items
 
 
 def test_nsfw_goes_out_only_at_night(tmp_path, monkeypatch):
-    slots = run_channel(tmp_path, monkeypatch, "ITV", classic_items("ITV"))
-    aired = [clock for clock, m in slots if m.get("file") == "0-0.mp4"]
+    # The watershed on (an ordinary channel), the reported episode still airs but only at night.
+    ch = _channel(number=3, watershed=True)
+    slots = run_channel(tmp_path, monkeypatch, ch, *[nsfw_fixture()[i] for i in (0, 1, 2)])
+    aired = [clock for clock, m in slots if m.get("file") == "Alpha-1.mp4"]
     assert aired, "the reported episode still goes out"
     assert all(daypart(clock % DAY) == "night" for clock in aired)
 
 
 def test_nsfw_never_on_the_childrens_channel(tmp_path, monkeypatch):
-    slots = run_channel(tmp_path, monkeypatch, "CBBC", classic_items("CBBC"))
-    assert any(m.get("file") == "1-0.mp4" for _, m in slots)
-    assert not any(m.get("file") == "0-0.mp4" for _, m in slots)
+    # A children's channel (nsfw false) keeps the reported episode off entirely.
+    ch = _channel(number=5, nsfw=False)
+    slots = run_channel(tmp_path, monkeypatch, ch, *[nsfw_fixture()[i] for i in (0, 1, 2)])
+    assert any(m.get("file") == "Beta-1.mp4" for _, m in slots)
+    assert not any(m.get("file") == "Alpha-1.mp4" for _, m in slots)

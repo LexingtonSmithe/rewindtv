@@ -4,13 +4,10 @@
     python -I tools/catalogue.py crawl --full    search the whole archive again, not just recent uploads
     python -I tools/catalogue.py crawl --quick   no searching or link checks: re-sort what's already known
                                                  (use after editing the filters or catalogue/overrides.json)
-    python -I tools/catalogue.py schedule        catalogue -> web/public/schedule-N.json for each channel, and each
-                                                 profile's in web/public/<profile>/ (--profile for just one)
-    python -I tools/catalogue.py profile alex --import alex
-                                                 read a profile's lists of programmes (alex/childrens.md…) into
-                                                 catalogue/profiles/alex.json
-    python -I tools/catalogue.py profile alex --report 5
-                                                 what was found for channel 5's programmes, as Markdown
+    python -I tools/catalogue.py schedule        tagged catalogue -> web/public/schedule-N.json for each channel,
+                                                 and each profile's in web/public/<profile>/ (--profile for just one)
+    python -I tools/catalogue.py match           titles for everything wanted, matched to TVmaze and TMDB; then tag
+    python -I tools/catalogue.py tag             genres, labels, ratings, completeness; the catalogue page's data
     python -I tools/catalogue.py programmes      rebuild the list of popular programmes from Wikipedia
     python -I tools/catalogue.py loudness        measure each video's loudness, for levelling the volume
     python -I tools/catalogue.py reports         pull viewers' "Report Issue" reports from the site, act on them
@@ -34,13 +31,16 @@ Modules, in the order the data flows:
     listings    a tape's programme listing, from timestamps or a running order
     summaries   programme summaries from TVmaze and Wikipedia
     programmes  the popular programmes list from Wikipedia, and matching uploads to it
-    profiles    schedules other than Classic: themed channels of hand-picked programmes
+    profiles    the crawl/match seed of hand-picked programme lists, and helpers shared with schedule
+    profile_v2  version 2 profiles: a profile is channels, each a set of settings over the tagged catalogue
+    select      which tagged titles (and episodes) a channel's settings take
+    plan        a channel plan: queues, pools, break pieces and the layout knobs, for the layout to lay out
     films       feature films: names, cheap checks, genres
     adverts     the advert catalogue: what each is for, who it aired to, which channels may show it
     classify    sorting one archive item into tapes, episodes, a film or a rejection
     crawl       the whole crawl: search, classify, summarise, check links, save the catalogue
     loudness    measuring each video's loudness with ffmpeg
-    schedule    laying each channel's loop out
+    schedule    laying each channel's plan out into its loop; reading each profile's version 2 file
     reports     viewers' reports from the site: pulling them, checking and acting on them, the summary
     migrate     one-off import of the JSON files used before the database
     cli         the command line

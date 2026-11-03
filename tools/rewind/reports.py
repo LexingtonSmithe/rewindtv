@@ -36,7 +36,7 @@ from .archive import video_url
 from .channels import ON_AIR
 from .config import OVERRIDES, ROOT, UA, load_json
 from .loudness import measure_loudness
-from .profiles import CLASSIC, load_profile
+from .profiles import CLASSIC
 
 D1_DATABASE = "rewind-reports"   # see web/wrangler.toml and web/reports-schema.sql
 WEB = ROOT / "web"
@@ -179,8 +179,9 @@ def channel_name(profile, number):
     try:
         if profile == CLASSIC:
             return next(name for name, n in ON_AIR.items() if n == number)
-        return next(f"{profile.title()} {c['number']}: {c['theme']}" for c in load_profile(profile)["channels"]
-                    if c["number"] == number)
+        from .schedule import read_profile
+        return next(f"{profile.title()} {c['number']}: {c.get('name') or 'Channel ' + str(c['number'])}"
+                    for c in read_profile(profile)["channels"] if c["number"] == number)
     except (StopIteration, SystemExit, OSError, KeyError):
         return f"{profile} {number}"
 

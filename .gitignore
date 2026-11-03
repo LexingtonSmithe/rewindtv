@@ -21,10 +21,6 @@ reports/
 web/public/schedule-*.json
 web/public/stats.json
 web/public/listings.json
-web/public/alex/
 # ...and by `tag`: the catalogue page's list of every title, and each title's own page
 web/public/catalogue.json
 web/public/titles/
-
-# A profile's lists, while they're being written and imported (catalogue/profiles/ keeps them), and its reports
-alex/

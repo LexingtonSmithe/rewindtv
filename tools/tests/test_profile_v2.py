@@ -77,17 +77,11 @@ def test_a_profile_rejects_duplicate_channel_numbers():
         read("brother", {"version": 2, "channels": []})
 
 
-def test_a_v1_file_reads_as_the_same_channels():
-    v1 = {"name": "Alex", "channels": [
-        {"number": 1, "theme": "Primetime", "file": "primetime.md", "programmes": ["Red Dwarf", "Blackadder"]},
-        {"number": 5, "theme": "Children's", "programmes": ["Bananaman"]}]}
-    p = read("alex", v1)
-    assert p["name"] == "Alex" and p["version"] == 2 and len(p["channels"]) == 2
-    one, five = p["channels"]
-    assert one["name"] == "Primetime" and one["include"] == ["Red Dwarf", "Blackadder"]
-    assert one["children_adverts"] is False and one["films"] == "yes" and one["watershed"] is False
-    assert five["children_adverts"] is True   # the children's channel
-    assert all(c["hours"] == [0, 24] and c["breaks"] is True for c in p["channels"])
+def test_a_version_1_file_is_rejected():
+    # The version 1 list conversion went with Alex (task 34): every scheduled profile is version 2 now.
+    v1 = {"name": "Alex", "channels": [{"number": 1, "theme": "Primetime", "programmes": ["Red Dwarf"]}]}
+    with pytest.raises(ProfileError, match="not a version 2 profile"):
+        read("alex", v1)
 
 
 def test_the_classic_preset_reads(tmp_path):
@@ -135,21 +129,6 @@ def test_exclude_items_are_kept_without_the_about_note():
     assert p["exclude_items"] == {"bad-id": "a horror film, not the show"}
 
 
-def test_the_real_alex_file_reads():
-    import json
-    from pathlib import Path
-
-    root = Path(__file__).resolve().parents[2]
-    data = json.loads((root / "catalogue" / "profiles" / "alex.json").read_text(encoding="utf-8"))
-    p = read("alex", data)
-    assert [c["number"] for c in p["channels"]] == [1, 2, 3, 4, 5]
-    five = p["channels"][4]
-    assert five["name"] == "Children's" and five["children_adverts"] is True and five["nsfw"] is False
-    assert five["breaks"] is True and five["advert_categories"] == []
-    assert five["max_rating"] == "PG" and len(five["include"]) > 70
-    assert "the-tick-2001_202606" in p["exclude_items"]
-
-
 def test_the_classic_preset_file_reads():
     import json
     from pathlib import Path
@@ -159,8 +138,13 @@ def test_the_classic_preset_file_reads():
     p = read("classic", data)
     channels = p["channels"]
     assert [c["number"] for c in channels] == [1, 2, 3, 4, 5]
-    assert [c["first_shown_on"] for c in channels] == [["BBC One"], ["BBC Two"], ["ITV"], ["Channel 4"], ["CBBC"]]
+    # The first four channels take their network; children's content is routed to CBBC by genre, not network, so
+    # CBBC has no first_shown_on and the other four exclude the Children's genre (the owner's final preset).
+    assert [c["first_shown_on"] for c in channels] == [["BBC One"], ["BBC Two"], ["ITV"], ["Channel 4"], []]
     bbc1, bbc2, itv, c4, cbbc = channels
+    for c in (bbc1, bbc2, itv, c4):
+        assert c["exclude_genres"] == ["Children's"]
+    assert cbbc["genres"] == ["Children's"] and cbbc["first_shown_on"] == []
     # The BBC channels carry continuity junctions, never adverts; ITV and Channel 4 carry era adverts.
     for bbc in (bbc1, bbc2, cbbc):
         assert bbc["junctions"] is True and bbc["breaks"] is False
