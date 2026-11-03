@@ -24,9 +24,13 @@ web/public/schedules/
 web/public/catalogue.json
 web/public/titles/
 
-# Written by `request --source human`: names it could not resolve cleanly, for the owner to disambiguate and
-# feed back (rebuilt each run, not a shipped artefact)
+# Written by `request --source human`: names it could not resolve cleanly (requests_unresolved.txt) and the
+# cross-kind picks it made for the owner to confirm (requests_resolved_check.txt). Rebuilt each run, not shipped.
 catalogue/requests_unresolved.txt
+catalogue/requests_resolved_check.txt
+
+# Workflow scratch: per-task plans and review reports written by the agent workflows. Build process, not shipped.
+.agents/
 
 # The owner's working notes, draft content for a preset's channels (used to build a profile, then gone)
 alex/

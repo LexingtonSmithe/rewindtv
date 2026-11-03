@@ -21,10 +21,10 @@ to the user's work accounts.
    (`tools/rewind/classify.py`) as a tape, episode, film or reject, and link-checks it. Results go into SQLite.
 3. `loudness` runs ffmpeg `ebur128` over each video in airing order (two passes: one file per upload first,
    then everything) and stores the LUFS.
-4. `schedule` writes `web/public/schedule-N.json` (format v2: `{channel, number, loudness_target, version:2,
-   media:[...], slots:[[m, duration, start?]]}`) plus `stats.json` and `listings.json`. None are committed. Every
-   profile — Classic included — is built from the tagged catalogue (titles + copies) through `select.py`/`plan.py`
-   (see "Profiles" and "Selection").
+4. `schedule` writes a folder per profile under `web/public/schedules/<id>/`: `<id>_schedule_N.json` (format v2:
+   `{channel, number, loudness_target, version:2, media:[...], slots:[[m, duration, start?]]}`) plus `<id>_stats.json`
+   and `<id>_listings.json`. None are committed. Every profile — preset_0 (Classic) included — is built from the
+   tagged catalogue (titles + copies) through `select.py`/`plan.py` (see "Profiles" and "Selection").
 5. `match` (and the `tag` it runs) builds the catalogue's own titles and writes `web/public/catalogue.json` and
    `web/public/titles/` for the catalogue and title pages. Not committed either.
 6. The site (`web/`, Vite + strict TypeScript) loads the schedules. `Schedule.locate` binary-searches the slot
@@ -33,6 +33,11 @@ to the user's work accounts.
 The database is `%LOCALAPPDATA%\rewind-tv\rewind.db` (or set `REWIND_DATABASE`). It runs in WAL mode with one
 connection per thread. Tables: items, state, loudness, archive_meta (zlib), web_cache, reports, and the catalogue's
 own: titles, seasons, episodes, matches (see "The catalogue" below). It's not in git and takes hours to rebuild.
+The `titles` table carries provenance columns `origin` (`discovered` from the crawl/metadata, or `requested` by the
+`request` command), `links_checked_at` and `requested_at` — added via db.py's `UPGRADES`. `save_title` read-merges
+them (a rewrite keeps the stored values; `origin` is one-directional, never reverting `requested`→`discovered`), and
+`delete_title(key, force=False)` won't drop a `requested` title that loses its copies. So a `match`/`tag` rebuild
+never loses provenance; don't break these guards.
 
 ## Scheduling rules (`tools/rewind/select.py`, `plan.py`, `schedule.py`)
 
@@ -106,19 +111,24 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   includes); `select.episodes_for` which of their episodes, by `years_mode`, dropping anything over `max_rating`
   and specials unless `specials`, **playable copies only**. `plan.build_plan` resolves each chosen copy to its
   crawl media item (by the copy's `item` key) and emits one plan; `schedule.schedule` lays it out.
-- **Classic is the preset** `catalogue/profiles/classic.json` (read by `schedule.read_profile`/`classic_preset`),
-  built the same way as any other profile. Channels 1–4 take their network and `exclude_genres` Children's;
-  children's content routes to channel 5 (CBBC) by `genres: ["Children's"]` with an empty `first_shown_on`. Years
-  1990–2005 inclusive-pre (CBBC 1984–2005), `min_renown: 0` floor; BBC channels carry continuity junctions, ITV
-  and Channel 4 carry era adverts; CBBC is `nsfw: false`. The counts are playable copies only; getting more
-  episodes is a later crawl concern. There is no `wanted` setting: the wanted list is only the crawl/match seed.
+- **Profiles are numbered neutrally**: `catalogue/profiles/preset_0_profile.json` … `preset_5_profile.json`. The id
+  is the file stem without the `_profile` suffix (so `preset_0`); `profiles.all_profile_ids`/`profile_path` derive
+  it, there is no `CLASSIC` constant any more. `preset_0` is **Classic**; `preset_1`–`preset_5` are persona profiles
+  (a channel set for an imagined viewer — mixes of genre/year/audience filters and `include` lists). The display
+  name is each file's `name` field ("Classic", "Preset 1"…), decoupled from the id.
+- **preset_0 (Classic)** is a preset like any other, built from the tagged catalogue. Channels 1–4 take their
+  network and `exclude_genres` Children's; children's content routes to channel 5 (CBBC) by `genres: ["Children's"]`
+  with an empty `first_shown_on`. Years 1990–2005 inclusive-pre (CBBC 1984–2005), `min_renown: 0` floor; BBC channels
+  carry continuity junctions, ITV and Channel 4 carry era adverts; CBBC is `nsfw: false`. The counts are playable
+  copies only. There is no `wanted` setting: the wanted list is only the crawl/match seed.
 - The crawl/match seed in `profiles.py` (`load_profile_programmes`, `channel_programmes`, `search_key`,
   `is_profile_item`) still exists for any future profile that carries hand-picked programme lists to look for; with
   no such profile present it yields nothing. `schedule.episode_order` is kept as a shared helper the match pipeline
   (`match.segment_role`, season inference, copy ordering) uses — not a scheduling parser any more.
-- A profile's schedules go in `web/public/<profile>/`, Classic's in `web/public/` itself. The site's profile menu
-  sits next to Teletext, is stored in `localStorage`; switching clears stars and reloads. A new profile needs
-  adding to `PROFILES` in `web/src/lib/profile.ts`.
+- Every profile's schedules go in a folder of its own, `web/public/schedules/<id>/` (`<id>_schedule_N.json`,
+  `<id>_listings.json`, `<id>_stats.json`) — no more Classic-at-root special case. The site's profile menu sits
+  next to Teletext, is stored in `localStorage`; switching clears stars and reloads. A new profile needs adding to
+  `PROFILES` in `web/src/lib/profile.ts` (`{id, name}`; `dataUrl` builds `schedules/<id>/<id>_<file>`).
 
 ## Player (`web/src/tv/player.ts`)
 
@@ -270,7 +280,7 @@ value, listing every one.
     games or fan films (`NOT_THE_PROGRAMME`).
   - Bloopers, outtakes and behind the scenes of anything else are still turned away as extras: the user asked for
     caution there.
-  - Schedules leave specials out until the tagged-profiles change gives channels a specials setting.
+  - A channel shows specials only with its `specials` setting on (a v2 channel setting now); off by default.
 - Red Dwarf is in `HAND_PROGRAMMES` (BBC Two), as it isn't in Wikipedia's lists. Classic now takes a show by its
   tagged network and years (1990–2005 inclusive-pre), so BBC Two keeps Red Dwarf's in-era and earlier series.
 - "Red Dwarf IV: Byte One - Camille": a series number after the show's name narrows the title rule to that series, so
@@ -284,10 +294,26 @@ value, listing every one.
 - TVmaze has gaps: Coronation Street has only about 10 episodes a year listed for 1990–2002, and Top Gear has no
   1977–2001 run. Unmatched uploads keep today's order.
 
+## Requesting programmes (`tools/rewind/request.py`)
+
+`python -I tools/catalogue.py request <list> --source human|recheck` acquires named titles from a flat list — only
+the lines in that list (a strict allow-list; it never queries the DB for "what to do"). `requests.txt` is the
+human wishlist. For each name it resolves show (TVmaze) and film (TMDB) independently, in parallel, and commits
+only a single confident match: an **exact** name match beats a **loose** one across kinds (so "Red Dwarf" the show
+beats "The Red Dwarf" the film), the passed-over one logged to `catalogue/requests_resolved_check.txt`; a genuine
+exact/exact tie, several in-era series, or UK/US versions divert to `catalogue/requests_unresolved.txt` (nothing
+committed — the owner edits and re-feeds). A resolved name is created/tagged/searched and marked `origin=requested`
+even with no copy. `--source human` tags only the titles it touched (not the whole catalogue). `--source recheck`
+takes a list of already-known titles and does the archive search only, stamping `links_checked_at`, leaving origin.
+`catalogue/request_recurring.txt` (channels, recurring competitions) is out of scope — its own process later. Both
+output files and `.agents/` are gitignored. Reuses `match`/`listings_tv`/`programme_search`/`classify` primitives,
+never triggers a crawl.
+
 ## Viewer reports (`web/src/tv/report.ts`, `web/functions/api/report.ts`, `tools/rewind/reports.py`)
 
 - "Report Issue" sits at the foot of P301 with a fixed list (`REASONS` in `web/src/lib/reports.ts`, mirrored in
-  `tools/rewind/reports.py`): a reason, then what exactly, sent as `"reason:detail"`.
+  `tools/rewind/reports.py`), sent as `"reason:detail"`. The type buttons stay visible; picking one shows its
+  detail options beneath (the active type highlighted), picking another swaps them — no back button, no prompt text.
   - Broken: no video, no sound, freezes, never loads, errors
   - Incorrect data: title, description, tags, rating
   - Quality: sound, image, data

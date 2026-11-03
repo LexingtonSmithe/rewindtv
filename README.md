@@ -27,7 +27,8 @@ tools/          Python: builds the catalogue from archive.org and Wikipedia, and
   tests/          pytest tests (no network)
 catalogue/      in git: overrides.json (hand corrections to uploads), shows.json (to titles: matches, tags,
                 ratings), programmes.json (the popular-programme list), profiles/ (each profile's version 2
-                channels, Classic included: classic.json)
+                channels: preset_0_profile.json … preset_5_profile.json, preset_0 being Classic), requests.txt and
+                request_recurring.txt (the request command's acquisition lists)
 reports/        (not committed) reports.html (viewer reports), matches.md, tags.md and missing.md (from match and tag)
 web/            the site: Vite + TypeScript, five pages
   index.html      the TV: the set, controls, P301 (what's on now, and Report Issue) and P302 (the next three hours)
@@ -40,8 +41,8 @@ web/            the site: Vite + TypeScript, five pages
   src/tv/         the player, screen effects (snow, test card, captions), volume, panels
   src/guide/, src/catalogue/, src/title/, src/about/, src/games/
   src/styles/     base.css shared by every page, one file per page
-  public/         favicon, Cloudflare _headers, and (not committed) schedule-1…5.json, stats.json, listings.json,
-                  catalogue.json and titles/ (one file per title, for title.html)
+  public/         favicon, Cloudflare _headers, and (not committed) schedules/<id>/ (a folder per profile:
+                  <id>_schedule_1…5.json, <id>_stats.json, <id>_listings.json), catalogue.json and titles/
   functions/      the one Pages Function: api/report.ts, POST /api/report, storing viewer reports in D1
   tests/          tests for the function (not in functions/, where Pages would take them for routes)
   wrangler.toml   the Pages project and its D1 binding; reports-schema.sql makes the D1 table
@@ -57,6 +58,16 @@ archive.org for uploads named after each, and also finds off-air tapes (an eveni
 feature films. Uploads are filtered hard: the title must start with the programme's name; clips, trailers, dubs,
 other countries' versions, American game shows and public-access channels, modern rips and unrelated YouTube
 re-uploads are turned away. `catalogue/overrides.json` handles what the rules can't.
+
+**Requesting programmes.** The `request` command acquires named titles from a flat list (`catalogue/requests.txt`,
+one programme or film per line). For each it resolves the data (TVmaze for a show, TMDB for a film, tried together),
+tags it, and searches archive.org for a copy — committing the title whether or not a copy is found, marked as
+`requested` (as opposed to `discovered`, how the crawl brings titles in). It only commits a name that resolves to a
+single confident match; ambiguous names (several series, or UK/US versions) go to `catalogue/requests_unresolved.txt`
+for you to disambiguate and feed back, and a name where it picked the stronger of a same-named show and film is noted
+in `catalogue/requests_resolved_check.txt`. `--source recheck` re-searches already-known titles for copies without
+re-resolving. `catalogue/request_recurring.txt` holds whole channels and recurring competitions, which need their
+own process rather than this one-name-one-lookup command.
 
 **Which episodes.** Each channel is chosen from the tagged catalogue by its version 2 settings (see Profiles).
 Classic's channels take the shows, films and segments first shown on their network from 1990–2005 (CBBC children's
@@ -79,8 +90,8 @@ adverts closest in year and ITV region.
 audio, so each video's loudness is measured here with ffmpeg and the player sets its volume to match.
 
 **Profiles.** The header's profile menu switches between sets of schedules, remembered per browser. Every profile
-is a **version 2** file in `catalogue/profiles/` — Classic included (`classic.json`) — read by
-`tools/rewind/profile_v2.py` and built from the tagged catalogue by `tools/rewind/select.py`. A profile is five
+is a **version 2** file in `catalogue/profiles/` (`preset_0_profile.json` … `preset_5_profile.json`, preset_0 being
+Classic) — read by `tools/rewind/profile_v2.py` and built from the tagged catalogue by `tools/rewind/select.py`. A profile is five
 channels, each a set of settings over the catalogue's tags (design 5.1): `first_shown_on`, `genres` and
 `exclude_genres`, `year_from`/`year_to` with a `years_mode` (exclusive, inclusive, inclusive-pre, inclusive-post),
 `countries`, `format`, `audience`, `animated`, `max_rating`, `min_completeness`, `min_renown`, `watershed`,
@@ -89,17 +100,17 @@ channels, each a set of settings over the catalogue's tags (design 5.1): `first_
 `films_per_day`, `min_film_gap`, `max_loop_days`, `news_every`, `repeat_gap`, `max_per_day`), which each channel
 inherits and may override. `select.py` turns a channel's settings into the titles it takes (and which of their
 episodes); `plan.py` gathers those into a **plan** (queues, film/news/segment pools, break pieces and the layout
-knobs) and one layout in `schedule.py` lays any plan out. Classic's schedules go in `web/public/` itself; every
-other profile's in `web/public/<profile>/`. A new profile also needs adding to `PROFILES` in
-`web/src/lib/profile.ts`.
+knobs) and one layout in `schedule.py` lays any plan out. Each profile's schedules go in a folder of its own,
+`web/public/schedules/<id>/` (`<id>_schedule_1…5.json`, `<id>_listings.json`, `<id>_stats.json`). A new profile is
+a `catalogue/profiles/<id>_profile.json` file; the site's menu lists them in `web/src/lib/profile.ts`.
 
-**Classic as a preset.** `classic.json` is the five channels above as a version 2 preset: each built from the
-tagged catalogue by its network and years rather than a hand list. The first four channels take their network and
-exclude the Children's genre; children's content is routed to channel 5 (CBBC) by that genre, so nothing has to be
-listed twice. It counts **playable copies only**, which is what the counts below reflect. The old hard-coded
+**The profiles.** They are numbered neutrally: `preset_0` is **Classic** (the five real channels), and
+`preset_1`–`preset_5` are persona profiles (a channel set tailored to an imagined viewer). preset_0 (Classic) is a
+version 2 preset like any other: each channel built from the tagged catalogue by its network and years rather than
+a hand list — the first four take their network and exclude the Children's genre, and children's content routes to
+channel 5 (CBBC) by that genre, so nothing is listed twice. It counts **playable copies only**. The old hard-coded
 Classic scheduling path (`window()`/programmes) has been removed, along with **Alex** and the whole version 1
-profile path (hand lists converted to channels, the crawl's second-look "picked" scheduling, `profile --import`
-and `--report`): there is one route now, and every profile schedules through it.
+profile path: there is one route now, and every profile schedules through it.
 
 **Stars.** A programme in either guide can be starred, and the TV changes to its channel as it starts. When stars
 overlap, the one that started first is kept until it ends. The viewer can change away and isn't pulled back. Stars
@@ -131,10 +142,11 @@ python -I tools/catalogue.py crawl --quick    # re-sort what's known (after edit
 python -I tools/catalogue.py crawl --full     # search the whole archive again, not just recent uploads
 python -I tools/catalogue.py programmes       # rebuild the popular-programme list from Wikipedia (slow)
 python -I tools/catalogue.py loudness         # measure loudness, soonest-airing first (hours; resumable)
-python -I tools/catalogue.py schedule         # write web/public/schedule-N.json, stats.json, listings.json
+python -I tools/catalogue.py schedule         # write web/public/schedules/<id>/ for every profile
 python -I tools/catalogue.py reports          # pull viewer reports, act on them, write reports/reports.html
 python -I tools/catalogue.py match            # titles for everything wanted, matched to TVmaze and TMDB; then tag
 python -I tools/catalogue.py tag              # genres, labels, ratings, completeness; the catalogue page's data
+python -I tools/catalogue.py request --source human catalogue/requests.txt   # acquire titles from a flat list
 ```
 
 Crawling and measuring are slow and polite to the free services they use; everything they fetch is cached, so
@@ -244,7 +256,7 @@ npx wrangler pages project create rewindtv --production-branch main
 Each release:
 
 ```bash
-python -I tools/catalogue.py schedule    # rebuild the schedules from the latest catalogue and loudness
+python -I tools/catalogue.py schedule    # rebuild every profile's schedules (web/public/schedules/<id>/)
 python -I tools/catalogue.py tag         # rebuild the catalogue page's data (match does this too)
 cd web && npm run deploy                 # typecheck, build, upload
 ```
