@@ -7,10 +7,9 @@ import re
 import sys
 from collections import Counter
 
-from . import db
+from . import db, plan
 from .adverts import FOR_CHILDREN, is_break_reel, tags
 from .adverts import SHORTEST as ADVERT_SHORTEST
-from .adverts import YEARS as ADVERT_YEARS
 from .adverts import suits as advert_suits
 from .channels import ON_AIR
 from .config import PROGRAMMES, ROOT, SCHEDULES, load_json
@@ -481,85 +480,49 @@ def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_t
     }, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
-def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=None):
-    # (specials, such as making-ofs and Smeg Ups, wait for channels that choose them: the tagged-profiles change)
-    good = [t for t in cat["items"] if t["status"] == "ok" and t.get("playable") is not False and not t.get("special")]
+def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=None, titles=None, copies=None):
+    # The plan gathers what the channel shows (queues, films, news, segments, break pieces) and the rules for laying
+    # it out, whoever built it (plan.build_plan: today's Classic/themed setup, or a v2 channel from the tagged
+    # catalogue). From here down there's one layout, reading the plan — no Classic-vs-themed branch (design 6.9).
+    chan_plan = plan.build_plan(cat, channel, seed, spec=spec, titles=titles, copies=copies)
+    by_prog, tapes, films, news = chan_plan["by_prog"], chan_plan["tapes"], chan_plan["films"], chan_plan["news"]
+    pieces, queues = chan_plan["pieces"], chan_plan["queues"]
+    commercial, themed = chan_plan["commercial"], chan_plan["themed"]
+    opens, closes = chan_plan["opens"], chan_plan["closes"]
+    news_hours, news_gap = chan_plan["news_hours"], chan_plan["news_gap"]
+    rating, break_len = chan_plan["rating"], chan_plan["break_len"]
+    films_mode, knobs = chan_plan["films_mode"], chan_plan["knobs"]
+    watershed_on, dayparts_filter = chan_plan["watershed"], chan_plan["dayparts_filter"]
+    number, label, closed_text_base = chan_plan["number"], chan_plan["label"], chan_plan["closed_text"]
+    max_share, max_per_day = knobs["max_share"], knobs["max_per_day"]
+    repeat_gap, max_loop_days = knobs["repeat_gap"], knobs["max_loop_days"]
     rng = random.Random(seed)
-    # A profile's themed channel (`spec`, see profiles): its own programmes and films of them, adverts between every
-    # programme, on air all day, no news and no watershed (except for what viewers reported as NSFW).
-    themed = spec is not None
-    # Uploads viewers reported as NSFW (`nsfw`, see reports) never go out on a children's channel; elsewhere they
-    # wait for the night, as after-watershed programmes do, and never go in a break.
-    children = channel == "CBBC" or (themed and spec.get("adverts") == "children")
-    if children:
-        good = [t for t in good if not t.get("nsfw")]
-    commercial = themed or channel in COMMERCIAL
-    opens, closes = (0, DAY) if themed else ON_AIR_HOURS.get(channel, (0, DAY))
-    tapes = [] if themed else [t for t in good if t["kind"] == "tape" and t["channel"] == channel]
-    # Every episode of each programme, in order; uploads of the same numbered episode count once.
-    if themed:
-        by_prog = themed_programmes(good, spec["progs"], spec["exclude"])
-        films = themed_films(cat["items"], by_prog, spec["progs"], spec["exclude"])
-        films = [f for f in films if not (children and f.get("nsfw"))]   # (these come from every item, not `good`)
-        news = []
+    # Films: films_per_day is a soft target, min_film_gap a hard floor; where they conflict the gap wins (10/day with
+    # a 12h gap yields 2/day, no error). Classic/themed carry a single film_gap from the legacy route.
+    if "films_per_day" in knobs:
+        film_gap = max(DAY / knobs["films_per_day"], knobs["min_film_gap"]) if knobs["films_per_day"] else FILM_GAP
     else:
-        by_prog = {}
-        for t in sorted((t for t in good if t["kind"] == "episode" and t["channel"] == channel),
-                        key=lambda t: (t.get("playable") is not True, t.get("key", t["id"]))):
-            by_prog.setdefault(t["programme"], []).append(t)
-        for name, eps in by_prog.items():
-            by_prog[name] = sorted(unique_episodes(eps), key=episode_order)
-        # The news isn't a run to follow: it goes in a pool of its own, shuffled, and a random edition goes out
-        # every now and then in the early evening (see NEWS_GAP).
-        news = [t for name in [n for n, eps in by_prog.items() if eps[0].get("news")] for t in by_prog.pop(name)
-                if not t.get("nsfw")]   # (the news goes out in the evening, before the watershed)
-        films = [t for t in good if t["kind"] == "film" and channel in t["channels"]]
-    random.Random(seed).shuffle(news)
-    news_hours = (closes - 3 * 3600, closes) if (opens, closes) != (0, DAY) else NEWS_HOURS
-    news_gap = max(NEWS_GAP, NEWS_REPEAT / len(news)) if news else NEWS_GAP
-    # One copy of each film: several uploaders often have the same one. Prefer a link-checked copy.
-    copies = {}
-    for f in sorted(films, key=lambda f: f.get("playable") is not True):
-        copies.setdefault((re.sub(r"^the|\W", "", f["title"].lower()), f["year"]), f)
-    films = list(copies.values())
-    # A themed channel has only a few films: each comes round about once a week rather than every 16 hours
-    film_gap = max(FILM_GAP, FILM_REPEAT / len(films)) if themed and films else FILM_GAP
-    rating = themed_watershed if themed else watershed
-    rng = random.Random(seed)
-    pieces = []
-    # Advert reels become the breaks rather than programmes in their own right. A commercial channel
-    # without reels of its own yet borrows the other's: UK adverts of the era either way.
-    # On the BBC channels, short continuity reels become the junctions between programmes instead.
-    reels = [t for t in tapes if AD_REEL.search(t["title"])]
-    junctions = [t for t in tapes if t not in reels and JUNCTION_REEL.search(t["title"]) and t["duration"] <= 45 * 60]
-    tapes = [t for t in tapes if t not in reels and t not in junctions]
-    break_len = BREAK_LEN if commercial else JUNCTION_LEN
-    if commercial:
-        # The adverts catalogue (see adverts), and off-air tapes of breaks that are only breaks. Classic keeps to
-        # British adverts up to 2005; a themed channel takes British and American ones to 2008, a children's one only
-        # those that suit children. Idents and trailers go in the breaks with the adverts.
-        rule = spec.get("adverts", "general") if themed else "general"
-        pool = break_reels(good, ADVERT_YEARS if themed else (ADVERT_YEARS[0], 2005), not themed, rule,
-                           random.Random(seed + (spec["number"] if themed else ON_AIR[channel])))
-        pieces = [p for p in cut_reels(pool + ([] if themed else junctions), rng) if advert_suits(p, rule)]
-    else:
-        pieces = cut_reels(junctions, rng, JUNCTION_LEN)
-    pieces = [p for p in pieces if not p["reel"].get("nsfw")]   # breaks go out at any time of day
-    rng.shuffle(films)
-    # Each programme is a queue of its episodes, in order; each off-air tape is a queue of one. Every queue
-    # loops on its own: a programme that reaches the end of its run starts again from episode one, as a
-    # repeat, while longer runs carry on.
-    queues = dict(by_prog)
-    queues.update({t.get("key", t["id"]): [t] for t in tapes})
+        film_gap = chan_plan["film_gap"]
     # What suits each programme, within the hours the channel is on air (anything goes on a channel
     # whose hours don't include the programme's usual time, such as a sitcom on the children's channel).
     open_parts = frozenset(daypart(t) for t in range(opens, closes, 1800))
-    suits = {name: (parts_for(q[0]) & open_parts) or ANY_TIME for name, q in queues.items()}
-    # Made for after the watershed: night only, never anywhere else even if nothing else fits.
-    late = set() if themed else {
+    # Dayparts steer ties only (parts_for, below), so an all-one-daypart channel isn't starved; a channel that sets
+    # `dayparts` hardens it to a filter, narrowing every queue to those parts.
+    def parts_of(q):
+        fits = parts_for(q[0]) & open_parts
+        if dayparts_filter is not None:
+            fits &= dayparts_filter & open_parts
+        return fits or (dayparts_filter & open_parts if dayparts_filter is not None else ANY_TIME) or ANY_TIME
+    suits = {name: parts_of(q) for name, q in queues.items()}
+    # Made for after the watershed: night only, never anywhere else even if nothing else fits. With the watershed
+    # on, anything rated 18 (episode, season or show) is held back too, generalising today's hand `late` set to
+    # every rated item (films are held by film_fits; this covers the queues).
+    late = {
         name for name, q in queues.items()
-        if name in AFTER_WATERSHED_PROGRAMMES
-        or (q[0]["kind"] == "episode" and re.search(AFTER_WATERSHED, q[0]["chapters"][0].get("summary") or "", re.I))}
+        if watershed_on and (
+            name in AFTER_WATERSHED_PROGRAMMES
+            or (q[0]["kind"] == "episode" and re.search(AFTER_WATERSHED, q[0]["chapters"][0].get("summary") or "", re.I))
+            or q[0].get("rating") == "18")}
     for name in late:
         suits[name] = frozenset({"night"})
 
@@ -571,16 +534,17 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
 
     run = {name: sum(with_breaks(t["duration"]) for t in q) for name, q in queues.items()}
     # Each programme's share of the airtime is in proportion to the length of its run, but no more than
-    # MAX_SHARE, so a giant can't take over. What the giants give up goes to the rest, which then reach
-    # the end of their runs sooner and go round again.
-    weight = airtime_shares(run, MAX_SHARE)
-    # The loop is long enough for every run to be seen through at its share (a year at most), counting
-    # only the hours the channel is on air and not the films.
+    # max_share — never below an equal split, so a 2-show channel splits 50/50 rather than being starved by 6%
+    # (airtime_shares applies the floor). What the giants give up goes to the rest, which then reach the end of
+    # their runs sooner and go round again.
+    weight = airtime_shares(run, max_share)
+    # The loop is long enough for every run to be seen through at its share (an output, capped at max_loop_days),
+    # counting only the hours the channel is on air and not the films.
     on_air = closes - opens
     film_day = (DAY / film_gap) * (sum(length_with_breaks(f) for f in films) / len(films) if films else 0)
     programme_day = max(on_air - film_day, on_air / 2)
     need = max([sum(run.values())] + [run[n] / weight[n] for n in run if weight[n]]) / programme_day if run else 1
-    days = min(MAX_LOOP_DAYS, max(1, math.ceil(need)))
+    days = min(max_loop_days, max(1, math.ceil(need)))
     # Lay the loop out; if any run isn't seen through (children's shows only get the daytime, say),
     # lengthen the loop and lay it out again, up to MAX_LOOP_DAYS.
     for _attempt in range(5):
@@ -589,8 +553,8 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
         rng = random.Random(seed)
         for p in pieces:
             p["used"] = 0
-        closed_text = (EMPTY_TEXT if themed and not queues and not films
-                       else CLOSED_TEXT.get(channel, "This channel has closed down. Transmission resumes shortly."))
+        closed_text = (EMPTY_TEXT if (themed or films_mode == "only") and not queues and not films
+                       else closed_text_base)
 
         # Lay the days out in order. A film goes in whenever ~16 hours have passed since the last one started
         # (at least one a day and never more than two), choosing one whose rating suits the time; once every
@@ -669,13 +633,22 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
             # too often today or too recently, and furthest behind its share of the airtime so far.
             part, today = daypart(clock), int(clock // DAY)
             # (Being made for this time of day only breaks ties: every programme also gets its fair share.)
-            best = min(((part not in suits[n], shown_on.get((n, today), 0) >= MAX_PER_DAY,
-                         clock - last_shown.get(n, -DAY) < MIN_REPEAT_GAP,
+            best = min(((part not in suits[n], shown_on.get((n, today), 0) >= max_per_day,
+                         clock - last_shown.get(n, -DAY) < repeat_gap,
                          round(aired[n] / (weight[n] * aired_total + 1), 1), last_shown.get(n, -DAY), suits[n] == ANY_TIME, n)
                         for n in queues if next_up(n)["duration"] <= room
-                        and ((n not in late and not next_up(n).get("nsfw")) or part == "night")),
+                        and ((n not in late and not next_up(n).get("nsfw")) or part == "night")
+                        and (dayparts_filter is None or part in dayparts_filter)),   # hard only when `dayparts` set
                        default=None)
             if not best:
+                if films_mode == "only" and films and since < film_gap and clock < end - 1:
+                    # Films only: nothing else fills the gap, so wait out the hard floor (dead air) until the next
+                    # film is due rather than breaking. The film goes in at the top of the loop once since >= gap.
+                    wait = min(film_gap - since, end - clock)
+                    items.append(closedown(wait, closed_text))
+                    clock += wait
+                    since += wait
+                    continue
                 if closes - tod < end - clock and (opens, closes) != (0, DAY):
                     close_until_open()   # nothing fits before tonight's close: close early
                     continue
@@ -693,12 +666,11 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
         if end - clock >= 1:
             items.append(closedown(end - clock, closed_text))
         unfinished = [n for n in queues if pos[n] < len(queues[n])]
-        if not unfinished or days >= MAX_LOOP_DAYS:
+        if not unfinished or days >= max_loop_days:
             break
-        days = min(MAX_LOOP_DAYS, math.ceil(days * min(2, max(len(queues[n]) / max(pos[n], 1) for n in unfinished))))
+        days = min(max_loop_days, math.ceil(days * min(2, max(len(queues[n]) / max(pos[n], 1) for n in unfinished))))
 
-    number = spec["number"] if themed else ON_AIR[channel]
-    out = profile_folder(spec["profile"] if themed else CLASSIC) / f"schedule-{number}.json"
+    out = profile_folder(chan_plan["profile"]) / f"schedule-{number}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"channel": f"Channel {number}", "number": number, "loudness_target": loudness_target,
                                **compact(items)}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -710,7 +682,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, spec=
     episodes = sum(len(q) for q in queues.values())
     unfinished = sorted((n for n in queues if pos[n] < len(queues[n])), key=lambda n: pos[n] - len(queues[n]))
     repeats = sum(1 for n in queues if pos[n] > len(queues[n]))
-    print(f"Channel {number} ({channel}): {days} days, {len(queues)} programmes and tapes ({episodes} episodes), "
+    print(f"Channel {number} ({label}): {days} days, {len(queues)} programmes and tapes ({episodes} episodes), "
           f"{repeats} going round again, {len(film_starts)} films "
           f"(per day: {', '.join(str(per_day[d]) for d in range(min(days, 14)))}{'…' if days > 14 else ''}), "
           f"{n_breaks} {'ad breaks' if commercial else 'junctions'} from {len(pieces)} pieces, "

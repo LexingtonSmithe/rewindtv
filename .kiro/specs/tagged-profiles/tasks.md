@@ -553,7 +553,7 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
   - Tests: defaults, inherit, override, a wrong value caught.
   - _Requirements: R7_
 
-- [ ] 32. A channel plan, and the layout reading it
+- [x] 32. A channel plan, and the layout reading it
   - `plan(channel, titles, copies)` gathers the lot into one plain structure (design 6.9): queues (each title's
     episodes as copies, in order, from `episodes_for`), the film pool, the news pool (titles with the News genre —
     not News-as-subject, and not a setting any more), segments, break pieces, hours, and the constraints
@@ -582,6 +582,25 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
   - Tests: a plan lays out to the same shape as today for a Classic channel; a 2-show channel splits evenly; films
     "only" and the gap-vs-target conflict; the watershed holds an 18 back; news comes from the genre; segments on a
     Classic-style channel.
+  - Done as a new `tools/rewind/plan.py` with `build_plan(cat, channel, seed, spec, titles, copies)` returning one
+    plain plan dict (queues, film/news/segment pools, break pieces, hours, flags and the layout knobs as seconds),
+    and a `schedule()` rewritten to build that plan then run a single layout loop that reads it — the Classic and
+    `themed` branches are gone from the *layout*. `build_plan` has two routes behind the one shape: a **legacy**
+    route (Classic's channel string, or a v1 themed `spec`) lifting today's setup verbatim so Classic and Alex
+    schedule bit-for-bit, and a **select** route (a checked v2 channel) built from the tagged catalogue through
+    `select.select`/`episodes_for`, resolving each chosen copy to its media item by the copy's `item` key against
+    the flat crawl items. The legacy route is kept behind the interface for task 33 to remove when Classic becomes a
+    preset; nothing wires the select route to a profile yet (that is task 33), so it is exercised by `test_plan.py`
+    driving `schedule()` with a dict channel.
+  - Pitfalls as settled: fair shares reuse `airtime_shares`' equal-split floor fed the channel's `max_share`; the
+    film cadence is `max(DAY/films_per_day, min_film_gap)` so the gap wins over the target, with `films` yes/no/only
+    (only empties the queues and waits out the gap between films); dayparts stay a tie-breaker via `parts_for`, hard
+    only when the channel sets `dayparts`; the loop length stays an output capped at `max_loop_days`; news comes
+    from the News genre and is pooled, never a flag; segments are a per-channel flag shown whole as one-item queues,
+    only on a `first_shown_on` channel. Watershed is generalised: with `watershed` on, any item rated `18` (and the
+    hand `late` set and the summary rule) is held to the night, films by `film_fits`. Seasonal is untouched — no
+    setting, no layout effect. Output format (`compact`/`SCHEDULE_FIELDS`/`version:2`) and the file destinations are
+    unchanged.
   - _Requirements: R5.6, R6, R7, R11.2, R11.3_
 
 - [ ] 33. Classic as a version 2 preset, compared with today

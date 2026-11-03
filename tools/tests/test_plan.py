@@ -1,0 +1,242 @@
+"""The channel plan and the five settled pitfalls (task 32). The select route is built from small fixtures: tagged
+titles (shaped like test_select's shows), a `copies` map keyed by title and (season, number) with each copy's
+`item` pointing at a flat crawl item, and the flat items the layout slots. Nothing writes to the real reports/ or
+web/public/: `run` monkeypatches schedule.SCHEDULES/ROOT to tmp_path, as test_reports.run_channel does, and the
+autouse conftest fixture redirects the report/site modules."""
+import json
+
+from rewind import plan, schedule
+from rewind.profile_v2 import read_channel
+from rewind.schedule import DAY, daypart
+
+H = 3600
+
+
+def channel(**kw):
+    """A checked v2 channel with first_shown_on set (Classic-style), so breaks/segments make sense."""
+    base = {"number": 1, "first_shown_on": "BBC One", "hours": [0, 24]}
+    return read_channel({**base, **kw}, "test")
+
+
+def ep_item(title_key, season, number, duration=1800, **extra):
+    """A flat crawl item for one episode copy: the media the layout slots."""
+    key = f"{title_key}-s{season}e{number}"
+    return {"id": key, "key": key, "file": f"{title_key}-{season}-{number}.mp4", "kind": "episode", "status": "ok",
+            "title": f"{title_key} {season}x{number}", "channel": "BBC One", "duration": duration,
+            "chapters": [{"at": 0, "title": title_key}], "programme": title_key, **extra}
+
+
+def film_item(key, duration=5400, **extra):
+    return {"id": key, "key": key, "file": f"{key}.mp4", "kind": "film", "status": "ok", "title": key,
+            "channel": "BBC One", "duration": duration, "year": 1995, "chapters": [{"at": 0, "title": key}], **extra}
+
+
+def show(name, episodes, genres=("Drama",), **extra):
+    """A tagged show title with a season of `episodes` (season 1, numbered from one), every episode available.
+    first_shown_on is BBC One, so a Classic-style channel's filter lets it through."""
+    eps = [{"season": 1, "number": n, "available": True, "special": False} for n in range(1, episodes + 1)]
+    return {"key": name, "kind": "show", "name": name, "genres": list(genres), "subjects": [],
+            "first_shown_on": "BBC One", "seasons": [{"number": 1, "year": 1995}], "episodes": eps,
+            "episodes_available": episodes, **extra}
+
+
+def film(name, genres=("War",), **extra):
+    return {"key": name, "kind": "film", "name": name, "genres": list(genres), "subjects": [],
+            "first_shown_on": "BBC One", "available": True, "year": 1995, **extra}
+
+
+def segment(name, genres=("Drama",), **extra):
+    return {"key": name, "kind": "segment", "name": name, "genres": list(genres), "subjects": [],
+            "first_shown_on": "BBC One", "available": True, "year": 1995, **extra}
+
+
+def show_copies(name, episodes):
+    """The copies map for a show: one copy of each episode, pointing at its flat item."""
+    return {(1, n): [{"item": f"{name}-s1e{n}", "source": "archive.org", "link": "", "file": "",
+                      "playable": True, "checked": None, "fails": 0, "nsfw": False}] for n in range(1, episodes + 1)}
+
+
+def film_copy(key):
+    return {(None, None): [{"item": key, "source": "archive.org", "link": "", "file": "", "playable": True,
+                            "checked": None, "fails": 0, "nsfw": False}]}
+
+
+def prog_of(media):
+    """The show a slotted media item belongs to: its first chapter's title (programme is not a schedule field)."""
+    return (media.get("chapters") or [{}])[0].get("title")
+
+
+def run(tmp_path, monkeypatch, ch, titles, copies, items, seed=1997):
+    """Lay out a select-route plan and read back the slots as (clock, media)."""
+    monkeypatch.setattr(schedule, "SCHEDULES", tmp_path)
+    monkeypatch.setattr(schedule, "ROOT", tmp_path)
+    schedule.schedule({"items": items}, ch, seed=seed, titles=titles, copies=copies)
+    # A profile's schedules go in a folder of its own (profile_folder); the test channels carry pid "test".
+    s = json.loads((tmp_path / ch["profile"] / f"schedule-{ch['number']}.json").read_text())
+    clock, out = 0.0, []
+    for m, length, *_ in s["slots"]:
+        out.append((clock, s["media"][m]))
+        clock += length
+    return out
+
+
+# ---------- the plan shape ----------
+
+def test_the_plan_is_plain_data_resolved_to_media():
+    ch = channel(genres=["Drama"])
+    titles = [show("Alpha", 3)]
+    copies = {"Alpha": show_copies("Alpha", 3)}
+    items = [ep_item("Alpha", 1, n) for n in range(1, 4)]
+    p = plan.build_plan({"items": items}, ch, 1997, titles=titles, copies=copies)
+    assert set(p["queues"]) == {"Alpha"}
+    assert [m["file"] for m in p["queues"]["Alpha"]] == ["Alpha-1-1.mp4", "Alpha-1-2.mp4", "Alpha-1-3.mp4"]
+    assert p["knobs"]["max_share"] == ch["max_share"]   # the channel's inherited knob, not a module constant
+
+
+# ---------- fair shares ----------
+
+def test_a_two_show_channel_splits_roughly_evenly(tmp_path, monkeypatch):
+    # max_share defaults to 0.06, but airtime_shares floors it at an equal split, so two shows share ~50/50.
+    ch = channel(genres=["Drama"], films="no")
+    titles = [show("Alpha", 20), show("Beta", 20)]
+    copies = {"Alpha": show_copies("Alpha", 20), "Beta": show_copies("Beta", 20)}
+    items = [ep_item(n, 1, i) for n in ("Alpha", "Beta") for i in range(1, 21)]
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    aired = {"Alpha": 0.0, "Beta": 0.0}
+    for _clock, m in slots:
+        for name in aired:
+            if (prog_of(m) == name):
+                aired[name] += m.get("duration", 1800)
+    total = sum(aired.values()) or 1
+    assert 0.4 < aired["Alpha"] / total < 0.6   # neither starved to a 6% share
+
+
+# ---------- films ----------
+
+def test_films_only_empties_the_queues_and_lays_films_back_to_back(tmp_path, monkeypatch):
+    ch = channel(genres=["War"], films="only")
+    titles = [show("Alpha", 3, genres=["War"]), film("Zulu"), film("Khartoum")]
+    copies = {"Alpha": show_copies("Alpha", 3), "Zulu": film_copy("Zulu"), "Khartoum": film_copy("Khartoum")}
+    items = [ep_item("Alpha", 1, n) for n in range(1, 4)] + [film_item("Zulu"), film_item("Khartoum")]
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    kinds = {m.get("title", "").split(":")[0] for _c, m in slots if m.get("title")}
+    assert "Film" in kinds                                   # films laid out
+    assert not any(prog_of(m) == "Alpha" for _c, m in slots)   # queues empty under "only"
+
+
+def test_the_gap_wins_over_the_target_without_erroring(tmp_path, monkeypatch):
+    # 10 films a day with a 12h hard floor must resolve to 2 a day, not error.
+    ch = channel(genres=["War"], films="only", films_per_day=10, min_film_gap=12)
+    assert ch["films_per_day"] == 10 and ch["min_film_gap"] == 12
+    titles = [film(f"F{i}") for i in range(4)]
+    copies = {f"F{i}": film_copy(f"F{i}") for i in range(4)}
+    items = [film_item(f"F{i}", duration=3600) for i in range(4)]
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    starts = [c for c, m in slots if m.get("title", "").startswith("Film")]
+    first_day = [c for c in starts if c < DAY]
+    assert first_day, "films are laid out"
+    assert len(first_day) <= 3   # ~2/day with the 12h gap, never the 10 the target asked for
+
+
+# ---------- dayparts ----------
+
+def test_an_all_one_daypart_channel_is_not_starved(tmp_path, monkeypatch):
+    # Soaps suit the evening only (parts_for); with dayparts a tie-breaker, the channel still fills, not just the
+    # evenings — the one show would be starved if its single daypart were a hard tier.
+    ch = channel(genres=["Soap"], films="no")
+    titles = [show("Street", 30, genres=["Soap"])]
+    copies = {"Street": show_copies("Street", 30)}
+    items = [ep_item("Street", 1, n, soap=True) for n in range(1, 31)]
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    parts = {daypart(c % DAY) for c, m in slots if prog_of(m) == "Street"}
+    assert len(parts) > 1   # not confined to the evening
+
+
+def test_setting_dayparts_hardens_it_to_a_filter(tmp_path, monkeypatch):
+    ch = channel(genres=["Drama"], films="no", dayparts=["night"])
+    titles = [show("Alpha", 20)]
+    copies = {"Alpha": show_copies("Alpha", 20)}
+    items = [ep_item("Alpha", 1, n) for n in range(1, 21)]
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    aired = [daypart(c % DAY) for c, m in slots if prog_of(m) == "Alpha"]
+    assert aired and all(part == "night" for part in aired)   # restricted to the chosen daypart
+
+
+# ---------- loop length ----------
+
+def test_loop_length_is_an_output_capped_at_max_loop_days(tmp_path, monkeypatch):
+    ch = channel(genres=["Drama"], films="no", max_loop_days=2)
+    titles = [show("Alpha", 100)]
+    copies = {"Alpha": show_copies("Alpha", 100)}
+    items = [ep_item("Alpha", 1, n) for n in range(1, 101)]
+    monkeypatch.setattr(schedule, "SCHEDULES", tmp_path)
+    monkeypatch.setattr(schedule, "ROOT", tmp_path)
+    about = schedule.schedule({"items": items}, ch, titles=titles, copies=copies)
+    assert about["loop_days"] <= 2   # the ceiling holds; the length is worked out, not an input
+
+
+# ---------- watershed ----------
+
+def test_the_watershed_holds_an_eighteen_back(tmp_path, monkeypatch):
+    ch = channel(genres=["Drama"], watershed=True, films="no")
+    strong = show("Strong", 6, rating="18")
+    mild = show("Mild", 6)
+    titles = [strong, mild]
+    copies = {"Strong": show_copies("Strong", 6), "Mild": show_copies("Mild", 6)}
+    items = ([ep_item("Strong", 1, n, rating="18") for n in range(1, 7)]
+             + [ep_item("Mild", 1, n) for n in range(1, 7)])
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    strong_at = [c for c, m in slots if prog_of(m) == "Strong"]
+    assert strong_at, "the 18-rated show still goes out"
+    assert all(daypart(c % DAY) == "night" for c in strong_at)   # only at night
+
+
+def test_off_the_watershed_does_not_hold_an_eighteen_back(tmp_path, monkeypatch):
+    ch = channel(genres=["Drama"], watershed=False, films="no")
+    titles = [show("Strong", 20, rating="18")]
+    copies = {"Strong": show_copies("Strong", 20)}
+    items = [ep_item("Strong", 1, n, rating="18") for n in range(1, 21)]
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    parts = {daypart(c % DAY) for c, m in slots if prog_of(m) == "Strong"}
+    assert len(parts) > 1   # with the watershed off, the 18 isn't confined to the night
+
+
+# ---------- news from the genre ----------
+
+def test_news_comes_from_the_news_genre_not_the_subject(tmp_path, monkeypatch):
+    ch = channel(genres=["News", "Drama", "Game Show & Quiz"], films="no")
+    news = show("Newsroom", 6, genres=["News"])
+    quiz = show("Quiz Night", 6, genres=["Game Show & Quiz"], subjects=["News"])  # News only as subject
+    drama = show("Alpha", 6, genres=["Drama"])
+    titles = [news, quiz, drama]
+    copies = {t["name"]: show_copies(t["name"], 6) for t in titles}
+    items = [ep_item(t["name"], 1, n) for t in titles for n in range(1, 7)]
+    p = plan.build_plan({"items": items}, ch, 1997, titles=titles, copies=copies)
+    assert {m["programme"] for m in p["news"]} == {"Newsroom"}      # the News-genre show pooled as news
+    assert "Newsroom" not in p["queues"]                            # and kept out of the queues
+    assert "Quiz Night" in p["queues"]                              # the News subject is not news
+
+
+# ---------- segments ----------
+
+def test_segments_show_whole_on_a_classic_style_channel(tmp_path, monkeypatch):
+    ch = channel(genres=["Drama"], segments=True, films="no")
+    seg = segment("Evening Block")
+    titles = [show("Alpha", 6), seg]
+    copies = {"Alpha": show_copies("Alpha", 6), "Evening Block": film_copy("Evening Block")}
+    items = [ep_item("Alpha", 1, n) for n in range(1, 7)] + [film_item("Evening Block", duration=3600)]
+    p = plan.build_plan({"items": items}, ch, 1997, titles=titles, copies=copies)
+    assert [s["key"] for s in p["segments"]] == ["Evening Block"]   # the segment is in the plan, shown whole
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    assert any(m.get("id") == "Evening Block" for _c, m in slots)   # and laid out
+
+
+def test_segments_need_first_shown_on(tmp_path, monkeypatch):
+    # Without first_shown_on a channel isn't Classic-style, so segments stay out even with the flag on.
+    ch = read_channel({"number": 1, "segments": True, "hours": [0, 24]}, "test")
+    seg = segment("Block")
+    titles = [show("Alpha", 6), seg]
+    copies = {"Alpha": show_copies("Alpha", 6), "Block": film_copy("Block")}
+    items = [ep_item("Alpha", 1, n) for n in range(1, 7)] + [film_item("Block")]
+    p = plan.build_plan({"items": items}, ch, 1997, titles=titles, copies=copies)
+    assert p["segments"] == []
