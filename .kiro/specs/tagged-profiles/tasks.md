@@ -666,10 +666,59 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
     and Alex/the v1 path are gone.
   - _Requirements: R7, R8, R9.1_
 
-## Phase 4: Brother and the presets (R9) — outline
+## Phase 4: The presets (R9)
 
-- `alex` becomes `brother` (file, folder, stored choice), and the site reads its profile list from `profiles.json`.
-- Starting files for Mum, Dad, Sister and Child.
+Neutral numbered profiles, all built on the one v2 schema and rules (no family theme — no names implying a gender or
+age). Classic stays as it is. Five new profiles `Preset 1`–`Preset 5` are added; 1, 2, 4, 5 start as valid-but-empty
+scaffolds (five channels each, empty `include`, default settings) ready for the owner to fill; Preset 3 is the home
+for what was Alex, built from the `alex/` notes as per-channel `include` lists (no years, no genres) — but only when
+the owner says those notes are ready. The site reads its profile list from `profiles.json`.
+
+- [x] 35. Preset profile files and the one layout
+  - Add the preset profiles (v2 schema, same reader as Classic). Each has five channels (numbers 1–5) with empty
+    `include` and default settings, so each reads and plans to a valid (empty) schedule. No `year_from`/`year_to`,
+    no `genres` — these profiles pick by `include` only (and whatever per-channel settings the owner later sets).
+  - Preset 3 is reserved for the old Alex content; it stays an empty scaffold here. Building its channels from the
+    `alex/` notes is a separate task the owner triggers (task 37) — the `alex/` folder is the owner's working notes
+    and must not be read or touched until then.
+  - Done as (with the owner): the family theme was dropped — profiles are neutral and numbered. Classic becomes
+    `preset_0`; the five new ones are `preset_1`…`preset_5`. The file naming is uniform:
+    - source: `catalogue/profiles/<id>_profile.json` (e.g. `preset_0_profile.json`, name "Classic");
+    - output: a folder per profile, `web/public/schedules/<id>/<id>_schedule_N.json`, plus `<id>_listings.json`
+      and `<id>_stats.json`, all gitignored (rebuilt, not committed).
+    The old root `web/public/schedule-N.json`/`stats.json`/`listings.json` layout and the Classic-at-root
+    special-case are gone. `config.SCHEDULES` → `web/public/schedules`; `schedule.profile_folder` gives every
+    profile its own folder; `profiles.all_profile_ids`/`profile_path` derive the id from the `_profile` suffix (no
+    `CLASSIC` constant). `loudness` globs the new tree; `reports.channel_name` reads the profile (legacy report
+    rows that stored Classic as "classic" map to `preset_0`). Tests updated to the new names; ruff clean, pytest
+    285. Empty presets 1–5 are not built yet (the owner's call) — their folders fill when `schedule` runs.
+  - _Requirements: R9_
+
+- [x] 36. The site reads the profiles and the new layout
+  - The site offers Classic and Preset 1–5 and loads the chosen profile's schedules.
+  - Done as: `web/src/lib/profile.ts` lists `preset_0`…`preset_5` with the display name each profile carries
+    ("Classic", "Preset 1"…), defaults to `preset_0`, and `dataUrl(base)` resolves to
+    `schedules/<id>/<id>_<base>` so every data file is read from the profile's own folder;
+    `schedule.loadSchedule` fetches `<id>_schedule_N.json`. The stale hard-coded `alex`/Classic-at-root entries are
+    gone, and the old orphaned `web/public/alex/` output was removed. A separate `catalogue/profiles.json` wasn't
+    needed — the list is small and lives in `profile.ts`; revisit if it grows. Loading model settled: each profile
+    writes its own folder and the site loads the current profile's set (this matches the build in task 35). Web
+    typecheck/lint/tests/prettier all clean.
+  - _Requirements: R9_
+
+- [ ] 37. Build Preset 3 from the Alex notes (owner-triggered)
+  - When the owner says the `alex/` notes are ready: turn each `alex/*.md` file into one of Preset 3's channels as
+    an `include` list (the named programmes), no years and no genres. Per-channel settings (films, breaks,
+    watershed, nsfw, children's adverts on the children's channel) as the owner specifies.
+  - Do not start until the owner asks; do not read or change the `alex/` folder before then.
+  - Tests: Preset 3 reads and plans; a known included programme appears on its channel.
+  - _Requirements: R9_
+
+- [ ] 38. Run, review and commit
+  - Build every profile's schedules, confirm Classic is unchanged and the presets produce valid (empty or filled)
+    schedules. Update CLAUDE.md and README: the neutral Preset profiles, `profiles.json`, and how to fill a preset.
+  - Ask before committing.
+  - _Requirements: R9_
 
 ## Phase 5: Requests (R13) — outline
 

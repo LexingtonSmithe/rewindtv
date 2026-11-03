@@ -1,5 +1,5 @@
 """Each channel's schedule: a loop of whole days laid out from the catalogue, written for the web player
-as web/public/schedule-N.json, with the numbers for its about page in stats.json."""
+as web/public/schedules/<id>/<id>_schedule_N.json, with the numbers for its about page in <id>_stats.json."""
 import json
 import math
 import random
@@ -13,7 +13,7 @@ from .adverts import SHORTEST as ADVERT_SHORTEST
 from .adverts import suits as advert_suits
 from .config import ROOT, SCHEDULES, load_json
 from .copies import copies as build_copies
-from .profiles import CLASSIC, all_profile_ids
+from .profiles import all_profile_ids, profile_path
 from .programmes import load_programmes, match_programme
 from .text import EP_NUMBER, file_label
 
@@ -245,14 +245,14 @@ def episode_order(t):
 
 
 def profile_folder(pid):
-    """Where a profile's schedules go: Classic's in web/public itself, the others' in a folder of their own."""
-    return SCHEDULES if pid == CLASSIC else SCHEDULES / pid
+    """Where a profile's schedules go: a folder of its own, web/public/schedules/<id>/."""
+    return SCHEDULES / pid
 
 
 def schedule_all(seed=1997, only=None, profile=None):
-    """Every profile's schedules (Classic and those in catalogue/profiles), or just `profile`'s. Every profile is a
-    version 2 profile now (task 34): Classic is the preset in catalogue/profiles/classic.json, built from the
-    tagged catalogue through the select route like any other, so the same code path serves them all."""
+    """Every profile's schedules (each catalogue/profiles/<id>_profile.json), or just `profile`'s. Every profile is
+    a version 2 preset (task 34, phase 4): preset_0 is Classic, and each is built from the tagged catalogue through
+    the select route the same way, so one code path serves them all."""
     cat = {"items": db.load_items(), "updated": db.get_state("updated")}
     if not cat["items"]:
         sys.exit("No catalogue yet: run `python -I tools/catalogue.py crawl` (or `migrate`) first.")
@@ -278,26 +278,21 @@ def schedule_all(seed=1997, only=None, profile=None):
 
 def read_profile(pid):
     """A profile's channels, read as version 2 (profile_v2). Classic is the preset in classic.json; every other
-    profile is a version 2 file in catalogue/profiles/."""
+    profile is a version 2 file in catalogue/profiles/<id>_profile.json."""
     from . import profile_v2
-    path = ROOT / "catalogue" / "profiles" / f"{pid}.json"
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(profile_path(pid).read_text(encoding="utf-8"))
     return profile_v2.read(pid, data)
-
-
-# Classic's five channels, read from the preset, for anything that wants them without a schedule build.
-def classic_preset():
-    return read_profile(CLASSIC)
 
 
 def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_target, listed, items, titles, copies,
                      settings):
-    """One profile's schedule-N.json, listings.json and stats.json, in `folder`."""
+    """One profile's <id>_schedule_N.json, <id>_listings.json and <id>_stats.json, in `folder` (named for the id)."""
     folder.mkdir(parents=True, exist_ok=True)
-    stats_path = folder / "stats.json"
+    pid = folder.name
+    stats_path = folder / f"{pid}_stats.json"
     stats = load_json(stats_path, {})
     channels = {c["number"]: c for c in stats.get("channels", [])}
-    listings_path = folder / "listings.json"
+    listings_path = folder / f"{pid}_listings.json"
     by_channel = {int(n): entries for n, entries in load_json(listings_path, {}).get("channels", {}).items()}
     for number, ch in channel_list:
         if only in (None, number):
@@ -512,7 +507,8 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
             break
         days = min(max_loop_days, math.ceil(days * min(2, max(len(queues[n]) / max(pos[n], 1) for n in unfinished))))
 
-    out = profile_folder(chan_plan["profile"]) / f"schedule-{number}.json"
+    pid = chan_plan["profile"]
+    out = profile_folder(pid) / f"{pid}_schedule_{number}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"channel": f"Channel {number}", "number": number, "loudness_target": loudness_target,
                                **compact(items)}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

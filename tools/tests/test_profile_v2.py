@@ -134,8 +134,8 @@ def test_the_classic_preset_file_reads():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[2]
-    data = json.loads((root / "catalogue" / "profiles" / "classic.json").read_text(encoding="utf-8"))
-    p = read("classic", data)
+    data = json.loads((root / "catalogue" / "profiles" / "preset_0_profile.json").read_text(encoding="utf-8"))
+    p = read("preset_0", data)
     channels = p["channels"]
     assert [c["number"] for c in channels] == [1, 2, 3, 4, 5]
     # The first four channels take their network; children's content is routed to CBBC by genre, not network, so

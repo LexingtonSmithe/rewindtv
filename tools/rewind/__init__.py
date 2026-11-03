@@ -4,8 +4,8 @@
     python -I tools/catalogue.py crawl --full    search the whole archive again, not just recent uploads
     python -I tools/catalogue.py crawl --quick   no searching or link checks: re-sort what's already known
                                                  (use after editing the filters or catalogue/overrides.json)
-    python -I tools/catalogue.py schedule        tagged catalogue -> web/public/schedule-N.json for each channel,
-                                                 and each profile's in web/public/<profile>/ (--profile for just one)
+    python -I tools/catalogue.py schedule        tagged catalogue -> web/public/schedules/<id>/<id>_schedule_N.json,
+                                                 a folder per profile (--profile for just one)
     python -I tools/catalogue.py match           titles for everything wanted, matched to TVmaze and TMDB; then tag
     python -I tools/catalogue.py tag             genres, labels, ratings, completeness; the catalogue page's data
     python -I tools/catalogue.py programmes      rebuild the list of popular programmes from Wikipedia

@@ -1,19 +1,24 @@
-// Profiles: which set of schedules the site shows. Classic is the original five channels; the others are themed
-// channels of hand-picked programmes (catalogue/profiles/*.json), written by tools/catalogue.py to a folder each.
+// Profiles: which set of schedules the site shows. Each profile is a version 2 preset (catalogue/profiles/
+// <id>_profile.json), built by tools/catalogue.py into a folder of its own at web/public/schedules/<id>/, with its
+// files named <id>_schedule_N.json, <id>_listings.json and <id>_stats.json. preset_0 is Classic.
 
 export interface Profile {
   id: string;
+  /** Shown to the viewer (the profile file's `name`): "Classic", "Preset 1"… */
   name: string;
-  /** Where its schedule-N.json, listings.json and stats.json are, relative to the site. */
-  dir: string;
 }
 
-/** Keep in step with catalogue/profiles/: Classic, then one per profile file. */
+/** Keep in step with catalogue/profiles/: preset_0 (Classic) first, then preset_1…preset_5. */
 export const PROFILES: readonly Profile[] = [
-  { id: 'classic', name: 'Classic', dir: '' },
-  { id: 'alex', name: 'Alex', dir: 'alex/' },
+  { id: 'preset_0', name: 'Classic' },
+  { id: 'preset_1', name: 'Preset 1' },
+  { id: 'preset_2', name: 'Preset 2' },
+  { id: 'preset_3', name: 'Preset 3' },
+  { id: 'preset_4', name: 'Preset 4' },
+  { id: 'preset_5', name: 'Preset 5' },
 ];
 
+const DEFAULT = 'preset_0';
 const KEY = 'profile';
 
 export function profileById(id: string): Profile {
@@ -23,15 +28,18 @@ export function profileById(id: string): Profile {
 /** The profile chosen in this browser (Classic until another is picked; storage can be unavailable). */
 export function currentProfile(): Profile {
   try {
-    return profileById(localStorage.getItem(KEY) ?? 'classic');
+    return profileById(localStorage.getItem(KEY) ?? DEFAULT);
   } catch {
     return PROFILES[0]!;
   }
 }
 
-/** The address of one of the current profile's data files, e.g. dataUrl('listings.json'). */
+/**
+ * The address of one of the current profile's data files, by its base name. The files are named for the profile
+ * and live in its folder: dataUrl('listings.json') -> 'schedules/preset_0/preset_0_listings.json'.
+ */
 export function dataUrl(file: string, profile: Profile = currentProfile()): string {
-  return `${profile.dir}${file}`;
+  return `schedules/${profile.id}/${profile.id}_${file}`;
 }
 
 /** Change profile: stars belong to the old schedule's times, so they go, and the page starts again. */

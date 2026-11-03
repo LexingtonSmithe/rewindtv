@@ -72,7 +72,8 @@ def run(tmp_path, monkeypatch, ch, titles, copies, items, seed=1997):
     monkeypatch.setattr(schedule, "ROOT", tmp_path)
     schedule.schedule({"items": items}, ch, seed=seed, titles=titles, copies=copies)
     # A profile's schedules go in a folder of its own (profile_folder); the test channels carry pid "test".
-    s = json.loads((tmp_path / ch["profile"] / f"schedule-{ch['number']}.json").read_text())
+    pid = ch["profile"]
+    s = json.loads((tmp_path / pid / f"{pid}_schedule_{ch['number']}.json").read_text())
     clock, out = 0.0, []
     for m, length, *_ in s["slots"]:
         out.append((clock, s["media"][m]))

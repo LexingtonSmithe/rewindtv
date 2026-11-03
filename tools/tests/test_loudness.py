@@ -3,9 +3,12 @@ import json
 from rewind import db, loudness
 
 
-def write_schedule(folder, n, media, slots):
-    (folder / f"schedule-{n}.json").write_text(json.dumps({"channel": f"Channel {n}", "number": n, "version": 2,
-                                                           "media": media, "slots": slots}))
+def write_schedule(folder, n, media, slots, pid="preset_0"):
+    # A profile's schedules live in web/public/schedules/<id>/<id>_schedule_N.json (loudness globs */*_schedule_*)
+    d = folder / pid
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{pid}_schedule_{n}.json").write_text(json.dumps({"channel": f"Channel {n}", "number": n, "version": 2,
+                                                            "media": media, "slots": slots}))
 
 
 def test_airing_order_starts_from_now_and_takes_channels_in_turn(tmp_path, monkeypatch):

@@ -17,7 +17,7 @@ from .config import ROOT
 from .text import norm
 
 PROFILES_DIR = ROOT / "catalogue" / "profiles"
-CLASSIC = "classic"
+PROFILE_SUFFIX = "_profile"   # a profile's file is <id>_profile.json; its id (folder, schedule names) is <id>
 YEARS = (1900, 2005)   # a listed programme's default years: anything up to 2005, after that it's a reboot
 LINE_YEARS = re.compile(r"\s*\((\d{4})\s*[-–]\s*(\d{4})?\)\s*$")
 
@@ -59,15 +59,15 @@ def parse_list(lines):
     return shows
 
 
-def profile_ids():
-    """Every scheduled profile but Classic. Classic is the preset, read by profile_v2 (schedule.read_profile), not
-    a list reader, so it's named separately (all_profile_ids)."""
-    return sorted(p.stem for p in PROFILES_DIR.glob("*.json") if p.stem != CLASSIC)
+def profile_path(pid):
+    """The file for a profile id: catalogue/profiles/<id>_profile.json."""
+    return PROFILES_DIR / f"{pid}{PROFILE_SUFFIX}.json"
 
 
 def all_profile_ids():
-    """Every scheduled profile, Classic first. schedule_all builds each one from catalogue/profiles/<id>.json."""
-    return [CLASSIC] + profile_ids()
+    """Every scheduled profile, sorted (preset_0 first). schedule_all builds each from its <id>_profile.json.
+    An id is the file stem without the _profile suffix, so preset_0_profile.json is the profile preset_0."""
+    return sorted(p.stem[:-len(PROFILE_SUFFIX)] for p in PROFILES_DIR.glob(f"*{PROFILE_SUFFIX}.json"))
 
 
 def channel_programmes(pid, ch):
@@ -91,8 +91,8 @@ def load_profile_programmes():
     import json
 
     progs = []
-    for pid in profile_ids():
-        data = json.loads((PROFILES_DIR / f"{pid}.json").read_text(encoding="utf-8"))
+    for pid in all_profile_ids():
+        data = json.loads(profile_path(pid).read_text(encoding="utf-8"))
         for ch in data.get("channels", []):
             shows = parse_list(ch.get("programmes", []))
             progs += channel_programmes(pid, {**ch, "shows": shows})

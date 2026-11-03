@@ -154,7 +154,7 @@ const loaded = new Map<number, Promise<Schedule>>();
 export function loadSchedule(n: number): Promise<Schedule> {
   let p = loaded.get(n);
   if (!p) {
-    p = fetch(dataUrl(`schedule-${n}.json`))
+    p = fetch(dataUrl(`schedule_${n}.json`))
       .then((r) => (r.ok ? (r.json() as Promise<ScheduleFile>) : Promise.reject(new Error(String(r.status)))))
       .then(Schedule.fromFile)
       .catch(() => Schedule.offAir(n));

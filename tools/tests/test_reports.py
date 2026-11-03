@@ -202,7 +202,8 @@ def run_channel(tmp_path, monkeypatch, ch, titles, copies, items):
     monkeypatch.setattr(schedule, "SCHEDULES", tmp_path)
     monkeypatch.setattr(schedule, "ROOT", tmp_path)
     schedule.schedule({"items": items}, ch, titles=titles, copies=copies)
-    s = json.loads((tmp_path / ch["profile"] / f"schedule-{ch['number']}.json").read_text())
+    pid = ch["profile"]
+    s = json.loads((tmp_path / pid / f"{pid}_schedule_{ch['number']}.json").read_text())
     clock, out = 0.0, []
     for m, length, *_ in s["slots"]:
         out.append((clock, s["media"][m]))

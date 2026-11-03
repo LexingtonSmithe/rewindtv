@@ -21,7 +21,7 @@ def main(argv=None):
     c = sub.add_parser("crawl", help="update the catalogue")
     c.add_argument("--full", action="store_true", help="search the whole archive, not just recent uploads")
     c.add_argument("--quick", action="store_true", help="no searching or link checks")
-    s = sub.add_parser("schedule", help="write each profile's schedule-N.json from the catalogue")
+    s = sub.add_parser("schedule", help="write each profile's schedules (web/public/schedules/<id>/) from the catalogue")
     s.add_argument("--seed", type=int, default=1997, help="change to shuffle the running order")
     s.add_argument("--channel", type=int, choices=sorted(ON_AIR.values()), help="just this channel number")
     s.add_argument("--profile", choices=all_profile_ids(), help="just this profile (default: every one)")

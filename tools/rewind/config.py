@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 OVERRIDES = ROOT / "catalogue" / "overrides.json"     # hand corrections: in git
 PROGRAMMES = ROOT / "catalogue" / "programmes.json"   # the popular-programme list: in git
-SCHEDULES = ROOT / "web" / "public"   # the web player's static files: schedule-1.json to schedule-5.json and stats.json
+SCHEDULES = ROOT / "web" / "public" / "schedules"   # a folder per profile: schedules/<id>/<id>_schedule_N.json etc.
 UA = {"User-Agent": "rewind-tv-pilot/0.1 (personal project)"}
 
 # Before the database, the catalogue and caches were JSON files here; `migrate` imports them.

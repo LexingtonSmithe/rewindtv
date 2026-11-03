@@ -48,8 +48,8 @@ def airing_order(now=None):
     """Every "id/file" in the schedules, in the order they next go out from `now`, the channels taken in turn."""
     now = time.time() if now is None else now
     runs = []
-    # Every profile's channels: Classic's in web/public, the others' in a folder each (web/public/alex)
-    for path in sorted([*SCHEDULES.glob("schedule-*.json"), *SCHEDULES.glob("*/schedule-*.json")]):
+    # Every profile's channels: a folder each under web/public/schedules (<id>/<id>_schedule_N.json)
+    for path in sorted(SCHEDULES.glob("*/*_schedule_*.json")):
         s = json.loads(path.read_text(encoding="utf-8"))
         media = s.get("media", [])
         slots = s.get("slots", [])

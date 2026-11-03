@@ -33,10 +33,8 @@ from datetime import datetime, timezone
 
 from . import db
 from .archive import video_url
-from .channels import ON_AIR
 from .config import OVERRIDES, ROOT, UA, load_json
 from .loudness import measure_loudness
-from .profiles import CLASSIC
 
 D1_DATABASE = "rewind-reports"   # see web/wrangler.toml and web/reports-schema.sql
 WEB = ROOT / "web"
@@ -176,12 +174,14 @@ def mark_nsfw(items, identifier):
 # ---------- going through them ----------
 
 def channel_name(profile, number):
+    pid = "preset_0" if profile == "classic" else profile   # legacy reports stored Classic as "classic"
     try:
-        if profile == CLASSIC:
-            return next(name for name, n in ON_AIR.items() if n == number)
         from .schedule import read_profile
-        return next(f"{profile.title()} {c['number']}: {c.get('name') or 'Channel ' + str(c['number'])}"
-                    for c in read_profile(profile)["channels"] if c["number"] == number)
+        prof = read_profile(pid)
+        ch = next(c for c in prof["channels"] if c["number"] == number)
+        name = ch.get("name") or f"Channel {number}"
+        # Classic's channels go by their network name alone (ITV); other profiles prefix the profile and number.
+        return name if pid == "preset_0" else f"{prof['name']} {number}: {name}"
     except (StopIteration, SystemExit, OSError, KeyError):
         return f"{profile} {number}"
 
