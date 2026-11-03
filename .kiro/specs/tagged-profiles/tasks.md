@@ -617,9 +617,14 @@ match today's. Nothing in the catalogue tables changes; this is where they're fi
     differing episode counts). Classic still builds from the LEGACY route by default: the switch-over waits on the
     owner's `--compare` review (task 34), so nothing in `window()`/`_legacy_plan` was removed. ruff clean;
     `python -m pytest -q` 289 passed (284 before, +5: preset reads, BBC junctions, three compare tests).
-  - `catalogue/profiles/classic.json` (version 2, design 5.2): five channels, `first_shown_on` each, years
-    1990–2005 inclusive-pre (CBBC 1984–2005), `wanted: ["popular", "news", "soap"]`, watershed, films, junctions,
-    tapes; ITV and Channel 4 with adverts. It replaces the hard-coded Classic in `schedule()`/`profiles.py`.
+  - `catalogue/profiles/classic.json` (version 2, design 5.2): five channels, each built from the tagged catalogue
+    by its v2 settings — `first_shown_on` per channel, years 1990–2005 inclusive-pre (CBBC 1984–2005), and
+    `min_renown: 0` to start (an explicit floor that admits everything matching network + years, present so it can
+    be tuned up once `--compare` shows what lands). No `wanted` setting: the wanted list is only the crawl/match
+    seed now, not a channel filter. Watershed, films, segments and breaks
+    as task 32 settled them (segments/breaks only on these `first_shown_on` channels); ITV and Channel 4 with
+    adverts. It replaces the hard-coded Classic in `schedule()`/`profiles.py`, wiring the select route (task 32)
+    to a profile for the first time.
   - `python -I tools/catalogue.py schedule --compare` lists, per channel, the programmes today's `window()` gives
     against the preset's: what each has that the other doesn't, so the differences can be agreed before switching.
     Expected (design 5.2): later seasons of era shows (Bargain Hunt, Doctors), the 2008 grace (The Royle Family).
