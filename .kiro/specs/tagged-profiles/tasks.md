@@ -449,14 +449,91 @@ phase 3 reads the tables; the wanted list as a file of its own (`wanted.json`, r
     ones marked, and the wanted titles with nothing yet. (Its design is the owner's call; the browser checks too.)
   - _Requirements: R12.1_
 
-## Phase 3: Select (R2, R5, R7, R8, R9.1) — outline
+## Phase 3: Select (R2, R5, R7, R8, R9.1)
 
-- Profile version 2, with version 1 read for Alex.
-- `select.py` builds channel plans (design 6), and `schedule()` takes a plan. Channel `genres` and `exclude_genres`
-  go through `matches` (design 4.1), with unknown entries an error.
-- The watershed as a rating constraint, specials, films yes/no/only, includes and excludes, and the four year modes.
-- Classic rewritten as a version 2 preset (1990–2005 inclusive-pre), with the comparison against today's programme
-  lists per channel. Classic switches over once you've agreed the differences.
+Channels are chosen from the tagged catalogue, not matched afresh each build. `select.py` turns a channel's
+settings into a **plan** (what's in each queue and the rules for laying it out); the layout code lays a plan out,
+whoever built it. Classic becomes a version 2 preset built from the same rules, switched over once its programmes
+match today's. Nothing in the catalogue tables changes; this is where they're first read to build schedules.
+
+- [ ] 29. Profile version 2 and the reader
+  - `load_profile` reads a version 2 file (design 5.1): per channel `number`, `name`, `years` + `years_mode`,
+    `genres`, `exclude_genres`, `countries`, `first_shown_on`, `format`, `animated`, `audience`, `source`,
+    `max_rating`, `watershed`, `specials`, `films`, `adverts`, `tapes`, `junctions`, `hours`, `min_completeness`,
+    `min_renown`, `weight_by_renown`, `seasonal`, `dayparts`, `news_every`, `soap_hours`, `wanted`, `include`,
+    `exclude`. A missing setting means no filter (or today's behaviour for a flag).
+  - It's checked when read, so a mistake fails the build rather than quietly emptying a channel: every `genres` and
+    `exclude_genres` entry through `tags.check_entry`; `max_rating` a real rating; `years_mode` one of the four;
+    `first_shown_on`, `format`, `audience` from their lists; `include`/`exclude` lines in today's syntax (other
+    names after `|`, years in brackets, an optional `series N`).
+  - A **version 1** file (Alex today) is read as version 2: each channel's `programmes` become `include`, with
+    Alex's settings (adverts, children's on 5, films of the shows, no news, no watershed, 24h). Alex keeps working
+    unchanged until phase 4 renames it.
+  - Tests: a v2 file round-trips; each wrong value is caught with a clear message; a v1 file reads as the same
+    channels it makes today.
+  - _Requirements: R2.2, R7, R8.1_
+
+- [ ] 30. Selecting titles for a channel (`select.py`)
+  - `select(channel, titles, copies)` returns the titles that qualify, by design 6.2–6.4:
+    - **candidates**: all titles, or only those `wanted_by` the channel's `wanted` reasons (`popular`, `news`,
+      `soap`, or a profile id);
+    - **filters**: at least one of each chosen label (genres via `tags.matches`, countries, first shown on, format,
+      audience), `animated` either way, at least `min_completeness` and `min_renown`; `exclude_genres` rules a
+      title out even if `genres` let it in;
+    - **excludes** by name, then **includes** by name added whatever the filters (with their own years).
+  - A title with no copy to watch is kept only if it's an include (you may want it listed as "coming"); everything
+    else needs something playable.
+  - Tests, from design 6.2: Sport takes Grandstand and Boxing; Boxing takes neither; Quiz: Sport takes A Question
+    of Sport; exclude_genres wins; an unknown genre entry already errored in task 29; min_completeness and
+    min_renown; an include overrides the filters.
+  - _Requirements: R3.7, R3.8, R5.5, R7.1, R8.2, R8.3_
+
+- [ ] 31. Years and episodes
+  - For a channel with `years` from–to, a title qualifies if any season began in range; its seasons are kept by the
+    mode (design 6.3, R2.2): exclusive none outside, inclusive both sides, inclusive-pre earlier too, inclusive-post
+    later too. A film is in range by its year, a segment by its date.
+  - Each kept season's episodes in TVmaze order, then its unmatched uploads in today's order. Specials (season 0)
+    only if `specials`. Anything rated above `max_rating` dropped (episode, else season, else show), includes no
+    exception (R8.3).
+  - Soaps always take only the episodes aired in range, whatever the mode, shown from the channel's years not the
+    soap's first episode (R3.10) — today's soap behaviour, now from the tags.
+  - Tests: TNG 1990–1999 exclusive is seasons 4–7; inclusive-pre adds 1–3; a soap takes only its in-range episodes;
+    an 18 episode is dropped under max_rating 15.
+  - _Requirements: R2.2, R2.3, R5.5, R6_
+
+- [ ] 32. A channel plan, and the layout reading it
+  - `plan(channel, titles, copies)` gathers the lot into one plain structure (design 6.9): queues (each title's
+    episodes as copies, in order), the film pool, the news pool (genre News, not News-as-subject), tapes, break
+    pieces, hours, and the constraints (watershed, seasonal, dayparts, loudness).
+  - `schedule()` is rewritten to lay out a plan, dropping its two branches (Classic and `themed`) for one. Today's
+    behaviour is preserved: the loop length, fair shares, dayparts as a tie-breaker, films every `FILM_GAP`, news in
+    the evening, breaks and junctions, closedown.
+  - Films: `films` "yes" (as now), "no" (none), "only" (empty queues, films back to back). Tapes and breaks only on
+    a channel with `first_shown_on` set (a Classic-style channel).
+  - Watershed generalised: with `watershed` on, anything rated 18 starts only 21:00–end and finishes by 05:30 (not
+    just films and the hand `late` set). Seasonal "in season" holds a seasonal episode until its date comes round in
+    the loop (the loop's days map onto EPOCH dates).
+  - Tests: a plan lays out to the same shape as today for a Classic channel; films "only"; the watershed holds an 18
+    back; a seasonal episode lands in its season.
+  - _Requirements: R5.6, R6, R7, R11.2, R11.3_
+
+- [ ] 33. Classic as a version 2 preset, compared with today
+  - `catalogue/profiles/classic.json` (version 2, design 5.2): five channels, `first_shown_on` each, years
+    1990–2005 inclusive-pre (CBBC 1984–2005), `wanted: ["popular", "news", "soap"]`, watershed, films, junctions,
+    tapes; ITV and Channel 4 with adverts. It replaces the hard-coded Classic in `schedule()`/`profiles.py`.
+  - `python -I tools/catalogue.py schedule --compare` lists, per channel, the programmes today's `window()` gives
+    against the preset's: what each has that the other doesn't, so the differences can be agreed before switching.
+    Expected (design 5.2): later seasons of era shows (Bargain Hunt, Doctors), the 2008 grace (The Royle Family).
+  - Classic's schedules stay at `web/public/schedule-N.json`. It switches over once its list matches today's bar the
+    agreed differences; the old `window()`/`programmes` scheduling path is removed then.
+  - Tests: the preset reads and plans; `--compare` reports a known difference on a small catalogue.
+  - _Requirements: R9.1_
+
+- [ ] 34. Run, review and commit
+  - Build every profile's schedules from plans, and go through Classic's `--compare` with the owner.
+  - Update CLAUDE.md and README: profile v2, the settings, `select.py` and plans, Classic as a preset.
+  - Ask before committing.
+  - _Requirements: R7, R8, R9.1_
 
 ## Phase 4: Brother and the presets (R9) — outline
 
