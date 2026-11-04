@@ -144,10 +144,11 @@ Needs Python 3.10+ (standard library only) and, for loudness and the reports too
 python -I tools/catalogue.py request catalogue/requests.txt --source human   # retrieve each named title, whole (see below)
 python -I tools/catalogue.py request LIST --source recheck                   # search known titles for fresh copies
 python -I tools/catalogue.py tag LIST                    # labels and renown of exactly these titles (or --keys K...)
+python -I tools/catalogue.py enrich LIST --field F       # find episode-summary | title-summary | wikipedia-link for these titles
 python -I tools/catalogue.py link-check [LIST]           # check due video links (a list's titles', or all that are due)
 python -I tools/catalogue.py loudness [LIST]             # measure files not yet measured (hand-run; needs ffmpeg)
 python -I tools/catalogue.py site                        # write the catalogue page's data (web/public/catalogue.json)
-python -I tools/catalogue.py data-reports NAME           # matches | tags | missing -> reports/user_reports/NAME.md and .txt
+python -I tools/catalogue.py data-reports NAME           # matches | tags | missing | enrichment-gaps (--field) -> reports/user_reports/NAME.md and .txt
 python -I tools/catalogue.py schedule                    # write web/public/schedules/<id>/ for every profile
 python -I tools/catalogue.py viewer-reports              # pull viewer reports, act on them, write reports/function_reports/reports.html
 ```

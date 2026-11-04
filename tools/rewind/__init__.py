@@ -7,6 +7,11 @@
                                                  known titles only.
     python -I tools/catalogue.py tag LIST        labels and renown of exactly these titles (--keys K..; --all only
                                                  for a confirmed correction); no reports, no site
+    python -I tools/catalogue.py enrich LIST --field F
+                                                 find one missing piece the panel shows for exactly these titles:
+                                                 episode-summary | title-summary | wikipedia-link (--replace, only
+                                                 with --confirmed, replaces a stored value). The list is normally
+                                                 `data-reports enrichment-gaps --field F`'s.
     python -I tools/catalogue.py link-check [LIST]
                                                  check the due video links (never confirmed, or older than
                                                  RECHECK_DAYS); a 4xx drops one, three failures drop one
@@ -15,8 +20,9 @@
                                                  files in the database) and write reports/function_reports/reports.html
     python -I tools/catalogue.py site            the catalogue page's data (web/public/catalogue.json, titles/)
     python -I tools/catalogue.py data-reports NAME
-                                                 matches | tags | missing, from the database alone ->
+                                                 matches | tags | missing | enrichment-gaps, from the database alone ->
                                                  reports/user_reports/NAME.md and NAME.txt (a re-feedable list)
+                                                 (enrichment-gaps takes --field)
     python -I tools/catalogue.py schedule        tagged catalogue -> web/public/schedules/<id>/<id>_schedule_N.json,
                                                  a folder per profile (--profile for just one)
     python -I tools/catalogue.py import-legacy   build a new-schema database from today's (read-only on today's)
@@ -41,11 +47,12 @@ store; only cli imports services.
     library/    no commands: what the services share
         sources/    archive.org (archive), TVmaze (tvmaze), TMDB (tmdb), Wikipedia (wikipedia), and how the
                     listings are asked and cached (fetch)
-        steps/      resolve, find, screen, classify, place, link_check, tag, renown, loudness (measure)
+        steps/      resolve, find, screen, classify, place, link_check, tag, renown, loudness (measure), enrich
+                    (find a title's episode summaries, summary and Wikipedia link)
         text, progress, timings, channels, listings, summaries, films, adverts, copies, tags, layout,
         programme_match (popular programmes and which uploads are their episodes), request_list, profiles,
         profile_v2, select, plan, the reports' writers, corrections and lists (the hand data's checking loaders)
-    services/   one module per command: request, tag, link_check, loudness, viewer_reports, site, data_reports,
-                schedule, import_legacy, migrate_schema; _run holds the write lock around a writer's run
+    services/   one module per command: request, tag, enrich, link_check, loudness, viewer_reports, site,
+                data_reports, schedule, import_legacy, migrate_schema; _run holds the write lock around a writer's run
     cli         the command line
 """
