@@ -1,5 +1,5 @@
-"""The command line: request, tag, link-check, loudness, viewer-reports, site, data-reports, schedule, import-legacy,
-migrate-schema. See the package docstring."""
+"""The command line: request, tag, enrich, link-check, loudness, viewer-reports, site, data-reports, schedule,
+import-legacy, migrate-schema. See the package docstring."""
 import argparse
 import sys
 from pathlib import Path
@@ -53,6 +53,14 @@ def main(argv=None):
     s.add_argument("--seed", type=int, default=1997, help="change to shuffle the running order")
     s.add_argument("--channel", type=int, choices=sorted(ON_AIR.values()), help="just this channel number")
     s.add_argument("--profile", choices=all_profile_ids(), help="just this profile (default: every one)")
+    en = sub.add_parser("enrich", help="find one missing piece (an episode summary, a title summary, a Wikipedia link) "
+                                       "for exactly the titles on a list (see data-reports enrichment-gaps)")
+    en.add_argument("list", type=Path, help="a flat list of names (the request-list format)")
+    en.add_argument("--field", required=True, choices=["episode-summary", "title-summary", "wikipedia-link"],
+                    help="which piece to find")
+    en.add_argument("--replace", action="store_true",
+                    help="replace a value already stored (flagged and kept otherwise): needs --confirmed")
+    en.add_argument("--confirmed", metavar="NAME", help="the confirmed correction that needs --replace")
     ms = sub.add_parser("migrate-schema", help="bring the database's schema up to date (backs it up first)")
     ms.add_argument("--plan", action="store_true", help="show what the data-changing migrations would do, and stop")
     ms.add_argument("--yes", action="store_true", help="run data-changing migrations (after seeing their --plan)")
@@ -86,6 +94,9 @@ def run_command(args):
     elif args.cmd == "tag":
         from .services import tag
         tag.run(path_arg(args.list) if args.list else None, args.keys, args.everything, args.confirmed)
+    elif args.cmd == "enrich":
+        from .services import enrich
+        enrich.run(path_arg(args.list), args.field, args.replace, args.confirmed)
     elif args.cmd == "link-check":
         from .services import link_check
         link_check.run(path_arg(args.list) if args.list else None)

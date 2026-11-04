@@ -37,7 +37,7 @@ def nothing_written_in_the_catalogue(monkeypatch):
 def nothing_written_outside(tmp_path, monkeypatch):
     """Every test's reports and catalogue page data go to its own folder, never reports/ or web/public/."""
     from rewind.library import change_report, low_confidence_report, matches_report, missing_report, site_catalogue, tag_report
-    from rewind.services import data_reports, link_check, loudness, request, viewer_reports
+    from rewind.services import data_reports, enrich, link_check, loudness, request, viewer_reports
 
     monkeypatch.setattr(viewer_reports, "REPORTS_DIR", tmp_path / "reports")
     for module in (change_report, low_confidence_report, matches_report, missing_report, tag_report):
@@ -53,6 +53,9 @@ def nothing_written_outside(tmp_path, monkeypatch):
     monkeypatch.setattr(link_check, "LOST_FILE", tmp_path / "reports" / "link_check_lost.txt")
     monkeypatch.setattr(link_check, "TIMINGS_FILE", tmp_path / "reports" / "link_check_timings.tsv")
     monkeypatch.setattr(loudness, "REPORT", tmp_path / "reports" / "loudness.md")
+    monkeypatch.setattr(enrich, "NOT_FOUND_FILE", tmp_path / "reports" / "enrich_not_found.txt")
+    monkeypatch.setattr(enrich, "HELD_FILE", tmp_path / "reports" / "enrich_held.txt")
+    monkeypatch.setattr(enrich, "TIMINGS_FILE", tmp_path / "reports" / "enrich_timings.tsv")
     # The upload corrections: read, never written; each test's own (absent unless the test writes it), not the real one
     from rewind.library import corrections
     monkeypatch.setattr(corrections, "UPLOADS", tmp_path / "uploads.json")
