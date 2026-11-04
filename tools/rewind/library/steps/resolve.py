@@ -368,20 +368,33 @@ def in_era(lo, hi, start, end):
     return start <= hi + YEAR_SLACK and (end or 9999) >= lo - YEAR_SLACK
 
 
+def is_sibling(name, title):
+    """Whether `title` is a franchise sibling of `name` (franchise-matching R1): it starts with the requested name,
+    literally ("The" not dropped: "The Red Dwarf" is no sibling of Red Dwarf), followed by more words, however
+    separated — "Yu-Gi-Oh! Duel Monsters", "Yu-Gi-Oh! GX", "Yu-Gi-Oh! The Movie" for "Yu-Gi-Oh!"."""
+    key = name_key(name)
+    other = name_key(re.sub(r"\s*\((19|20)\d\d\)\s*$", "", title or ""))
+    return bool(key) and other != key and other.startswith(key + " ")
+
+
 def show_candidates(name, window, search):
-    """The TVmaze shows that plausibly are `name`, in the hinted era: same name ("exact") or name-plus-subtitle
-    ("loose"), dated, their run overlapping the window. Each as {name, year, country, id, source, exact}: `exact`
-    is True when the listed name IS the requested name (not a subtitled longer one), so the caller can weigh an
-    exact match against a cross-kind film. Built on choose_tvmaze's own name heuristics (listed_name /
+    """The TVmaze shows that plausibly are `name`, in the hinted era, their run overlapping the window: the same name
+    ("exact"), the name plus a subtitle ("loose"), or any other franchise sibling (a show whose name starts with the
+    requested one: R1.1). Each as {name, year, end, country, id, source, exact, sibling}: `exact` is True when the
+    listed name IS the requested name; `sibling` when it is a longer one starting with it (subtitled or not), so
+    the caller can tell a franchise from a single show. Built on choose_tvmaze's own name heuristics (listed_name /
     is_subtitled), not a reimplementation."""
     lo, hi = window if window else (None, None)
     key = re.sub(r"^the ", "", name_key(name))
     out = []
     for s in search(name):
         exact = listed_name(s) == key
-        if (exact or is_subtitled(name, s)) and in_era(lo, hi, began(s), ended(s)):
-            out.append({"name": s.get("name"), "year": began(s), "country": s.get("country"),
-                        "id": s["id"], "source": "tvmaze", "exact": exact})
+        subtitled = is_subtitled(name, s)
+        sibling = not exact and (subtitled or is_sibling(name, s.get("name")))
+        if (exact or subtitled or sibling) and in_era(lo, hi, began(s), ended(s)):
+            out.append({"name": s.get("name"), "year": began(s), "end": ended(s), "country": s.get("country"),
+                        "id": s["id"], "source": "tvmaze", "exact": exact, "sibling": sibling,
+                        "subtitled": subtitled})
     return out
 
 
@@ -400,13 +413,28 @@ def film_candidates(name, window, search):
         for r in search(q):
             rid = r["id"]
             yr = year_of(r.get("release_date"))
-            if rid in seen or yr is None or not (film_titles(r) & wanted):
+            if rid in seen or yr is None:
                 continue
+            # A franchise film (R1.4): its title starts with the name ("Yu-Gi-Oh! The Movie"), in the era
+            sibling = any(is_sibling(name, t) for t in (r.get("title"), r.get("original_title")))
+            if not (film_titles(r) & wanted) and not sibling:
+                continue
+            if lo is None and sibling and not (film_titles(r) & wanted) and yr > LATEST_ERA_START:
+                continue   # a bare name's franchise films are the era's, as its shows are (in_era)
             if lo is None or lo - 1 <= yr <= hi + 1:
                 seen.add(rid)
                 exact = bool({name_key(r.get("title")), name_key(r.get("original_title"))} & literal)
-                out.append({"name": r.get("title"), "year": yr, "id": rid, "source": "tmdb", "exact": exact})
+                out.append({"name": r.get("title"), "year": yr, "end": yr, "id": rid, "source": "tmdb",
+                            "exact": exact, "sibling": sibling and not exact, "subtitled": False})
     return out
+
+
+def covers(cand, window):
+    """Whether a candidate's run covers every year of the hinted window (with the usual year's slack): how a year
+    hint settles a franchise name on one series (R1.3: "Yu-Gi-Oh! (2000-2006)" is Duel Monsters, not GX)."""
+    lo, hi = window
+    start, end = cand.get("year"), cand.get("end") or 9999
+    return start is not None and start <= lo + YEAR_SLACK and end >= hi - YEAR_SLACK
 
 
 def build_show(name, window, hand, refresh):
@@ -490,6 +518,24 @@ def resolve(entry, hand=None, refresh=False):
     # exact show wins over any number of merely-loose "The Red Dwarf" films; an exact film wins over subtitled
     # shows. (R2b.5)
     exact = [c for c in all_cands if c["exact"]]
+
+    # A franchise (franchise-matching R1): the name has in-era siblings, shows or films that start with it. With an
+    # exact match too, the exact-name one is not assumed to be the one meant: divert, listing them all (R1.2, R1.4).
+    # The owner settles it by the line: naming the sibling (then it's the exact match), or a year hint that one
+    # sibling's run covers (R1.3).
+    siblings = [c for c in all_cands if c.get("sibling")]
+    if siblings and exact:
+        return None, [], [], None, ("ambiguous", all_cands), None
+    if siblings and window:
+        covering = [c for c in siblings if covers(c, window)]
+        if len(covering) == 1 and covering[0]["source"] == "tvmaze":
+            pick = covering[0]
+            title, seasons, episodes = build_show(pick["name"], window, {"tvmaze": pick["id"]}, refresh)
+            if title:
+                return title, seasons, episodes, "show", None, None
+    if any(c.get("sibling") and not c.get("subtitled") for c in all_cands):
+        # A sibling found only by its name's start ("Bargain Hunt" for "Bargain") is never resolved quietly
+        return None, [], [], None, ("ambiguous", all_cands), None
 
     if len(exact) == 1:
         # One exact match across both kinds: it wins. Anything loose it beat is passed over (confirm-logged, since

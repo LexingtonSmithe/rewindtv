@@ -264,6 +264,29 @@ NO_COUNTRY_PAIR = [
 ]
 
 
+# TVmaze's answer for "Yu-Gi-Oh!" (franchise-matching's worked case): the 1998 series is the only exact name; Duel
+# Monsters (the one shown here) and the others are siblings; Zexal and later began after the era.
+YU_GI_OH = [
+    {"id": 19502, "name": "Yu-Gi-Oh!", "premiered": "1998-04-04", "ended": "1998-10-10", "country": "JP"},
+    {"id": 19500, "name": "Yu-Gi-Oh! Zexal", "premiered": "2011-04-11", "ended": "2014-03-23", "country": "JP"},
+    {"id": 4100, "name": "Yu-Gi-Oh! GX", "premiered": "2004-10-06", "ended": "2008-03-26", "country": "JP"},
+    {"id": 4099, "name": "Yu-Gi-Oh! Duel Monsters", "premiered": "2000-04-18", "ended": "2006-09-29", "country": "JP"},
+    {"id": 15302, "name": "Yu-Gi-Oh! Capsule Monsters", "premiered": "2006-09-09", "ended": "2006-11-25",
+     "country": "US"},
+]
+DUEL_MONSTERS = {**YU_GI_OH[3], "type": "Animation", "episodes": [
+    {"id": 1, "season": 1, "number": 1, "name": "The Heart of the Cards", "airdate": "2000-04-18"},
+    {"id": 2, "season": 1, "number": 2, "name": "The Gauntlet is Thrown", "airdate": "2000-04-25"}]}
+YU_GI_OH_FILM = [{"id": 10045, "title": "Yu-Gi-Oh! The Movie", "original_title": "Yu-Gi-Oh! The Movie",
+                  "release_date": "2004-08-13"}]
+
+
+def franchise(monkeypatch, search=YU_GI_OH):
+    monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: [
+        s for s in search if s["name"].lower().startswith(name.lower().split(" (")[0][:8])])
+    monkeypatch.setattr(resolver, "tvmaze_show", lambda i, refresh=False: DUEL_MONSTERS if i == 4099 else None)
+
+
 def nothing_saved(world, monkeypatch):
     """A diverted name must neither search archive.org nor write anything (R2b.4)."""
     monkeypatch.setattr(request, "find", lambda name: pytest.fail("diverted name searched archive"))
@@ -334,6 +357,58 @@ def test_a_none_country_multi_candidate_diverts_ambiguous_not_versions(world, mo
     nothing_saved(world, monkeypatch)
     counts = request.run(write_list(tmp_path, "Survivors\n"), "human")
     assert counts == {"ambiguous": 1}
+
+
+# ---------- a franchise name diverts unless it's settled (franchise-matching R1) ----------
+
+def test_a_bare_franchise_name_diverts_with_its_siblings_and_the_fixes(world, monkeypatch, tmp_path):
+    """Yu-Gi-Oh! no longer resolves quietly to the 1998 series (R1.2): it diverts, listing the in-era siblings and
+    the lines that would settle it (R1.5)."""
+    franchise(monkeypatch)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Yu-Gi-Oh!\n"), "human") == {"ambiguous": 1}
+    assert titles.title_keys() == []
+    text = request.DIVERT_FILE.read_text(encoding="utf-8")
+    for show in ("Yu-Gi-Oh! (1998, tvmaze 19502)", "Yu-Gi-Oh! Duel Monsters (2000, tvmaze 4099)",
+                 "Yu-Gi-Oh! GX (2004, tvmaze 4100)"):
+        assert show in text
+    assert "Zexal" not in text                                       # began after the era: not a contender
+    assert "#   try: Yu-Gi-Oh! Duel Monsters (2000-2006) | Yu-Gi-Oh!\n" in text
+    assert "#   try: Yu-Gi-Oh! (1998-1998)\n" in text
+    assert text.endswith("\nYu-Gi-Oh!\n")                            # the line itself, re-feedable
+
+
+def test_a_year_hint_one_sibling_covers_settles_it_on_that_series(world, monkeypatch, tmp_path):
+    """"Yu-Gi-Oh! (2000-2006)": only Duel Monsters ran through all of it (GX began in 2004), so it resolves to
+    Duel Monsters, under its own name, requested as the line's name (R1.3)."""
+    franchise(monkeypatch)
+    assert request.run(write_list(tmp_path, "Yu-Gi-Oh! (2000-2006)\n"), "human") == {"resolved": 1}
+    t = only_title()
+    assert (t["key"], t["name"], t["requested_as"]) == ("tvmaze:4099", "Yu-Gi-Oh! Duel Monsters", "yu gi oh")
+    assert [e["episode_number"] for e in t["episodes"]] == [1, 2]
+
+
+def test_naming_the_sibling_outright_resolves_it(world, monkeypatch, tmp_path):
+    franchise(monkeypatch)
+    assert request.run(write_list(tmp_path, "Yu-Gi-Oh! Duel Monsters\n"), "human") == {"resolved": 1}
+    assert only_title()["key"] == "tvmaze:4099"
+
+
+def test_a_franchise_film_diverts_an_exact_show(world, monkeypatch, tmp_path):
+    """A film whose title starts with the name counts as a sibling too (R1.4)."""
+    franchise(monkeypatch, YU_GI_OH[:1])   # the 1998 series alone, and the film
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: YU_GI_OH_FILM)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Yu-Gi-Oh!\n"), "human") == {"ambiguous": 1}
+    assert "Yu-Gi-Oh! The Movie (2004, tmdb 10045)" in request.DIVERT_FILE.read_text(encoding="utf-8")
+
+
+def test_a_show_found_only_by_its_names_start_is_never_resolved_quietly(world, monkeypatch, tmp_path):
+    """"Bargain" must not quietly become Bargain Hunt: a sibling that isn't a subtitle of the name diverts."""
+    monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: [
+        {"id": 900, "name": "Bargain Hunt", "premiered": "2000-03-13", "ended": None, "country": "GB"}])
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Bargain\n"), "human") == {"ambiguous": 1}
 
 
 def test_a_wrong_hand_correction_stops_the_run_before_anything_is_saved(world, monkeypatch, tmp_path):

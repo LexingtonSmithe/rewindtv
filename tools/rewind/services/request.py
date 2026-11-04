@@ -71,11 +71,29 @@ def write_divert(name, reason, candidates, path=None):
     listed = " | ".join(
         f"{c.get('name') or name} ({c.get('year') or '?'}, {c.get('source')} {c.get('id')})" for c in candidates
     ) or "nothing found"
-    block = f"# {reason}: {listed}\n{name}\n"
+    block = f"# {reason}: {listed}\n"
+    if any(c.get("sibling") for c in candidates):
+        # A franchise (franchise-matching R1.5): the fixes, as lines to copy into the request list instead of this one
+        block += "".join(f"#   try: {fix}\n" for fix in fixes(name, candidates))
+    block += f"{name}\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     header = "" if path.exists() else DIVERT_HEADER + "\n"
     with path.open("a", encoding="utf-8") as f:
         f.write(header + block)
+
+
+def fixes(name, candidates):
+    """The re-feedable lines that would settle a franchise name on each candidate (R1.3, R1.5): a sibling by its own
+    name (with the requested one as an alias, so the earlier title it made is found: R5.2), the exact match by the
+    name with its years."""
+    out = []
+    for c in candidates:
+        years = f" ({c['year']}-{c.get('end') or c['year']})" if c.get("year") else ""
+        if c.get("sibling"):
+            out.append(f"{c['name']}{years} | {name}")
+        else:
+            out.append(f"{name}{years}")
+    return list(dict.fromkeys(out))
 
 
 def write_confirm(picked, passed_over, path=None):
