@@ -18,14 +18,21 @@ beside it (reports/user_reports/<name>.txt, the request-list format) so the answ
                                   what the checks back-fill and the single pick change (title-matching R7.3): the
                                   titles whose picked copy changes, episodes gaining/losing a copy, and every
                                   profile's channel queues, this database compared with the one at PATH
-A new question is added as its own entry here, not as an option on another.
+    data-reports enrichment-gaps [--field F]
+                                  the shows and films we would display that lack an episode summary, a show or film
+                                  summary or a Wikipedia link (F is episode-summary, title-summary or wikipedia-link);
+                                  the list is the titles missing F (feed it to `enrich`). With no field, the counts
+                                  for every field and an empty list.
+
+A new question is added as its own entry here, not as an option on another. Every question takes the command's options
+(`ask(md, **options)`) and reads the ones it needs.
 """
 import sys
 
 from ..config import USER_REPORTS
-from ..library import change_report, low_confidence_report, matches_report, missing_report, tag_report
+from ..library import change_report, enrichment_report, low_confidence_report, matches_report, missing_report, tag_report
 from ..library.steps.tag import completeness
-from ..store import archive, bridge, connect, copies, titles
+from ..store import archive, bridge, connect, copies, gaps, titles
 
 LIST_HEADER = "# Re-feedable list (one name per line, the request-list format). Written with {md}.\n"
 
@@ -34,31 +41,31 @@ def _titles():
     return bridge.legacy_titles(completeness=completeness)
 
 
-def _matches(out):
+def _matches(out, **options):
     items = {t.get("key", t["id"]): t for t in bridge.legacy_items()}
     return matches_report.write_report(items, _titles(), bridge.legacy_matches(), out)
 
 
-def _tags(out):
+def _tags(out, **options):
     titles = _titles()
     tag_report.write_report(titles, out)
     return tag_report.names_to_check(titles)
 
 
-def _missing(out):
+def _missing(out, **options):
     titles = _titles()
     missing_report.write_report(titles, out)
     return missing_report.names(titles)
 
 
-def _low_confidence(out):
+def _low_confidence(out, **options):
     review = copies.review()
     by_key = titles.names()
     low_confidence_report.write_report(review, by_key, out)
     return low_confidence_report.names(review, by_key)
 
 
-def _language(out):
+def _language(out, **options):
     """The files whose stored text disagreed with archive.org's language field (title-matching R4.4). Returns the
     titles holding such a file, for the re-feedable list."""
     mismatches = archive.language_mismatches()
@@ -75,7 +82,7 @@ def _language(out):
     return [by_key.get(k, k) for k in keys]
 
 
-def _compare(out, before=None):
+def _compare(out, before=None, **options):
     """title-matching R7.3: compare this database with the one at `before` (opened read-only, as it is older and must
     not be touched). `before` is a Path given with --before."""
     if before is None:
@@ -86,6 +93,14 @@ def _compare(out, before=None):
     finally:
         before_conn.close()
     return changed
+
+
+def _enrichment_gaps(out, field=None, **options):
+    if field is not None and field not in gaps.FIELDS:
+        sys.exit(f"No field called {field!r}. It can report: {', '.join(gaps.FIELDS)}")
+    return enrichment_report.write_report(out, gaps.counts(), field, gaps.missing(field) if field else ())
+
+
 QUESTIONS = {
     "matches": (_matches, "how each title was matched to TVmaze and TMDB, and its copies placed"),
     "tags": (_tags, "each title's labels, and the ones the rules are least sure of"),
@@ -93,6 +108,8 @@ QUESTIONS = {
     "low-confidence": (_low_confidence, "the copies whose checks are weak or disagree, and the episodes held only by one"),
     "language": (_language, "the files whose text pointed to a different language than archive.org's field"),
     "compare": (_compare, "what the checks back-fill and the single pick change, vs the database at --before (R7.3)"),
+    "enrichment-gaps": (_enrichment_gaps, "the titles we would display that lack a summary or a Wikipedia link "
+                                          "(--field says which)"),
 }
 
 
@@ -100,22 +117,21 @@ def questions():
     return {name: about for name, (_, about) in QUESTIONS.items()}
 
 
-def run(name=None, before=None):
-    """Answer `name`. Returns the paths written (the report, and its list). With no name, prints the questions.
-    `before` (a Path) is only read by `compare` (R7.3); the other questions ignore it."""
+def run(name=None, **options):
+    """Answer `name` (`options`, such as `field` or `before`, go to the question that reads them). Returns the paths
+    written (the report, and its list). With no name, prints the questions."""
     if name is None:
         print("Questions data-reports can answer:", file=sys.stderr)
         for q, about in questions().items():
-            print(f"  data-reports {q:14} {about}", file=sys.stderr)
+            print(f"  data-reports {q:16} {about}", file=sys.stderr)
         return []
     if name not in QUESTIONS:
         sys.exit(f"No question called {name!r}. It can answer: {', '.join(QUESTIONS)}")
     ask, _ = QUESTIONS[name]
     md = USER_REPORTS / f"{name}.md"
     md.parent.mkdir(parents=True, exist_ok=True)
-    names = ask(md, before=before) if name == "compare" else ask(md)
+    names = ask(md, **options)
     txt = USER_REPORTS / f"{name}.txt"
     txt.write_text(LIST_HEADER.format(md=md.name) + "".join(f"{n}\n" for n in names), encoding="utf-8")
     print(f"Report -> {md}\nList ({len(names)} titles) -> {txt}", file=sys.stderr)
     return [md, txt]
-

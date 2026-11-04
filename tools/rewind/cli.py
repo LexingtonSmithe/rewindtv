@@ -44,8 +44,11 @@ def main(argv=None):
     sub.add_parser("site", help="write the catalogue page's data (web/public/catalogue.json and titles/)")
     dr = sub.add_parser("data-reports", help="answer a named question about the catalogue from the database "
                                              "(reports/user_reports/<name>.md and .txt); no name lists them")
-    dr.add_argument("name", nargs="?", help="matches, tags, missing, low-confidence, language or compare")
+    dr.add_argument("name", nargs="?",
+                    help="matches, tags, missing, low-confidence, language, compare or enrichment-gaps")
     dr.add_argument("--before", type=Path, help="for `compare`: a copy of the database before the change (R7.3)")
+    dr.add_argument("--field", choices=["episode-summary", "title-summary", "wikipedia-link"],
+                    help="for enrichment-gaps: the field to list the missing titles of (none: only the counts)")
     s = sub.add_parser("schedule", help="write each profile's schedules (web/public/schedules/<id>/) from the catalogue")
     s.add_argument("--seed", type=int, default=1997, help="change to shuffle the running order")
     s.add_argument("--channel", type=int, choices=sorted(ON_AIR.values()), help="just this channel number")
@@ -97,7 +100,7 @@ def run_command(args):
         site.run()
     elif args.cmd == "data-reports":
         from .services import data_reports
-        data_reports.run(args.name, before=args.before)
+        data_reports.run(args.name, before=args.before, field=args.field)
     else:
         from .services import schedule
         schedule.schedule_all(args.seed, args.channel, args.profile)

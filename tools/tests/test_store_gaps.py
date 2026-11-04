@@ -1,36 +1,15 @@
 """The read-only gaps (enrichment-display R3): only titles we would display are listed, and each field asks only the
 kinds it applies to."""
 import pytest
+from enrichment_fixtures import build
 
-from rewind.store import archive, gaps, titles
+from rewind.store import gaps, titles
+from rewind.store.connect import connection
 
 
 @pytest.fixture
 def catalogue(f2):
-    """Alpha (displayable, one of three episodes summarised), Bravo (no copy), Charlie (only a broken copy), Delta
-    (only an nsfw copy), Echo (displayable, every episode summarised, with a link), a film, a second film with no copy
-    and a segment."""
-    for number, (key, name) in enumerate([("tvmaze:1", "Alpha"), ("tvmaze:2", "Bravo"), ("tvmaze:3", "Charlie"),
-                                          ("tvmaze:4", "Delta"), ("tvmaze:5", "Echo")], 1):
-        show = f2.show(key, name, episodes=[(1, 1), (1, 2), (1, 3)], summary=None)
-        for i, e in enumerate(show["episodes"]):
-            e["tvmaze_id"] = number * 100 + i
-        titles.save(show)
-    titles.save_episode_summaries("tvmaze:1", {100: "Only one."})
-    titles.save_episode_summaries("tvmaze:5", {500: "a", 501: "b", 502: "c"})
-    titles.save_enrichment("tvmaze:5", "wikipedia_link", "https://en.wikipedia.org/wiki/Echo")
-    titles.save_enrichment("tvmaze:5", "summary", "Echo's show summary.")
-    f2.film("tmdb-film:1", "Hook", summary=None)
-    f2.film("tmdb-film:2", "Unplaced Film", summary=None)
-    f2.segment()
-    for i, (title, season, number) in enumerate([("tvmaze:1", 1, 1), ("tvmaze:3", 1, 1), ("tvmaze:4", 1, 1),
-                                                 ("tvmaze:5", 1, 1), ("tmdb-film:1", None, None),
-                                                 ("name:itv-night", None, None)]):
-        key = f2.file(f"up{i}", f"f{i}.mp4")
-        f2.place(title, key, season, number)
-    archive.mark_broken(("up1", "f1.mp4"), "does not play")
-    archive.mark_nsfw(("up2", "f2.mp4"))
-    return f2
+    return build(f2)
 
 
 def test_only_titles_with_a_usable_copy_that_is_not_nsfw_are_displayable(catalogue):
@@ -57,7 +36,6 @@ def test_title_summary_and_wikipedia_link_list_shows_and_films_missing_them(cata
 def test_a_title_that_has_the_field_is_not_listed_and_an_empty_string_counts_as_missing(catalogue):
     titles.save_enrichment("tmdb-film:1", "summary", "A boy who never grew up.")
     assert [g.name for g in gaps.missing("title-summary")] == ["Alpha"]
-    from rewind.store.connect import connection
     connection().execute("UPDATE titles SET summary = '' WHERE key = 'tmdb-film:1'")
     assert [g.name for g in gaps.missing("title-summary")] == ["Alpha", "Hook"]
 
@@ -72,7 +50,6 @@ def test_an_unknown_field_is_refused(catalogue):
 
 
 def test_the_gaps_change_nothing(catalogue):
-    from rewind.store.connect import connection
     before = connection().total_changes
     gaps.counts()
     assert connection().total_changes == before
