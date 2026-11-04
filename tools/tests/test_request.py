@@ -8,7 +8,7 @@ import pytest
 
 from rewind.library.steps import resolve as resolver
 from rewind.services import request
-from rewind.store.f2 import archive, availability, copies, lock, titles
+from rewind.store import archive, availability, copies, lock, titles
 
 DATA = Path(__file__).parent / "data"
 SEARCHES = json.loads((DATA / "tvmaze_searches.json").read_text(encoding="utf-8"))

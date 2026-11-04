@@ -6,7 +6,7 @@ import pytest
 
 from rewind.library import corrections, text
 from rewind.library.sources import fetch, tmdb, tvmaze
-from rewind.store.f2 import connect
+from rewind.store import connect
 
 
 @pytest.fixture

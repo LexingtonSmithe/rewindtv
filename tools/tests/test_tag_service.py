@@ -3,7 +3,7 @@ import pytest
 
 from rewind.library.steps import tag as tag_step
 from rewind.services import tag as service
-from rewind.store.f2 import archive, copies, lock, titles
+from rewind.store import archive, copies, lock, titles
 
 TMDB = {326: {"genres": ["Comedy", "Sci-Fi & Fantasy"], "ratings": {"GB": "12"}, "vote_count": 468,
               "networks": ["BBC Two"], "origin_country": ["GB"], "keywords": ["sitcom"], "overview": "A sitcom."},

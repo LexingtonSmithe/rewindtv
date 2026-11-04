@@ -1,7 +1,7 @@
 """The viewer-reports owner (plan A6)."""
 import json
 
-from rewind.store.f2 import connect, viewer_reports
+from rewind.store import connect, viewer_reports
 
 
 def report(n, identifier="up1", file="a.mp4", **more):

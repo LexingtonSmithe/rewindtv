@@ -9,10 +9,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from itertools import islice
 
-from ...config import DATABASE
-from ..migrations import CannotMigrate, SchemaBehind
-
-LATEST = 1   # the F2 schema's migration number this code expects (schema.create is migration 1)
+from ..config import DATABASE
+from .migrations import LATEST, CannotMigrate, SchemaBehind  # noqa: F401 (LATEST: the schema the code expects)
 
 _local = threading.local()
 _checked = {}   # path -> the file's mtime when it was last verified, so a connection per thread isn't a check each

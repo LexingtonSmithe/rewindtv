@@ -7,7 +7,7 @@ import urllib.parse
 import urllib.request
 
 from ...config import UA
-from ...store.f2 import archive as archive_store
+from ...store import archive as archive_store
 
 METADATA_AT_ONCE = threading.BoundedSemaphore(4)   # asked for 4 at a time at most...
 METADATA_PAUSE = 0.25                              # ...each with a moment's pause after

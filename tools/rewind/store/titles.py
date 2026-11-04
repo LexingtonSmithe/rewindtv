@@ -1,101 +1,438 @@
-"""Owner of `titles`, `seasons` and `episodes`: each title the catalogue has (a show, a film or a segment), a show's
-seasons and episodes as the listing gives them. Only this module writes these tables; a title's matches change with
-it, through the matches owner, in the same transaction.
+"""Owner of `titles`, `shows`, `films`, `segments`, `episodes` and the label tables (`title_genres`, `title_countries`,
+`title_dayparts`, `title_seasonal`, `episode_seasonal`): each title the catalogue has, a show's episodes, and what
+tagging says about them. A title and its children change together, in one transaction. The shapes (`Title`, `Episode`,
+`Labels`, `Renown`) are the contract's section 5: plain dicts.
 
-A title is a dict of its columns ("key", "kind", "name", "year", "tvmaze", "tmdb", and the provenance columns) and
-whatever is in its JSON `data` (labels, rating, measures…); likewise a season ("number", "first_aired") and an
-episode ("season", "number", "title", "aired"). The JSON keys can't take a column's name.
+How `save` treats what it is given (so a retrieval never wipes what tagging or a human set):
+- provenance is carried forward: `origin` never reverts from `requested`, and `requested_at`, `requested_as` and
+  `links_checked_at` keep their stored value when the incoming one is None;
+- `labels` and `renown` of None leave the stored ones alone (use `save_labels` / `save_renown` to change them);
+- an episode's `rating`, `rating_source`, `special_kind`, `aired_in_season` and `seasonal` are kept when the incoming
+  episode leaves the key out (a key present, even as None, sets it);
+- an episode no longer listed is removed unless a copy is placed on it (then it stays: the copy is real).
+
+An Episode's `seasonal` is None, a name, or (the one episode that is both Christmas and Halloween) a list of names;
+`save` takes either form.
 """
-import json
 
-from ..db import connection, transaction
-from . import matches as matches_owner
+from . import copies
+from .connect import chunks, connection, transaction
+from .lookups import id_of
 
-TITLE_COLUMNS = ("key", "kind", "name", "year", "tvmaze", "tmdb", "origin", "links_checked_at", "requested_at")
-SEASON_COLUMNS = ("number", "first_aired")
-EPISODE_COLUMNS = ("season", "number", "title", "aired")
-PROVENANCE_COLUMNS = ("origin", "links_checked_at", "requested_at")
+TAG_VERSION = "1"      # default stamps; the services pass the rules' own version (foundations R13)
+RENOWN_VERSION = "1"
 
-
-def _split(row, columns):
-    return [row.get(c) for c in columns], json.dumps({k: v for k, v in row.items() if k not in columns},
-                                                     ensure_ascii=False)
-
-
-def _keep_provenance(conn, title):
-    """Carry a title's provenance forward when it's rewritten (incremental-catalogue R3). `match` rebuilds a title
-    row from the listings and knows nothing of these columns, so without this a re-match would revert a `requested`
-    title to `discovered` and null its timestamps. Any column the caller sets explicitly wins; otherwise the stored
-    value is kept. `origin` is one-directional: once `requested`, it never reverts to `discovered`."""
-    row = conn.execute("SELECT origin, links_checked_at, requested_at FROM titles WHERE key = ?",
-                       (title["key"],)).fetchone()
-    prior = dict(zip(PROVENANCE_COLUMNS, row)) if row else {}
-    merged = dict(title)
-    for col in PROVENANCE_COLUMNS:
-        if title.get(col) is None and prior.get(col) is not None:
-            merged[col] = prior[col]
-    # once requested, stays requested, whatever a later rebuild claims
-    if prior.get("origin") == "requested" or title.get("origin") == "requested":
-        merged["origin"] = "requested"
-    merged["origin"] = merged.get("origin") or "discovered"   # a title saved without one is 'discovered'
-    return merged
+TITLE_SELECT = (
+    "SELECT t.id, t.key, k.name, t.name, t.year, t.summary, t.language, t.origin, t.requested_at, t.requested_as, "
+    "t.links_checked_at, r.name, rs.name, t.rerated, au.name, aus.name, t.animated, ans.name, fo.name, fos.name, "
+    "t.renown_score, t.renown_confidence, t.wikipedia_views, t.tmdb_votes, t.resolve_version, t.tag_version, "
+    "t.renown_version "
+    "FROM titles t JOIN title_kinds k ON k.id = t.kind_id LEFT JOIN ratings r ON r.id = t.rating_id "
+    "LEFT JOIN value_sources rs ON rs.id = t.rating_source_id LEFT JOIN audiences au ON au.id = t.audience_id "
+    "LEFT JOIN value_sources aus ON aus.id = t.audience_source_id "
+    "LEFT JOIN value_sources ans ON ans.id = t.animated_source_id "
+    "LEFT JOIN first_shown_on_channels fo ON fo.id = t.first_shown_on_id "
+    "LEFT JOIN value_sources fos ON fos.id = t.first_shown_on_source_id")
+EPISODE_FIELDS = ("rating", "rating_source", "special_kind", "aired_in_season", "seasonal")
 
 
-def save_title(title, seasons=(), episodes=(), matches=None):
-    """Replace one title, its seasons and episodes (a show's), and (if given) its matches, in one transaction.
-    Provenance columns (origin, links_checked_at, requested_at) are carried forward on a rewrite (_keep_provenance)."""
-    key = title["key"]
-    with transaction() as conn:
-        title = _keep_provenance(conn, title)
-        cols, data = _split(title, TITLE_COLUMNS)
-        conn.execute(
-            "INSERT OR REPLACE INTO titles (key, kind, name, year, tvmaze, tmdb, origin, links_checked_at, "
-            "requested_at, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (*cols, data))
-        conn.execute("DELETE FROM seasons WHERE title_key = ?", (key,))
-        conn.execute("DELETE FROM episodes WHERE title_key = ?", (key,))
-        conn.executemany("INSERT INTO seasons (title_key, number, first_aired, data) VALUES (?, ?, ?, ?)",
-                         [(key, *c, d) for c, d in (_split(s, SEASON_COLUMNS) for s in seasons)])
-        conn.executemany("INSERT INTO episodes (title_key, season, number, title, aired, data) VALUES (?, ?, ?, ?, ?, ?)",
-                         [(key, *c, d) for c, d in (_split(e, EPISODE_COLUMNS) for e in episodes)])
-        if matches is not None:
-            matches_owner.replace(conn, key, matches)
+class UnknownTitle(KeyError):
+    """A title key the store doesn't have."""
+
+    def __str__(self):
+        return f"no title {self.args[0]!r}"
 
 
-def delete_title(key, force=False):
-    """Remove a title and its seasons/episodes/matches. A `requested` title is kept (it records a human's request,
-    so losing its only copy mustn't silently erase it) unless `force` (an explicit removal, e.g. a hand `wanted:
-    false`). Returns True if it was deleted."""
-    with transaction() as conn:
-        if not force:
-            row = conn.execute("SELECT origin FROM titles WHERE key = ?", (key,)).fetchone()
-            if row and row[0] == "requested":
-                return False
-        for table, column in (("titles", "key"), ("seasons", "title_key"), ("episodes", "title_key")):
-            conn.execute(f"DELETE FROM {table} WHERE {column} = ?", (key,))
-        matches_owner.delete_for_title(conn, key)
-    return True
+def _where_keys(keys):
+    return f"WHERE t.key IN ({','.join('?' * len(keys))})"
 
 
-def _row(columns, values, data):
-    return {**json.loads(data), **dict(zip(columns, values))}
+def _extensions(conn, rows, out):
+    ids = {r[0]: r[1] for r in rows}
+    for batch in chunks(list(ids)):
+        marks = ",".join("?" * len(batch))
+        for (tid, tvmaze, tmdb, tvmaze_name, tvmaze_type, network, runtime, link, matched, fmt, fmt_src,
+             first_year, last_year) in conn.execute(
+                "SELECT s.title_id, s.tvmaze_id, s.tmdb_id, s.tvmaze_name, s.tvmaze_type, s.network, s.runtime, "
+                "s.link, s.matched, fo.name, vs.name, s.first_year, s.last_year FROM shows s "
+                "LEFT JOIN formats fo ON fo.id = s.format_id LEFT JOIN value_sources vs ON vs.id = s.format_source_id "
+                f"WHERE s.title_id IN ({marks})", batch):
+            out[ids[tid]].update(tvmaze_id=tvmaze, tmdb_id=tmdb, tvmaze_name=tvmaze_name, tvmaze_type=tvmaze_type,
+                                 network=network, runtime=runtime, link=link, matched=matched,
+                                 first_year=first_year, last_year=last_year)
+            out[ids[tid]]["_format"] = (fmt, fmt_src)
+        for tid, tmdb, release_year, runtime, matched in conn.execute(
+                f"SELECT title_id, tmdb_id, release_year, runtime, matched FROM films WHERE title_id IN ({marks})",
+                batch):
+            out[ids[tid]].update(tmdb_id=tmdb, release_year=release_year, runtime=runtime, matched=matched)
+        for tid, role, recorded_on, region, channel in conn.execute(
+                "SELECT s.title_id, r.name, s.recorded_on, s.region, c.name FROM segments s "
+                "JOIN segment_roles r ON r.id = s.role_id LEFT JOIN recording_channels c ON c.id = s.channel_id "
+                f"WHERE s.title_id IN ({marks})", batch):
+            out[ids[tid]].update(role=role, recorded_on=recorded_on, region=region, channel=channel)
 
 
-def load_titles(kind=None):
-    """Every title (or every one of a `kind`), each with its "seasons" and "episodes" as lists, in order."""
+def _labels(conn, ids, out):
+    """Fill each tagged title's `labels` (`ids`: {title id: key})."""
+    genres, countries, dayparts, seasonal = ({} for _ in range(4))
+    for batch in chunks(list(ids)):
+        marks = ",".join("?" * len(batch))
+        for tid, name, role, source in conn.execute(
+                "SELECT tg.title_id, g.name, tg.role, vs.name FROM title_genres tg JOIN genres g ON g.id = tg.genre_id "
+                f"JOIN value_sources vs ON vs.id = tg.source_id WHERE tg.title_id IN ({marks}) "
+                "ORDER BY tg.title_id, tg.sort, g.id", batch):
+            genres.setdefault(tid, []).append({"name": name, "role": role, "source": source})
+        for tid, name, source in conn.execute(
+                "SELECT tc.title_id, c.name, vs.name FROM title_countries tc JOIN countries c ON c.id = tc.country_id "
+                f"JOIN value_sources vs ON vs.id = tc.source_id WHERE tc.title_id IN ({marks}) "
+                "ORDER BY tc.title_id, tc.sort, c.id", batch):
+            countries.setdefault(tid, []).append({"name": name, "source": source})
+        for tid, name in conn.execute(
+                "SELECT td.title_id, d.name FROM title_dayparts td JOIN dayparts d ON d.id = td.daypart_id "
+                f"WHERE td.title_id IN ({marks}) ORDER BY td.title_id, d.sort", batch):
+            dayparts.setdefault(tid, []).append(name)
+        for tid, name in conn.execute(
+                "SELECT ts.title_id, s.name FROM title_seasonal ts JOIN seasonal_kinds s ON s.id = ts.seasonal_kind_id "
+                f"WHERE ts.title_id IN ({marks}) ORDER BY ts.title_id, s.sort", batch):
+            seasonal.setdefault(tid, []).append(name)
+    for tid, key in ids.items():
+        t = out[key]
+        fmt, fmt_src = t.pop("_format", (None, None))
+        row = t.pop("_labels")
+        (rating, rating_src, rerated, audience, audience_src, animated, animated_src, shown_on, shown_on_src) = row
+        labels = {"genres": genres.get(tid, []), "rating": rating, "rating_source": rating_src,
+                  "rerated_from": rerated, "audience": audience, "audience_source": audience_src,
+                  "animated": None if animated is None else bool(animated), "animated_source": animated_src,
+                  "first_shown_on": shown_on, "first_shown_on_source": shown_on_src,
+                  "countries": countries.get(tid, []), "dayparts": dayparts.get(tid, []),
+                  "seasonal": seasonal.get(tid, [])}
+        if t["kind"] == "show":
+            labels.update(format=fmt, format_source=fmt_src)
+        t["labels"] = labels
+
+
+def _episodes(conn, ids, out):
+    shows = {tid: key for tid, key in ids.items() if out[key]["kind"] == "show"}
+    for key in shows.values():
+        out[key]["episodes"] = []
+    by_id = {}
+    for batch in chunks(list(shows)):
+        marks = ",".join("?" * len(batch))
+        for (eid, show, season, number, title, aired, tvmaze, special, listed, kind, in_season, rating,
+             rating_src) in conn.execute(
+                "SELECT e.id, e.show_id, e.season_number, e.episode_number, e.title, e.aired, e.tvmaze_id, e.special, "
+                "e.special_listed, sk.name, e.aired_in_season, r.name, vs.name FROM episodes e "
+                "LEFT JOIN special_kinds sk ON sk.id = e.special_kind_id LEFT JOIN ratings r ON r.id = e.rating_id "
+                f"LEFT JOIN value_sources vs ON vs.id = e.rating_source_id WHERE e.show_id IN ({marks}) "
+                "ORDER BY e.show_id, e.season_number, e.episode_number", batch):
+            e = {"season_number": season, "episode_number": number, "title": title, "aired": aired,
+                 "tvmaze_id": tvmaze, "special": bool(special), "special_listed": bool(listed),
+                 "special_kind": kind, "aired_in_season": in_season, "seasonal": None, "rating": rating,
+                 "rating_source": rating_src}
+            by_id[eid] = e
+            out[shows[show]]["episodes"].append(e)
+    for batch in chunks(list(by_id)):
+        for eid, name in conn.execute(
+                "SELECT es.episode_id, s.name FROM episode_seasonal es JOIN seasonal_kinds s "
+                f"ON s.id = es.seasonal_kind_id WHERE es.episode_id IN ({','.join('?' * len(batch))}) "
+                "ORDER BY es.episode_id, s.sort", batch):
+            seen = by_id[eid]["seasonal"]
+            by_id[eid]["seasonal"] = name if seen is None else [*([seen] if isinstance(seen, str) else seen), name]
+
+
+def _load(conn, where, args):
+    rows = conn.execute(f"{TITLE_SELECT} {where} ORDER BY t.key", args).fetchall()
+    out, ids, tagged = {}, {}, {}
+    for r in rows:
+        (tid, key, kind, name, year, summary, language, origin, requested_at, requested_as, checked, rating,
+         rating_src, rerated, audience, audience_src, animated, animated_src, shown_on, shown_on_src, score,
+         confidence, views, votes, resolve, tag, renown_v) = r
+        t = {"key": key, "kind": kind, "name": name, "year": year, "summary": summary, "language": language,
+             "origin": origin, "requested_at": requested_at, "requested_as": requested_as,
+             "links_checked_at": checked, "labels": None,
+             "renown": None if renown_v is None else {"score": score, "renown_confidence": confidence,
+                                                     "wikipedia_views": views, "tmdb_votes": votes},
+             "stamps": {"resolve": resolve, "tag": tag, "renown": renown_v}}
+        t["_labels"] = (rating, rating_src, rerated, audience, audience_src, animated, animated_src, shown_on,
+                        shown_on_src)
+        out[key], ids[tid] = t, key
+        if tag is not None:
+            tagged[tid] = key
+    _extensions(conn, rows, out)
+    _labels(conn, tagged, out)
+    for t in out.values():
+        t.pop("_labels", None)
+        t.pop("_format", None)
+    _episodes(conn, ids, out)
+    return out
+
+
+def title(key):
+    """A Title (a show with its `episodes`), or None."""
+    return titles([key]).get(key)
+
+
+def titles(keys):
+    """{key: Title} for those that exist."""
     conn = connection()
-    where, args = ("WHERE kind = ?", (kind,)) if kind else ("", ())
-    titles = {r[0]: _row(TITLE_COLUMNS, r[:9], r[9]) for r in conn.execute(
-        f"SELECT key, kind, name, year, tvmaze, tmdb, origin, links_checked_at, requested_at, data "
-        f"FROM titles {where} ORDER BY name", args)}
-    for t in titles.values():
-        t["seasons"], t["episodes"] = [], []
-    for key, number, first, data in conn.execute(
-            "SELECT title_key, number, first_aired, data FROM seasons ORDER BY title_key, number"):
-        if key in titles:
-            titles[key]["seasons"].append(_row(SEASON_COLUMNS, (number, first), data))
-    for key, *values, data in conn.execute(
-            "SELECT title_key, season, number, title, aired, data FROM episodes ORDER BY title_key, season, number"):
-        if key in titles:
-            titles[key]["episodes"].append(_row(EPISODE_COLUMNS, values, data))
-    return list(titles.values())
+    out = {}
+    for batch in chunks(list(dict.fromkeys(keys))):
+        out.update(_load(conn, _where_keys(batch), batch))
+    return out
+
+
+def title_keys(kind=None):
+    """Every title key (of a kind, if given), in order."""
+    if kind is None:
+        rows = connection().execute("SELECT key FROM titles ORDER BY key")
+    else:
+        rows = connection().execute("SELECT t.key FROM titles t JOIN title_kinds k ON k.id = t.kind_id "
+                                    "WHERE k.name = ? ORDER BY t.key", (kind,))
+    return [k for (k,) in rows]
+
+
+def by_request(name_keys):
+    """The Titles whose `requested_as` is one of these name keys, in key order."""
+    conn = connection()
+    out = {}
+    for batch in chunks(list(dict.fromkeys(name_keys))):
+        out.update(_load(conn, f"WHERE t.requested_as IN ({','.join('?' * len(batch))})", batch))
+    return list(out.values())
+
+
+def renown_sources(exclude_key=None):
+    """The raw renown sources of every title that has any (but `exclude_key`'s own): a list of
+    `(wikipedia_views, tmdb_votes)` (each None or a positive number), for ranking a title against the catalogue when
+    its renown is scored."""
+    return [(views or None, votes or None) for views, votes in connection().execute(
+        "SELECT wikipedia_views, tmdb_votes FROM titles WHERE (wikipedia_views > 0 OR tmdb_votes > 0) AND key IS NOT ?",
+        (exclude_key,))]
+
+
+def names():
+    """{title key: name} for every title (to find the ones a list of names asks for)."""
+    return dict(connection().execute("SELECT key, name FROM titles ORDER BY key"))
+
+
+def show_genres():
+    """{show name: [genre names]} for every tagged show (what an off-air tape's genres are worked out from)."""
+    out = {}
+    for name, genre in connection().execute(
+            "SELECT t.name, g.name FROM title_genres tg JOIN titles t ON t.id = tg.title_id "
+            "JOIN genres g ON g.id = tg.genre_id JOIN title_kinds k ON k.id = t.kind_id "
+            "WHERE k.name = 'show' AND tg.role = 'genre' ORDER BY t.id, tg.sort"):
+        out.setdefault(name, []).append(genre)
+    return out
+
+
+def _write_labels(conn, tid, kind, labels, version):
+    conn.execute(
+        "UPDATE titles SET rating_id = ?, rating_source_id = ?, rerated = ?, audience_id = ?, audience_source_id = ?, "
+        "animated = ?, animated_source_id = ?, first_shown_on_id = ?, first_shown_on_source_id = ?, tag_version = ? "
+        "WHERE id = ?",
+        (id_of(conn, "ratings", labels.get("rating")), id_of(conn, "value_sources", labels.get("rating_source")),
+         labels.get("rerated_from"), id_of(conn, "audiences", labels.get("audience")),
+         id_of(conn, "value_sources", labels.get("audience_source")),
+         None if labels.get("animated") is None else int(bool(labels["animated"])),
+         id_of(conn, "value_sources", labels.get("animated_source")),
+         id_of(conn, "first_shown_on_channels", labels.get("first_shown_on")),
+         id_of(conn, "value_sources", labels.get("first_shown_on_source")), version, tid))
+    if kind == "show":
+        conn.execute("UPDATE shows SET format_id = ?, format_source_id = ? WHERE title_id = ?",
+                     (id_of(conn, "formats", labels.get("format")),
+                      id_of(conn, "value_sources", labels.get("format_source")), tid))
+    conn.execute("DELETE FROM title_genres WHERE title_id = ?", (tid,))
+    conn.execute("DELETE FROM title_countries WHERE title_id = ?", (tid,))
+    conn.execute("DELETE FROM title_dayparts WHERE title_id = ?", (tid,))
+    conn.execute("DELETE FROM title_seasonal WHERE title_id = ?", (tid,))
+    for i, g in enumerate(labels.get("genres") or []):
+        conn.execute("INSERT INTO title_genres (title_id, genre_id, role, source_id, sort) VALUES (?, ?, ?, ?, ?)",
+                     (tid, _genre_id(conn, g["name"]), g["role"],
+                      id_of(conn, "value_sources", g.get("source") or "none"), i))
+    for i, c in enumerate(labels.get("countries") or []):
+        conn.execute("INSERT INTO title_countries (title_id, country_id, source_id, sort) VALUES (?, ?, ?, ?)",
+                     (tid, id_of(conn, "countries", c["name"]), id_of(conn, "value_sources", c.get("source") or "none"),
+                      i))
+    for name in labels.get("dayparts") or []:
+        conn.execute("INSERT INTO title_dayparts (title_id, daypart_id) VALUES (?, ?)",
+                     (tid, id_of(conn, "dayparts", name)))
+    for name in labels.get("seasonal") or []:
+        conn.execute("INSERT INTO title_seasonal (title_id, seasonal_kind_id) VALUES (?, ?)",
+                     (tid, id_of(conn, "seasonal_kinds", name)))
+
+
+def _genre_id(conn, name):
+    row = conn.execute("SELECT id FROM genres WHERE name = ?", (name,)).fetchone()
+    if row is None:
+        raise KeyError(f"{name!r} is not in the genre table")
+    return row[0]
+
+
+def _save_extension(conn, tid, t):
+    kind = t["kind"]
+    if kind == "show":
+        conn.execute(
+            "INSERT INTO shows (title_id, tvmaze_id, tmdb_id, tvmaze_name, tvmaze_type, network, runtime, link, matched, "
+            "first_year, last_year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (title_id) DO UPDATE SET "
+            "tvmaze_id = excluded.tvmaze_id, tmdb_id = excluded.tmdb_id, tvmaze_name = excluded.tvmaze_name, "
+            "tvmaze_type = excluded.tvmaze_type, network = excluded.network, runtime = excluded.runtime, "
+            "link = excluded.link, matched = excluded.matched, first_year = excluded.first_year, "
+            "last_year = excluded.last_year",
+            (tid, t.get("tvmaze_id"), t.get("tmdb_id"), t.get("tvmaze_name"), t.get("tvmaze_type"), t.get("network"),
+             t.get("runtime"), t.get("link"), t.get("matched"), t.get("first_year"), t.get("last_year")))
+    elif kind == "film":
+        conn.execute(
+            "INSERT INTO films (title_id, tmdb_id, release_year, runtime, matched) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT (title_id) DO UPDATE SET tmdb_id = excluded.tmdb_id, release_year = excluded.release_year, "
+            "runtime = excluded.runtime, matched = excluded.matched",
+            (tid, t.get("tmdb_id"), t.get("release_year"), t.get("runtime"), t.get("matched")))
+    else:
+        conn.execute(
+            "INSERT INTO segments (title_id, role_id, recorded_on, region, channel_id) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT (title_id) DO UPDATE SET role_id = excluded.role_id, recorded_on = excluded.recorded_on, "
+            "region = excluded.region, channel_id = excluded.channel_id",
+            (tid, id_of(conn, "segment_roles", t["role"]), t.get("recorded_on"), t.get("region"),
+             id_of(conn, "recording_channels", t.get("channel"))))
+
+
+def _seasonal_names(value):
+    return [] if value is None else [value] if isinstance(value, str) else list(value)
+
+
+def _save_episodes(conn, tid, episodes):
+    known = {(s, n): (eid, ) for eid, s, n in conn.execute(
+        "SELECT id, season_number, episode_number FROM episodes WHERE show_id = ?", (tid,))}
+    listed = set()
+    for e in episodes:
+        at = (e["season_number"], e["episode_number"])
+        if at in listed:
+            raise ValueError(f"episode {at[0]}x{at[1]} listed twice")
+        listed.add(at)
+        base = (e.get("title"), e.get("aired"), e.get("tvmaze_id"), int(bool(e.get("special"))),
+                int(bool(e.get("special_listed"))))
+        if at in known:
+            eid = known[at][0]
+            conn.execute("UPDATE episodes SET title = ?, aired = ?, tvmaze_id = ?, special = ?, special_listed = ? "
+                         "WHERE id = ?", (*base, eid))
+        else:
+            eid = conn.execute("INSERT INTO episodes (show_id, season_number, episode_number, title, aired, tvmaze_id, "
+                               "special, special_listed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (tid, *at, *base)).lastrowid
+        if "rating" in e or "rating_source" in e:
+            conn.execute("UPDATE episodes SET rating_id = ?, rating_source_id = ? WHERE id = ?",
+                         (id_of(conn, "ratings", e.get("rating")), id_of(conn, "value_sources", e.get("rating_source")),
+                          eid))
+        if "special_kind" in e:
+            conn.execute("UPDATE episodes SET special_kind_id = ? WHERE id = ?",
+                         (id_of(conn, "special_kinds", e["special_kind"]), eid))
+        if "aired_in_season" in e:
+            conn.execute("UPDATE episodes SET aired_in_season = ? WHERE id = ?", (e["aired_in_season"], eid))
+        if "seasonal" in e:
+            conn.execute("DELETE FROM episode_seasonal WHERE episode_id = ?", (eid,))
+            for name in _seasonal_names(e["seasonal"]):
+                conn.execute("INSERT INTO episode_seasonal (episode_id, seasonal_kind_id) VALUES (?, ?)",
+                             (eid, id_of(conn, "seasonal_kinds", name)))
+    for at, (eid,) in known.items():
+        if at not in listed and not conn.execute("SELECT 1 FROM copies WHERE episode_id = ?", (eid,)).fetchone():
+            conn.execute("DELETE FROM episode_seasonal WHERE episode_id = ?", (eid,))
+            conn.execute("DELETE FROM episodes WHERE id = ?", (eid,))
+
+
+def _write_renown(conn, tid, renown, version):
+    conn.execute("UPDATE titles SET renown_score = ?, renown_confidence = ?, wikipedia_views = ?, tmdb_votes = ?, "
+                 "renown_version = ? WHERE id = ?",
+                 (renown.get("score"), renown.get("renown_confidence"), renown.get("wikipedia_views"),
+                  renown.get("tmdb_votes"), version, tid))
+
+
+def save(title):
+    """Create or replace one Title with its extension and episodes (and labels / renown, if it carries them), in one
+    transaction, carrying provenance forward (see the module docstring). A key's kind never changes: `delete` it
+    first."""
+    stamps = title.get("stamps") or {}
+    if not stamps.get("resolve"):
+        raise ValueError(f"title {title['key']!r}: stamps.resolve is needed (the rules version that resolved it)")
+    with transaction() as conn:
+        kind_id = id_of(conn, "title_kinds", title["kind"])
+        row = conn.execute("SELECT id, kind_id, origin, requested_at, requested_as, links_checked_at FROM titles "
+                           "WHERE key = ?", (title["key"],)).fetchone()
+        if row and row[1] != kind_id:
+            raise ValueError(f"title {title['key']!r} is stored as another kind than {title['kind']!r}")
+        prior = {"origin": row[2], "requested_at": row[3], "requested_as": row[4],
+                 "links_checked_at": row[5]} if row else {}
+        merged = {c: title.get(c) if title.get(c) is not None else prior.get(c)
+                  for c in ("requested_at", "requested_as", "links_checked_at")}
+        origin = "requested" if "requested" in (prior.get("origin"), title.get("origin")) else "discovered"
+        values = (title["name"], title.get("year"), title.get("summary"), title.get("language"), origin,
+                  merged["requested_at"], merged["requested_as"], merged["links_checked_at"], stamps["resolve"])
+        if row:
+            tid = row[0]
+            conn.execute("UPDATE titles SET name = ?, year = ?, summary = ?, language = ?, origin = ?, requested_at = ?, "
+                         "requested_as = ?, links_checked_at = ?, resolve_version = ? WHERE id = ?", (*values, tid))
+        else:
+            tid = conn.execute("INSERT INTO titles (name, year, summary, language, origin, requested_at, requested_as, "
+                               "links_checked_at, resolve_version, key, kind_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                               (*values, title["key"], kind_id)).lastrowid
+        _save_extension(conn, tid, title)
+        if title["kind"] == "show" and "episodes" in title:
+            _save_episodes(conn, tid, title["episodes"])
+        if title.get("labels") is not None:
+            _write_labels(conn, tid, title["kind"], title["labels"], stamps.get("tag") or TAG_VERSION)
+        if title.get("renown") is not None:
+            _write_renown(conn, tid, title["renown"], stamps.get("renown") or RENOWN_VERSION)
+
+
+def _need(conn, key):
+    row = conn.execute("SELECT t.id, k.name FROM titles t JOIN title_kinds k ON k.id = t.kind_id WHERE t.key = ?",
+                       (key,)).fetchone()
+    if row is None:
+        raise UnknownTitle(key)
+    return row
+
+
+def save_labels(key, labels, version=TAG_VERSION):
+    """Replace a title's labels and their sources, and stamp `tag_version`. If `labels` has `episodes` (a list of
+    `{season_number, episode_number, rating, rating_source}`), the show's episode ratings are replaced with those:
+    episodes not listed lose theirs."""
+    with transaction() as conn:
+        tid, kind = _need(conn, key)
+        _write_labels(conn, tid, kind, labels, version)
+        if "episodes" in labels:
+            conn.execute("UPDATE episodes SET rating_id = NULL, rating_source_id = NULL WHERE show_id = ?", (tid,))
+            for e in labels["episodes"]:
+                cur = conn.execute("UPDATE episodes SET rating_id = ?, rating_source_id = ? WHERE show_id = ? AND "
+                                   "season_number = ? AND episode_number = ?",
+                                   (id_of(conn, "ratings", e.get("rating")),
+                                    id_of(conn, "value_sources", e.get("rating_source")), tid, e["season_number"],
+                                    e["episode_number"]))
+                if cur.rowcount != 1:
+                    raise KeyError(f"{key}: no episode {e['season_number']}x{e['episode_number']} to rate")
+
+
+def save_renown(key, renown, version=RENOWN_VERSION):
+    """Keep a title's renown (`score`, `renown_confidence`, `wikipedia_views`, `tmdb_votes`) and stamp
+    `renown_version`."""
+    with transaction() as conn:
+        _write_renown(conn, _need(conn, key)[0], renown, version)
+
+
+def delete(key, force=False):
+    """Remove a title, its episodes, labels and copies. A `requested` title (it records a human's request) is kept
+    unless `force`. Returns True if it was deleted."""
+    with transaction() as conn:
+        row = conn.execute("SELECT id, origin FROM titles WHERE key = ?", (key,)).fetchone()
+        if row is None or (row[1] == "requested" and not force):
+            return False
+        tid = row[0]
+        copies.delete_for_title(key)
+        conn.execute("DELETE FROM episode_seasonal WHERE episode_id IN (SELECT id FROM episodes WHERE show_id = ?)",
+                     (tid,))
+        conn.execute("DELETE FROM episodes WHERE show_id = ?", (tid,))
+        conn.execute("DELETE FROM title_genres WHERE title_id = ?", (tid,))
+        conn.execute("DELETE FROM title_countries WHERE title_id = ?", (tid,))
+        conn.execute("DELETE FROM title_dayparts WHERE title_id = ?", (tid,))
+        conn.execute("DELETE FROM title_seasonal WHERE title_id = ?", (tid,))
+        conn.execute("DELETE FROM shows WHERE title_id = ?", (tid,))
+        conn.execute("DELETE FROM films WHERE title_id = ?", (tid,))
+        conn.execute("DELETE FROM segments WHERE title_id = ?", (tid,))
+        conn.execute("DELETE FROM titles WHERE id = ?", (tid,))
+    return True

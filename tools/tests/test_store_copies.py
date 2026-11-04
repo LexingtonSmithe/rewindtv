@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from rewind.store.f2 import archive, availability, copies
+from rewind.store import archive, availability, copies
 
 
 def keys(found):

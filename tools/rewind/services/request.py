@@ -28,7 +28,7 @@ from ..library.steps.resolve import RESOLVE_VERSION, resolve, to_title
 from ..library.steps.screen import screen
 from ..library.text import name_key
 from ..library.timings import Timings
-from ..store.f2 import archive, availability, connect, copies, titles
+from ..store import archive, availability, connect, copies, titles
 from ._run import writing
 
 SOURCES = ("human", "recheck")

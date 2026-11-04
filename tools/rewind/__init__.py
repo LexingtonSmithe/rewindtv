@@ -24,7 +24,7 @@
                                                  (--plan to see what data-changing ones would do; --yes to run them)
 `crawl`, `match` and `programmes` are retired; what they gathered stays in the database.
 The catalogue keeps every upload archive.org has given us (accepted or not, with the reason for each rejection) in
-an SQLite database (see db and store). Accepted tapes carry their programme listing (exact from timestamps, or
+an SQLite database (see store). Accepted tapes carry their programme listing (exact from timestamps, or
 estimated from a running order). The schedule slots films in roughly every 16 hours.
 Inputs and outputs are kept apart. catalogue/ holds only hand-owned inputs, which tools read and never write: the
 profiles, the popular-programme list, request lists, hand corrections (corrections/uploads.json for uploads,
@@ -35,9 +35,9 @@ reports/user_reports/ (what the owner asked for).
 The layout (foundations R3): services import the library and the store, never each other; the library imports the
 store; only cli imports services.
     config      paths, where the database is, the user agent, load_json
-    db          the old schema's connection (unused by any service since the cut-over; goes with the F1 owners)
-    store/      schema migrations; store/f2/ the database's owners and import; store/f2/bridge.py rebuilds today's
-                shapes for schedule, site and data-reports until they read the owners directly
+    store/      the database: connect, the schema and its migrations, the lock, one owner per table, the import
+                from the pre-overhaul database; store/bridge.py rebuilds the legacy shapes for schedule, site and
+                data-reports until they read the owners directly
     library/    no commands: what the services share
         sources/    archive.org (archive), TVmaze (tvmaze), TMDB (tmdb), Wikipedia (wikipedia), and how the
                     listings are asked and cached (fetch)

@@ -17,7 +17,7 @@ import sys
 from ..config import USER_REPORTS
 from ..library import matches_report, missing_report, tag_report
 from ..library.steps.tag import completeness
-from ..store.f2 import bridge
+from ..store import bridge
 
 LIST_HEADER = "# Re-feedable list (one name per line, the request-list format). Written with {md}.\n"
 

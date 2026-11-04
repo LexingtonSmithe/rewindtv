@@ -20,8 +20,8 @@ from ..config import FUNCTION_REPORTS, SCHEDULES
 from ..library.progress import say, step
 from ..library.request_list import keys_for, read_list
 from ..library.steps.loudness import METHOD_VERSION, measure_loudness
-from ..store.f2 import archive, copies, titles
-from ..store.f2 import loudness as levels
+from ..store import archive, copies, titles
+from ..store import loudness as levels
 from ._run import writing
 
 AT_ONCE = 16

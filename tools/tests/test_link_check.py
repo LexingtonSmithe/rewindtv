@@ -6,7 +6,7 @@ import pytest
 
 from rewind.library.steps import link_check as step
 from rewind.services import link_check as service
-from rewind.store.f2 import archive, availability, copies, lock, titles
+from rewind.store import archive, availability, copies, lock, titles
 
 NOW = datetime(2026, 11, 4, 12, 0, tzinfo=timezone.utc)
 RECENT = (NOW - timedelta(days=1)).isoformat()

@@ -8,7 +8,7 @@ from pathlib import Path
 PACKAGE = Path(__file__).resolve().parent.parent / "rewind"
 
 # Phase C deleted the legacy services (crawl, match, programmes) and rebuilt the rest on the new store, so the only
-# exception left is named here, not hidden: store.f2.bridge, the sanctioned, temporary legacy reader (contract
+# exception left is named here, not hidden: store.bridge, the sanctioned, temporary legacy reader (contract
 # section 6) that counts copies with the library's copies helpers, as site does. It is kept after the cut-over
 # because schedule, site and data-reports still take today's shapes; it goes when they read the F2 owners directly.
 LEGACY = {"bridge"}

@@ -15,7 +15,7 @@ from ..library.progress import say, step
 from ..library.request_list import keys_for, read_list
 from ..library.steps import link_check
 from ..library.timings import Timings
-from ..store.f2 import archive, availability, copies, titles
+from ..store import archive, availability, copies, titles
 from ._run import writing
 
 LOST_FILE = FUNCTION_REPORTS / "link_check_lost.txt"

@@ -10,7 +10,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ...config import ROOT
+from ..config import ROOT
 from . import schema
 
 REPORT_DIR = ROOT / "reports" / "function_reports"

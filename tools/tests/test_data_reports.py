@@ -6,7 +6,7 @@ import pytest
 
 from rewind.library.steps import tag as tag_step
 from rewind.services import data_reports, site
-from rewind.store.f2 import copies, titles
+from rewind.store import copies, titles
 
 DETAILS = {"genres": ["Comedy"], "ratings": {"GB": "12"}, "vote_count": 400, "keywords": [], "overview": "A sitcom."}
 

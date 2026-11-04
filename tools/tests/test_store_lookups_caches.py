@@ -1,7 +1,7 @@
 """The lookups owner and the web cache (plan A2)."""
 import pytest
 
-from rewind.store.f2 import caches, connect, lookups
+from rewind.store import caches, connect, lookups
 
 
 def test_names_are_in_sort_order(f2):

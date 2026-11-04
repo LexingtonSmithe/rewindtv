@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from rewind.store.f2 import connect, titles
+from rewind.store import connect, titles
 
 LABELS = {
     "genres": [{"name": "Sitcom", "role": "genre", "source": "listings"},
@@ -222,7 +222,7 @@ def test_deleting_a_title_takes_its_episodes_labels_and_copies(f2):
     titles.save_labels("tvmaze:1", LABELS)
     first = f2.place("tvmaze:1", f2.file("up1", "a.mp4"), 1, 1)
     f2.place("tvmaze:1", f2.file("up2", "b.mp4"), 1, 1, how="title")
-    from rewind.store.f2 import copies
+    from rewind.store import copies
     copies.replace(first, f2.copy("tvmaze:1", f2.file("up3", "c.mp4"), 1, 1))
     assert titles.delete("tvmaze:1") is True
     conn = connect.connection()

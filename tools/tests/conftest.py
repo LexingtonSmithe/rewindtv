@@ -54,7 +54,7 @@ def nothing_written_outside(tmp_path, monkeypatch):
     from rewind.library import corrections
     monkeypatch.setattr(corrections, "UPLOADS", tmp_path / "uploads.json")
     # import-legacy's report (reports/function_reports/import_legacy.md) goes to the test's own folder too
-    from rewind.store.f2 import import_legacy
+    from rewind.store import import_legacy
     monkeypatch.setattr(import_legacy, "REPORT_DIR", tmp_path / "function_reports")
 
 
@@ -65,7 +65,7 @@ def f2(tmp_path, monkeypatch):
     from f2_fixtures import Catalogue
 
     from rewind.config import DATABASE
-    from rewind.store.f2 import connect, schema
+    from rewind.store import connect, schema
     path = tmp_path / "f2.db"
     schema.open_new(path).close()
     monkeypatch.setattr(DATABASE, "path", path)

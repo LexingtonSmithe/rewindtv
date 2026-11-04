@@ -1,9 +1,9 @@
-"""Rewind TV's catalogue and schedule builder. The code is in the `rewind` package beside this file.
+"""Rewind TV's catalogue and schedule builder. The code is in the `rewind` package beside this file; its docstring
+lists the commands (or run with --help).
 
-    python -I tools/catalogue.py crawl [--full|--quick]
-    python -I tools/catalogue.py schedule [--seed N] [--channel N]
-    python -I tools/catalogue.py programmes
-    python -I tools/catalogue.py loudness
+    python -I tools/catalogue.py request catalogue/requests.txt --source human
+    python -I tools/catalogue.py schedule
+    python -I tools/catalogue.py site
 """
 import sys
 from pathlib import Path

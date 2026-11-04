@@ -1,6 +1,6 @@
 """A small F2 catalogue for the store's tests, built only through the owners (so the tests also use them as services
 will). Nothing here touches the network or any file outside the test's own folder."""
-from rewind.store.f2 import archive, copies, titles
+from rewind.store import archive, copies, titles
 
 PLACE = {"place": "1", "confidence": None}
 

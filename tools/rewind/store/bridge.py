@@ -141,7 +141,7 @@ def load_titles(conn, kind=None, completeness=None, items=None, matches=None):
     """Every title (or every one of a `kind`) as store.titles.load_titles() gives it: columns, labels, measures, and
     `seasons` and `episodes` lists. `completeness` is tag's measure (passed in: the store doesn't import tag), and
     `items`/`matches` the legacy shapes the measures are counted from, as tag counts them."""
-    from ...library.copies import copies as build_copies
+    from ..library.copies import copies as build_copies
     items = items if items is not None else {e.get("key", e["id"]): e for e in load_items(conn)}
     found = build_copies(matches if matches is not None else load_matches(conn), items)
     labels = _labels(conn)
@@ -256,7 +256,7 @@ def measure(titles, found, completeness):
     """The measures tag stores, counted now from the copies (in place): per episode `copies`/`available`, per show
     completeness (and each season's), episodes listed and available, copies, only-broken; per film or segment
     `copies`/`available`. Shared with the comparison, so both sides are counted the same way, from live data."""
-    from ...library.copies import available, only_broken, usable
+    from ..library.copies import available, only_broken, usable
     for t in titles:
         here = found.get(t["key"], {})
         matched = available(here)

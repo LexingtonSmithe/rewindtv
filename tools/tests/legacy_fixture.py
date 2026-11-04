@@ -11,8 +11,63 @@ import json
 import sqlite3
 import zlib
 
-from rewind.store.f2 import import_legacy
-from rewind.store.migrations import BASELINE
+from rewind.store import import_legacy
+
+# The old (F1) schema, as it stood before the cut-over: only to build a saved old database for the import tests.
+BASELINE = """
+CREATE TABLE IF NOT EXISTS items (
+    key     TEXT PRIMARY KEY,   -- "id", or "id/file" for one episode of a series upload
+    id      TEXT NOT NULL,      -- the archive.org identifier
+    kind    TEXT NOT NULL,      -- tape, film or episode
+    status  TEXT NOT NULL,      -- ok or rejected
+    channel TEXT,
+    data    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS items_by_id ON items (id);
+CREATE INDEX IF NOT EXISTS items_by_kind ON items (kind, status);
+CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS loudness (key TEXT PRIMARY KEY, lufs REAL, estimated INTEGER NOT NULL DEFAULT 0,
+                                     measured TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS archive_meta (identifier TEXT PRIMARY KEY, meta BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS web_cache (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS reports (n INTEGER PRIMARY KEY, data TEXT NOT NULL, outcome TEXT, handled TEXT);
+CREATE TABLE IF NOT EXISTS titles (
+    key      TEXT PRIMARY KEY,   -- "tvmaze:123", "tmdb-film:456", or from the name when it isn't listed
+    kind     TEXT NOT NULL,      -- show, film or segment
+    name     TEXT NOT NULL,      -- as listed ("Red Dwarf"): what includes and excludes name
+    year     INTEGER,            -- first aired (a film's year)
+    tvmaze   INTEGER,
+    tmdb     INTEGER,
+    data     TEXT NOT NULL,      -- JSON: labels, rating and its source, measures, summary, link
+    origin   TEXT NOT NULL DEFAULT 'discovered',  -- how it got here: 'discovered' (crawl/metadata) or 'requested'
+    links_checked_at TEXT,       -- when archive.org was last searched for a copy of it (ISO), null if never
+    requested_at     TEXT        -- when it was last requested (ISO), null if never
+);
+CREATE TABLE IF NOT EXISTS seasons (
+    title_key   TEXT NOT NULL,   -- titles.key (a show's)
+    number      INTEGER NOT NULL,   -- 0 holds the specials outside the regular seasons
+    first_aired TEXT,            -- its first regular episode's date
+    data        TEXT NOT NULL,   -- JSON: year, decade, rating where it differs from the show's, completeness
+    PRIMARY KEY (title_key, number)
+);
+CREATE TABLE IF NOT EXISTS episodes (
+    title_key TEXT NOT NULL,
+    season    INTEGER NOT NULL,
+    number    INTEGER NOT NULL,
+    title     TEXT,              -- the episode's own title ("The End")
+    aired     TEXT,
+    data      TEXT NOT NULL,     -- JSON: special, seasonal, a rating raised by viewers' reports, TVmaze id
+    PRIMARY KEY (title_key, season, number)
+);
+CREATE TABLE IF NOT EXISTS matches (
+    item      TEXT PRIMARY KEY,  -- items.key: the upload (or file of one)
+    title_key TEXT NOT NULL,     -- the title it is
+    season    INTEGER,           -- and, for a show, the episode
+    number    INTEGER,
+    how       TEXT NOT NULL      -- numbers, date, title, order, special, film, hand or none
+);
+CREATE INDEX IF NOT EXISTS matches_by_title ON matches (title_key);
+"""
 
 SHOW = {"genres": ["Sitcom", "Comedy"], "subjects": [], "genres_source": "listings", "rating": "PG",
         "rating_source": "hand", "rerated": "horror is rated softer today", "countries": ["GB"],

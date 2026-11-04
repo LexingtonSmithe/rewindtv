@@ -9,8 +9,7 @@ import pytest
 
 from rewind import cli
 from rewind.config import DATABASE
-from rewind.store import migrations
-from rewind.store.f2 import archive, availability, connect, copies, import_legacy, loudness, titles, viewer_reports
+from rewind.store import archive, availability, connect, copies, import_legacy, loudness, migrations, titles, viewer_reports
 
 
 @pytest.fixture

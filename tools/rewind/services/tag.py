@@ -19,7 +19,7 @@ from ..library.progress import say, step
 from ..library.request_list import keys_for, read_list
 from ..library.steps import tag
 from ..library.text import name_key
-from ..store.f2 import titles
+from ..store import titles
 from ._run import writing
 
 

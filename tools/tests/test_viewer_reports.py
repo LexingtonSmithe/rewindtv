@@ -6,8 +6,8 @@ from rewind.library.steps.classify import apply_override
 from rewind.services import schedule
 from rewind.services import viewer_reports as reports
 from rewind.services.schedule import DAY, daypart
-from rewind.store.f2 import archive, loudness
-from rewind.store.f2 import viewer_reports as kept
+from rewind.store import archive, loudness
+from rewind.store import viewer_reports as kept
 
 
 def upload(f2, identifier, file="a.mp4", **extra):

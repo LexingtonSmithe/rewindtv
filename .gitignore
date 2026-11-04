@@ -1,7 +1,5 @@
 # Caches and machine-local state. The catalogue and caches live in an SQLite database outside the project
-# (see tools/rewind/config.py); these are the files used before it, in case an old copy turns up.
-tools/.cache/
-catalogue/catalogue.json
+# (see tools/rewind/config.py).
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -29,9 +27,7 @@ web/public/titles/
 
 # Workflow scratch: per-task plans and review reports written by the agent workflows. Build process, not shipped.
 .agents/
-
-# The owner's working notes, draft content for a preset's channels (used to build a profile, then gone)
-alex/
+.worktrees/
 
 # Specs are the owner's working planning docs, not shipped artefacts; kept on disk, out of git
 .kiro/specs/

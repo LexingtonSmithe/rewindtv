@@ -6,7 +6,7 @@ import urllib.error
 from rewind.library.sources import archive as source
 from rewind.library.steps import classify, place, screen
 from rewind.library.steps.resolve import to_title
-from rewind.store.f2 import archive
+from rewind.store import archive
 
 SHOW = {"key": "tvmaze:1", "kind": "show", "name": "Red Dwarf", "episodes": [
     {"season_number": 1, "episode_number": n, "title": t, "aired": a} for n, t, a in

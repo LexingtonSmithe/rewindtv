@@ -1,6 +1,6 @@
 """What every service that writes does around its run: take the database-wide write lock (foundations R4), and give
 it back at the end. A second writer exits at once, naming who holds it; a lock whose process is gone is taken over,
-saying so (store.f2.lock). Services that only read (`site`, `data-reports`, `schedule`) do not use this.
+saying so (store.lock). Services that only read (`site`, `data-reports`, `schedule`) do not use this.
 
     with writing("request"):
         ...
@@ -8,7 +8,7 @@ saying so (store.f2.lock). Services that only read (`site`, `data-reports`, `sch
 import sys
 from contextlib import contextmanager
 
-from ..store.f2 import lock
+from ..store import lock
 
 
 @contextmanager

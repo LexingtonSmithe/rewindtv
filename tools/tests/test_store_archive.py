@@ -2,7 +2,7 @@
 which files are due, the marks, and the loudness flag."""
 import pytest
 
-from rewind.store.f2 import archive, connect, loudness
+from rewind.store import archive, connect, loudness
 
 
 def test_a_classified_item_and_its_files_round_trip(f2):
@@ -69,7 +69,7 @@ def test_an_advert_keeps_its_category_rating_and_country(f2):
 
 
 def test_an_unknown_name_is_refused_and_nothing_is_saved(f2):
-    from rewind.store.f2.lookups import UnknownName
+    from rewind.store.lookups import UnknownName
     with pytest.raises(UnknownName):
         f2.file("up1", "a.mp4", kind="podcast")
     assert archive.item("up1") is None   # the item went in the same transaction

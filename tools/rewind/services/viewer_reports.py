@@ -34,8 +34,8 @@ from datetime import datetime, timezone
 from ..config import ROOT, UA
 from ..library.sources.archive import video_url
 from ..library.steps.loudness import METHOD_VERSION, measure_loudness
-from ..store.f2 import archive, loudness
-from ..store.f2 import viewer_reports as kept_reports
+from ..store import archive, loudness
+from ..store import viewer_reports as kept_reports
 from ._run import writing
 
 D1_DATABASE = "rewind-reports"   # see web/wrangler.toml and web/reports-schema.sql

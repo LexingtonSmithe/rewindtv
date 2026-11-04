@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 
 from rewind.config import DATABASE
-from rewind.store.f2 import connect, lock, schema
+from rewind.store import connect, lock, schema
 from rewind.store.migrations import CannotMigrate, SchemaBehind
 
 

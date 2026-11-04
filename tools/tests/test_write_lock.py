@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from rewind.services._run import writing
-from rewind.store.f2 import connect, lock
+from rewind.store import connect, lock
 
 TOOLS = Path(__file__).resolve().parent.parent
 
@@ -25,7 +25,7 @@ def test_a_second_writer_exits_at_once_naming_the_holder(f2):
     holder = subprocess.Popen(
         [sys.executable, "-c",
          "import sys, time; sys.path.insert(0, sys.argv[1]);"
-         "from rewind.store.f2 import lock; lock.acquire('loudness'); print('held', flush=True); time.sleep(60)",
+         "from rewind.store import lock; lock.acquire('loudness'); print('held', flush=True); time.sleep(60)",
          str(TOOLS)],
         env={**os.environ, "REWIND_DATABASE": str(f2.path)}, stdout=subprocess.PIPE, text=True)
     try:

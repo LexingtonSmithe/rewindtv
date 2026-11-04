@@ -1,7 +1,7 @@
 import json
 
 from rewind.services import loudness
-from rewind.store.f2 import loudness as levels
+from rewind.store import loudness as levels
 
 
 def write_schedule(folder, n, media, slots, pid="preset_0"):
@@ -34,7 +34,7 @@ def test_measures_what_needs_it_and_sets_loudness_check(f2, monkeypatch):
     measured, unreadable = loudness.run(measure=lambda t: -23.5)
     assert measured == 1 and unreadable == 0
     assert levels.levels()[("up", "a.mp4")] == (-23.5, False)
-    from rewind.store.f2 import archive
+    from rewind.store import archive
     assert archive.file("up", "a.mp4")["loudness_check"] is True
 
 
@@ -48,7 +48,7 @@ def test_a_list_narrows_it_to_those_titles(f2, monkeypatch, tmp_path):
     path.write_text("Red Dwarf\n", encoding="utf-8")
     measured, _ = loudness.run(path, measure=lambda t: -20.0)
     assert measured == 1
-    from rewind.store.f2 import archive
+    from rewind.store import archive
     assert archive.file("other", "b.mp4")["loudness_check"] is False   # not on the list: left alone
 
 

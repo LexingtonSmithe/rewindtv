@@ -14,7 +14,7 @@ import time
 import urllib.error
 import urllib.parse
 
-from ...store.f2 import caches
+from ...store import caches
 from .archive import fetch_json
 
 TVMAZE = "https://api.tvmaze.com"

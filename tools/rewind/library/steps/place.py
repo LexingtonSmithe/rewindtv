@@ -4,7 +4,7 @@ entries of the uploads found for it; it asks nothing of the network and writes n
 """
 import re
 
-from ...store.f2.copies import CONFIDENCE_VERSION
+from ...store.copies import CONFIDENCE_VERSION
 from ..copies import episode_order
 from ..text import file_label, find_date, fold, norm
 

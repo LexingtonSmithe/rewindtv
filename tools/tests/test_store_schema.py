@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from rewind.store.f2 import schema
+from rewind.store import schema
 
 
 @pytest.fixture

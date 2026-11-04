@@ -15,7 +15,7 @@ from ..library.layout import BREAK_LEN, JUNCTION_LEN, NEWS_HOURS, NEWS_REPEAT, b
 from ..library.profiles import all_profile_ids, read_profile
 from ..library.steps.tag import completeness
 from ..library.tags import AFTER_WATERSHED, ANY_TIME, PART_RULES, TAPE_PART_RULES
-from ..store.f2 import bridge
+from ..store import bridge
 
 FILM_GAP = 16 * 3600      # a film starts every 16 hours or so: at least one a day, never more than two
 SCHEDULE_FIELDS = ("id", "title", "file", "duration", "description", "timing", "chapters", "date", "region")

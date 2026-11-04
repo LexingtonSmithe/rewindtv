@@ -8,11 +8,11 @@ from pathlib import Path
 PACKAGE = Path(__file__).resolve().parent.parent / "rewind"
 STORE = PACKAGE / "store"
 WRITES = re.compile(r"\b(INSERT|UPDATE|DELETE|REPLACE)\b")   # SQL that changes a table (upper case, as written)
-REACHES_IN = re.compile(r"\b(connection|transaction)\s*\(")   # opening the database directly
+REACHES_IN = re.compile(r"\bsqlite3\.connect\s*\(")   # opening a database file directly
 
 
 def modules_outside_store():
-    return [p for p in PACKAGE.rglob("*.py") if STORE not in p.parents and p.name != "db.py"]
+    return [p for p in PACKAGE.rglob("*.py") if STORE not in p.parents]
 
 
 def test_only_the_store_writes_the_database():
@@ -27,12 +27,12 @@ def test_nothing_outside_the_store_opens_the_database():
     offenders = [f"{p.relative_to(PACKAGE)}:{n}: {line.strip()}"
                  for p in modules_outside_store()
                  for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
-                 if REACHES_IN.search(line) and "db." in line]
-    assert offenders == [], "Read and write through a store owner, not db.connection/transaction:\n" + "\n".join(
+                 if REACHES_IN.search(line)]
+    assert offenders == [], "Open the database through store.connect, never sqlite3 directly:\n" + "\n".join(
         offenders)
 
 
-F2 = STORE / "f2"
+F2 = STORE
 # Which F2 owner writes which tables (the architecture doc's "who writes what"; plan phase A). Nothing else may.
 F2_OWNERS = {
     "lock.py": {"write_lock"},
@@ -45,7 +45,7 @@ F2_OWNERS = {
     "viewer_reports.py": {"viewer_reports"},
 }
 # schema.py builds (and seeds) a new file; import_legacy.py fills a new file once, until the legacy store is retired.
-F2_BUILDERS = {"schema.py", "import_legacy.py"}
+F2_BUILDERS = {"schema.py", "import_legacy.py", "migrations.py"}
 TABLE_WRITES = (re.compile(r"\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+(\w+)"), re.compile(r"\bUPDATE\s+(\w+)\s+SET\b"),
                 re.compile(r"\bDELETE\s+FROM\s+(\w+)"))
 
@@ -71,7 +71,7 @@ def test_the_f2_owners_between_them_own_every_table_a_service_may_write():
     there, changed by migrations), the migration record is migrations'."""
     import sqlite3
 
-    from rewind.store.f2 import schema
+    from rewind.store import schema
     owned = [t for tables in F2_OWNERS.values() for t in tables]
     assert len(owned) == len(set(owned)), "a table has two owners"
     memory = sqlite3.connect(":memory:")
@@ -86,7 +86,7 @@ def test_the_f2_owners_between_them_own_every_table_a_service_may_write():
 def test_only_the_connection_and_the_builders_open_an_f2_file():
     offenders = [p.name for p in sorted(F2.glob("*.py"))
                  if p.name not in F2_BUILDERS | {"connect.py"} and "sqlite3.connect(" in p.read_text(encoding="utf-8")]
-    assert offenders == [], f"open the database through store.f2.connect: {offenders}"
+    assert offenders == [], f"open the database through store.connect: {offenders}"
 
 
 def test_f2_owners_import_only_the_shared_config_and_each_other():
@@ -95,11 +95,3 @@ def test_f2_owners_import_only_the_shared_config_and_each_other():
     offenders = [f"{p.name}: {line.strip()}" for p in sorted(F2.glob("*.py")) if p.name not in F2_BUILDERS | {"bridge.py"}
                  for line in p.read_text(encoding="utf-8").splitlines() if reaching_up.match(line)]
     assert offenders == [], "\n".join(offenders)
-
-
-def test_db_keeps_only_the_connection_and_transactions():
-    """db.py opens the database and runs transactions; its table functions live with their owners (R2.2)."""
-    text = (PACKAGE / "db.py").read_text(encoding="utf-8")
-    defined = set(re.findall(r"^def (\w+)", text, re.M))
-    assert defined == {"connection", "transaction"}
-    assert not WRITES.search(text)

@@ -10,7 +10,7 @@ import re
 import sys
 from collections import Counter
 
-from ...store.f2 import archive, copies, lookups, titles
+from ...store import archive, copies, lookups, titles
 from .. import lists
 from ..corrections import film_hand, hand_corrections
 from ..films import archive_subjects, old_genres

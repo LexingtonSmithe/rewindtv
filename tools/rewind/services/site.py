@@ -8,7 +8,7 @@ from ..library.copies import copies
 from ..library.programme_match import load_programmes
 from ..library.steps.tag import completeness
 from ..library.text import name_key
-from ..store.f2 import bridge
+from ..store import bridge
 
 
 def run(out=None):

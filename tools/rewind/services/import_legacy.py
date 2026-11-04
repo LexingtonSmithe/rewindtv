@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from ..config import DATABASE
-from ..store.f2 import import_legacy as importer
+from ..store import import_legacy as importer
 
 
 def run(target=None):

@@ -7,8 +7,8 @@ from catalogue_guard import CatalogueWritten
 
 from rewind.config import ROOT
 from rewind.services import viewer_reports as reports
-from rewind.store.f2 import archive
-from rewind.store.f2 import viewer_reports as kept
+from rewind.store import archive
+from rewind.store import viewer_reports as kept
 
 CATALOGUE = ROOT / "catalogue"
 
