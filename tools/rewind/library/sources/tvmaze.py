@@ -2,7 +2,7 @@
 (see fetch for how it is asked and paced)."""
 import urllib.parse
 
-from ..text import norm, short, strip_html
+from ..text import norm, plain_text, short, strip_html
 from .archive import fetch_json
 from .fetch import cached, get
 
@@ -22,6 +22,16 @@ def tvmaze_search(name, refresh=False):
                lambda r: [_tvmaze_show(x["show"]) for x in r or []], refresh) or []
 
 
+def tvmaze_episodes(show_id, refresh=False):
+    """Every episode of a TVmaze show, specials included, each trimmed to what's used: its summary is kept as plain
+    text (None when TVmaze has none). An answer cached before summaries were kept lacks them: `refresh` asks again."""
+    return get("tvmaze", f"/shows/{show_id}/episodes", {"specials": 1},
+               lambda r: [{"id": e["id"], "season": e.get("season"), "number": e.get("number"),
+                           "name": e.get("name"), "airdate": e.get("airdate") or None, "type": e.get("type"),
+                           "runtime": e.get("runtime"), "summary": plain_text(e.get("summary"))} for e in r or []],
+               refresh) or []
+
+
 def tvmaze_show(show_id, refresh=False):
     """A TVmaze show with its seasons and every episode, specials included."""
     show = get("tvmaze", f"/shows/{show_id}", {"embed": "seasons"},
@@ -30,11 +40,7 @@ def tvmaze_show(show_id, refresh=False):
                    for x in (s.get("_embedded") or {}).get("seasons", [])]}, refresh)
     if show is None:
         return None
-    episodes = get("tvmaze", f"/shows/{show_id}/episodes", {"specials": 1},
-                   lambda r: [{"id": e["id"], "season": e.get("season"), "number": e.get("number"),
-                               "name": e.get("name"), "airdate": e.get("airdate") or None, "type": e.get("type"),
-                               "runtime": e.get("runtime")} for e in r or []], refresh) or []
-    return {**show, "episodes": episodes}
+    return {**show, "episodes": tvmaze_episodes(show_id, refresh)}
 
 
 def tvmaze_summary(name, date):

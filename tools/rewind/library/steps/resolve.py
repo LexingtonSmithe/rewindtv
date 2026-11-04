@@ -262,10 +262,10 @@ def listing(tv):
     specials = [e for e in tv["episodes"] if e not in regular and not (
         e.get("type", "regular") == "regular" and e.get("season") and e.get("number"))]
     episodes = [{"season": e["season"], "number": e["number"], "title": e.get("name"), "aired": e.get("airdate"),
-                 "tvmaze": e["id"]} for e in regular]
+                 "tvmaze": e["id"], "summary": e.get("summary")} for e in regular]
     specials.sort(key=lambda e: (e.get("airdate") is None, e.get("airdate") or "", e["id"]))
     episodes += [{"season": 0, "number": i, "title": e.get("name"), "aired": e.get("airdate"), "tvmaze": e["id"],
-                  "special": True, "aired_in_season": e.get("season"), "special_kind": e.get("type")}
+                  "summary": e.get("summary"), "special": True, "aired_in_season": e.get("season"), "special_kind": e.get("type")}
                  for i, e in enumerate(specials, 1)]
     premieres = {s["number"]: s.get("premiered") for s in tv.get("seasons", [])}
     seasons = []
@@ -342,7 +342,8 @@ def to_title(row, episodes, entry_name, stamp):
                    episodes=[{"season_number": e["season"], "episode_number": e["number"], "title": e.get("title"),
                               "aired": e.get("aired"), "tvmaze_id": e.get("tvmaze"), "special": bool(e.get("special")),
                               "special_listed": bool(e.get("special")), "special_kind": e.get("special_kind"),
-                              "aired_in_season": e.get("aired_in_season")} for e in episodes])
+                              "aired_in_season": e.get("aired_in_season"), "summary": e.get("summary")}
+                             for e in episodes])
     else:
         out.update(tmdb_id=row.get("tmdb"), release_year=row.get("year"), runtime=row.get("runtime"),
                    matched=row.get("matched"))

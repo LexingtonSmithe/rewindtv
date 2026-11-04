@@ -1,32 +1,10 @@
-import io
 import json
-import urllib.error
 
 import pytest
 
 from rewind.library import corrections, text
 from rewind.library.sources import fetch, tmdb, tvmaze
 from rewind.store import connect
-
-
-@pytest.fixture
-def fake_web(f2, monkeypatch):
-    """Answers by URL instead of the network; records each URL asked for. No pauses."""
-    asked, answers = [], {}
-
-    def fetch_answer(url, timeout=60):
-        asked.append(url)
-        for part, answer in answers.items():
-            if part in url:
-                if isinstance(answer, int):
-                    raise urllib.error.HTTPError(url, answer, "error", {}, io.BytesIO(b""))
-                return json.loads(json.dumps(answer))
-        raise AssertionError(f"unexpected request {url}")
-
-    monkeypatch.setattr(fetch, "fetch_json", fetch_answer)
-    monkeypatch.setattr(fetch, "PAUSE", {"tvmaze": 0, "tmdb": 0})
-    monkeypatch.setattr(fetch, "tmdb_key", lambda: "SECRET")
-    return asked, answers
 
 
 def test_answers_are_trimmed_and_cached(fake_web):

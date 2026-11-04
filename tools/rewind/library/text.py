@@ -24,6 +24,13 @@ def strip_html(s):
     return html.unescape(re.sub(r"<[^>]+>", "", s or "")).strip()
 
 
+def plain_text(s):
+    """A summary as plain text: tags gone (a paragraph or line break becomes a space), entities decoded, spaces
+    collapsed. None when nothing is left."""
+    s = re.sub(r"</p>|<br\s*/?>", " ", s or "", flags=re.I)
+    return re.sub(r"\s+", " ", strip_html(s)).strip() or None
+
+
 def short(s, limit=360):
     s = re.sub(r"\s+", " ", s).strip()
     if len(s) <= limit:

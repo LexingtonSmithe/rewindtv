@@ -1,0 +1,13 @@
+{
+  "_help": "TVmaze's /shows/{id}/episodes?specials=1 for a made-up three-episode show, in the shape TVmaze answers: the summary is HTML or null, and a special has no number.",
+  "episodes": [
+    {"id": 1001, "url": "https://www.tvmaze.com/episodes/1001", "name": "The End", "season": 1, "number": 1,
+     "type": "regular", "airdate": "1988-02-15", "runtime": 30, "image": {"medium": "x"},
+     "summary": "<p>Lister wakes up.</p><p>Rimmer &amp; the Cat <b>do not</b>.</p>"},
+    {"id": 1002, "url": "https://www.tvmaze.com/episodes/1002", "name": "Future Echoes", "season": 1, "number": 2,
+     "type": "regular", "airdate": "1988-02-22", "runtime": 30, "image": null, "summary": null},
+    {"id": 1003, "url": "https://www.tvmaze.com/episodes/1003", "name": "Smeg Ups", "season": 6, "number": null,
+     "type": "significant_special", "airdate": "1994-12-23", "runtime": 45, "image": null,
+     "summary": "<p></p>"}
+  ]
+}
