@@ -74,8 +74,9 @@ def _enrichment_columns(conn):
 
 # ---------- migration 7: seed wikipedia_link from programmes.json (enrichment-display R5.3) ----------
 # A one-off, confirmed correction, and the ONLY reader of the legacy file for this. It fills titles.wikipedia_link
-# where it is NULL, matching a title's name to an entry's by name_key. Shows the file does not match, and every film,
-# get their link later from `enrich`. Nothing ongoing reads programmes.json for links.
+# (the column added by migration 4) where it is NULL, matching a title's name to an entry's by name_key. It runs
+# last, after the schema columns and the other back-fills. Shows the file does not match, and every film, get their
+# link later from `enrich`. Nothing ongoing reads programmes.json for links.
 
 def _name_key(name):
     """How names are compared, folded here so the store reaches nothing above it (it mirrors library.text.name_key:
@@ -111,9 +112,9 @@ def _seed_links(conn):
 
 def _seed_links_plan(conn):
     if "wikipedia_link" not in {r[1] for r in conn.execute("PRAGMA table_info(titles)")}:
-        # Shown before migration 6 (which adds the column) has run: it will add it empty, then this fills it.
+        # Shown before migration 4 (which adds the column) has run: it will add it empty, then this fills it.
         n = len(_programme_links())
-        return (f"After migration 6 adds titles.wikipedia_link (empty), this would fill it from catalogue/"
+        return (f"After migration 4 adds titles.wikipedia_link (empty), this would fill it from catalogue/"
                 f"programmes.json ({n} entries) for every title whose folded name matches one. Only NULL links are "
                 "filled; reversible by clearing wikipedia_link for the filled titles. Run with --yes to see the exact "
                 "counts and a sample (the column must exist first).")
@@ -132,13 +133,17 @@ def _seed_links_plan(conn):
 
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
+    # The additive schema-column migrations (2, 3, 4) run first, before any back-fill that reads those columns: for
+    # any prefix applied in order to a fresh migration-1 database, every column a later migration reads already
+    # exists. Migration 6's checks back-fill reads titles through store.titles.TITLE_SELECT, which selects
+    # titles.wikipedia_link; that column is added by migration 4, which now runs first.
     Migration(2, "match method: sibling", _sibling_method),
     Migration(3, "media files: language and language_mismatch", _language_columns),
-    # 4 and 5 change stored data from stored data alone (no network); their apply/plan live in the library
+    Migration(4, "enrichment columns: episodes.summary, titles.wikipedia_link", _enrichment_columns),
+    # 5 and 6 change stored data from stored data alone (no network); their apply/plan live in the library
     # (library.steps.backfill), supplied as hooks by services.migrate_schema (the store can't import the library).
-    Migration(4, "back-fill file language from stored metadata", changes_data=True),
-    Migration(5, "back-fill copy checks from stored data", changes_data=True),
-    Migration(6, "enrichment columns: episodes.summary, titles.wikipedia_link", _enrichment_columns),
+    Migration(5, "back-fill file language from stored metadata", changes_data=True),
+    Migration(6, "back-fill copy checks from stored data", changes_data=True),
     Migration(7, "seed wikipedia_link from programmes.json (where NULL)", _seed_links, changes_data=True,
               plan=_seed_links_plan),
     # Migration(8, "…", apply, changes_data=…, plan=…),   <- the next change goes here

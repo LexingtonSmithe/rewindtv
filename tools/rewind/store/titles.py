@@ -123,12 +123,13 @@ def _episodes(conn, ids, out):
     for key in shows.values():
         out[key]["episodes"] = []
     by_id = {}
+    summary_col = "e.summary" if _has_column(conn, "episodes", "summary") else "NULL"   # NULL before migration 4
     for batch in chunks(list(shows)):
         marks = ",".join("?" * len(batch))
         for (eid, show, season, number, title, aired, tvmaze, special, listed, kind, in_season, rating,
              rating_src, summary) in conn.execute(
                 "SELECT e.id, e.show_id, e.season_number, e.episode_number, e.title, e.aired, e.tvmaze_id, e.special, "
-                "e.special_listed, sk.name, e.aired_in_season, r.name, vs.name, e.summary FROM episodes e "
+                f"e.special_listed, sk.name, e.aired_in_season, r.name, vs.name, {summary_col} FROM episodes e "
                 "LEFT JOIN special_kinds sk ON sk.id = e.special_kind_id LEFT JOIN ratings r ON r.id = e.rating_id "
                 f"LEFT JOIN value_sources vs ON vs.id = e.rating_source_id WHERE e.show_id IN ({marks}) "
                 "ORDER BY e.show_id, e.season_number, e.episode_number", batch):
@@ -147,8 +148,23 @@ def _episodes(conn, ids, out):
             by_id[eid]["seasonal"] = name if seen is None else [*([seen] if isinstance(seen, str) else seen), name]
 
 
+def _has_column(conn, table, name):
+    """Whether `table.name` exists yet. A plan run before a schema migration (the enrichment columns, migration 4)
+    sees it absent; the title read then treats it as NULL, the way `archive.files_without_language` tolerates the
+    language column's absence. Once migrated the column is present (title-matching R6.8)."""
+    return any(r[1] == name for r in conn.execute(f"PRAGMA table_info({table})"))
+
+
+def _title_select(conn):
+    """TITLE_SELECT, with the enrichment column `titles.wikipedia_link` (migration 4) read as NULL when it is not in
+    the file yet. Lets the checks back-fill's plan read titles on a database still at migration 1."""
+    if _has_column(conn, "titles", "wikipedia_link"):
+        return TITLE_SELECT
+    return TITLE_SELECT.replace("t.summary, t.wikipedia_link", "t.summary, NULL")
+
+
 def _load(conn, where, args):
-    rows = conn.execute(f"{TITLE_SELECT} {where} ORDER BY t.key", args).fetchall()
+    rows = conn.execute(f"{_title_select(conn)} {where} ORDER BY t.key", args).fetchall()
     out, ids, tagged = {}, {}, {}
     for r in rows:
         (tid, key, kind, name, year, summary, wikipedia_link, language, origin, requested_at, requested_as, checked, rating,

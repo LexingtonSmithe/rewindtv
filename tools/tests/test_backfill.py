@@ -10,16 +10,17 @@ from rewind.library.steps import backfill
 from rewind.store import archive, connect, copies, migrations, schema
 
 
-def _migration_3_db(path):
-    """A database built to migration 1 then brought through the non-data migrations (2, 3), so 4 and 5 are pending.
-    Returns nothing; open it through the `f2` route's owners after pointing DATABASE at it."""
+def _migration_4_db(path):
+    """A database built to migration 1 then brought through the schema-column migrations (2, 3, 4), so the
+    data-changing back-fills (5, 6) are pending. Returns nothing; open it through the `f2` route's owners after
+    pointing DATABASE at it."""
     raw = sqlite3.connect(path, isolation_level=None)
     raw.execute(migrations.RECORD + " STRICT")
     raw.execute("BEGIN")
     schema.create(raw)
     raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (1, 'the schema', 'then')")
     raw.execute("COMMIT")
-    migrations.run(raw, [m for m in migrations.MIGRATIONS if m.number in (2, 3)])
+    migrations.run(raw, [m for m in migrations.MIGRATIONS if m.number in (2, 3, 4)])
     raw.close()
 
 
@@ -73,7 +74,7 @@ def test_the_checks_back_fill_fills_every_unscored_copy_and_is_idempotent(f2):
     c1, c2 = _small_catalogue(f2)
     conn = connect.connection()
     conn.execute("BEGIN")
-    backfill.apply_language(conn)   # language first (migration 4 runs before 5)
+    backfill.apply_language(conn)   # language first (migration 5 runs before 6)
     filled = backfill.apply_checks(conn)
     conn.execute("COMMIT")
     assert filled == 2
@@ -97,7 +98,7 @@ def test_migrate_schema_plan_then_yes_runs_the_back_fill(f2, monkeypatch):
     path = DATABASE.path
     connect.close()
     with sqlite3.connect(path) as raw:
-        raw.execute("DELETE FROM schema_migrations WHERE number IN (4, 5)")
+        raw.execute("DELETE FROM schema_migrations WHERE number IN (5, 6)")
         raw.commit()
     connect._checked.clear()
 
@@ -108,33 +109,66 @@ def test_migrate_schema_plan_then_yes_runs_the_back_fill(f2, monkeypatch):
     with sqlite3.connect(path) as raw:
         assert raw.execute("SELECT COUNT(*) FROM copy_checks").fetchone() == (0,)
 
-    # --yes runs 2..5 (2, 3 were already applied to this file; 4, 5 are the corrections).
-    assert migrations.migrate_schema(path, yes=True, out=out, hooks=HOOKS) == [4, 5]
+    # --yes runs the corrections 5, 6 (2, 3, 4 were already applied to this file).
+    assert migrations.migrate_schema(path, yes=True, out=out, hooks=HOOKS) == [5, 6]
     connect.close()
     connect._checked.clear()
     assert copies.scores([cid])[cid]["total"] > 0           # the checks were back-filled
     assert archive.file("ger", "b.mp4")["language"] == "German"   # the language was back-filled
 
 
+def test_the_plan_runs_on_a_database_still_at_migration_1_without_the_schema_columns(f2, monkeypatch):
+    """The ordering invariant (foundations R1): `migrate-schema --plan` on a live database at migration 1 must show
+    every data-changing migration's plan without crashing, even though the schema-column migrations (2, 3, 4) have
+    not been applied yet. The checks back-fill's plan reads titles through store.titles.TITLE_SELECT, which selects
+    the enrichment columns (migration 4); before this was guarded, that plan crashed with
+    `no such column: t.wikipedia_link`. Build a catalogue through the owners, then rewind it to migration 1 with the
+    enrichment columns dropped — the exact shape of a real database before the back-fill."""
+    from rewind.config import DATABASE
+    from rewind.services.migrate_schema import HOOKS
+    _small_catalogue(f2)                 # a show, an episode, two unscored copies, two files
+    path = DATABASE.path
+    connect.close()
+    with sqlite3.connect(path) as raw:
+        raw.execute("DELETE FROM schema_migrations WHERE number > 1")   # back to migration 1
+        raw.execute("ALTER TABLE titles DROP COLUMN wikipedia_link")    # migration 4 (not applied yet)
+        raw.execute("ALTER TABLE episodes DROP COLUMN summary")         # migration 4 (not applied yet)
+        raw.execute("ALTER TABLE media_files DROP COLUMN language")           # migration 3 (not applied yet)
+        raw.execute("ALTER TABLE media_files DROP COLUMN language_mismatch")  # migration 3 (not applied yet)
+        raw.commit()
+    connect._checked.clear()
+    monkeypatch.setattr(migrations, "_programme_links", lambda: {})     # no network, no legacy file
+
+    out = io.StringIO()
+    assert migrations.migrate_schema(path, show_plan=True, out=out, hooks=HOOKS) == []   # --plan only shows
+    text = out.getvalue()
+    assert "files with no language yet" in text        # migration 5's plan ran
+    assert "copies with no checks get them" in text    # migration 6's plan ran (the one that used to crash)
+    assert "After migration 4 adds titles.wikipedia_link" in text   # migration 7's plan ran
+    with sqlite3.connect(path) as raw:                              # --plan wrote nothing
+        assert migrations.applied(raw) == {1}
+        assert raw.execute("SELECT COUNT(*) FROM copy_checks").fetchone() == (0,)
+
+
 def test_a_data_changing_migration_with_no_hook_cannot_run(tmp_path):
     path = tmp_path / "rewind.db"
-    _migration_3_db(path)
+    _migration_4_db(path)
     with pytest.raises(migrations.CannotMigrate, match="needs a hook"):
         migrations.migrate_schema(path, yes=True, out=io.StringIO(), hooks={})
 
 
 def test_a_failing_hook_rolls_the_whole_migration_back(tmp_path):
     path = tmp_path / "rewind.db"
-    _migration_3_db(path)
+    _migration_4_db(path)
 
     def boom(conn):
         conn.execute("INSERT INTO genres (name, sort) VALUES ('Botched', 999)")
         raise RuntimeError("hook broke")
-    hooks = {4: (boom, lambda conn: "4 files"), 5: (lambda conn: None, lambda conn: "5 copies")}
+    hooks = {5: (boom, lambda conn: "5 files"), 6: (lambda conn: None, lambda conn: "6 copies")}
     with pytest.raises(RuntimeError, match="hook broke"):
         migrations.migrate_schema(path, yes=True, out=io.StringIO(), hooks=hooks)
     with sqlite3.connect(path) as raw:
-        assert 4 not in migrations.applied(raw)                      # migration 4 rolled back
+        assert 5 not in migrations.applied(raw)                      # migration 5 rolled back
         assert raw.execute("SELECT COUNT(*) FROM genres WHERE name = 'Botched'").fetchone() == (0,)   # write undone
 
 

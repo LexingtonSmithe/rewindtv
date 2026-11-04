@@ -11,8 +11,8 @@ from ..library.steps import backfill
 from ..store import migrations
 
 HOOKS = {
-    4: (backfill.apply_language, backfill.plan_language),
-    5: (backfill.apply_checks, backfill.plan_checks),
+    5: (backfill.apply_language, backfill.plan_language),
+    6: (backfill.apply_checks, backfill.plan_checks),
 }
 
 

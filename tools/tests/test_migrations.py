@@ -114,10 +114,10 @@ def test_a_database_at_migration_1_migrates_to_what_a_new_one_is(built, tmp_path
     raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (1, 'the schema', 'then')")
     raw.execute("COMMIT")
     raw.close()
-    # 4 and 5 change stored data, so they wait for --yes (and their hooks); on this empty database the hooks have
+    # 5 and 6 change stored data, so they wait for --yes (and their hooks); on this empty database the hooks have
     # nothing to fill. The schema shape (tables, views, lookups) is the same as a fresh database all the same, as
-    # 4 and 5 add none.
-    hooks = {4: (lambda conn: None, lambda conn: "nothing"), 5: (lambda conn: None, lambda conn: "nothing")}
+    # 5 and 6 add none.
+    hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing")}
     assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
 
     def shape(path):
@@ -138,15 +138,15 @@ def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path, 
     raw.execute("COMMIT")
     assert "summary" not in columns(raw, "episodes") and "wikipedia_link" not in columns(raw, "titles")
     raw.close()
-    # 4 and 5 change stored data from stored data alone; on this empty database their hooks have nothing to fill.
+    # 5 and 6 change stored data from stored data alone; on this empty database their hooks have nothing to fill.
     # 7 seeds wikipedia_link from programmes.json: mock the file empty, so A Show matches nothing.
-    hooks = {4: (lambda conn: None, lambda conn: "nothing"), 5: (lambda conn: None, lambda conn: "nothing")}
+    hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing")}
     monkeypatch.setattr(migrations, "_programme_links", lambda: {})
     assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
     with sqlite3.connect(old) as conn:
         assert "summary" in columns(conn, "episodes") and "wikipedia_link" in columns(conn, "titles")
         assert conn.execute("SELECT wikipedia_link FROM titles").fetchall() == [(None,)]
-        assert 6 in migrations.applied(conn)
+        assert 4 in migrations.applied(conn)   # the enrichment columns are migration 4 now
 
 
 def test_a_new_database_has_the_enrichment_columns(built):

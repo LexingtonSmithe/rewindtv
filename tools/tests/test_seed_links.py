@@ -20,12 +20,12 @@ def db_with_titles(tmp_path, monkeypatch):
     raw.execute(migrations.RECORD + " STRICT")
     raw.execute("BEGIN")
     schema.create(raw)
-    for n in range(1, 7):   # everything up to the seed (migration 7): 2, 3 and 6 add columns; 4, 5 change data only
+    for n in range(1, 7):   # everything up to the seed (migration 7): 2, 3, 4 add columns; 5, 6 change data only
         raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
     raw.execute("ALTER TABLE media_files ADD COLUMN language TEXT")           # migration 3
     raw.execute("ALTER TABLE media_files ADD COLUMN language_mismatch TEXT")  # migration 3
-    raw.execute("ALTER TABLE episodes ADD COLUMN summary TEXT")               # migration 6
-    raw.execute("ALTER TABLE titles ADD COLUMN wikipedia_link TEXT")          # migration 6
+    raw.execute("ALTER TABLE episodes ADD COLUMN summary TEXT")               # migration 4
+    raw.execute("ALTER TABLE titles ADD COLUMN wikipedia_link TEXT")          # migration 4
     for i, (name, link) in enumerate([("Blue Peter", None), ("Pokémon", None),
                                       ("Grange Hill", "https://en.wikipedia.org/wiki/Grange_Hill_already"),
                                       ("A Made-up Show", None)], 1):
@@ -66,7 +66,7 @@ def test_the_plan_names_the_counts_a_sample_and_what_is_reversible(db_with_title
     assert links(db_with_titles)["Blue Peter"] is None                                # nothing written yet
 
 
-def test_the_plan_is_shown_even_before_migration_6_adds_the_column(tmp_path, monkeypatch):
+def test_the_plan_is_shown_even_before_migration_4_adds_the_column(tmp_path, monkeypatch):
     """A database still at migration 1 has no wikipedia_link column yet: --plan must describe the seed, not crash."""
     path = tmp_path / "old.db"
     raw = sqlite3.connect(path, isolation_level=None)
@@ -79,7 +79,7 @@ def test_the_plan_is_shown_even_before_migration_6_adds_the_column(tmp_path, mon
     monkeypatch.setattr(migrations, "_programme_links", lambda: {"a": "x", "b": "y"})
     out = io.StringIO()
     assert migrations.migrate_schema(path, show_plan=True, out=out) == []
-    assert "After migration 6 adds titles.wikipedia_link" in out.getvalue() and "2 entries" in out.getvalue()
+    assert "After migration 4 adds titles.wikipedia_link" in out.getvalue() and "2 entries" in out.getvalue()
 
 
 def test_without_yes_it_does_not_run(db_with_titles):
