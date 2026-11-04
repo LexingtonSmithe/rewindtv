@@ -16,6 +16,7 @@ from . import layout, select
 from .adverts import YEARS as ADVERT_YEARS
 from .adverts import suits as advert_suits
 from .copies import ranked
+from .text import strip_html
 
 # The layout counts in seconds; the knobs come in as the units a profile hand-edits (hours, fractions, per-day).
 HOUR = 3600
@@ -44,6 +45,45 @@ def _rated(media, rating):
     if not rating:
         return media
     return {**media, "rating": rating}
+
+
+def _panel(title, episode, media):
+    """The `PanelInfo` the schedule writes for one programme (design 7 / scheduler-rebuild R1.2), filled from the
+    tagged title, the chosen episode (None for a film/tape/segment) and the picked copy's media item. Absent values
+    are left off so the web panel's fallbacks apply (R1.3): a film has no season/episode/episodeTitle; a sparse tape
+    has little beyond `show` and `archive`. The show's own `rating` and `tags` are used, not the watershed-effective
+    rating `_rated` carries. `titles.summary` is HTML-stripped here as `site_catalogue` does, leaving the stored
+    value untouched."""
+    info = {"show": title["name"], "archive": {"id": media["id"]}}
+    _set(info, "kind", title.get("kind"))
+    if episode is not None:
+        _set(info, "season", episode.get("season"))
+        _set(info, "episode", episode.get("number"))
+        _set(info, "episodeTitle", episode.get("title"))
+        _set(info, "episodeSummary", episode.get("summary"))
+        _set(info, "aired", episode.get("aired"))
+    _set(info, "showSummary", strip_html(title["summary"]) or None if title.get("summary") else None)
+    _set(info, "year", title.get("year"))
+    _set(info, "rating", title.get("rating"))
+    # Whether the show's rating was guessed, the same signal site_catalogue shows with a "*" (R1a.1): the title's
+    # rating_source, not the episode's. Only carried when a rating is shown and it was a guess.
+    if title.get("rating") and title.get("rating_source") == "guess":
+        info["ratingEstimated"] = True
+    _set(info, "tags", list(title["genres"]) if title.get("genres") else None)
+    _set(info, "wikipediaLink", title.get("wikipedia_link"))
+    return info
+
+
+def _set(info, key, value):
+    """Set only a value that's there: an absent field is left off `PanelInfo` (R1.3)."""
+    if value is not None:
+        info[key] = value
+
+
+def _with_info(media, info):
+    """A shallow copy of the media carrying its `PanelInfo`, so the layout slots the same dict shape and the shared
+    crawl item is untouched (as `_rated`). The schedule stamps `info` onto the programme's chapters."""
+    return {**media, "info": info}
 
 
 def _media_for(copy_list, items, floor=None):
@@ -82,8 +122,8 @@ def _select_plan(cat, ch, titles, copies, seed):
                 if media is not None and not (children and media.get("nsfw")):
                     # Carry the episode's effective rating (episode -> season -> show) onto the media the layout
                     # slots, so the generalised watershed can hold an 18 back — the crawl item has no rating of its
-                    # own.
-                    eps.append(_rated(media, select.effective_rating(e, t)))
+                    # own — and the chosen episode's fields as a PanelInfo for the panel (R1.4).
+                    eps.append(_with_info(_rated(media, select.effective_rating(e, t)), _panel(t, e, media)))
             if eps:
                 queues[t["name"]] = eps
                 by_prog[t["name"]] = eps
@@ -96,8 +136,9 @@ def _select_plan(cat, ch, titles, copies, seed):
                 continue
             media = _media_for((copies.get(t["key"]) or {}).get((None, None), []), items, floor)
             if media is not None:
-                # A film or segment's effective rating is its own; carry it so the watershed holds an 18 back.
-                out.append(_rated(media, t.get("rating")))
+                # A film or segment's effective rating is its own; carry it so the watershed holds an 18 back, and
+                # a PanelInfo built from the title alone (no episode) for the panel (R1.2-R1.3).
+                out.append(_with_info(_rated(media, t.get("rating")), _panel(t, None, media)))
         return out
 
     # The news pool: titles with the News genre (not News as a subject), picked like any other show.
@@ -108,7 +149,7 @@ def _select_plan(cat, ch, titles, copies, seed):
                 for e in select.episodes_for(t, ch):
                     media = _media_for((copies.get(t["key"]) or {}).get((e["season"], e["number"]), []), items, floor)
                     if media is not None and not media.get("nsfw"):
-                        news.append(_rated(media, select.effective_rating(e, t)))
+                        news.append(_with_info(_rated(media, select.effective_rating(e, t)), _panel(t, e, media)))
     random.Random(seed).shuffle(news)
 
     films = [] if films_mode == "no" else pool("film")

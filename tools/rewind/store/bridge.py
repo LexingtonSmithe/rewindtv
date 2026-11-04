@@ -157,7 +157,7 @@ def load_titles(conn, kind=None, completeness=None, items=None, matches=None):
             "fs.name, t.renown_score, t.renown_confidence, t.wikipedia_views, t.tmdb_votes, t.tag_version, "
             "s.tvmaze_id, s.tmdb_id, s.tvmaze_name, s.tvmaze_type, s.network, s.runtime, s.link, s.matched, "
             "fo.name, s.first_year, s.last_year, f.tmdb_id, f.matched, sr.name, sg.recorded_on, sg.region, "
-            "t.first_shown_on_source_id, t.animated_source_id, s.format_source_id "
+            "t.first_shown_on_source_id, t.animated_source_id, s.format_source_id, t.wikipedia_link "
             "FROM titles t JOIN title_kinds k ON k.id = t.kind_id LEFT JOIN ratings r ON r.id = t.rating_id "
             "LEFT JOIN audiences au ON au.id = t.audience_id "
             "LEFT JOIN first_shown_on_channels fs ON fs.id = t.first_shown_on_id "
@@ -167,11 +167,12 @@ def load_titles(conn, kind=None, completeness=None, items=None, matches=None):
         (tid, key, k, name, year, summary, language, origin, checked, requested, rating, rating_src, rerated,
          audience, audience_src, animated, first_shown_on, score, renown_conf, views, votes, tag_version,
          tvmaze, s_tmdb, tvmaze_name, tvmaze_type, network, runtime, link, s_matched, fmt, first_year, last_year,
-         f_tmdb, f_matched, role, recorded_on, region, fso_src, anim_src, fmt_src) = row
+         f_tmdb, f_matched, role, recorded_on, region, fso_src, anim_src, fmt_src, wikipedia_link) = row
         t = {"key": key, "kind": k, "name": name, "year": year,
              "tvmaze": tvmaze, "tmdb": s_tmdb if k == "show" else f_tmdb,
              "origin": origin, "links_checked_at": checked, "requested_at": requested}
         _put(t, "language", language)
+        _put(t, "wikipedia_link", wikipedia_link)   # the panel's "about the show" link (scheduler-rebuild R2)
         if k == "show":
             years = [first_year, last_year] if first_year is not None else []
             t.update(matched=s_matched, years=sorted(set(years)))
@@ -214,15 +215,16 @@ def load_titles(conn, kind=None, completeness=None, items=None, matches=None):
         seasonal[eid].append(name)
     for row in conn.execute(
             "SELECT e.id, e.show_id, e.season_number, e.episode_number, e.title, e.aired, e.tvmaze_id, e.special, "
-            "e.special_listed, sk.name, e.aired_in_season, r.name, vs.name FROM episodes e "
+            "e.special_listed, sk.name, e.aired_in_season, r.name, vs.name, e.summary FROM episodes e "
             "LEFT JOIN special_kinds sk ON sk.id = e.special_kind_id LEFT JOIN ratings r ON r.id = e.rating_id "
             "LEFT JOIN value_sources vs ON vs.id = e.rating_source_id "
             "ORDER BY e.show_id, e.season_number, e.episode_number"):
-        eid, show, season, number, title, aired, tvmaze, special, listed, skind, ais, rating, rsrc = row
+        eid, show, season, number, title, aired, tvmaze, special, listed, skind, ais, rating, rsrc, summary = row
         if show not in titles:
             continue
         e = {"season": season, "number": number, "title": title, "aired": aired, "tvmaze": tvmaze,
              "special": bool(special), "special_listed": bool(listed), "seasonal": seasonal.get(eid, [])}
+        _put(e, "summary", summary)   # the episode blurb, for the panel (scheduler-rebuild R2)
         _put(e, "special_kind", skind)
         _put(e, "aired_in_season", ais)
         if rating:

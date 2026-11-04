@@ -328,3 +328,87 @@ def test_a_copy_with_no_checks_passes_the_floor_and_a_second_copy_can_carry_the_
     copies[(1, 2)] = [weak, strong]
     assert queue_files(channel(genres=["Drama"], min_copy_confidence="settled"), copies, 2) == [
         "Alpha-1-1.mp4", "Alpha-1-2.mp4"]
+
+
+# ---------- the PanelInfo the schedule writes (scheduler-rebuild R1) ----------
+
+def info_of(media):
+    """The PanelInfo the plan put on a resolved media item."""
+    return media.get("info")
+
+
+def test_a_show_episode_carries_a_full_panelinfo():
+    ch = channel(genres=["Comedy"], films="no")
+    show_t = show("Red Dwarf", 2, genres=["Comedy", "Sci-Fi"], summary="<p>Mining ship in deep space.</p>",
+                  wikipedia_link="https://en.wikipedia.org/wiki/Red_Dwarf", rating="12", year=1988)
+    # The chosen episodes carry their own title/aired/summary (now surfaced through the widened bridge).
+    show_t["episodes"][0].update(title="The End", aired="1988-02-15", summary="Lister wakes three million years on.")
+    show_t["episodes"][1].update(title="Future Echoes", aired="1988-02-22")   # no episode summary
+    copies = {"Red Dwarf": show_copies("Red Dwarf", 2)}
+    items = [ep_item("Red Dwarf", 1, n) for n in (1, 2)]
+    p = plan.build_plan({"items": items}, ch, 1997, titles=[show_t], copies=copies)
+    first = info_of(p["queues"]["Red Dwarf"][0])
+    assert first == {
+        "show": "Red Dwarf", "kind": "show", "season": 1, "episode": 1, "episodeTitle": "The End",
+        "episodeSummary": "Lister wakes three million years on.", "aired": "1988-02-15",
+        "showSummary": "Mining ship in deep space.",   # HTML stripped, stored value untouched
+        "year": 1988, "rating": "12", "tags": ["Comedy", "Sci-Fi"],
+        "wikipediaLink": "https://en.wikipedia.org/wiki/Red_Dwarf",
+        "archive": {"id": "Red Dwarf-s1e1"},
+    }
+    # An episode with no summary of its own leaves the key off, so the panel falls back to the show's.
+    second = info_of(p["queues"]["Red Dwarf"][1])
+    assert "episodeSummary" not in second
+    assert (second["season"], second["episode"], second["episodeTitle"], second["aired"]) == (1, 2, "Future Echoes", "1988-02-22")
+    assert "ratingEstimated" not in first   # a confirmed rating carries no estimated flag
+
+
+def test_a_guessed_show_rating_carries_the_estimated_flag():
+    # The panel shows a "*" beside a guessed rating; the signal is the show's rating_source, as site_catalogue uses.
+    ch = channel(genres=["Comedy"], films="no")
+    guessed = show("Alpha", 1, genres=["Comedy"], rating="PG", rating_source="guess")
+    confirmed = show("Beta", 1, genres=["Comedy"], rating="PG", rating_source="tvmaze")
+    copies = {"Alpha": show_copies("Alpha", 1), "Beta": show_copies("Beta", 1)}
+    items = [ep_item("Alpha", 1, 1), ep_item("Beta", 1, 1)]
+    p = plan.build_plan({"items": items}, ch, 1997, titles=[guessed, confirmed], copies=copies)
+    assert info_of(p["queues"]["Alpha"][0])["ratingEstimated"] is True
+    assert "ratingEstimated" not in info_of(p["queues"]["Beta"][0])
+
+
+def test_a_film_has_no_episode_fields():
+    ch = channel(genres=["War"])
+    zulu = film("Zulu", genres=["War", "Drama"], summary="A 1964 war film.", year=1964, rating="PG",
+                wikipedia_link="https://en.wikipedia.org/wiki/Zulu_(film)")
+    p = plan.build_plan({"items": [film_item("Zulu")]}, ch, 1997, titles=[zulu], copies={"Zulu": film_copy("Zulu")})
+    info = info_of(p["films"][0])
+    assert info == {
+        "show": "Zulu", "kind": "film", "showSummary": "A 1964 war film.", "year": 1964, "rating": "PG",
+        "tags": ["War", "Drama"], "wikipediaLink": "https://en.wikipedia.org/wiki/Zulu_(film)",
+        "archive": {"id": "Zulu"},
+    }
+    assert not {"season", "episode", "episodeTitle", "aired", "episodeSummary"} & set(info)
+
+
+def test_a_field_sparse_tape_keeps_only_what_it_has():
+    # A segment (shown whole like a tape) with almost nothing tagged: just a show name and the archive id, so the
+    # panel's fallbacks apply (R1.3).
+    ch = channel(genres=["Drama"], segments=True, films="no")
+    seg = segment("Saturday Continuity", genres=["Drama"])
+    seg["year"] = None   # not even a year, no summary, no rating, no wikipedia link
+    p = plan.build_plan({"items": [film_item("Saturday Continuity")]}, ch, 1997, titles=[show("Alpha", 1), seg],
+                        copies={"Alpha": show_copies("Alpha", 1), "Saturday Continuity": film_copy("Saturday Continuity")})
+    info = info_of(p["segments"][0])
+    assert info == {"show": "Saturday Continuity", "kind": "segment", "tags": ["Drama"],
+                    "archive": {"id": "Saturday Continuity"}}
+    assert not {"year", "rating", "showSummary", "wikipediaLink", "season", "episode"} & set(info)
+
+
+def test_slot_stamps_the_panelinfo_onto_each_chapter():
+    # The plan's media carries `info`; schedule.slot() writes it onto the programme's chapters, where the web panel
+    # reads it. The shared crawl item's chapters are left untouched.
+    media = {"id": "rd1", "file": "rd1.mp4", "title": "Red Dwarf", "duration": 1500,
+             "chapters": [{"at": 0, "title": "Red Dwarf"}], "info": {"show": "Red Dwarf", "archive": {"id": "rd1"}}}
+    it = schedule.slot(media, length=1500)
+    assert it["chapters"] == [{"at": 0, "title": "Red Dwarf", "info": {"show": "Red Dwarf", "archive": {"id": "rd1"}}}]
+    assert media["chapters"] == [{"at": 0, "title": "Red Dwarf"}]   # the source chapters untouched
+    assert "info" not in it   # info lives on the chapters, not as a top-level media key

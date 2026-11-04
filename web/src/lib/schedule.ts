@@ -1,6 +1,7 @@
 // Every viewer works out the same "now playing" from the clock: a channel's schedule loops from EPOCH,
 // so the slot on air is (now - EPOCH) mod the loop's length. No server needed.
 
+import type { PanelInfo } from './panel';
 import { dataUrl } from './profile';
 
 export const EPOCH = Date.UTC(2026, 0, 1);
@@ -24,6 +25,8 @@ export interface Chapter {
   link?: string;
   source?: string;
   approx?: boolean;
+  /** What P301 shows for this programme (the enrichment-display spike; see lib/panel.ts). */
+  info?: PanelInfo;
 }
 
 /** A programme, film part, ad break or closedown as listed once in a schedule file. */

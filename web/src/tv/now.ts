@@ -1,6 +1,7 @@
 import { chapterEnd, chapterIndex, chaptersOf, filmSpan, partNumber } from '../lib/blocks';
-import { byId, setSummary } from '../lib/dom';
-import { approx, episodeOf, fmtDur, fmtTime, progTitle, shortTitle } from '../lib/format';
+import { byId } from '../lib/dom';
+import { approx, fmtDur, fmtTime, progTitle, shortTitle } from '../lib/format';
+import { panelView } from '../lib/panel';
 import { type At, type Chapter, isFilmPart, nowSec } from '../lib/schedule';
 import type { Screen } from './screen';
 
@@ -21,7 +22,7 @@ export class NowPanel {
     if (key !== this.shown) {
       this.shown = key;
       this.span = isFilmPart(slot) ? filmSpan(at) : [at.startsAt + c.at, at.startsAt + chapterEnd(slot, i)];
-      this.describe(at, c);
+      this.describe(c);
     }
     this.timeline();
   }
@@ -41,17 +42,29 @@ export class NowPanel {
     byId('tlLeft').textContent = `${fmtDur(Math.max(0, now - s))} in · ${fmtDur(Math.max(0, e - now))} left`;
   }
 
-  private describe(at: At, c: Chapter): void {
-    const { slot } = at;
+  private describe(c: Chapter): void {
     const [s, e] = this.span;
-    const title = slot.chapters?.length ? progTitle(c.title) : shortTitle(slot.title);
-    byId('nowTitle').textContent = title;
     byId('nowMeta').textContent = `${approx(c)}${fmtTime(s)}–${fmtTime(e)}${c.approx ? ' · times estimated' : ''}`;
-    byId('nowEp').textContent = episodeOf(title, c.episode);
-    setSummary(byId('nowSum'), c);
-    byId<HTMLAnchorElement>('nowSrc').href = `https://archive.org/details/${slot.id}`;
-    byId('tapeTitle').textContent = shortTitle(slot.title);
-    byId('tapeDesc').textContent = slot.description || 'No description from the uploader.';
+    const v = panelView(c.info!);
+
+    byId('nowTitle').textContent = v.show;
+    byId('nowEp').textContent = [v.number, v.episodeTitle].filter(Boolean).join(' · ');
+
+    byId('nowSum').textContent = v.description;
+
+    byId('nowKind').hidden = !v.isFilm;
+    byId('nowAired').textContent = v.aired && (v.isFilm ? v.aired : `First aired ${v.aired}`);
+    byId('nowRating').textContent = v.rating && `Rated ${v.rating}`;
+    byId('nowTags').textContent = v.tags.join(' · ');
+
+    // The estimated-rating disclaimer shows only when the rating carries a "*" (an estimated certificate).
+    byId('nowEstimateNote').textContent = v.estimateNote;
+    byId('nowEstimateNote').hidden = !v.estimateNote;
+
+    byId<HTMLAnchorElement>('tapeLink').href = v.tapeLink;
+
+    byId<HTMLAnchorElement>('showLink').href = v.showLink || '#';
+    byId('aboutShow').hidden = !v.showLink;
   }
 }
 

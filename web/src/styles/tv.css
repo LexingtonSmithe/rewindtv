@@ -677,7 +677,61 @@ body:has(.player.fill) {
   margin-top: 2px;
 }
 .ep:empty,
-.sum:empty {
+.sum:empty,
+.facts:empty,
+.tags:empty {
+  display: none;
+}
+/* First aired and rating stacked on the left; the tags sit at the bottom right, on the rating's line */
+.factrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-top: 20px;
+  font-size: 20px;
+}
+.facts {
+  color: var(--tt-yellow);
+}
+.tags {
+  color: var(--tt-cyan);
+  text-align: right;
+}
+.titlerow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+.kind {
+  flex: none;
+  color: var(--tt-yellow);
+  font-size: 22px;
+}
+.kind[hidden] {
+  display: none;
+}
+.about-tape,
+.about-show {
+  margin-top: 8px;
+  font-size: 20px;
+  color: var(--tt-green);
+}
+.about-tape {
+  margin-top: 12px;
+  border-top: 2px dotted #333;
+  padding-top: 8px;
+}
+.about-show[hidden] {
+  display: none;
+}
+.estimate-note {
+  margin-top: 8px;
+  font-size: 16px;
+  color: var(--tt-yellow);
+}
+.estimate-note[hidden] {
   display: none;
 }
 .sum {

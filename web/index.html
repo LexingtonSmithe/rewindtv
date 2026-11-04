@@ -108,10 +108,11 @@
       <div class="head">
         <span class="tag">NOW</span>
         <span id="nowMeta"></span>
-        <span class="spacer"></span>
-        <a id="nowSrc" href="#" target="_blank" rel="noopener">archive.org</a>
       </div>
-      <div class="ptitle" id="nowTitle">Adjusting the aerial…</div>
+      <div class="titlerow">
+        <div class="ptitle" id="nowTitle">Adjusting the aerial…</div>
+        <span class="kind" id="nowKind" hidden>Film</span>
+      </div>
       <div class="ep" id="nowEp"></div>
       <div class="timeline" aria-label="How far through the programme">
         <span id="tlStart"></span>
@@ -120,13 +121,23 @@
       </div>
       <div class="tl-left" id="tlLeft"></div>
       <p class="sum" id="nowSum"></p>
-      <details id="tapeInfo">
-        <summary>
-          About this tape:
-          <b id="tapeTitle"></b>
-        </summary>
-        <div class="desc" id="tapeDesc"></div>
-      </details>
+      <div class="factrow">
+        <div class="facts">
+          <div id="nowAired"></div>
+          <div id="nowRating"></div>
+        </div>
+        <div class="tags" id="nowTags"></div>
+      </div>
+      <div class="about-tape">
+        About this tape:
+        <a id="tapeLink" href="#" target="_blank" rel="noopener">Archive.org</a>
+      </div>
+      <div class="about-show" id="aboutShow">
+        About this show:
+        <a id="showLink" href="#" target="_blank" rel="noopener">Wikipedia</a>
+      </div>
+      <!-- Only shown when the rating carries a "*" (an estimated rating, see now.ts). -->
+      <div class="estimate-note" id="nowEstimateNote" hidden></div>
       <!-- Report Issue: a fixed list, sent to /api/report (functions/api/report.ts) -->
       <div class="report" id="report">
         <div class="report-row">
