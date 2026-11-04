@@ -54,10 +54,16 @@ def _sibling_method(conn):
                  "WHERE NOT EXISTS (SELECT 1 FROM match_methods WHERE name = 'sibling')")
 
 
+def _language_columns(conn):
+    """The language an upload is in, and a note when its text points elsewhere (title-matching R4.4). Columns only:
+    the values for files already stored are a separate, confirmed back-fill."""
+    conn.execute("ALTER TABLE media_files ADD COLUMN language TEXT")
+    conn.execute("ALTER TABLE media_files ADD COLUMN language_mismatch TEXT")
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     Migration(2, "match method: sibling", _sibling_method),
-    # Migration(3, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(3, "media files: language and language_mismatch", _language_columns),
+    # Migration(4, "...", apply, changes_data=..., plan=...),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

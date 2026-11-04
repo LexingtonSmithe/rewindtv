@@ -6,7 +6,9 @@ The crawl keeps what's known of each upload in its item (playable, checked, fail
 title and episode from `matches`, for completeness, the missing report and the catalogue page.
 """
 import re
+import zlib
 
+from ..store.copies import rank_copy
 from .text import EP_NUMBER, file_label
 
 ARCHIVE = "archive.org"
@@ -30,6 +32,21 @@ def usable(copy):
     return copy["playable"] is not False
 
 
+def coin(copy):
+    """A stable coin flip for a copy: a hash of its file key, the same on every run (not Python's salted `hash`)."""
+    return (zlib.crc32(copy["item"].encode()), copy["item"])
+def ranked(copy_list):
+    """The usable copies of one spot, best first (R4.1): checked-and-playable over never-checked, then higher copy
+    confidence (`store.copies.rank_copy`), then the coin flip. Unplayable copies are left out."""
+    by_coin = sorted((c for c in copy_list if usable(c)), key=coin)
+    return sorted(by_coin, key=lambda c: rank_copy(c["playable"], c.get("score")), reverse=True)
+# TODO - Proper tie breaker
+def pick(copy_list):
+    """The one copy of an episode or film that plays and is linked: the first of `ranked`, or None. The schedule
+    (`plan._media_for`) and the catalogue page (`site_catalogue.best_copy`) both choose through this, so they agree.
+    Equal confidence is settled by a stable coin flip; there is deliberately no resolution, bitrate, language or
+    runtime tie-break (language and runtime already count through their checks in copy confidence)."""
+    return next(iter(ranked(copy_list)), None)
 def copies(matches, items):
     """Every title's copies: {title_key: {(season, number): [copy, …]}}, an episode's under its season and number and
     a copy matched to no episode (a film, a tape, an episode we couldn't place) under (None, None)."""

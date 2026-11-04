@@ -15,7 +15,7 @@ from ..store.copies import meets
 from . import layout, select
 from .adverts import YEARS as ADVERT_YEARS
 from .adverts import suits as advert_suits
-from .copies import usable
+from .copies import ranked
 
 # The layout counts in seconds; the knobs come in as the units a profile hand-edits (hours, fractions, per-day).
 HOUR = 3600
@@ -49,10 +49,9 @@ def _rated(media, rating):
 def _media_for(copy_list, items, floor=None):
     """The media item for a title's best copy: the link-checked one first, resolved by the copy's `item` key against
     the flat crawl items. None if none is usable or none resolves. With a `floor` (a channel's `min_copy_confidence`,
-    R6.7) a copy scored below it is left out; a copy with no score passes. Which of several copies plays is still the
-    first usable (the single pick is R4)."""
-    for c in sorted((c for c in copy_list if usable(c) and meets(c.get("score"), floor)),
-                    key=lambda c: c["playable"] is not True):
+    R6.7) a copy scored below it is left out; a copy with no score passes. Of the copies left, the best plays: the same
+    order as the catalogue page's link (`copies.pick`), the first that resolves to an item."""
+    for c in ranked([c for c in copy_list if meets(c.get("score"), floor)]):
         it = items.get(c["item"])
         if it is not None:
             return it

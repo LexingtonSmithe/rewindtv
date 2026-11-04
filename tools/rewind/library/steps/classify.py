@@ -6,6 +6,7 @@ from .. import lists
 from ..adverts import ADVERT, classify_advert
 from ..channels import ITV_RE, tape_channel
 from ..films import classify_film, is_film
+from ..language import detect as detect_language
 from ..listings import STAMP, estimate_chapters, parse_chapters, parse_run_order
 from ..programme_match import (
     EPISODE_MARK,
@@ -323,7 +324,12 @@ def classify_found(identifier, prog, override=None):
     for e in entries:
         if e.get("status") == "ok":
             apply_override(e, override)   # can reject it: a file viewers reported broken
-    return [e for e in entries if e.get("status") == "ok" and e.get("file") and e.get("kind") in COPY_KINDS]
+    found = [e for e in entries if e.get("status") == "ok" and e.get("file") and e.get("kind") in COPY_KINDS]
+    if found:
+        md = item_metadata(identifier).get("metadata", {})
+        for e in found:
+            e["language"], e["language_mismatch"] = detect_language(md.get("language"), e.get("title"), e.get("description"))
+    return found
 
 
 def stored(identifier, entries):
@@ -342,5 +348,6 @@ def stored(identifier, entries):
               "title": e["title"] if e["title"] != title else None,
               "year": e.get("year") if isinstance(e.get("year"), int) else None, "duration": e.get("duration"),
               "chapters": e.get("chapters") or [], "timing": e.get("timing"), "nudity": e.get("nudity"),
-              "nsfw": bool(e.get("nsfw"))} for e in entries]
+              "nsfw": bool(e.get("nsfw")), "language": e.get("language"),
+              "language_mismatch": e.get("language_mismatch")} for e in entries]
     return item, files

@@ -9,7 +9,7 @@ import json
 import re
 
 from ..config import ROOT
-from .copies import usable
+from .copies import pick, usable
 from .tags import ESTIMATE_NOTE, PARENT, shown_rating
 from .text import name_key, strip_html
 
@@ -83,10 +83,9 @@ def index_entry(t, found):
 
 
 def best_copy(cs):
-    """The copy to link an episode's tick to: a checked one that plays, else any not known to be broken."""
-    good = [c for c in cs if usable(c)]
-    good.sort(key=lambda c: (c["playable"] is not True, c["item"]))
-    return good[0]["link"] if good else None
+    """The copy to link an episode's tick to: the one the schedule would play (`copies.pick`)."""
+    best = pick(cs)
+    return best["link"] if best else None
 
 
 BY_YEAR_OVER = 100   # a series this long (a daily, a soap) is shown a year at a time

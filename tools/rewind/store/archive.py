@@ -11,7 +11,7 @@ from .lookups import id_of
 FILE_SELECT = (
     "SELECT f.id, a.identifier, f.file_name, f.key, f.title, f.year, k.name, f.duration, f.chapters, tm.name, "
     "n.name, f.playable, f.checked_at, f.fail_count, f.broken, f.nsfw, f.loudness_check, ac.name, ar.name, co.name, "
-    "ad.year, ad.media_file_id "
+    "ad.year, ad.media_file_id, f.language, f.language_mismatch "
     "FROM media_files f JOIN archive_items a ON a.id = f.item_id JOIN media_kinds k ON k.id = f.kind_id "
     "LEFT JOIN timings tm ON tm.id = f.timing_id LEFT JOIN nudity_levels n ON n.id = f.nudity_id "
     "LEFT JOIN adverts ad ON ad.media_file_id = f.id LEFT JOIN advert_categories ac ON ac.id = ad.category_id "
@@ -28,11 +28,13 @@ class UnknownFile(KeyError):
 def media_file(row):
     """A MediaFile dict from a FILE_SELECT row (also used by the owners that return a copy's file)."""
     (_, identifier, file_name, _key, title, year, kind, duration, chapters, timing, nudity, playable, checked_at,
-     fail_count, broken, nsfw, loudness_check, category, age_rating, country, advert_year, advert_id) = row
+     fail_count, broken, nsfw, loudness_check, category, age_rating, country, advert_year, advert_id, language,
+     language_mismatch) = row
     out = {"identifier": identifier, "file_name": file_name, "title": title, "year": year, "kind": kind,
            "duration": duration, "chapters": json.loads(chapters) if chapters else [], "timing": timing,
            "nudity": nudity, "playable": None if playable is None else bool(playable), "checked_at": checked_at,
-           "fail_count": fail_count, "broken": broken, "nsfw": bool(nsfw), "loudness_check": bool(loudness_check)}
+           "fail_count": fail_count, "broken": broken, "nsfw": bool(nsfw), "loudness_check": bool(loudness_check),
+           "language": language, "language_mismatch": language_mismatch}
     if advert_id is not None:
         out["advert"] = {"category": category, "age_rating": age_rating, "country": country, "year": advert_year}
     return out
@@ -117,19 +119,21 @@ def _save_file(conn, item_id, identifier, f):
                  id_of(conn, "timings", f.get("timing")), id_of(conn, "nudity_levels", f.get("nudity")))
     row = conn.execute("SELECT id FROM media_files WHERE item_id = ? AND file_name = ?",
                        (item_id, f["file_name"])).fetchone()
-    if row:   # what the store knows of the file (link state, marks, loudness_check) is kept; only its description changes
+    if row:   # what the store knows of the file (link state, marks, loudness_check) is kept; the description and language change
         conn.execute("UPDATE media_files SET title = ?, year = ?, kind_id = ?, duration = ?, chapters = ?, "
-                     "timing_id = ?, nudity_id = ? WHERE id = ?", (*described, row[0]))
+                     "timing_id = ?, nudity_id = ?, language = COALESCE(?, language), "
+                     "language_mismatch = CASE WHEN ? IS NULL THEN language_mismatch ELSE ? END WHERE id = ?",
+                     (*described, f.get("language"), f.get("language"), f.get("language_mismatch"), row[0]))
         fid = row[0]
     else:
         playable = f.get("playable")
         fid = conn.execute(
             "INSERT INTO media_files (item_id, file_name, key, title, year, kind_id, duration, chapters, timing_id, "
-            "nudity_id, playable, checked_at, fail_count, broken, nsfw, loudness_check) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+            "nudity_id, playable, checked_at, fail_count, broken, nsfw, loudness_check, language, language_mismatch) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
             (item_id, f["file_name"], f"{identifier}/{f['file_name']}", *described,
              None if playable is None else int(bool(playable)), f.get("checked_at"), f.get("fail_count") or 0,
-             f.get("broken"), int(bool(f.get("nsfw"))))).lastrowid
+             f.get("broken"), int(bool(f.get("nsfw"))), f.get("language"), f.get("language_mismatch"))).lastrowid
     advert = f.get("advert")
     if advert:
         conn.execute("INSERT OR REPLACE INTO adverts (media_file_id, category_id, age_rating_id, country_id, year) "
