@@ -2,7 +2,7 @@ import { chapterEnd, chapterIndex, chaptersOf, filmSpan, partNumber } from '../l
 import { byId } from '../lib/dom';
 import { approx, fmtDur, fmtTime, progTitle, shortTitle } from '../lib/format';
 import { panelView } from '../lib/panel';
-import { type At, type Chapter, isFilmPart, nowSec } from '../lib/schedule';
+import { type At, type Chapter, isFilmPart, nowSec, type Slot } from '../lib/schedule';
 import type { Screen } from './screen';
 
 const PART_WORDS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
@@ -22,7 +22,7 @@ export class NowPanel {
     if (key !== this.shown) {
       this.shown = key;
       this.span = isFilmPart(slot) ? filmSpan(at) : [at.startsAt + c.at, at.startsAt + chapterEnd(slot, i)];
-      this.describe(c);
+      this.describe(slot, c);
     }
     this.timeline();
   }
@@ -42,10 +42,17 @@ export class NowPanel {
     byId('tlLeft').textContent = `${fmtDur(Math.max(0, now - s))} in · ${fmtDur(Math.max(0, e - now))} left`;
   }
 
-  private describe(c: Chapter): void {
+  private describe(slot: Slot, c: Chapter): void {
     const [s, e] = this.span;
     byId('nowMeta').textContent = `${approx(c)}${fmtTime(s)}–${fmtTime(e)}${c.approx ? ' · times estimated' : ''}`;
-    const v = panelView(c.info!);
+
+    // Ad breaks, continuity and closedown carry no programme info: show the slot's own title and blank the rest.
+    if (!c.info) {
+      this.blank(shortTitle(slot.title));
+      return;
+    }
+
+    const v = panelView(c.info);
 
     byId('nowTitle').textContent = v.show;
     byId('nowEp').textContent = [v.number, v.episodeTitle].filter(Boolean).join(' · ');
@@ -65,6 +72,21 @@ export class NowPanel {
 
     byId<HTMLAnchorElement>('showLink').href = v.showLink || '#';
     byId('aboutShow').hidden = !v.showLink;
+  }
+
+  /** A slot with no programme behind it (a break or closedown): just its title, every programme field cleared. */
+  private blank(title: string): void {
+    byId('nowTitle').textContent = title;
+    byId('nowEp').textContent = '';
+    byId('nowSum').textContent = '';
+    byId('nowKind').hidden = true;
+    byId('nowAired').textContent = '';
+    byId('nowRating').textContent = '';
+    byId('nowTags').textContent = '';
+    byId('nowEstimateNote').textContent = '';
+    byId('nowEstimateNote').hidden = true;
+    byId<HTMLAnchorElement>('tapeLink').href = '#';
+    byId('aboutShow').hidden = true;
   }
 }
 
