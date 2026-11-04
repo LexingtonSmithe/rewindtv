@@ -36,12 +36,13 @@ def test_plan_copies_skips_what_is_there_replaces_a_moved_file_and_adds_the_rest
                               [" red dwarf "])
     held = [place.new_copy("tvmaze:1", upload("a"), 1, 1, "numbers", "t") | {"id": 7},
             place.new_copy("tvmaze:1", upload("b"), 1, 1, "numbers", "t") | {"id": 8}]   # b was placed on 1x1 before
-    adds, replaces = place.plan_copies("tvmaze:1", placed, held, {("b", "b.mp4"): True}, "now")
+    adds, replaces = place.plan_copies(SHOW, placed, held, {("b", "b.mp4"): True}, "now", names=[" red dwarf "])
     assert [c["file_key"] for c, _ in adds] == [("c", "c.mp4")]                           # a is already there
     assert [(old, c["file_key"], c["episode_number"]) for old, c, _ in replaces] == [(8, ("b", "b.mp4"), 2)]
-    checks = {c["file_key"]: [(k["check"], k["result"]) for k in ch] for c, ch in adds + [(c, ch) for _, c, ch in replaces]}
-    assert checks[("b", "b.mp4")] == [("placing", "agrees"), ("link", "agrees")]
-    assert checks[("c", "c.mp4")] == [("placing", "agrees"), ("link", "unknown")]        # never checked: unknown
+    checks = {c["file_key"]: {k["check"]: k["result"] for k in ch}
+              for c, ch in adds + [(c, ch) for _, c, ch in replaces]}
+    assert checks[("b", "b.mp4")]["placing"] == "agrees" and checks[("b", "b.mp4")]["link"] == "agrees"
+    assert checks[("c", "c.mp4")]["placing"] == "agrees" and checks[("c", "c.mp4")]["link"] == "unknown"   # never checked
 
 
 def test_the_link_probe_tells_a_missing_file_from_a_bad_day(monkeypatch):

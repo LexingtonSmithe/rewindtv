@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from rewind.store import schema
+from rewind.store import migrations, schema
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def media_file(conn, identifier="up", file_name="a.mp4", kind="episode", **cols)
 
 
 def test_it_is_built_new_and_recorded(f2, tmp_path):
-    assert [r[0] for r in f2.execute("SELECT number FROM schema_migrations")] == [1]
+    assert [r[0] for r in f2.execute("SELECT number FROM schema_migrations")] == list(range(1, migrations.LATEST + 1))
     with pytest.raises(FileExistsError):
         schema.open_new(tmp_path / "f2.db")   # only ever built new
 

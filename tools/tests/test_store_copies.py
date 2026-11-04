@@ -173,7 +173,8 @@ def test_checks_are_recorded_redone_and_stamped(f2):
                             {"check": "runtime", "result": "unknown", "detail": None}], version="5")
     assert copies.of_title("tmdb-film:1")[0]["stamps"]["confidence"] == "5"
     copies.set_checks(cid, [{"check": "date", "result": "agrees", "detail": None}])
-    assert copies.scores([cid])[cid]["total"] == 1 and copies.of_title("tmdb-film:1")[0]["stamps"]["confidence"] == "1"
+    assert copies.scores([cid])[cid]["total"] == 1
+    assert copies.of_title("tmdb-film:1")[0]["stamps"]["confidence"] == copies.CONFIDENCE_VERSION
     copies.set_checks(cid, [])
     assert copies.of_title("tmdb-film:1")[0]["stamps"]["confidence"] is None
     with pytest.raises(KeyError, match="no copy 999"):
@@ -201,3 +202,63 @@ def test_scores_weigh_the_placing_by_its_methods_strength(f2):
     assert got[by_title]["agrees"] == 2 and got[by_title]["score"] == pytest.approx(2 / 3)
     assert got[bare] == {"agrees": 0, "disagrees": 0, "unknown": 0, "basis": 0, "score": 0.0, "total": 0}
     assert copies.scores([]) == {}
+
+
+# ---------- ranking, levels and redoing a check (title-matching R3.5, R6.3) ----------
+
+def chk(check, result, detail=None):
+    return {"check": check, "result": result, "detail": detail}
+
+
+def test_a_disagreement_ranks_below_none_then_basis_beats_score_then_the_share():
+    def s(agrees, disagrees, basis):
+        return {"agrees": agrees, "disagrees": disagrees, "basis": basis}
+    assert copies.outranks(s(1, 0, 1), s(5, 1, 6))        # any disagreement ranks below none
+    assert copies.outranks(s(2, 1, 4), s(2, 1, 3))        # more checks made beats the same share
+    assert copies.outranks(s(3, 0, 4), s(2, 0, 4))        # the same basis: the larger share
+    assert copies.outranks(s(2, 0, 3), s(1, 0, 3)) and not copies.outranks(s(2, 0, 3), s(2, 0, 3))
+    assert copies.outranks(s(0, 0, 3), s(0, 0, 0))        # a perfect score on nothing reads as weak
+
+
+def test_meets_a_floor_and_settled_is_neutral_for_a_copy_never_checked():
+    assert copies.meets({"agrees": 3, "disagrees": 0, "basis": 3, "total": 5}, (3, 3))
+    assert copies.meets({"agrees": 3, "disagrees": 0, "basis": 5, "total": 6}, (3, 3))
+    assert not copies.meets({"agrees": 2, "disagrees": 0, "basis": 2, "total": 9}, (3, 3))
+    assert not copies.meets({"agrees": 4, "disagrees": 1, "basis": 5, "total": 9}, (3, 3))
+    assert copies.meets({"agrees": 0, "disagrees": 0, "basis": 0, "total": 0}, (3, 3))   # the import's copies
+    assert copies.meets(None, (3, 3)) and copies.meets({"agrees": 0, "disagrees": 4, "basis": 4, "total": 4}, None)
+    assert copies.is_settled({"agrees": 0, "disagrees": 0, "basis": 0, "total": 0})
+    assert not copies.is_settled({"agrees": 1, "disagrees": 0, "basis": 1, "total": 2})
+
+
+def test_score_from_checks_is_the_view_in_python(f2):
+    f2.show(episodes=[(1, 1)])
+    checks = [chk("placing", "agrees"), chk("marker", "unknown"), chk("number", "agrees"), chk("runtime", "disagrees"),
+              chk("link", "agrees")]
+    cid = f2.place("tvmaze:1", f2.file("up1", "a.mp4"), 1, 1, how="order", checks=checks)
+    stored = copies.scores([cid])[cid]
+    assert copies.score_from_checks(checks, copies.strengths()["order"]) == stored
+    assert stored["agrees"] == 2.5 and stored["basis"] == 4 and stored["total"] == 5
+
+
+def test_a_link_check_is_redone_on_the_copies_that_record_one(f2):
+    f2.show(episodes=[(1, 1), (1, 2)])
+    key = f2.file("up1", "a.mp4")
+    first = f2.place("tvmaze:1", key, 1, 1, checks=[chk("placing", "agrees"), chk("link", "unknown")])
+    never_checked = f2.place("tvmaze:1", key, 1, 2)          # no checks at all, as the import's copies
+    assert copies.record_link(key, False) == 1
+    result = sqlite3.connect(f2.path).execute(
+        "SELECT result FROM copy_checks k JOIN copy_check_kinds n ON n.id = k.check_id "
+        "WHERE k.copy_id = ? AND n.name = 'link'", (first,)).fetchone()[0]
+    assert result == "disagrees"
+    assert copies.scores([first])[first]["agrees"] == 1 and copies.scores([first])[first]["disagrees"] == 1
+    assert copies.scores([never_checked])[never_checked]["total"] == 0
+
+
+def test_set_check_replaces_one_check_and_keeps_the_rest(f2):
+    f2.show(episodes=[(1, 1)])
+    cid = f2.place("tvmaze:1", f2.file("up1", "a.mp4"), 1, 1, checks=[chk("placing", "agrees"), chk("date", "unknown")])
+    copies.set_check(cid, chk("date", "agrees"))
+    assert copies.scores([cid])[cid]["agrees"] == 2 and copies.scores([cid])[cid]["total"] == 2
+    with pytest.raises(KeyError):
+        copies.set_check(999, chk("date", "agrees"))

@@ -99,7 +99,7 @@ def test_this_process_is_alive_and_a_huge_pid_is_not():
 
 def test_a_database_behind_the_code_is_refused(f2, monkeypatch):
     connect.close()
-    monkeypatch.setattr(connect, "LATEST", 2)
+    monkeypatch.setattr(connect, "LATEST", connect.LATEST + 1)
     connect._checked.clear()
     with pytest.raises(SchemaBehind, match="migrate-schema"):
         connect.connection()

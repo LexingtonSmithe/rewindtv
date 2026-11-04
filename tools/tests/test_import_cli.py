@@ -188,8 +188,9 @@ def test_migrate_schema_finds_the_new_database_up_to_date_and_changes_nothing(im
     target, _ = imported
     said = io.StringIO()
     assert migrations.migrate_schema(target, out=said) == []
-    assert "Schema up to date (migration 1)" in said.getvalue()
-    assert sqlite3.connect(target).execute("SELECT number FROM schema_migrations").fetchall() == [(1,)]
+    assert f"Schema up to date (migration {migrations.LATEST})" in said.getvalue()
+    numbers = sqlite3.connect(target).execute("SELECT number FROM schema_migrations").fetchall()
+    assert numbers == [(n,) for n in range(1, migrations.LATEST + 1)]
     assert not list(target.parent.glob("*.backup.db"))   # (nothing to run: no backup made)
 
 

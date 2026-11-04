@@ -25,20 +25,21 @@ def with_migration(monkeypatch, *extra):
 def test_a_new_database_is_at_the_latest_and_needs_nothing(built):
     out = io.StringIO()
     assert migrations.migrate_schema(built, out=out) == []
-    assert "up to date (migration 1)" in out.getvalue()
+    assert f"up to date (migration {migrations.LATEST})" in out.getvalue()
     assert not list(built.parent.glob("*.backup.db"))   # nothing to run: no backup made
 
 
 def test_a_database_behind_the_code_refuses_to_open_until_migrated(built, monkeypatch):
-    added = migrations.Migration(2, "a new table", lambda conn: conn.execute("CREATE TABLE extra (x TEXT) STRICT"))
+    n = migrations.LATEST + 1
+    added = migrations.Migration(n, "a new table", lambda conn: conn.execute("CREATE TABLE extra (x TEXT) STRICT"))
     with_migration(monkeypatch, added)
-    monkeypatch.setattr(connect, "LATEST", 2)
+    monkeypatch.setattr(connect, "LATEST", n)
     monkeypatch.setattr(DATABASE, "path", built)
     connect.close()
     connect._checked.clear()
     with pytest.raises(migrations.SchemaBehind, match="migrate-schema"):
         connect.connection()
-    assert migrations.migrate_schema(built, out=io.StringIO()) == [2]
+    assert migrations.migrate_schema(built, out=io.StringIO()) == [n]
     [backup] = list(built.parent.glob("rewind.*.backup.db"))
     with sqlite3.connect(backup) as b:   # the backup is the database as it was
         assert "extra" not in migrations.tables(b)
@@ -49,7 +50,8 @@ def test_a_database_behind_the_code_refuses_to_open_until_migrated(built, monkey
 
 def test_a_data_changing_migration_waits_for_yes_after_its_plan(built, monkeypatch):
     ran = []
-    renamer = migrations.Migration(2, "rename every genre", lambda conn: ran.append(True)
+    n = migrations.LATEST + 1
+    renamer = migrations.Migration(n, "rename every genre", lambda conn: ran.append(True)
                                    or conn.execute("UPDATE genres SET name = name || '!'"), changes_data=True,
                                    plan=lambda conn: f"{conn.execute('SELECT COUNT(*) FROM genres').fetchone()[0]} "
                                                      "genres renamed")
@@ -59,7 +61,7 @@ def test_a_data_changing_migration_waits_for_yes_after_its_plan(built, monkeypat
     assert "genres renamed" in out.getvalue() and ran == []
     assert migrations.migrate_schema(built, show_plan=True, out=out) == []  # --plan only shows
     assert ran == []
-    assert migrations.migrate_schema(built, yes=True, out=out) == [2]
+    assert migrations.migrate_schema(built, yes=True, out=out) == [n]
     assert sqlite3.connect(built).execute("SELECT name FROM genres WHERE name = 'Comedy!'").fetchone()
 
 
@@ -67,12 +69,13 @@ def test_a_failing_migration_leaves_the_database_at_the_last_good_one(built, mon
     def breaks(conn):
         conn.execute("CREATE TABLE half_done (x TEXT) STRICT")
         raise RuntimeError("went wrong")
-    with_migration(monkeypatch, migrations.Migration(2, "fine", lambda c: c.execute("CREATE TABLE fine (x TEXT) STRICT")),
-                   migrations.Migration(3, "breaks", breaks))
+    n = migrations.LATEST
+    with_migration(monkeypatch, migrations.Migration(n + 1, "fine", lambda c: c.execute("CREATE TABLE fine (x TEXT) STRICT")),
+                   migrations.Migration(n + 2, "breaks", breaks))
     with pytest.raises(RuntimeError, match="went wrong"):
         migrations.migrate_schema(built, out=io.StringIO())
     with sqlite3.connect(built) as raw:
-        assert migrations.applied(raw) == {1, 2}
+        assert migrations.applied(raw) == set(range(1, n + 2))
         assert "fine" in migrations.tables(raw) and "half_done" not in migrations.tables(raw)
 
 
@@ -91,3 +94,26 @@ def test_a_file_that_isnt_this_schema_is_refused_and_left_alone(tmp_path):
 def test_a_second_backup_the_same_day_does_not_overwrite_the_first(built):
     first, second = migrations.backup(built), migrations.backup(built)
     assert first != second and first.exists() and second.exists()
+
+
+def test_a_new_database_has_the_sibling_match_method(built):
+    with sqlite3.connect(built) as raw:
+        assert raw.execute("SELECT strength FROM match_methods WHERE name = 'sibling'").fetchone() == (1,)
+
+
+def test_a_database_at_migration_1_migrates_to_what_a_new_one_is(built, tmp_path):
+    old = tmp_path / "old.db"
+    raw = sqlite3.connect(old, isolation_level=None)
+    raw.execute(migrations.RECORD + " STRICT")
+    raw.execute("BEGIN")
+    schema.create(raw)
+    raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (1, 'the schema', 'then')")
+    raw.execute("COMMIT")
+    raw.close()
+    assert migrations.migrate_schema(old, out=io.StringIO()) == list(range(2, migrations.LATEST + 1))
+
+    def shape(path):
+        with sqlite3.connect(path) as conn:
+            return (sorted(conn.execute("SELECT type, name, sql FROM sqlite_master")),
+                    conn.execute("SELECT name, sort, strength FROM match_methods ORDER BY name").fetchall())
+    assert shape(old) == shape(built)

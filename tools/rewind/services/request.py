@@ -28,7 +28,7 @@ from ..library.steps.resolve import RESOLVE_VERSION, resolve, to_title
 from ..library.steps.screen import screen
 from ..library.text import name_key
 from ..library.timings import Timings
-from ..store import archive, availability, connect, copies, titles
+from ..store import archive, connect, copies, titles
 from ._run import writing
 
 SOURCES = ("human", "recheck")
@@ -64,6 +64,8 @@ CONFIRM_HEADER = (
     "# title is already committed; the passed-over candidate is written below as a re-feedable plain line, with a\n"
     "# comment saying what was picked over what. If the pick was wrong, feed the line back to `request --source\n"
     "# human` to request the other one as well — these are different titles, both may legitimately exist.\n"
+    "# A note that most of a title's unspecified uploads look like a sibling (title-matching R3.4) is written here\n"
+    "# too, with the line that would request that sibling instead (the title already committed is kept).\n"
 )
 
 
@@ -115,19 +117,38 @@ def write_confirm(picked, passed_over, path=None):
     def describe(c):
         return f"{c.get('name')} ({c.get('year') or '?'}, {c.get('source')} {c.get('id')})"
 
-    block = f"# picked {describe(picked)} over {describe(passed_over)}\n{passed_over.get('name')}\n"
+    append_confirm(f"# picked {describe(picked)} over {describe(passed_over)}\n{passed_over.get('name')}\n", path)
+
+
+def append_confirm(block, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     header = "" if path.exists() else CONFIRM_HEADER + "\n"
     with path.open("a", encoding="utf-8") as f:
         f.write(header + block)
 
 
+def write_run_note(title, note, family, path=None):
+    """Append R3.4's note to requests_resolved_check.txt: most of a title's unspecified uploads look like a sibling,
+    so the pick was probably wrong. Then, when the sibling is known, the re-feedable line that would request it
+    (with the shared name as an alias, so the earlier title is found when R5 retires it)."""
+    block = f"# {note['text']}\n"
+    if note["sibling"]:
+        block += fixes(family["shared"], [{**note["sibling"], "sibling": True}])[0] + "\n"
+    append_confirm(block, CONFIRM_FILE if path is None else path)
+
+
 # ---------- is it already held? ----------
 
-def held(title_key):
-    """Whether a title already has a copy that may play (don't re-fetch what's held, R1.2). A copy counts unless it
-    was checked and failed, or viewers reported it broken: availability is the view that says so."""
-    return bool(availability.of_titles([title_key]).get(title_key, {}).get("available"))
+def held(title):
+    """Whether a title is already held, so nothing is looked for (R1.2, R2.5): every listed regular episode of a show
+    (or the film, or, for a show with no episode list, anything) has a settled copy that may play (R3.5). A copy may
+    play unless it was checked and failed, or viewers reported it broken; settled is the level in store.copies. So a
+    title with only some of its episodes held, or held only weakly, is open and is searched again."""
+    mine = [c for c in copies.of_title(title["key"]) if place.usable(c)]
+    score = copies.scores([c["id"] for c in mine])
+    settled = {(c["season_number"], c["episode_number"]) for c in mine if copies.is_settled(score.get(c["id"]))}
+    listed = regular_listed(title) if title["kind"] == "show" else set()
+    return listed <= settled if listed else bool(settled)
 
 
 # ---------- the network work for one title: find, screen, classify, link-check ----------
@@ -144,17 +165,17 @@ def regular_listed(title):
     return {(e["season_number"], e["episode_number"]) for e in title.get("episodes") or [] if e["season_number"]}
 
 
-def covered(title, found, names):
+def covered(title, found, names, family=None):
     """How many of a show's listed regular episodes the classified uploads `found` would place on."""
     entries = [e for es in found.values() for e in es]
-    spots = {(s, n) for _, s, n, how in place.placements(title, entries, names) if how != "none"}
+    spots = {(s, n) for _, s, n, how in place.placements(title, entries, names, family) if how not in place.UNPLACED}
     return len(spots & regular_listed(title))
 
 
-def is_thin(title, found, names):
+def is_thin(title, found, names, family=None):
     """Whether a show's results leave it thin: fewer than THIN_COVERAGE of its listed episodes covered (R2.3)."""
     listed = regular_listed(title)
-    return bool(listed) and covered(title, found, names) < THIN_COVERAGE * len(listed)
+    return bool(listed) and covered(title, found, names, family) < THIN_COVERAGE * len(listed)
 
 
 def more_terms(title, base, aliases):
@@ -220,16 +241,16 @@ def retrieve(title, s=None, family=None, aliases=()):
         if s:
             s.tick()
     names = match_names(title, family)
-    if title["kind"] == "show" and is_thin(title, found, names):
+    if title["kind"] == "show" and is_thin(title, found, names, family):
         first = " + ".join(dict.fromkeys([title["name"], shared] if shared else [title["name"]]))
         searches = [{"when": when, "title": title["key"], "name": title["name"], "term": first,
-                     "uploads": len(hits), "kept": len(identifiers), "covered": covered(title, found, names),
+                     "uploads": len(hits), "kept": len(identifiers), "covered": covered(title, found, names, family),
                      "added": None, "listed": len(regular_listed(title))}]
         looked = set(hits)
         for term, prog in more_terms(title, base, aliases):
             if s:
                 s.phase(f"thin, searching {term!r} too")
-            before = covered(title, found, names)
+            before = covered(title, found, names, family)
             more = {i: t for i, t in find(term).items() if i not in looked}
             looked |= set(more)
             kept, away = screen(more, overrides, family)
@@ -240,10 +261,10 @@ def retrieve(title, s=None, family=None, aliases=()):
                 entries = classify_found(identifier, prog, overrides.get(identifier))
                 if entries:
                     found[identifier] = entries
-            after = covered(title, found, names)
+            after = covered(title, found, names, family)
             searches.append({"when": when, "title": title["key"], "name": title["name"], "term": term,
                              "uploads": len(more), "kept": len(kept), "covered": after, "added": after - before})
-            if not is_thin(title, found, names):
+            if not is_thin(title, found, names, family):
                 break
         log_rows(SEARCHES_FILE, SEARCHES_COLUMNS, searches)
     keys = [(e["id"], e["file"]) for entries in found.values() for e in entries]
@@ -284,12 +305,15 @@ def save_title(title, found, states, programmes, hand, retag, stamp, family=None
         for key, state in states.items():
             if not state.get("kept"):
                 archive.set_link_state(key, state["playable"], state["checked_at"], state["fail_count"])
+                copies.record_link(key, state["playable"])   # (the held copies' link check follows the file: R3.7)
         titles.save(title)
         names = match_names(title, family)
         entries = [e for _, es in found.items() for e in es]
-        placed = place.placements(title, entries, names)
-        adds, replaces = place.plan_copies(title["key"], placed, copies.of_title(title["key"]),
-                                           {k: s["playable"] for k, s in states.items()}, stamp)
+        placed = place.placements(title, entries, names, family)
+        in_hand = copies.of_title(title["key"])
+        adds, replaces = place.plan_copies(title, placed, in_hand, {k: s["playable"] for k, s in states.items()}, stamp,
+                                           family, copies.scores([c["id"] for c in in_hand]), copies.strengths(), names)
+        note = place.run_note(title, placed, family)
         changed = set()
         for copy, checks in adds:
             copies.add(copy, checks)
@@ -301,6 +325,9 @@ def save_title(title, found, states, programmes, hand, retag, stamp, family=None
             archive.set_loudness_check(key, False)   # loudness is measured by its own command, not here
         if retag:
             tag.tag_stored(title["key"], gathered, programmes, hand)
+    if note:   # (outside the transaction: a file, not the database)
+        write_run_note(title, note, family)
+        say(f"  {note['text']} -> {CONFIRM_FILE}")
     return len(adds) + len(replaces)
 
 
@@ -333,7 +360,7 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None):
     if confirm:   # a weaker cross-kind candidate was passed over: note it, the picked title stands (R2b.5)
         write_confirm(*confirm)
     title = to_title(row, episodes, entry["name"], RESOLVE_VERSION)
-    if held(title["key"]):
+    if held(title):
         if n:
             say(f"Already held, no need to look for tapes{tag_}")
         return "held", title["key"]
@@ -360,11 +387,11 @@ def handle_recheck(entry, index, n=None, times=None):
         if n:
             say(f"Not in the catalogue, skipping {n}: {entry['name']}")
         return "unknown", None
-    if held(key):
+    title = titles.title(key)
+    if held(title):
         if n:
             say(f"Already held, no need to look for tapes {n}: {entry['name']}")
         return "held", key
-    title = titles.title(key)
     times = {} if times is None else times
     s = step(f"Looking for tapes {n} {entry['name']}", quiet=not n)
     try:

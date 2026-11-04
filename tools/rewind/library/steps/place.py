@@ -3,12 +3,24 @@ the copies (with their checks) that say so. A step over explicit input: the titl
 entries of the uploads found for it; it asks nothing of the network and writes nothing.
 """
 import re
+from collections import Counter
 
-from ...store.copies import CONFIDENCE_VERSION
+from ...store.copies import CONFIDENCE_VERSION, is_settled, outranks, rank_key, score_from_checks
+from ..channels import tape_channel
 from ..copies import episode_order
 from ..text import file_label, find_date, fold, norm
+from .classify import NOT_UK, US_CALLSIGN
+from .screen import judge
 
-PLACE_VERSION = "1"   # the rules stamp stored with a copy's placement (foundations R13)
+PLACE_VERSION = "2"   # the rules stamp stored with a copy's placement (foundations R13); 2: every check, siblings
+
+# The runtime fit (title-matching R3.6): within RUNTIME_SLACK_MIN minutes of the programme's length, which is the
+# slot TVmaze lists, less the time the adverts took out of a recording (AD_ALLOWANCE minutes per slot length).
+RUNTIME_SLACK_MIN = 3
+AD_ALLOWANCE = (8, 30)   # (minutes of adverts, per this many minutes of slot): scaled to the slot
+RUN_YEAR_SLACK = 1       # years either side of a title's run an upload's date may fall (R3.2)
+UNPLACED = ("none", "sibling")   # the `how` of an upload that sits on no episode
+MIN_WORDS_TO_DISAGREE = 2        # plain words an upload needs, none in the episode's title, to disagree with it (R3.7)
 
 
 # ---------- which episode each upload is ----------
@@ -107,18 +119,89 @@ def by_title_in_season(text, regular, names, season):
     return found[0] if len(found) == 1 else None
 
 
-def agrees(text, e, names):
-    """Whether an upload's own title (if it has one) could be episode `e`: no words of its own, or some in common."""
+def agrees(text, e, names, family=None):
+    """Whether an upload's own title (if it has one) could be episode `e`: not a sibling's (its words carry a
+    sibling's marker and not the chosen title's: R3.1, under every placing rule), and either no words of its own or
+    some in common with the episode's."""
+    if family and judge(text, family)[0] == "another":
+        return False
     have = words(text, names)
     return not have or bool(have & words(e["title"], names))
 
 
-def match_uploads(items, episodes, names):
+# ---------- the evidence an upload gives about a title's run ----------
+
+def run_of(title):
+    """What a title's run is, for the runtime and date fits: {runtime (minutes), first, last (years)}. A film's run
+    is its release year."""
+    if title["kind"] == "show":
+        return {"runtime": title.get("runtime"), "first": title.get("first_year"), "last": title.get("last_year")}
+    return {"runtime": title.get("runtime"), "first": title.get("release_year"), "last": title.get("release_year")}
+
+
+def runtime_range(slot):
+    """The shortest and longest a recording of a programme with this slot (minutes) can run (R3.6): the slot less its
+    ad time less the slack, to the slot plus the slack."""
+    ads = slot * AD_ALLOWANCE[0] / AD_ALLOWANCE[1]
+    return slot - ads - RUNTIME_SLACK_MIN, slot + RUNTIME_SLACK_MIN
+
+
+def runtime_result(t, slot):
+    """The `runtime` check: whether the upload's length fits the slot (unknown when either is not known, or for a
+    tape of several programmes)."""
+    seconds = t.get("duration")
+    if not slot or not seconds or t.get("kind") not in ("episode", "film"):
+        return "unknown"
+    low, high = runtime_range(slot)
+    return "agrees" if low <= seconds / 60 <= high else "disagrees"
+
+
+def upload_year(t):
+    """The year an upload says it is from (its own, or its date's), if any."""
+    if isinstance(t.get("year"), int):
+        return t["year"]
+    m = re.match(r"(\d{4})", t.get("date") or "")
+    return int(m.group(1)) if m else None
+
+
+def date_result(t, first, last):
+    """The `date` check: whether the upload's year is inside the title's run, within the year slack."""
+    year = upload_year(t)
+    if year is None or first is None:
+        return "unknown"
+    return "agrees" if first - RUN_YEAR_SLACK <= year <= (last or first) + RUN_YEAR_SLACK else "disagrees"
+
+
+def contradicts(t, run):
+    """What about an upload (that names no title's marker) contradicts the title: "runtime", "date", or None (R3.2)."""
+    if runtime_result(t, run["runtime"]) == "disagrees":
+        return "runtime"
+    if date_result(t, run["first"], run["last"]) == "disagrees":
+        return "date"
+    return None
+
+
+def past_run(t, by_number, count):
+    """Whether the number an upload carries is past the title's run: a series and episode the listing lacks, or an
+    absolute number beyond the regular episodes (R3.3)."""
+    series, number, date, _ = episode_order(t)
+    if series and number:
+        return (series, number) not in by_number
+    n = absolute_number(t) if not series and not (t.get("date") or date) else None
+    return bool(n) and n > count
+
+
+def match_uploads(items, episodes, names, family=None, run=None):
     """Which episode each upload is: [{"item", "season", "number", "how"}]. The first rule that gives one answer:
     numbers (S01E02, 1x02, Season 1 Episode 2), date (an air date), title (the episode's own title), order (an
     absolute number, "Episode 47", or a production code "101", counted through the regular episodes, as long as the
     upload's own title doesn't say otherwise), else none. A numbered upload whose title names another episode
-    outright goes by the title: uploaders get numbers wrong more often than titles."""
+    outright goes by the title: uploaders get numbers wrong more often than titles.
+
+    For a title with a `family` (resolve.family): an upload whose words carry a sibling's marker is the sibling's
+    under every rule (`how: sibling`, R3.1). One that names no marker is placed only when nothing contradicts the
+    title (`run`, from run_of: its runtime and date, R3.2); one left unplaced with a number past the run is
+    `sibling` too, the number fitting a sibling's longer run (R3.3)."""
     regular = [e for e in episodes if e["season"]]
     by_number = {(e["season"], e["number"]): e for e in regular}
     by_date = {}
@@ -132,6 +215,10 @@ def match_uploads(items, episodes, names):
             out.append({"item": t.get("key", t["id"]), "season": 0, "number": None, "how": "special"})
             continue
         text = upload_text(t)
+        verdict = judge(text, family)[0] if family else "it"
+        if verdict == "another":
+            out.append({"item": t.get("key", t["id"]), "season": None, "number": None, "how": "sibling"})
+            continue
         series, number, date, _ = episode_order(t)
         number = number if series else None   # (on its own, episode_order's number may be a part: see absolute_number)
         found, how = None, "none"
@@ -163,8 +250,13 @@ def match_uploads(items, episodes, names):
             n = absolute_number(t) if not series and not (t.get("date") or date) else None
             if not target and n and 1 <= n <= len(in_order):
                 target = in_order[n - 1]
-            if target and agrees(text, target, names):
+            if target and agrees(text, target, names, family):
                 found, how = target, "order"
+        if verdict == "unspecified":
+            if found and run and contradicts(t, run):
+                found, how = None, "none"
+            if not found and past_run(t, by_number, len(in_order)):
+                how = "sibling"
         out.append({"item": t.get("key", t["id"]), "season": found and found["season"],
                     "number": found and found["number"], "how": how})
     return out
@@ -178,24 +270,141 @@ def episode_rows(title):
              "aired": e.get("aired")} for e in title.get("episodes") or []]
 
 
-def placements(title, entries, names):
+def placements(title, entries, names, family=None):
     """Where each entry goes on `title`: [(entry, season, number, how)]. A show's uploads are matched to its episodes
-    by the rules above; every upload of a film is a copy of the film."""
+    by the rules above; every upload of a film is a copy of the film, unless its words carry a sibling's marker
+    (`sibling`) or, naming none, its runtime or date contradict the film (`none`). `family` is resolve.family."""
+    run = run_of(title)
     if title["kind"] != "show":
-        return [(t, None, None, "film") for t in entries]
-    found = match_uploads(entries, episode_rows(title), names)
+        out = []
+        for t in entries:
+            verdict = judge(upload_text(t), family)[0] if family else "it"
+            how = "sibling" if verdict == "another" else "none" if verdict == "unspecified" and contradicts(t, run) \
+                else "film"
+            out.append((t, None, None, how))
+        return out
+    found = match_uploads(entries, episode_rows(title), names, family, run)
     return [(t, m["season"], m["number"], m["how"]) for t, m in zip(entries, found)]
 
 
-def placing_check(how):
-    """The `placing` check: the rule that placed it. Placed by none of them is unknown."""
-    return {"check": "placing", "result": "unknown" if how == "none" else "agrees", "detail": how}
+def fitting_siblings(entry, family):
+    """The siblings whose run an upload's year falls in (all of them when it has no year): the ones a number past
+    the chosen title's run may belong to."""
+    year = upload_year(entry)
+    return [s for s in family["siblings"]
+            if year is None or (s.get("year") and s["year"] <= year <= (s.get("end") or s["year"]))]
+
+
+def run_note(title, placed, family):
+    """R3.4: when more than half of the uploads that name no marker were left as a sibling's, the pick was probably
+    wrong. Returns {"text", "sibling"} (the sibling most of them fit, or None) for the confirm file, else None."""
+    if not family:
+        return None
+    unspecified = [(t, how) for t, _, _, how in placed if judge(upload_text(t), family)[0] == "unspecified"]
+    away = [t for t, how in unspecified if how == "sibling"]
+    if not away or 2 * len(away) <= len(unspecified):
+        return None
+    fits = Counter(s["name"] for t in away for s in fitting_siblings(t, family))
+    lead = next((s for s in family["siblings"] if s["name"] == fits.most_common(1)[0][0]), None) if fits else None
+    looks = f"look like {lead['name']}" if lead else "fall outside its run"
+    return {"text": f"most unspecified uploads ({len(away)} of {len(unspecified)}) {looks}, not {title['name']}"
+                    + (f" ({title['year']})" if title.get("year") else ""), "sibling": lead}
+
+
+# ---------- the checks of a placed copy (R3.7) ----------
+
+def placing_check(how, detail=None):
+    """The `placing` check: the rule that placed it. Placed by none of them, or left to a sibling, is unknown."""
+    return {"check": "placing", "result": "unknown" if how in UNPLACED else "agrees", "detail": detail or how}
 
 
 def link_check_result(playable):
     """The `link` check: whether the file loaded when it was checked (unknown if it wasn't, or couldn't be told)."""
     return {"check": "link", "result": "unknown" if playable is None else "agrees" if playable else "disagrees",
             "detail": None}
+
+
+def check(kind, result, detail=None):
+    return {"check": kind, "result": result, "detail": detail}
+
+
+def marker_check(text, family):
+    verdict, sibling = judge(text, family)
+    if verdict == "it":
+        return check("marker", "agrees", family["marker"])
+    if verdict == "another":
+        return check("marker", "disagrees", sibling["name"])
+    return check("marker", "unknown")
+
+
+def number_check(entry, title, family):
+    """The `number` check: the number the upload carries is inside the title's run (disagrees when past it, naming
+    the siblings it may fit)."""
+    spots = {(e["season_number"], e["episode_number"]) for e in title.get("episodes") or [] if e["season_number"]}
+    series, number, date, _ = episode_order(entry)
+    if series and number:
+        inside = (series, number) in spots
+    else:
+        n = absolute_number(entry) if not series and not (entry.get("date") or date) else None
+        if not n:
+            return check("number", "unknown")
+        inside = n <= len(spots)
+    if inside:
+        return check("number", "agrees")
+    fits = ", ".join(s["name"] for s in fitting_siblings(entry, family)) if family else ""
+    return check("number", "disagrees", f"past the run; fits {fits}" if fits else "past the run")
+
+
+def title_check(text, title, season, number, names):
+    """The `episode_title` check: the upload's own words share words with the placed episode's title (agrees), or
+    have some and none in common (disagrees)."""
+    episode = next((e for e in title.get("episodes") or []
+                    if (e["season_number"], e["episode_number"]) == (season, number)), None) if number else None
+    # (a file name like "rd1" or "vid0042" is not the upload's words about the episode: only plain words count)
+    have = {w for w in words(text, names) if w.isalpha()}
+    want = words(episode["title"], names) if episode else set()
+    if not have or not want:
+        return check("episode_title", "unknown")
+    if have & want:
+        return check("episode_title", "agrees")
+    # (one stray word, "new" or "video", is too little to say the upload names another episode)
+    return check("episode_title", "disagrees" if len(have) >= MIN_WORDS_TO_DISAGREE else "unknown")
+
+
+def broadcaster_check(entry):
+    """The `broadcaster` check: a UK channel named in the title or description (agrees), or somewhere else (disagrees)."""
+    text = f"{entry.get('title') or ''} {entry.get('description') or ''}"
+    if NOT_UK.search(text) or US_CALLSIGN.search(text):
+        return check("broadcaster", "disagrees")
+    channel = tape_channel(entry.get("title") or "", entry.get("description") or "")
+    return check("broadcaster", "agrees", channel) if channel else check("broadcaster", "unknown")
+
+
+def language_check(entry):
+    """The `language` check, from the language classification found (None until it is known)."""
+    language = entry.get("language")
+    return check("language", "unknown" if not language else "agrees" if language == "English" else "disagrees", language)
+
+
+def checks_for(title, entry, season, number, how, family=None, playable=None, names=()):
+    """Every check a placed copy records, in the order of R3.7: placing, marker (a title with a family), episode
+    title and number (a show), runtime, date, language, broadcaster, link. A check that cannot apply to the kind is
+    left out, not counted unknown."""
+    text = upload_text(entry)
+    run = run_of(title)
+    show = title["kind"] == "show"
+    checks = [placing_check(how)]
+    if family:
+        checks.append(marker_check(text, family))
+    if show:
+        checks.append(title_check(text, title, season, number, names))
+        checks.append(number_check(entry, title, family))
+    checks.append(check("runtime", runtime_result(entry, run["runtime"])))
+    checks.append(check("date", date_result(entry, run["first"], run["last"])))
+    checks.append(language_check(entry))
+    checks.append(broadcaster_check(entry))
+    checks.append(link_check_result(playable))
+    return checks
 
 
 def new_copy(title_key, entry, season, number, how, placed_at):
@@ -210,22 +419,50 @@ def spot(copy):
     return (copy["file_key"], copy["season_number"], copy["episode_number"], copy.get("start_s"))
 
 
-def plan_copies(title_key, placed, held, playable, placed_at):
-    """What to do about each placement given the title's copies already held: skip one already there, replace a copy
-    of the same file that now sits somewhere else (the better placement displaces the old), else add it.
-    `placed` is placements()'s; `held` the title's Copys; `playable` {file_key: True/False/None} from the link checks.
+def usable(copy):
+    """Whether a held copy may play: its file isn't known dead or marked broken (as the `usable_copies` view says)."""
+    f = copy.get("file") or {}   # (a copy not yet stored has no file facts: usable until a link check says otherwise)
+    return f.get("broken") is None and f.get("playable") is not False
+
+
+def plan_copies(title, placed, held, playable, placed_at, family=None, scores=None, strengths=None, names=()):
+    """What to do about each placement given the title's copies already held (R3.5), in this order: skip one already
+    there; skip an episode that already has a settled usable copy (kept, no backups); replace a copy of the same file
+    that now sits somewhere else (the better placement displaces the old); replace the lowest-ranked weak usable copy
+    of the episode if the new copy outranks it, else skip; else add. A dead copy never blocks an add.
+    `title` is the Title; `placed` is placements()'s; `held` the title's Copys; `playable` {file_key: True/False/None}
+    from the link checks; `scores` {copy id: Score} of the held copies (a copy without one counts as settled);
+    `strengths` {match method: strength}; `names` as for match_uploads.
     Returns (adds, replaces): [(copy, checks)] and [(old copy id, copy, checks)]."""
+    scores, strengths = scores or {}, strengths or {}
     here = {spot(c) for c in held}
-    of_file = {}
+    of_file, of_episode = {}, {}
     for c in held:
         of_file.setdefault(c["file_key"], []).append(c)
-    adds, replaces, taken = [], [], set()
+        if c["episode_number"] is not None and usable(c):
+            of_episode.setdefault((c["season_number"], c["episode_number"]), []).append(c)
+    adds, replaces, taken, displaced = [], [], set(), set()
     for entry, season, number, how in placed:
-        copy = new_copy(title_key, entry, season, number, how, placed_at)
+        copy = new_copy(title["key"], entry, season, number, how, placed_at)
         if spot(copy) in here or spot(copy) in taken:
             continue
+        mates = [c for c in of_episode.get((season, number), []) if c["id"] not in displaced] \
+            if number is not None else []
+        if any(is_settled(scores.get(c["id"])) for c in mates):
+            continue
         taken.add(spot(copy))
-        checks = [placing_check(how), link_check_result(playable.get(copy["file_key"]))]
-        old = next((c for c in of_file.get(copy["file_key"], []) if c["id"] not in {r[0] for r in replaces}), None)
-        (replaces.append((old["id"], copy, checks)) if old else adds.append((copy, checks)))
+        checks = checks_for(title, entry, season, number, how, family, playable.get(copy["file_key"]), names)
+        old = next((c for c in of_file.get(copy["file_key"], []) if c["id"] not in displaced), None)
+        if old is None and mates:   # only weak copies hold the episode: replace the lowest only if this outranks it
+            weakest = min(mates, key=lambda c: rank_key(scores[c["id"]]))
+            new_score = score_from_checks(checks, strengths.get(how, 1.0))
+            if playable.get(copy["file_key"]) is False or not outranks(new_score, scores[weakest["id"]]):
+                taken.discard(spot(copy))
+                continue
+            old = weakest
+        if old:
+            displaced.add(old["id"])
+            replaces.append((old["id"], copy, checks))
+        else:
+            adds.append((copy, checks))
     return adds, replaces

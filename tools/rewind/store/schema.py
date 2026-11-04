@@ -387,7 +387,7 @@ def create(conn):
 
 def open_new(path):
     """A new F2 database at `path` (which must not exist), built and recorded. Returns its connection."""
-    from .migrations import RECORD
+    from .migrations import RECORD, bring_new_up_to_date
     path = Path(path)
     if path.exists():
         raise FileExistsError(f"{path} already exists: the F2 database is only ever built new")
@@ -406,4 +406,5 @@ def open_new(path):
         conn.close()
         path.unlink(missing_ok=True)
         raise
+    bring_new_up_to_date(conn)   # (a new file is built at migration 1, then brought up to date)
     return conn

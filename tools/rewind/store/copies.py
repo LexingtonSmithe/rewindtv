@@ -10,7 +10,12 @@ from . import archive
 from .connect import chunks, connection, now, transaction
 from .lookups import id_of
 
-CONFIDENCE_VERSION = "1"
+CONFIDENCE_VERSION = "2"   # the checks' rules stamp (2: every check recorded where the copy is placed, R3.7)
+
+# The two named levels of copy confidence, as `(agrees, basis)` floors (title-matching R6.5). A copy at or above
+# "settled" is left alone (R3.5). "placed": no floor beyond the placing rules themselves, for now. Provisional:
+# set from the real spread once the checks are back-filled.
+LEVELS = {"settled": (3, 3), "placed": None}
 
 COPY_SELECT = (
     "SELECT c.id, t.key, a.identifier, f.file_name, COALESCE(e.season_number, c.season_number), e.episode_number, "
@@ -91,6 +96,46 @@ def _record_checks(conn, copy_id, checks, version):
     conn.execute("UPDATE copies SET confidence_version = ? WHERE id = ?", (version if checks else None, copy_id))
 
 
+def rank_key(score):
+    """How a copy ranks (R6.3), higher is better: no disagreement over any, then the more checks made (basis), then
+    the larger share of them agreeing. `score` is a Score: `agrees`, `disagrees`, `basis`."""
+    basis = score["basis"]
+    return (score["disagrees"] == 0, basis, score["agrees"] / basis if basis else 0.0)
+
+
+def outranks(a, b):
+    """Whether Score `a` ranks above Score `b`."""
+    return rank_key(a) > rank_key(b)
+
+
+def meets(score, floor):
+    """Whether a Score is at or above a floor `(agrees, basis)` (None: no floor). A copy with no checks recorded
+    (`total` 0, or no Score) is neutral and passes: the import's copies have none until they are back-filled."""
+    if floor is None or score is None or score.get("total", 1) == 0:
+        return True
+    return rank_key(score) >= rank_key({"disagrees": 0, "basis": floor[1], "agrees": floor[0]})
+
+
+def is_settled(score):
+    """Whether a copy is settled (R3.5): at or above LEVELS["settled"]. Playable is the caller's to check."""
+    return meets(score, LEVELS["settled"])
+
+
+def score_from_checks(checks, strength=1.0):
+    """The Score of checks not yet stored: the `copy_scores` view in Python, so a copy about to be added can be
+    ranked against one held. A placing check counts for the placing method's `strength`."""
+    agrees = sum(strength if c["check"] == "placing" else 1 for c in checks if c["result"] == "agrees")
+    disagrees = sum(c["result"] == "disagrees" for c in checks)
+    basis = sum(c["result"] in ("agrees", "disagrees") for c in checks)
+    return {"agrees": agrees, "disagrees": disagrees, "unknown": sum(c["result"] == "unknown" for c in checks),
+            "basis": basis, "score": agrees / basis if basis else 0.0, "total": len(checks)}
+
+
+def strengths():
+    """{match method: strength}: how much a placing by that method counts as agreeing."""
+    return dict(connection().execute("SELECT name, strength FROM match_methods"))
+
+
 def place(key, copies):
     """Replace a title's placements (displaced ones too) with these Copys, in one transaction. A Copy may carry
     `checks` (a list of CopyChecks), recorded with it."""
@@ -133,6 +178,37 @@ def set_checks(copy_id, checks, version=CONFIDENCE_VERSION):
         if conn.execute("SELECT 1 FROM copies WHERE id = ?", (copy_id,)).fetchone() is None:
             raise KeyError(f"no copy {copy_id}")
         _record_checks(conn, copy_id, checks, version)
+
+
+def _put_check(conn, copy_id, check):
+    kind = id_of(conn, "copy_check_kinds", check["check"])
+    conn.execute("DELETE FROM copy_checks WHERE copy_id = ? AND check_id = ?", (copy_id, kind))
+    conn.execute("INSERT INTO copy_checks (copy_id, check_id, result, detail) VALUES (?, ?, ?, ?)",
+                 (copy_id, kind, check["result"], check.get("detail")))
+
+
+def set_check(copy_id, check):
+    """Record or redo one check of a copy (`{check, result, detail}`), leaving the others and the stamp alone."""
+    with transaction() as conn:
+        if conn.execute("SELECT 1 FROM copies WHERE id = ?", (copy_id,)).fetchone() is None:
+            raise KeyError(f"no copy {copy_id}")
+        _put_check(conn, copy_id, check)
+
+
+def record_link(file_key, playable):
+    """Redo the `link` check of every live copy of a file that records one, now the file's link state is `playable`
+    (True, False, or None for unknown): a check is redone when its input changes (R3.7). A copy with no link check
+    (the import's, until back-filled) is left as it is. Returns how many copies were redone."""
+    result = "unknown" if playable is None else "agrees" if playable else "disagrees"
+    with transaction() as conn:
+        kind = id_of(conn, "copy_check_kinds", "link")
+        ids = [i for (i,) in conn.execute(
+            "SELECT c.id FROM copies c JOIN media_files f ON f.id = c.media_file_id "
+            "JOIN archive_items a ON a.id = f.item_id JOIN copy_checks k ON k.copy_id = c.id AND k.check_id = ? "
+            "WHERE c.replaced_by IS NULL AND a.identifier = ? AND f.file_name = ?", (kind, *file_key))]
+        for copy_id in ids:
+            _put_check(conn, copy_id, {"check": "link", "result": result, "detail": None})
+    return len(ids)
 
 
 def scores(copy_ids):

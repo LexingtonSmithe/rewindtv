@@ -55,8 +55,9 @@ def run(list_path=None, probe=None, now=None):
             with ThreadPoolExecutor(link_check.LINK_CHECKS_AT_ONCE) as pool:
                 results = pool.map(lambda f: (f, link_check.check(f, at, probe)), due)
                 for f, state in results:   # saved as it goes: a run stopped here keeps the checks it made
-                    archive.set_link_state((f["identifier"], f["file_name"]), state["playable"], state["checked_at"],
-                                           state["fail_count"])
+                    key = (f["identifier"], f["file_name"])
+                    archive.set_link_state(key, state["playable"], state["checked_at"], state["fail_count"])
+                    copies.record_link(key, state["playable"])   # (the copies' link check follows the file)
                     counts["checked"] += 1
                     if state["playable"] is True:
                         counts["playable"] += 1

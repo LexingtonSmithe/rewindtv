@@ -9,7 +9,7 @@ import pytest
 from rewind.library.request_list import parse_line
 from rewind.library.steps import resolve as resolver
 from rewind.services import request
-from rewind.store import archive, availability, copies, lock, titles
+from rewind.store import archive, availability, connect, copies, lock, titles
 
 DATA = Path(__file__).parent / "data"
 SEARCHES = json.loads((DATA / "tvmaze_searches.json").read_text(encoding="utf-8"))
@@ -87,6 +87,16 @@ def world(f2, monkeypatch):
     return World(monkeypatch)
 
 
+def fill(f2, key):
+    """A copy on every listed regular episode of the title that has none, never checked (as the import's are, so
+    counted settled): the title is then whole and held."""
+    have = {(c["season_number"], c["episode_number"]) for c in copies.of_title(key)}
+    for e in titles.title(key)["episodes"]:
+        spot = (e["season_number"], e["episode_number"])
+        if e["season_number"] and spot not in have:
+            f2.place(key, f2.file(f"fill{spot[0]}x{spot[1]}", "a.mp4"), *spot)
+
+
 def only_title():
     [key] = titles.title_keys()
     return titles.title(key)
@@ -114,7 +124,7 @@ def test_a_requested_title_is_whole_when_it_is_saved(world, tmp_path):
     assert t["renown"]["tmdb_votes"] == 400 and t["renown"]["score"] == 100      # ranked among the titles it has
     [c] = copies.of_title("tvmaze:368")
     assert (c["season_number"], c["episode_number"], c["how"]) == (1, 1, "numbers")
-    assert c["stamps"]["place"] == "1" and c["file"]["playable"] is True and c["file"]["checked_at"]
+    assert c["stamps"]["place"] == "2" and c["file"]["playable"] is True and c["file"]["checked_at"]
     assert availability.of_titles(["tvmaze:368"])["tvmaze:368"]["available"] is True
 
 
@@ -124,12 +134,16 @@ def test_new_copies_are_flagged_for_loudness_and_never_measured(world, tmp_path)
     assert archive.file("rd1", "rd1.mp4")["loudness_check"] is False
 
 
-def test_a_copy_carries_its_placing_and_link_checks(world, tmp_path):
+def test_a_copy_carries_all_its_checks(world, tmp_path):
     world.uploads("Red Dwarf", entry("rd1"))
     request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
     [c] = copies.of_title("tvmaze:368")
     [score] = copies.scores([c["id"]]).values()
-    assert score["agrees"] == 2 and score["total"] == 2 and score["score"] == 1.0
+    assert c["stamps"]["confidence"] == copies.CONFIDENCE_VERSION == "2"
+    # placing, number, runtime (25 min in a 32-minute slot), date (1988 in the run) and link agree; the upload says
+    # little of its own: marker (Red Dwarf has a family), episode title, language and broadcaster are unknown
+    assert (score["agrees"], score["disagrees"], score["unknown"], score["total"]) == (5, 0, 4, 9)
+    assert copies.is_settled(score)
 
 
 def test_a_resolved_name_with_no_copy_is_still_saved_requested_and_tagged(world, tmp_path):
@@ -139,9 +153,10 @@ def test_a_resolved_name_with_no_copy_is_still_saved_requested_and_tagged(world,
     assert copies.of_title("tvmaze:368") == []                                    # nothing found, but the title stands
 
 
-def test_a_held_title_is_skipped(world, tmp_path):
+def test_a_held_title_is_skipped(world, f2, tmp_path):
     world.uploads("Red Dwarf", entry("rd1"))
     request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+    fill(f2, "tvmaze:368")
     world.searched.clear()
     assert request.run(write_list(tmp_path, "Red Dwarf\n"), "human") == {"held": 1}
     assert world.searched == []                                                   # nothing searched for what is held
@@ -151,6 +166,7 @@ def test_re_running_after_a_dropped_copy_adds_the_new_one_and_keeps_the_old(worl
     world.uploads("Red Dwarf", entry("rd1"))
     request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
     archive.set_link_state(("rd1", "rd1.mp4"), False, "2026-01-01T00:00:00+00:00", 3)    # it stopped loading
+    world.playable[("rd1", "rd1.mp4")] = "gone"
     world.uploads("Red Dwarf", entry("rd1"), entry("rd2", "Red Dwarf S01E01"))
     assert request.run(write_list(tmp_path, "Red Dwarf\n"), "human") == {"found": 1}
     files = sorted(c["file_key"] for c in copies.of_title("tvmaze:368"))
@@ -163,7 +179,7 @@ def test_a_file_the_store_already_knows_keeps_its_link_state_unless_it_is_due(wo
     f = archive.file("rd1", "rd1.mp4")
     world.playable[("rd1", "rd1.mp4")] = "gone"                                   # would drop it, if it were checked
     world.uploads("Red Dwarf", entry("rd1"), entry("rd2", "Red Dwarf S01E02"))
-    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")                     # held: nothing is looked at
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")                     # (rd1 is not due, so not checked)
     assert archive.file("rd1", "rd1.mp4")["checked_at"] == f["checked_at"]
 
 
@@ -246,8 +262,8 @@ def test_recheck_of_an_unknown_name_is_a_no_op(world, tmp_path):
 
 
 def test_recheck_of_a_held_title_looks_for_nothing(world, f2, tmp_path):
-    f2.show("tvmaze:368", "Red Dwarf")
-    f2.place("tvmaze:368", f2.file("up", "a.mp4"), 1, 1)
+    f2.show("tvmaze:368", "Red Dwarf", episodes=((1, 1), (1, 2)))
+    fill(f2, "tvmaze:368")
     assert request.run(write_list(tmp_path, "Red Dwarf\n"), "recheck") == {"held": 1}
     assert world.searched == []
 
@@ -432,7 +448,7 @@ def test_a_wrong_hand_correction_stops_the_run_before_anything_is_saved(world, m
 # ---------- find and screen by the family (title-matching R2) ----------
 
 def yugioh(identifier, upload, **fields):
-    return entry(identifier, upload, chapters=[{"at": 0, "title": "Yu-Gi-Oh! Duel Monsters"}], year=2001, **fields)
+    return entry(identifier, upload, chapters=[{"at": 0, "title": "Yu-Gi-Oh! Duel Monsters"}], **{"year": 2001, **fields})
 
 
 def test_a_title_settled_from_a_shared_name_carries_its_family(world, monkeypatch):
@@ -530,3 +546,57 @@ def test_a_thin_title_is_searched_again_by_its_other_names_and_says_what_each_ad
     by_term = {r[head.index("term")]: r for r in rows[1:]}
     assert by_term["Red Dwarf"][head.index("covered")] == "1"
     assert by_term["Dwarf Rouge"][head.index("added")] == "1" and by_term["Dwarf Rouge"][head.index("uploads")] == "1"
+
+
+# ---------- placing by the evidence (title-matching R3) ----------
+
+def test_uploads_past_the_run_are_stored_as_a_siblings_and_the_pick_is_questioned(world, monkeypatch, tmp_path):
+    """R3.3, R3.4: bare "Episode 147" and "148" fit no episode of Duel Monsters' two; they're kept as `sibling`
+    (placing unknown), and the confirm file says most look like GX, with the line that would request it."""
+    franchise(monkeypatch)
+    world.uploads("Yu-Gi-Oh! Duel Monsters", yugioh("dm1", "Yu-Gi-Oh! Duel Monsters S01E01"))
+    world.uploads("Yu-Gi-Oh!", yugioh("far1", "Yu-Gi-Oh! Episode 147", year=2005),
+                  yugioh("far2", "Yu-Gi-Oh! Episode 148", year=2005))
+    assert request.run(write_list(tmp_path, "Yu-Gi-Oh! (2000-2006)\n"), "human") == {"found": 1}
+    by_file = {c["file_key"][0]: c for c in copies.of_title("tvmaze:4099")}
+    assert (by_file["dm1"]["episode_number"], by_file["dm1"]["how"]) == (1, "numbers")
+    assert [(by_file[i]["how"], by_file[i]["episode_number"]) for i in ("far1", "far2")] == [("sibling", None)] * 2
+    checks = copies.scores([by_file["far1"]["id"]])[by_file["far1"]["id"]]
+    assert checks["disagrees"] >= 1                                      # its number is past the run
+    note = request.CONFIRM_FILE.read_text(encoding="utf-8")
+    assert "# most unspecified uploads (2 of 2) look like Yu-Gi-Oh! GX, not Yu-Gi-Oh! Duel Monsters (2000)" in note
+    assert "\nYu-Gi-Oh! GX (2004-2008) | Yu-Gi-Oh!\n" in note              # re-feedable, with the shared name as alias
+    last = request.read_list(request.CONFIRM_FILE)[-1]
+    assert (last["name"], last["aliases"][-1]) == ("Yu-Gi-Oh! GX (2004-2008)", "Yu-Gi-Oh!")
+
+
+def test_a_run_whose_uploads_fit_makes_no_note(world, monkeypatch, tmp_path):
+    franchise(monkeypatch)
+    world.uploads("Yu-Gi-Oh! Duel Monsters", yugioh("dm1", "Yu-Gi-Oh! Duel Monsters S01E01"))
+    world.uploads("Yu-Gi-Oh!", yugioh("bare2", "Yu-Gi-Oh! Episode 2"))
+    request.run(write_list(tmp_path, "Yu-Gi-Oh! (2000-2006)\n"), "human")
+    assert not request.CONFIRM_FILE.exists()
+
+
+def test_a_recheck_replaces_a_weak_copy_with_a_stronger_one_and_keeps_a_settled_one(world, f2, tmp_path):
+    """R3.5, R2.5: the title isn't whole (episode 1 has only a weak copy) so it's searched; the better upload takes
+    episode 1; episode 2's settled copy is left alone and gathers no backup."""
+    f2.show("tvmaze:368", "Red Dwarf", episodes=((1, 1), (1, 2)))
+    f2.place("tvmaze:368", f2.file("weak1", "a.mp4"), 1, 1, checks=[{"check": "placing", "result": "agrees"}])
+    settled = [{"check": c, "result": "agrees"} for c in ("placing", "number", "runtime", "link")]
+    f2.place("tvmaze:368", f2.file("keep2", "a.mp4"), 1, 2, checks=settled)
+    world.uploads("Red Dwarf", entry("rd1", "Red Dwarf S01E01"), entry("rd2", "Red Dwarf S01E02"))
+    assert request.run(write_list(tmp_path, "Red Dwarf\n"), "recheck") == {"found": 1}
+    assert {(c["episode_number"], c["file_key"][0]) for c in copies.of_title("tvmaze:368")} == {(1, "rd1"), (2, "keep2")}
+    replaced = connect.connection().execute(
+        "SELECT COUNT(*) FROM copies WHERE replaced_by IS NOT NULL").fetchone()[0]
+    assert replaced == 1                                                 # the old row stays, as history
+
+
+def test_a_weak_copy_is_kept_when_what_is_found_is_no_better(world, f2, tmp_path):
+    f2.show("tvmaze:368", "Red Dwarf", episodes=((1, 1),))
+    agree = [{"check": c, "result": "agrees"} for c in ("placing", "number", "date", "broadcaster", "link")]
+    f2.place("tvmaze:368", f2.file("old1", "a.mp4"), 1, 1, checks=[*agree, {"check": "runtime", "result": "disagrees"}])
+    world.uploads("Red Dwarf", entry("rd1", "Red Dwarf S01E01", duration=300.0))     # its runtime is off too, and fewer
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "recheck")                      # checks could be made on it
+    assert [c["file_key"][0] for c in copies.of_title("tvmaze:368")] == ["old1"]

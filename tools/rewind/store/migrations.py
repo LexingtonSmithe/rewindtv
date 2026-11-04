@@ -47,9 +47,17 @@ def _built_new(conn):
     raise CannotMigrate("migration 1 is the schema itself: it's only built new, by `import-legacy`")
 
 
+def _sibling_method(conn):
+    """A lookup row only (title-matching R3.3): an upload left unplaced because it fits a sibling better."""
+    conn.execute("INSERT INTO match_methods (name, sort, strength) "
+                 "SELECT 'sibling', COALESCE(MAX(sort), 0) + 1, 1 FROM match_methods "
+                 "WHERE NOT EXISTS (SELECT 1 FROM match_methods WHERE name = 'sibling')")
+
+
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
-    # Migration(2, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(2, "match method: sibling", _sibling_method),
+    # Migration(3, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"
@@ -86,6 +94,17 @@ def run(conn, migrations):
         except BaseException:
             conn.execute("ROLLBACK")
             raise
+
+
+def bring_new_up_to_date(conn):
+    """A database just built by `schema.open_new` holds migration 1: run the later migrations that change no stored
+    data, and record the data-changing ones as applied without running them (a new file has nothing to correct)."""
+    later = [m for m in MIGRATIONS if m.number > 1]
+    run(conn, [m for m in later if not m.changes_data])
+    for m in later:
+        if m.changes_data:
+            conn.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, ?)",
+                         (m.number, m.name, datetime.now(timezone.utc).replace(microsecond=0).isoformat()))
 
 
 def backup(path):

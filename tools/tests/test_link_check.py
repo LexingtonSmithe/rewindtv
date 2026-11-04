@@ -96,3 +96,17 @@ def test_the_step_decides_each_outcome():
     assert step.check(f, "t", lambda i, n: "failed")["dropped"] is False
     assert step.is_due({**f, "playable": True, "checked_at": RECENT}, step.stale_before(NOW)) is False
     assert step.is_due({**f, "playable": False, "checked_at": RECENT}, step.stale_before(NOW)) is True
+
+
+def test_a_copys_link_check_follows_its_file(held):
+    link = {"check": "link", "result": "unknown", "detail": None}
+    copy_id = copies.of_title("tvmaze:1")[1]["id"]                       # the "never" file's copy, never checked
+    copies.set_checks(copy_id, [{"check": "placing", "result": "agrees", "detail": "numbers"}, link])
+    before = copies.scores([copy_id])[copy_id]
+    service.run(probe=Probe(never="gone"), now=NOW)
+    after = copies.scores([copy_id])[copy_id]
+    assert (before["agrees"], before["disagrees"]) == (1, 0) and (after["agrees"], after["disagrees"]) == (1, 1)
+    service.run(probe=Probe(never="ok"), now=NOW + timedelta(days=step.RECHECK_DAYS * 2))
+    assert copies.scores([copy_id])[copy_id]["agrees"] == 2             # it loads again: the check is redone
+    fresh = copies.of_title("tvmaze:1")[0]["id"]
+    assert copies.scores([fresh])[fresh]["total"] == 0                   # a copy with no checks is left as it is
