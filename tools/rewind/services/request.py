@@ -86,6 +86,18 @@ def now_iso():
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
+def fresh_reports():
+    """Clear the per-run report files, so each run's reports are its own (the write_* helpers re-create them with
+    their header on first write). Removing beats truncating: a run that writes nothing to a file leaves it absent,
+    not stale-but-empty. These are rewritten each run — append-as-it-goes within a run (a title is saved whole, its
+    divert/confirm/retirement written as it happens), but not stacked across runs, so a name that diverted last run
+    but resolves this run leaves no fossil. The timings log is deliberately excluded: it is a kept history, a row
+    per name per run. The paths are read fresh here (not frozen in a module constant) so a test's monkeypatch of
+    DIVERT_FILE/CONFIRM_FILE/... is honoured."""
+    for path in (DIVERT_FILE, CONFIRM_FILE, RETIRED_FILE, SCREENED_FILE, SEARCHES_FILE):
+        path.unlink(missing_ok=True)
+
+
 # ---------- retiring an earlier title a line now resolves away from (R5) ----------
 
 def write_retired(line, chosen, retired, path=None):
@@ -402,7 +414,8 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None, oth
     A name that resolves but has no copy is still saved and marked requested — a protected wishlist entry (R1.5).
     A name that doesn't resolve cleanly is diverted and skipped entirely — nothing written, no archive search (R2b).
     When the resolve picked a stronger show or film over a plausible weaker cross-kind candidate, the passed-over one
-    is logged to the confirm file (R2b.5); the title is still committed. When the line now resolves to a different
+    is logged to the confirm file once the title is committed (R2b.5): the confirm file is a log of committed picks,
+    not resolves, so a name that resolves but fails to save writes no confirm. When the line now resolves to a different
     title than an earlier request made, the earlier one is retired (title-matching R5); a divert retires nothing.
     Returns (status, title key) where status is "resolved", "found", "held", or a divert reason
     (`ambiguous`/`versions`/`unresolved`). `n` (a "251/571" position), if given, shows timed progress lines;
@@ -419,11 +432,11 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None, oth
         if n:
             say(f"Mismatch ({reason}), diverting record{tag_}")
         return reason, None
-    if confirm:   # a weaker cross-kind candidate was passed over: note it, the picked title stands (R2b.5)
-        write_confirm(*confirm)
     title = to_title(row, episodes, entry["name"], RESOLVE_VERSION)
     if held(title):
         retire_mistaken(entry["name"], title, entry, True, other_line_keys)   # (its own transaction: D13)
+        if confirm:   # the picked title is held, so the passed-over note stands (R2b.5)
+            write_confirm(*confirm)
         if n:
             say(f"Already held, no need to look for tapes{tag_}")
         return "held", title["key"]
@@ -440,6 +453,8 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None, oth
     title.update(origin="requested", requested_at=stamp, links_checked_at=stamp)
     retire_keys = retire_mistaken(entry["name"], title, entry, False, other_line_keys)   # saved with the title (D13)
     save_title(title, found, states, programmes, hand, True, stamp, fam, retire_keys)
+    if confirm:   # written only now the title is committed: the confirm file logs committed picks, not resolves
+        write_confirm(*confirm)
     return status_of(states), title["key"]
 
 
@@ -489,6 +504,7 @@ def run(list_path, source, refresh=False):
         sys.exit("Fix catalogue/corrections/titles.json, then request again")
     counts, diverted = {}, []
     with writing("request"):
+        fresh_reports()   # each run's reports reflect that run alone: these files are rewritten, not appended across runs
         timings = Timings(source, TIMINGS_FILE)
         if source == "human":
             programmes = {name_key(p["name"]): p for p in load_programmes()}

@@ -361,6 +361,26 @@ def test_the_divert_header_is_written_once_and_names_accumulate(world):
     assert text.count("# Names the requestor could not resolve") == 1 and text.index("First") < text.index("Second")
 
 
+def test_a_run_rewrites_its_report_files_so_they_dont_accumulate_across_runs(world, monkeypatch, tmp_path):
+    """Each run's divert/confirm reports are its own: a name that diverted last run but isn't on this list leaves no
+    fossil, and a name on both runs isn't duplicated (the Captain Planet / 5x-duplication fix)."""
+    monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: STAR_TREK)
+    nothing_saved(world, monkeypatch)
+    request.run(write_list(tmp_path, "Star Trek\n"), "human")                     # diverts Star Trek
+    assert "Star Trek" in request.DIVERT_FILE.read_text(encoding="utf-8")
+    request.run(write_list(tmp_path, "Deep Space\n"), "human")                    # a different list
+    text = request.DIVERT_FILE.read_text(encoding="utf-8")
+    assert "Star Trek" not in text                                                # last run's divert is gone, not stacked
+
+
+def test_the_confirm_line_is_written_only_once_per_run_not_stacked(world, monkeypatch, tmp_path):
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: RED_DWARF_FILM)
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")                     # same name, a second run
+    text = request.CONFIRM_FILE.read_text(encoding="utf-8")
+    assert text.count("\nThe Red Dwarf\n") == 1                                   # one block, not two
+
+
 def test_a_show_and_a_loose_film_of_one_name_resolves_to_the_show_and_logs_a_confirm_line(world, monkeypatch, tmp_path):
     monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: RED_DWARF_FILM)
     counts = request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
