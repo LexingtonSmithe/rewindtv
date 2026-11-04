@@ -1,0 +1,108 @@
+"""Migration 7 (enrichment-display R5.3): seed titles.wikipedia_link from catalogue/programmes.json, once, with a plan,
+as a confirmed data-changing correction. It fills only NULL links, matches by folded name, and is the only reader of
+the legacy file for this. No network."""
+import io
+import json
+import sqlite3
+
+import pytest
+
+from rewind.store import migrations, schema
+
+
+@pytest.fixture
+def db_with_titles(tmp_path, monkeypatch):
+    """A database at migration 6 (every migration but the seed; the enrichment columns are in, none filled) with
+    four titles: one that matches a programmes.json entry by name, one whose accents must be folded to match, one
+    already holding a link, and one that matches nothing."""
+    path = tmp_path / "rewind.db"
+    raw = sqlite3.connect(path, isolation_level=None)
+    raw.execute(migrations.RECORD + " STRICT")
+    raw.execute("BEGIN")
+    schema.create(raw)
+    for n in range(1, 7):   # everything up to the seed (migration 7): 2, 3 and 6 add columns; 4, 5 change data only
+        raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
+    raw.execute("ALTER TABLE media_files ADD COLUMN language TEXT")           # migration 3
+    raw.execute("ALTER TABLE media_files ADD COLUMN language_mismatch TEXT")  # migration 3
+    raw.execute("ALTER TABLE episodes ADD COLUMN summary TEXT")               # migration 6
+    raw.execute("ALTER TABLE titles ADD COLUMN wikipedia_link TEXT")          # migration 6
+    for i, (name, link) in enumerate([("Blue Peter", None), ("Pokémon", None),
+                                      ("Grange Hill", "https://en.wikipedia.org/wiki/Grange_Hill_already"),
+                                      ("A Made-up Show", None)], 1):
+        raw.execute("INSERT INTO titles (key, name, kind_id, resolve_version, wikipedia_link) VALUES (?, ?, 1, '1', ?)",
+                    (f"t{i}", name, link))
+    raw.execute("COMMIT")
+    raw.close()
+
+    prog = tmp_path / "programmes.json"
+    prog.write_text(json.dumps([
+        {"name": "Blue Peter", "link": "https://en.wikipedia.org/wiki/Blue_Peter"},
+        {"name": "Pokemon", "link": "https://en.wikipedia.org/wiki/Pokemon"},
+        {"name": "Grange Hill", "link": "https://en.wikipedia.org/wiki/Grange_Hill"},
+        {"name": "Nothing We Have", "link": "https://en.wikipedia.org/wiki/Nothing"},
+    ]), encoding="utf-8")
+    monkeypatch.setattr(migrations, "_programme_links", lambda: _links(prog))
+    return path
+
+
+def _links(prog):
+    from rewind.library.text import name_key
+    return {name_key(p["name"]): p["link"] for p in json.loads(prog.read_text(encoding="utf-8"))}
+
+
+def links(path):
+    with sqlite3.connect(path) as conn:
+        return dict(conn.execute("SELECT name, wikipedia_link FROM titles"))
+
+
+def test_the_plan_names_the_counts_a_sample_and_what_is_reversible(db_with_titles):
+    out = io.StringIO()
+    assert migrations.migrate_schema(db_with_titles, show_plan=True, out=out) == []   # --plan only shows
+    text = out.getvalue()
+    assert "2 titles would get a Wikipedia link" in text                              # Blue Peter and Pokémon
+    assert "Blue Peter  ->  https://en.wikipedia.org/wiki/Blue_Peter" in text
+    assert "1 titles with no link would match nothing" in text                        # A Made-up Show
+    assert "Clear wikipedia_link" in text or "clear wikipedia_link" in text
+    assert links(db_with_titles)["Blue Peter"] is None                                # nothing written yet
+
+
+def test_without_yes_it_does_not_run(db_with_titles):
+    assert migrations.migrate_schema(db_with_titles, out=io.StringIO()) == []
+    assert links(db_with_titles)["Blue Peter"] is None
+
+
+def test_with_yes_it_fills_only_null_links_by_folded_name_and_leaves_the_rest(db_with_titles):
+    assert migrations.migrate_schema(db_with_titles, yes=True, out=io.StringIO()) == [7]
+    got = links(db_with_titles)
+    assert got["Blue Peter"] == "https://en.wikipedia.org/wiki/Blue_Peter"
+    assert got["Pokémon"] == "https://en.wikipedia.org/wiki/Pokemon"                   # matched with accents folded
+    assert got["Grange Hill"] == "https://en.wikipedia.org/wiki/Grange_Hill_already"   # already set: not touched
+    assert got["A Made-up Show"] is None                                               # no entry: left for enrich
+
+
+def test_the_migrations_name_fold_matches_the_librarys():
+    """The one-off correction folds names itself (the store reaches nothing above it); it must agree with
+    library.text.name_key so a title and its programmes.json entry still meet."""
+    from rewind.library.text import name_key
+    for name in ["Pokémon", "The Queen's Nose", "Gardeners’ World", "Tom & Jerry", "EastEnders", "'Allo 'Allo!",
+                 "Blue Peter", None, ""]:
+        assert migrations._name_key(name) == name_key(name), name
+
+
+def test_programme_links_reads_the_config_file_and_folds_names(tmp_path, monkeypatch):
+    import rewind.config as config
+    prog = tmp_path / "programmes.json"
+    prog.write_text(json.dumps([
+        {"name": "Pokémon", "link": "https://en.wikipedia.org/wiki/Pokemon"},
+        {"name": "No Link"},                                    # no link: skipped
+        {"link": "https://en.wikipedia.org/wiki/No_Name"},      # no name: skipped
+    ]), encoding="utf-8")
+    monkeypatch.setattr(config, "PROGRAMMES", prog)
+    assert migrations._programme_links() == {"pokemon": "https://en.wikipedia.org/wiki/Pokemon"}
+
+
+def test_a_new_database_records_7_without_running_it(f2):
+    from rewind.store.connect import connection
+    conn = connection()
+    assert migrations.LATEST == 7 and 7 in migrations.applied(conn)
+    assert conn.execute("SELECT COUNT(*) FROM titles WHERE wikipedia_link IS NOT NULL").fetchone()[0] == 0

@@ -8,8 +8,10 @@ then `--yes`): steering historic-data-changes.
 
 Nothing is ever dropped when a database is opened.
 """
+import re
 import sqlite3
 import sys
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -68,6 +70,59 @@ def _enrichment_columns(conn):
     page. Additive, and empty on every row; nothing is filled here."""
     conn.execute("ALTER TABLE episodes ADD COLUMN summary TEXT")
     conn.execute("ALTER TABLE titles ADD COLUMN wikipedia_link TEXT")
+
+
+# ---------- migration 7: seed wikipedia_link from programmes.json (enrichment-display R5.3) ----------
+# A one-off, confirmed correction, and the ONLY reader of the legacy file for this. It fills titles.wikipedia_link
+# where it is NULL, matching a title's name to an entry's by name_key. Shows the file does not match, and every film,
+# get their link later from `enrich`. Nothing ongoing reads programmes.json for links.
+
+def _name_key(name):
+    """How names are compared, folded here so the store reaches nothing above it (it mirrors library.text.name_key:
+    accents and apostrophes dropped, case and punctuation folded). A one-off correction's own small helper."""
+    folded = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode()
+    folded = re.sub(r"['\u2019\u2018`]", "", folded)
+    return re.sub(r"[^a-z0-9]+", " ", folded.lower().replace("&", "and")).strip()
+
+
+def _programme_links():
+    """`{name_key: link}` from the legacy catalogue/programmes.json: the last entry wins if two fold to one name.
+    Reads the file once, here only."""
+    from ..config import PROGRAMMES, load_json
+    return {_name_key(p["name"]): p["link"] for p in load_json(PROGRAMMES, []) if p.get("name") and p.get("link")}
+
+
+def _link_matches(conn):
+    """The titles whose `wikipedia_link` is NULL and whose name matches a programmes.json entry: `[(id, name, link)]`.
+    Done in code because the match folds accents and punctuation, which SQL can't do."""
+    links = _programme_links()
+    out = []
+    for tid, name in conn.execute("SELECT id, name FROM titles WHERE wikipedia_link IS NULL"):
+        link = links.get(_name_key(name))
+        if link:
+            out.append((tid, name, link))
+    return out
+
+
+def _seed_links(conn):
+    for tid, _name, link in _link_matches(conn):
+        conn.execute("UPDATE titles SET wikipedia_link = ? WHERE id = ?", (link, tid))
+
+
+def _seed_links_plan(conn):
+    matches = _link_matches(conn)
+    empty = conn.execute("SELECT COUNT(*) FROM titles WHERE wikipedia_link IS NULL").fetchone()[0]
+    lines = [f"{len(matches)} titles would get a Wikipedia link from catalogue/programmes.json (of {empty} with none; "
+             f"{len(_programme_links())} entries in the file). Only NULL links are filled; nothing already set is "
+             "touched. Reversible: clear wikipedia_link for these titles.",
+             "", "A sample of what would be filled (before: NULL):"]
+    for _tid, name, link in matches[:8]:
+        lines.append(f"  {name}  ->  {link}")
+    unmatched = empty - len(matches)
+    lines.append(f"\n{unmatched} titles with no link would match nothing in the file (they get theirs from `enrich`).")
+    return "\n".join(lines)
+
+
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     Migration(2, "match method: sibling", _sibling_method),
@@ -77,7 +132,9 @@ MIGRATIONS = [
     Migration(4, "back-fill file language from stored metadata", changes_data=True),
     Migration(5, "back-fill copy checks from stored data", changes_data=True),
     Migration(6, "enrichment columns: episodes.summary, titles.wikipedia_link", _enrichment_columns),
-    # Migration(7, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(7, "seed wikipedia_link from programmes.json (where NULL)", _seed_links, changes_data=True,
+              plan=_seed_links_plan),
+    # Migration(8, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

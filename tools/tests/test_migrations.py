@@ -127,7 +127,7 @@ def test_a_database_at_migration_1_migrates_to_what_a_new_one_is(built, tmp_path
     assert shape(old) == shape(built)
 
 
-def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path):
+def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path, monkeypatch):
     old = tmp_path / "old.db"
     raw = sqlite3.connect(old, isolation_level=None)
     raw.execute(migrations.RECORD + " STRICT")
@@ -139,8 +139,10 @@ def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path):
     assert "summary" not in columns(raw, "episodes") and "wikipedia_link" not in columns(raw, "titles")
     raw.close()
     # 4 and 5 change stored data from stored data alone; on this empty database their hooks have nothing to fill.
+    # 7 seeds wikipedia_link from programmes.json: mock the file empty, so A Show matches nothing.
     hooks = {4: (lambda conn: None, lambda conn: "nothing"), 5: (lambda conn: None, lambda conn: "nothing")}
-    assert 6 in migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks)
+    monkeypatch.setattr(migrations, "_programme_links", lambda: {})
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
     with sqlite3.connect(old) as conn:
         assert "summary" in columns(conn, "episodes") and "wikipedia_link" in columns(conn, "titles")
         assert conn.execute("SELECT wikipedia_link FROM titles").fetchall() == [(None,)]
