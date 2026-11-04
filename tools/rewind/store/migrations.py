@@ -61,6 +61,13 @@ def _language_columns(conn):
     the values for files already stored are a separate, confirmed back-fill."""
     conn.execute("ALTER TABLE media_files ADD COLUMN language TEXT")
     conn.execute("ALTER TABLE media_files ADD COLUMN language_mismatch TEXT")
+
+
+def _enrichment_columns(conn):
+    """Where enrichment-display keeps what `enrich` finds (R1): an episode's own summary and a title's Wikipedia
+    page. Additive, and empty on every row; nothing is filled here."""
+    conn.execute("ALTER TABLE episodes ADD COLUMN summary TEXT")
+    conn.execute("ALTER TABLE titles ADD COLUMN wikipedia_link TEXT")
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     Migration(2, "match method: sibling", _sibling_method),
@@ -69,7 +76,8 @@ MIGRATIONS = [
     # (library.steps.backfill), supplied as hooks by services.migrate_schema (the store can't import the library).
     Migration(4, "back-fill file language from stored metadata", changes_data=True),
     Migration(5, "back-fill copy checks from stored data", changes_data=True),
-    # <- the next change goes here (4 runs before 5: the language check reads the column)
+    Migration(6, "enrichment columns: episodes.summary, titles.wikipedia_link", _enrichment_columns),
+    # Migration(7, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

@@ -96,6 +96,10 @@ def test_a_second_backup_the_same_day_does_not_overwrite_the_first(built):
     assert first != second and first.exists() and second.exists()
 
 
+def columns(conn, table):
+    return [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
+
+
 def test_a_new_database_has_the_sibling_match_method(built):
     with sqlite3.connect(built) as raw:
         assert raw.execute("SELECT strength FROM match_methods WHERE name = 'sibling'").fetchone() == (1,)
@@ -121,3 +125,28 @@ def test_a_database_at_migration_1_migrates_to_what_a_new_one_is(built, tmp_path
             return (sorted(conn.execute("SELECT type, name, sql FROM sqlite_master")),
                     conn.execute("SELECT name, sort, strength FROM match_methods ORDER BY name").fetchall())
     assert shape(old) == shape(built)
+
+
+def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path):
+    old = tmp_path / "old.db"
+    raw = sqlite3.connect(old, isolation_level=None)
+    raw.execute(migrations.RECORD + " STRICT")
+    raw.execute("BEGIN")
+    schema.create(raw)
+    raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (1, 'the schema', 'then')")
+    raw.execute("INSERT INTO titles (key, name, kind_id, resolve_version) VALUES ('a-show', 'A Show', 1, '1')")
+    raw.execute("COMMIT")
+    assert "summary" not in columns(raw, "episodes") and "wikipedia_link" not in columns(raw, "titles")
+    raw.close()
+    # 4 and 5 change stored data from stored data alone; on this empty database their hooks have nothing to fill.
+    hooks = {4: (lambda conn: None, lambda conn: "nothing"), 5: (lambda conn: None, lambda conn: "nothing")}
+    assert 6 in migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks)
+    with sqlite3.connect(old) as conn:
+        assert "summary" in columns(conn, "episodes") and "wikipedia_link" in columns(conn, "titles")
+        assert conn.execute("SELECT wikipedia_link FROM titles").fetchall() == [(None,)]
+        assert 6 in migrations.applied(conn)
+
+
+def test_a_new_database_has_the_enrichment_columns(built):
+    with sqlite3.connect(built) as conn:
+        assert "summary" in columns(conn, "episodes") and "wikipedia_link" in columns(conn, "titles")
