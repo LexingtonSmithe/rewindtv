@@ -200,6 +200,13 @@ def by_request(name_keys):
     return list(out.values())
 
 
+def requested_without_line():
+    """`[(key, name)]` for every requested title the import brought across with no line recorded
+    (`origin = 'requested'`, `requested_as IS NULL`): the ones R5 must find by name, not by `requested_as` (R5.2)."""
+    return list(connection().execute(
+        "SELECT key, name FROM titles WHERE origin = 'requested' AND requested_as IS NULL ORDER BY key"))
+
+
 def renown_sources(exclude_key=None):
     """The raw renown sources of every title that has any (but `exclude_key`'s own): a list of
     `(wikipedia_views, tmdb_votes)` (each None or a positive number), for ranking a title against the catalogue when

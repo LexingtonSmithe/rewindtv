@@ -16,12 +16,12 @@ import sys
 from datetime import datetime, timezone
 
 from ..config import FUNCTION_REPORTS
-from ..library import corrections
+from ..library import corrections, profiles
 from ..library.corrections import hand_corrections
 from ..library.programme_match import load_programmes
 from ..library.progress import done, say, step
 from ..library.request_list import read_list
-from ..library.steps import link_check, place, tag
+from ..library.steps import link_check, place, retire, tag
 from ..library.steps.classify import classify_found, stored
 from ..library.steps.find import find, request_prog
 from ..library.steps.resolve import RESOLVE_VERSION, resolve, to_title
@@ -69,9 +69,48 @@ CONFIRM_HEADER = (
 )
 
 
+# Where a mistaken earlier title retired by a now-differently-resolving line is logged (title-matching R5.6): what
+# was retired, how many copies it held, which line retired it and why, and what replaced it — so a wrong retirement
+# can be seen and the old line put back (the files and archive items stay; re-running the old line rebuilds it).
+RETIRED_FILE = FUNCTION_REPORTS / "requests_retired.txt"
+RETIRED_HEADER = (
+    "# Earlier titles the requestor retired because the request line that made them now resolves to a different\n"
+    "# title (title-matching R5). Each block names what was retired (its key, name and copy count), which line\n"
+    "# retired it, and what the line now resolves to. The title, its episodes, labels and copies are gone; the\n"
+    "# media files and archive items stay. To undo one, feed the old line back to `request --source human`.\n"
+)
+
+
 def now_iso():
     """An ISO timestamp (UTC, to the second) for requested_at / links_checked_at."""
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+# ---------- retiring an earlier title a line now resolves away from (R5) ----------
+
+def write_retired(line, chosen, retired, path=None):
+    """Append a block to requests_retired.txt (R5.6): the line, what it now resolves to, and each title retired for
+    it (key, name, copies). `line` is the request line's name; `chosen` the Title it resolved to."""
+    path = RETIRED_FILE if path is None else path
+    block = f"# line {line!r} now resolves to {chosen['name']} ({chosen['key']}); retired:\n"
+    for r in retired:
+        block += f"#   {r['name']} ({r['key']}), {r['copies']} copies\n"
+        block += f"{r['name']}\n"   # re-feedable: the old line, to put the title back if the retirement was wrong
+    path.parent.mkdir(parents=True, exist_ok=True)
+    header = "" if path.exists() else RETIRED_HEADER + "\n"
+    with path.open("a", encoding="utf-8") as f:
+        f.write(header + block)
+
+
+def mistaken_titles(title, entry, other_line_keys=frozenset()):
+    """The earlier titles a resolved line makes mistaken (R5.2, R5.4), as retire.mistaken wants them. `title` is the
+    Title the line resolved to; `entry` the request list line (its name and aliases). Reads the store owners and the
+    profiles' include lines — all without the network."""
+    line_keys = retire.line_keys_of(entry["name"], entry.get("aliases", []))
+    by_request = titles.by_request(line_keys)
+    legacy = titles.requested_without_line()
+    included = profiles.included_lines()
+    return retire.mistaken(line_keys, title["key"], by_request, legacy, included, other_line_keys)
 
 
 # ---------- diverting a name that doesn't resolve cleanly ----------
@@ -290,13 +329,16 @@ def retrieve(title, s=None, family=None, aliases=()):
 
 # ---------- the database work for one title, in one transaction ----------
 
-def save_title(title, found, states, programmes, hand, retag, stamp, family=None):
+def save_title(title, found, states, programmes, hand, retag, stamp, family=None, retire_keys=()):
     """Save everything retrieved for one title as one unit: the uploads and their files, the link states, the title,
-    its copies (with checks), the loudness flags, and (when `retag`) its labels and renown. Returns the number of
-    copies added or replaced."""
+    its copies (with checks), the loudness flags, (when `retag`) its labels and renown, and — in the same
+    transaction, so there is never a moment with neither (D13) — the earlier titles this line now makes mistaken
+    (`retire_keys`, from mistaken_titles: title-matching R5). Returns the number of copies added or replaced."""
     prepared = [(stored(identifier, entries), entries) for identifier, entries in found.items()]
     gathered = tag.gather(title, programmes) if retag else None   # (network, cached: before the transaction)
     with connect.transaction():
+        for key in retire_keys:   # R5.3: title, episodes, labels and copies go; files and archive items stay
+            titles.delete(key, force=True)
         for (item, files), entries in prepared:
             archive.save_classified(item, files)
             for e in entries:
@@ -337,21 +379,41 @@ def status_of(states):
 
 # ---------- handling one name ----------
 
-def handle_human(entry, hand, programmes, refresh=False, n=None, times=None):
+def retire_mistaken(line, title, entry, retire_in_own_transaction, other_line_keys):
+    """Retire the earlier titles this resolved line makes mistaken (R5), saying each and logging the block. When
+    `retire_in_own_transaction` (the title was already held, so save_title isn't called), the deletions run here in
+    one transaction; otherwise the keys are returned for save_title to delete in the same transaction as the save
+    (D13). Returns the list of keys to retire (empty when it ran them itself)."""
+    retired = mistaken_titles(title, entry, other_line_keys)
+    if not retired:
+        return []
+    if retire_in_own_transaction:
+        with connect.transaction():
+            for r in retired:
+                titles.delete(r["key"], force=True)
+    write_retired(line, title, retired)
+    for r in retired:
+        say(f"  retired {r['name']} ({r['copies']} copies) -> {RETIRED_FILE}")
+    return [r["key"] for r in retired]
+
+
+def handle_human(entry, hand, programmes, refresh=False, n=None, times=None, other_line_keys=frozenset()):
     """`--source human`: resolve the name, find and place its copies, tag and score it, mark it requested (R1.3, R1.5).
     A name that resolves but has no copy is still saved and marked requested — a protected wishlist entry (R1.5).
     A name that doesn't resolve cleanly is diverted and skipped entirely — nothing written, no archive search (R2b).
     When the resolve picked a stronger show or film over a plausible weaker cross-kind candidate, the passed-over one
-    is logged to the confirm file (R2b.5); the title is still committed. Returns (status, title key) where status is
-    "resolved", "found", "held", or a divert reason (`ambiguous`/`versions`/`unresolved`).
-    `n` (a "251/571" position), if given, shows timed progress lines; `times` (a dict), if given, is filled with how
-    long the metadata and tapes steps took, in seconds."""
+    is logged to the confirm file (R2b.5); the title is still committed. When the line now resolves to a different
+    title than an earlier request made, the earlier one is retired (title-matching R5); a divert retires nothing.
+    Returns (status, title key) where status is "resolved", "found", "held", or a divert reason
+    (`ambiguous`/`versions`/`unresolved`). `n` (a "251/571" position), if given, shows timed progress lines;
+    `times` (a dict), if given, is filled with how long the metadata and tapes steps took, in seconds.
+    `other_line_keys` are the name keys of the run's other lines (so one line doesn't retire another's title)."""
     tag_ = f" {n}" if n else ""
     times = {} if times is None else times
     with step(f"Getting metadata{tag_} {entry['name']}", quiet=not n) as s:
         row, seasons, episodes, kind, divert, confirm = resolve(entry, hand.get(name_key(entry["name"])), refresh)
     times["metadata"] = s.seconds
-    if divert:
+    if divert:   # a divert retires nothing (owner decision 1): the earlier title stays until the line settles
         reason, candidates = divert
         write_divert(entry["name"], reason, candidates)
         if n:
@@ -361,6 +423,7 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None):
         write_confirm(*confirm)
     title = to_title(row, episodes, entry["name"], RESOLVE_VERSION)
     if held(title):
+        retire_mistaken(entry["name"], title, entry, True, other_line_keys)   # (its own transaction: D13)
         if n:
             say(f"Already held, no need to look for tapes{tag_}")
         return "held", title["key"]
@@ -375,7 +438,8 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None):
     times["copies"] = len(states)
     stamp = now_iso()
     title.update(origin="requested", requested_at=stamp, links_checked_at=stamp)
-    save_title(title, found, states, programmes, hand, True, stamp, fam)
+    retire_keys = retire_mistaken(entry["name"], title, entry, False, other_line_keys)   # saved with the title (D13)
+    save_title(title, found, states, programmes, hand, True, stamp, fam, retire_keys)
     return status_of(states), title["key"]
 
 
@@ -428,9 +492,13 @@ def run(list_path, source, refresh=False):
         timings = Timings(source, TIMINGS_FILE)
         if source == "human":
             programmes = {name_key(p["name"]): p for p in load_programmes()}
+            all_keys = {name_key(e["name"]) for e in entries} | {
+                name_key(a) for e in entries for a in e.get("aliases", [])}   # every line's name keys (R5.4)
             for i, entry in enumerate(entries, 1):
+                own = retire.line_keys_of(entry["name"], entry.get("aliases", []))
+                others = all_keys - own   # the other lines' keys: this line must not retire their titles (R5.4)
                 with timings.timed(entry["name"]) as times:
-                    status, _ = handle_human(entry, hand, programmes, refresh, f"{i}/{len(entries)}", times)
+                    status, _ = handle_human(entry, hand, programmes, refresh, f"{i}/{len(entries)}", times, others)
                     times["status"] = status
                 counts[status] = counts.get(status, 0) + 1
                 if status in ("ambiguous", "versions", "unresolved"):   # diverted, not committed (R2b)

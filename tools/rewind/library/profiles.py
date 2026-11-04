@@ -32,3 +32,13 @@ def read_profile(pid):
     from . import profile_v2
     data = json.loads(profile_path(pid).read_text(encoding="utf-8"))
     return profile_v2.read(pid, data)
+
+
+def included_lines():
+    """Every `include` line of every profile's channels: the titles a profile asks for by name, which R5 never
+    retires (title-matching R5.4). A list of plain lines."""
+    out = []
+    for pid in all_profile_ids():
+        for channel in read_profile(pid)["channels"]:
+            out.extend(channel.get("include") or [])
+    return out

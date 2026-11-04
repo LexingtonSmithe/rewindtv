@@ -578,6 +578,111 @@ def test_a_run_whose_uploads_fit_makes_no_note(world, monkeypatch, tmp_path):
     assert not request.CONFIRM_FILE.exists()
 
 
+# ---------- retire a mistaken pick when the line now resolves elsewhere (title-matching R5) ----------
+
+def _save_1998(origin="requested", requested_as="yu gi oh"):
+    """The earlier 1998 Yu-Gi-Oh! title (tvmaze:19502) an older request committed, with one copy."""
+    titles.save({"key": "tvmaze:19502", "kind": "show", "name": "Yu-Gi-Oh!", "year": 1998, "summary": None,
+                 "language": "Japanese", "origin": origin, "requested_at": "2024-01-01T00:00:00+00:00",
+                 "requested_as": requested_as, "links_checked_at": None, "tvmaze_id": 19502, "tmdb_id": None,
+                 "tvmaze_name": "Yu-Gi-Oh!", "tvmaze_type": "Animation", "network": None, "runtime": 25, "link": None,
+                 "matched": "exact", "first_year": 1998, "last_year": 1998,
+                 "episodes": [{"season_number": 1, "episode_number": 1, "title": "Ep 1", "aired": "1998-04-04",
+                               "tvmaze_id": None, "special": False, "special_listed": False}],
+                 "labels": None, "renown": None, "stamps": {"resolve": "1", "tag": None, "renown": None}})
+    archive.save_classified(
+        {"identifier": "old98", "title": "Yu-Gi-Oh! 1998", "description": "d", "date": None, "year": 1998,
+         "region": None, "added_at": "2020-01-01", "status": "ok", "reason": None, "recorded_from": None},
+        [{"identifier": "old98", "file_name": "a.mp4", "kind": "episode", "title": None, "year": None,
+          "duration": 1500.0, "chapters": [], "timing": None, "nudity": None}])
+    copies.add({"id": None, "title_key": "tvmaze:19502", "file_key": ("old98", "a.mp4"), "season_number": 1,
+                "episode_number": 1, "start_s": None, "end_s": None, "how": "numbers",
+                "placed_at": "2024-01-01T00:00:00+00:00", "stamps": {"place": "1", "confidence": None},
+                "replaced_by": None}, [])
+
+
+def test_the_1998_title_is_retired_when_the_line_resolves_duel_monsters(world, monkeypatch, tmp_path):
+    """R7.2, R5: "Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh!" resolves to Duel Monsters (4099); the 1998 series the bare
+    name once committed (19502, requested as "yu gi oh") is retired with its copies, the file stays, and it is
+    logged. The replacement is an ordinary fresh request."""
+    franchise(monkeypatch)
+    monkeypatch.setattr(request.profiles, "included_lines", lambda: [])
+    _save_1998()
+    world.uploads("Yu-Gi-Oh! Duel Monsters", yugioh("dm1", "Yu-Gi-Oh! Duel Monsters S01E01"))
+    assert request.run(write_list(tmp_path, "Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh!\n"), "human") == {"found": 1}
+    assert "tvmaze:19502" not in titles.title_keys() and "tvmaze:4099" in titles.title_keys()
+    assert copies.of_title("tvmaze:19502") == [] and archive.file("old98", "a.mp4") is not None
+    log = request.RETIRED_FILE.read_text(encoding="utf-8")
+    assert "Yu-Gi-Oh! (tvmaze:19502), 1 copies" in log and "resolves to Yu-Gi-Oh! Duel Monsters" in log
+
+
+def test_the_1998_title_is_kept_when_the_bare_name_still_diverts(world, monkeypatch, tmp_path):
+    """R7.2, owner decision 1: a divert retires nothing. Bare "Yu-Gi-Oh!" diverts, so the 1998 title stays."""
+    franchise(monkeypatch)
+    monkeypatch.setattr(request.profiles, "included_lines", lambda: [])
+    _save_1998()
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Yu-Gi-Oh!\n"), "human") == {"ambiguous": 1}
+    assert "tvmaze:19502" in titles.title_keys() and not request.RETIRED_FILE.exists()
+
+
+def test_a_legacy_title_with_no_requested_as_is_retired_by_name(world, monkeypatch, tmp_path):
+    """R5.2: a requested title the import brought across (requested_as NULL) is found by name and retired."""
+    franchise(monkeypatch)
+    monkeypatch.setattr(request.profiles, "included_lines", lambda: [])
+    _save_1998(requested_as=None)
+    world.uploads("Yu-Gi-Oh! Duel Monsters", yugioh("dm1", "Yu-Gi-Oh! Duel Monsters S01E01"))
+    request.run(write_list(tmp_path, "Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh!\n"), "human")
+    assert "tvmaze:19502" not in titles.title_keys()
+
+
+def test_a_discovered_title_of_the_same_name_is_never_retired(world, monkeypatch, tmp_path):
+    """R5.4: only the requestor's own titles go; a discovered one of the same name is left alone."""
+    franchise(monkeypatch)
+    monkeypatch.setattr(request.profiles, "included_lines", lambda: [])
+    _save_1998(origin="discovered", requested_as=None)
+    world.uploads("Yu-Gi-Oh! Duel Monsters", yugioh("dm1", "Yu-Gi-Oh! Duel Monsters S01E01"))
+    request.run(write_list(tmp_path, "Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh!\n"), "human")
+    assert "tvmaze:19502" in titles.title_keys() and not request.RETIRED_FILE.exists()
+
+
+def test_a_title_a_profile_include_names_is_untouched(world, monkeypatch, tmp_path):
+    """R5.4: a title a profile's `include` list names is kept, even when the line resolves elsewhere."""
+    franchise(monkeypatch)
+    monkeypatch.setattr(request.profiles, "included_lines", lambda: ["Yu-Gi-Oh!"])
+    _save_1998()
+    world.uploads("Yu-Gi-Oh! Duel Monsters", yugioh("dm1", "Yu-Gi-Oh! Duel Monsters S01E01"))
+    request.run(write_list(tmp_path, "Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh!\n"), "human")
+    assert "tvmaze:19502" in titles.title_keys()
+
+
+def test_re_running_the_same_line_retires_nothing_the_second_time(world, monkeypatch, tmp_path):
+    """Once retired, the 1998 title is gone, so a second run of the same line finds nothing to retire."""
+    franchise(monkeypatch)
+    monkeypatch.setattr(request.profiles, "included_lines", lambda: [])
+    _save_1998()
+    world.uploads("Yu-Gi-Oh! Duel Monsters", yugioh("dm1", "Yu-Gi-Oh! Duel Monsters S01E01"))
+    line = "Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh!\n"
+    request.run(write_list(tmp_path, line), "human")
+    request.RETIRED_FILE.unlink()
+    request.run(write_list(tmp_path, line), "human")
+    assert not request.RETIRED_FILE.exists()
+
+
+def test_mistaken_in_isolation_spares_the_chosen_and_another_lines_title(world, monkeypatch):
+    """The retire step itself: it finds the earlier title by requested_as, never the chosen one, and leaves a legacy
+    name another request line owns to that line (R5.2, R5.4)."""
+    from rewind.library.steps import retire
+    franchise(monkeypatch)
+    _save_1998()
+    by_request = titles.by_request({"yu gi oh"})
+    out = retire.mistaken({"yu gi oh"}, "tvmaze:4099", by_request, [], [])
+    assert [r["key"] for r in out] == ["tvmaze:19502"] and out[0]["copies"] == 1
+    assert retire.mistaken({"yu gi oh"}, "tvmaze:19502", by_request, [], []) == []   # the chosen is never retired
+    legacy = [("tvmaze:19502", "Yu-Gi-Oh!")]
+    assert retire.mistaken({"yu gi oh"}, "tvmaze:4099", [], legacy, [], other_line_keys={"yu gi oh"}) == []
+
+
 def test_a_recheck_replaces_a_weak_copy_with_a_stronger_one_and_keeps_a_settled_one(world, f2, tmp_path):
     """R3.5, R2.5: the title isn't whole (episode 1 has only a weak copy) so it's searched; the better upload takes
     episode 1; episode 2's settled copy is left alone and gathers no backup."""
