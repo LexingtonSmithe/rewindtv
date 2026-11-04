@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from rewind.library.request_list import parse_line
 from rewind.library.steps import resolve as resolver
 from rewind.services import request
 from rewind.store import archive, availability, copies, lock, titles
@@ -38,8 +39,8 @@ class World:
         self.playable = {}    # (identifier, file) -> link check result ("ok", "gone", "failed"); default ok
         self.searched = []
         monkeypatch.setattr(request, "find", self.find)
-        monkeypatch.setattr(request, "classify_found", lambda identifier, prog, override=None:
-                            self.found[prog["name"]][identifier])
+        self.classified = []  # (identifier, the name it was classified under)
+        monkeypatch.setattr(request, "classify_found", self.classify)
         monkeypatch.setattr(request.link_check, "check", self.check)
 
     def uploads(self, name, *entries):
@@ -50,9 +51,19 @@ class World:
                                                 "files": []})
         self.found[name] = by_id
 
-    def find(self, name):
-        self.searched.append(name)
-        return sorted(self.found.get(name, {}))
+    def find(self, name, also=()):
+        """As find: {identifier: upload title} for the name and each of `also`. An upload's title is its first
+        entry's `upload` (what the search shows), else its title."""
+        hits = {}
+        for term in dict.fromkeys([name, *also]):
+            self.searched.append(term)
+            for identifier, entries in self.found.get(term, {}).items():
+                hits.setdefault(identifier, entries[0].get("upload") or entries[0]["title"])
+        return dict(sorted(hits.items()))
+
+    def classify(self, identifier, prog, override=None):
+        self.classified.append((identifier, prog["name"]))
+        return next(by_id[identifier] for by_id in self.found.values() if identifier in by_id)
 
     def check(self, f, checked_at, probe=None):
         result = self.playable.get((f["identifier"], f["file_name"]), "ok")
@@ -289,7 +300,7 @@ def franchise(monkeypatch, search=YU_GI_OH):
 
 def nothing_saved(world, monkeypatch):
     """A diverted name must neither search archive.org nor write anything (R2b.4)."""
-    monkeypatch.setattr(request, "find", lambda name: pytest.fail("diverted name searched archive"))
+    monkeypatch.setattr(request, "find", lambda name, also=(): pytest.fail("diverted name searched archive"))
 
 
 def test_a_year_tagged_film_with_one_survivor_resolves_and_is_saved(world, monkeypatch, tmp_path):
@@ -416,3 +427,106 @@ def test_a_wrong_hand_correction_stops_the_run_before_anything_is_saved(world, m
     with pytest.raises(SystemExit):
         request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
     assert titles.title_keys() == []
+
+
+# ---------- find and screen by the family (title-matching R2) ----------
+
+def yugioh(identifier, upload, **fields):
+    return entry(identifier, upload, chapters=[{"at": 0, "title": "Yu-Gi-Oh! Duel Monsters"}], year=2001, **fields)
+
+
+def test_a_title_settled_from_a_shared_name_carries_its_family(world, monkeypatch):
+    """R2.1: resolve hands on the shared name and the siblings, with their markers, from the searches it made."""
+    franchise(monkeypatch)
+    row = resolver.resolve(parse_line("Yu-Gi-Oh! (2000-2006)"))[0]
+    fam = row["family"]
+    assert fam["shared"] == "Yu-Gi-Oh!" and fam["marker"] == "duel monsters"
+    markers = {s["marker"]: s["name"] for s in fam["siblings"]}
+    assert markers == {"gx": "Yu-Gi-Oh! GX", "zexal": "Yu-Gi-Oh! Zexal", "capsule monsters": "Yu-Gi-Oh! Capsule Monsters"}
+
+
+def test_naming_the_sibling_with_the_shared_name_as_an_alias_gives_the_same_family(world, monkeypatch):
+    franchise(monkeypatch)
+    row = resolver.resolve(parse_line("Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh!"))[0]
+    assert row["family"]["shared"] == "Yu-Gi-Oh!" and row["family"]["marker"] == "duel monsters"
+
+
+def test_a_later_title_starting_with_the_name_is_family_too(world):
+    """Red Dwarf resolves (its 2020 documentary is out of the era, so it's no contender), but it still names the
+    documentary's uploads apart."""
+    fam = resolver.resolve(parse_line("Red Dwarf"))[0]["family"]
+    assert fam["shared"] == "Red Dwarf" and fam["marker"] == ""
+    assert [s["marker"] for s in fam["siblings"]] == ["the first three million years"]
+
+
+def test_a_name_nothing_else_shares_has_no_family(world, monkeypatch):
+    monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: [
+        s for s in SEARCHES["Red Dwarf"] if s["name"] == "Red Dwarf"])
+    row = resolver.resolve(parse_line("Red Dwarf"))[0]
+    assert row["family"] is None
+
+
+def test_a_franchise_title_is_found_under_the_shared_name_and_another_series_is_screened_out(world, monkeypatch,
+                                                                                                tmp_path):
+    """R2.2, R2.4: Duel Monsters is searched by its own name and by "Yu-Gi-Oh!"; a bare "Episode 2" found only under
+    the shared name is kept and placed; GX's upload is turned away from its title alone, never fetched."""
+    franchise(monkeypatch)
+    world.uploads("Yu-Gi-Oh! Duel Monsters", yugioh("dm1", "Yu-Gi-Oh! Duel Monsters S01E01"))
+    world.uploads("Yu-Gi-Oh!", yugioh("bare2", "Yu-Gi-Oh! S01E02"), yugioh("gx1", "Yu-Gi-Oh! GX S01E01"))
+    assert request.run(write_list(tmp_path, "Yu-Gi-Oh! (2000-2006)\n"), "human") == {"found": 1}
+    assert {"Yu-Gi-Oh! Duel Monsters", "Yu-Gi-Oh!"} <= set(world.searched)
+    assert sorted(i for i, _ in world.classified) == ["bare2", "dm1"]             # GX's never looked at
+    assert {name for _, name in world.classified} == {"Yu-Gi-Oh!"}                 # classified under the shared name
+    placed = {(c["file_key"][0], c["episode_number"]) for c in copies.of_title("tvmaze:4099")}
+    assert placed == {("dm1", 1), ("bare2", 2)}
+    log = request.SCREENED_FILE.read_text(encoding="utf-8")
+    assert "gx1\tYu-Gi-Oh! GX S01E01\tanother series: Yu-Gi-Oh! GX" in log
+
+
+def test_screen_judges_an_upload_by_the_markers_in_its_title():
+    fam = {"shared": "Yu-Gi-Oh!", "marker": "duel monsters",
+           "siblings": [{"name": "Yu-Gi-Oh! GX", "marker": "gx"}, {"name": "Yu-Gi-Oh! The Movie", "marker": "the movie"}]}
+    from rewind.library.steps import screen
+    hits = {"a": "Yu-Gi-Oh! GX - Episode 3", "b": "Yu-Gi-Oh! Duel Monsters Ep 3", "c": "Yu-Gi-Oh! Episode 12",
+            "d": "Yu-Gi-Oh! The Movie (2004)", "e": "yugioh duel monsters vs gx crossover", "f": "Yu-Gi-Oh! GX 4"}
+    kept, away = screen.screen(hits, {"f": {"include": True}}, fam)
+    assert kept == ["b", "c", "e", "f"]                         # its own, unspecified, both named, and a hand include
+    assert away == {"a": "another series: Yu-Gi-Oh! GX", "d": "another series: Yu-Gi-Oh! The Movie"}
+
+
+def test_a_marker_only_inside_a_longer_one_is_the_longer_ones():
+    """"Duel Monsters GX" (GX's Japanese name) names GX, not Duel Monsters."""
+    from rewind.library.steps import screen
+    fam = {"shared": "Yu-Gi-Oh!", "marker": "duel monsters",
+           "siblings": [{"name": "Yu-Gi-Oh! Duel Monsters GX", "marker": "duel monsters gx"}]}
+    assert screen.judge("Yu-Gi-Oh! Duel Monsters GX 12", fam)[0] == "another"
+    assert screen.judge("Yu-Gi-Oh! Duel Monsters 12", fam)[0] == "it"
+
+
+def test_find_searches_each_name_once_and_merges(monkeypatch):
+    from rewind.library.steps import find
+    asked = []
+
+    def hits(progs):
+        asked.append(progs[0]["name"])
+        return {"Yu": {"a": "Yu-Gi-Oh! 1", "b": "Yu-Gi-Oh! 2"}, "Yu DM": {"b": "Yu-Gi-Oh! 2", "c": "DM 3"}}[progs[0]["name"]]
+
+    monkeypatch.setattr(find, "programme_hits", hits)
+    assert find.find("Yu DM", ["Yu", "yu dm"]) == {"a": "Yu-Gi-Oh! 1", "b": "Yu-Gi-Oh! 2", "c": "DM 3"}
+    assert asked == ["Yu DM", "Yu"]
+
+
+def test_a_thin_title_is_searched_again_by_its_other_names_and_says_what_each_added(world, tmp_path):
+    """R2.3: one upload of Red Dwarf's many episodes is thin, so the line's other name is searched too; the terms and
+    what each added are logged."""
+    world.uploads("Red Dwarf", entry("rd1"))
+    world.uploads("Dwarf Rouge", entry("rd2", "Dwarf Rouge S01E02"))
+    request.run(write_list(tmp_path, "Red Dwarf | Dwarf Rouge\n"), "human")
+    assert world.searched[:2] == ["Red Dwarf", "Dwarf Rouge"]
+    assert ("rd2", "Dwarf Rouge") in world.classified                              # under the name it was found by
+    assert {c["episode_number"] for c in copies.of_title("tvmaze:368")} == {1, 2}
+    rows = [r.split("\t") for r in request.SEARCHES_FILE.read_text(encoding="utf-8").splitlines()]
+    head = rows[0]
+    by_term = {r[head.index("term")]: r for r in rows[1:]}
+    assert by_term["Red Dwarf"][head.index("covered")] == "1"
+    assert by_term["Dwarf Rouge"][head.index("added")] == "1" and by_term["Dwarf Rouge"][head.index("uploads")] == "1"

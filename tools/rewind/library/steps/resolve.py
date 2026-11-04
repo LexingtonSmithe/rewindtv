@@ -457,7 +457,61 @@ def build_film(name, window, cand, hand):
 
 
 def resolve(entry, hand=None, refresh=False):
-    """Resolve a requested name, or divert it. Searches TVmaze (show) and TMDB (film) in parallel — each polite to
+    """Resolve a requested name, or divert it: see `_resolve`. A resolved title's row also carries its `family`
+    (title-matching R2.1): the shared name and the siblings found by the same searches, for find and screen."""
+    seen = {"shows": [], "films": []}
+    out = _resolve(entry, hand, refresh, seen)
+    if out[0]:
+        out[0]["family"] = family(entry, out[0], seen)
+    return out
+
+
+def strip_year(name):
+    return re.sub(r"\s*\((19|20)\d\d\)\s*$", "", name or "")
+
+
+def marker(shared, name):
+    """The words that tell `name` from the other titles sharing the name `shared`: "duel monsters" for
+    "Yu-Gi-Oh! Duel Monsters" under "Yu-Gi-Oh!"; "" for the one named just that."""
+    key, other = name_key(shared), name_key(strip_year(name))
+    return other[len(key):].strip() if other.startswith(key) else other
+
+
+def family(entry, row, seen):
+    """The chosen title's family, from the TVmaze and TMDB answers `resolve` already had (no extra requests):
+    {"shared": the shared name, "marker": the chosen title's marker, "siblings": [{name, marker, source, id, year,
+    end}]}, or None when nothing else shares its name.
+
+    The shared name is the line's name, or else the first of its aliases, that the chosen title is named or starts
+    with ("Yu-Gi-Oh! (2000-2006)" chose Duel Monsters; "Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh!" names it outright).
+    Every title of the searches starting with it is a sibling, whatever its era: an upload naming a later series
+    ("Yu-Gi-Oh! Zexal") is no more a copy of the chosen one than an in-era one's."""
+    chosen = row.get("tvmaze_name") or row["name"]
+    mine = ("tvmaze", row.get("tvmaze")) if row["kind"] == "show" else ("tmdb", row.get("tmdb"))
+    for shared in [entry["name"], *entry.get("aliases", [])]:
+        if name_key(strip_year(chosen)) != name_key(shared) and not is_sibling(shared, chosen):
+            continue
+        siblings = {}
+        for s in seen["shows"]:
+            if is_sibling(shared, s.get("name")) and ("tvmaze", s["id"]) != mine:
+                siblings[("tvmaze", s["id"])] = {"name": s["name"], "source": "tvmaze", "id": s["id"],
+                                                 "year": began(s), "end": ended(s)}
+        for f in seen["films"]:
+            named = next((t for t in (f.get("title"), f.get("original_title")) if is_sibling(shared, t)), None)
+            if named and ("tmdb", f["id"]) != mine:
+                y = year_of(f.get("release_date"))
+                siblings[("tmdb", f["id"])] = {"name": named, "source": "tmdb", "id": f["id"], "year": y, "end": y}
+        own = marker(shared, chosen)
+        listed = [{**s, "marker": marker(shared, s["name"])} for s in siblings.values()]
+        listed = [s for s in listed if s["marker"] and s["marker"] != own]   # (another listing of the chosen one)
+        if listed:
+            return {"shared": shared, "marker": own, "siblings": listed}
+    return None
+
+
+def _resolve(entry, hand, refresh, seen):
+    """Resolve a requested name, or divert it. `seen` collects the raw TVmaze and TMDB answers the searches gave.
+    Searches TVmaze (show) and TMDB (film) in parallel — each polite to
     its own API. Show and film are resolved **independently** (R2b.5): each kind yields exactly one confident match,
     several (intra-kind ambiguity → divert) or none. Returns (title, seasons, episodes, kind, divert, confirm):
     divert is None on a clean resolve, else a (reason, candidates) pair for the divert file; confirm is None unless
@@ -479,15 +533,25 @@ def resolve(entry, hand=None, refresh=False):
     def show_side():
         """The in-era TVmaze contenders, and whether a hand correction names this as a show. Candidates come from
         the search alone, so the ambiguity decision stands whether or not a full show is later built."""
+        def search(n):
+            found = tvmaze_search(n, refresh)
+            seen["shows"].extend(found)
+            return found
+
         try:
-            cands = show_candidates(name, window, lambda n: tvmaze_search(n, refresh))
+            cands = show_candidates(name, window, search)
             return {"candidates": cands, "hand": bool(hand and "tvmaze" in hand)}
         except Unavailable:
             return {"candidates": [], "hand": bool(hand and "tvmaze" in hand)}
 
     def film_side():
+        def search(q):
+            found = tmdb_search_movie(q, None)
+            seen["films"].extend(found)
+            return found
+
         try:
-            return film_candidates(name, window, lambda q: tmdb_search_movie(q, None))
+            return film_candidates(name, window, search)
         except Unavailable:
             return []
 

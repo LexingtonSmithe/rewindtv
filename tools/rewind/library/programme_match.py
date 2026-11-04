@@ -220,7 +220,13 @@ def title_problem(title, prog, desc=""):
 
 
 def programme_search(progs, since=None):
-    """Uploads with a programme's name in the title, a few names per query."""
+    """Uploads with a programme's name in the title, a few names per query: their identifiers."""
+    return set(programme_hits(progs, since))
+
+
+def programme_hits(progs, since=None):
+    """Uploads with a programme's name in the title, a few names per query: {identifier: the upload's title as the
+    search gave it} (so a screen can judge them from their titles before anything is fetched)."""
     def results(q, page):
         url = ("https://archive.org/advancedsearch.php?q=" + urllib.parse.quote(q)
                + f"&fl[]=identifier&fl[]=title&fl[]=description&rows=1000&page={page}&output=json")
@@ -263,9 +269,9 @@ def programme_search(progs, since=None):
     # Only a few episodes of each programme go in a loop, so a few dozen uploads is plenty; a profile's hand-picked
     # programmes are meant to be watched as a whole, so they get more. Off-air recordings first: a channel or year
     # in the title.
-    out = set()
+    out = {}
     limits = {p["name"]: PROFILE_UPLOADS if p.get("profile") else UPLOADS_PER_PROGRAMME for p in progs}
     for name, hits in found.items():
         hits.sort(key=lambda h: (not TITLE_HINT.search(h[1]), not years_in(h[1]), h[0]))
-        out.update(i for i, _ in hits[:limits.get(name, UPLOADS_PER_PROGRAMME)])
+        out.update(hits[:limits.get(name, UPLOADS_PER_PROGRAMME)])
     return out

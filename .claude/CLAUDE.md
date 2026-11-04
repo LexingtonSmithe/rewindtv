@@ -12,7 +12,7 @@
 >   warning first, then a targeted correction proposal, and waits for the owner's go-ahead.
 > - **`.kiro/specs/architecture/architecture.md`**: the architecture as it stands today, the target design, the
 >   gap between them, and a flow diagram for each scenario.
-> - **`.kiro/specs/methodical-catalogue/`** and **`.kiro/specs/franchise-matching/`**: the specs being built now.
+> - **`.kiro/specs/methodical-catalogue/`** and **`.kiro/specs/title-matching/`**: the specs being built now.
 >
 > In particular: `crawl`, `match` and `programmes` are being retired. Don't extend them. Don't add jobs onto
 > existing commands. Tools never write into `catalogue/`.

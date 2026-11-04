@@ -31,15 +31,15 @@ def test_the_services_write_to_reports_never_to_catalogue():
     from pathlib import Path
     code = ("import sys; sys.path.insert(0, sys.argv[1]);"
             "from rewind.services import data_reports, link_check, loudness, request, viewer_reports as reports;"
-            "print(request.DIVERT_FILE, request.CONFIRM_FILE, request.TIMINGS_FILE, link_check.LOST_FILE,"
-            " link_check.TIMINGS_FILE, loudness.REPORT,"
+            "print(request.DIVERT_FILE, request.CONFIRM_FILE, request.TIMINGS_FILE, request.SCREENED_FILE,"
+            " request.SEARCHES_FILE, link_check.LOST_FILE, link_check.TIMINGS_FILE, loudness.REPORT,"
             " reports.REPORTS_DIR / 'function_reports' / 'reports.html', data_reports.USER_REPORTS, sep='\\n')")
     out = subprocess.run([sys.executable, "-c", code, str(Path(__file__).resolve().parent.parent)],
                          capture_output=True, text=True, check=True).stdout.split("\n")
     paths = [Path(line) for line in out if line.strip()]
-    assert len(paths) == 8
-    assert {p.parent for p in paths[:7]} == {ROOT / "reports" / "function_reports"}
-    assert paths[7] == ROOT / "reports" / "user_reports"
+    assert len(paths) == 10
+    assert {p.parent for p in paths[:9]} == {ROOT / "reports" / "function_reports"}
+    assert paths[9] == ROOT / "reports" / "user_reports"
 
 
 def test_viewer_reports_mark_the_database_and_leave_the_corrections_alone(f2, monkeypatch):

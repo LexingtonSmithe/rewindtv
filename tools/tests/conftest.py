@@ -47,6 +47,8 @@ def nothing_written_outside(tmp_path, monkeypatch):
     monkeypatch.setattr(request, "DIVERT_FILE", tmp_path / "requests_unresolved.txt")
     monkeypatch.setattr(request, "CONFIRM_FILE", tmp_path / "requests_resolved_check.txt")
     monkeypatch.setattr(request, "TIMINGS_FILE", tmp_path / "reports" / "request_timings.tsv")
+    monkeypatch.setattr(request, "SCREENED_FILE", tmp_path / "reports" / "request_screened.tsv")
+    monkeypatch.setattr(request, "SEARCHES_FILE", tmp_path / "reports" / "request_searches.tsv")
     monkeypatch.setattr(link_check, "LOST_FILE", tmp_path / "reports" / "link_check_lost.txt")
     monkeypatch.setattr(link_check, "TIMINGS_FILE", tmp_path / "reports" / "link_check_timings.tsv")
     monkeypatch.setattr(loudness, "REPORT", tmp_path / "reports" / "loudness.md")

@@ -44,6 +44,17 @@ DIVERT_HEADER = (
 # How long each requested name took, a row per name per run (reports/ is gitignored).
 TIMINGS_FILE = FUNCTION_REPORTS / "request_timings.tsv"
 
+# The uploads screened out from a search's titles alone, before anything was fetched (title-matching R2.4): another
+# series' ("another series: Yu-Gi-Oh! GX") or a human's exclude. A row per upload per run.
+SCREENED_FILE = FUNCTION_REPORTS / "request_screened.tsv"
+SCREENED_COLUMNS = ("when", "title", "name", "identifier", "upload", "why")
+
+# The further searches a thin title got (R2.3): each term, the uploads it brought, and the listed episodes covered
+# after it — so a short form can be added later if one proves needed.
+SEARCHES_FILE = FUNCTION_REPORTS / "request_searches.tsv"
+SEARCHES_COLUMNS = ("when", "title", "name", "term", "uploads", "kept", "covered", "added", "listed")
+THIN_COVERAGE = 0.5   # a show whose uploads cover fewer than this share of its listed episodes is searched again
+
 # Where a resolved name's passed-over cross-kind candidate is logged, as a re-feedable plain line (R2b.5). Distinct
 # from the divert file: the title IS committed — this file is only a note that a weaker show/film of the same name
 # was passed over, so the owner can request it too if the pick was wrong.
@@ -121,30 +132,120 @@ def held(title_key):
 
 # ---------- the network work for one title: find, screen, classify, link-check ----------
 
-def match_names(title):
-    """The names an upload's episode title is compared against: the title's name and its TVmaze name."""
-    return list(dict.fromkeys(f" {name_key(n)} " for n in (title["name"], title.get("tvmaze_name")) if n))
+def match_names(title, family=None):
+    """The names an upload's episode title is compared against: the title's name, its TVmaze name, and the name it
+    shares with its siblings (last, so the longer names are taken off first)."""
+    names = (title["name"], title.get("tvmaze_name"), family["shared"] if family else None)
+    return list(dict.fromkeys(f" {name_key(n)} " for n in names if n))
 
 
-def retrieve(title, s=None):
+def regular_listed(title):
+    """A show's listed regular episodes, as (season, number)."""
+    return {(e["season_number"], e["episode_number"]) for e in title.get("episodes") or [] if e["season_number"]}
+
+
+def covered(title, found, names):
+    """How many of a show's listed regular episodes the classified uploads `found` would place on."""
+    entries = [e for es in found.values() for e in es]
+    spots = {(s, n) for _, s, n, how in place.placements(title, entries, names) if how != "none"}
+    return len(spots & regular_listed(title))
+
+
+def is_thin(title, found, names):
+    """Whether a show's results leave it thin: fewer than THIN_COVERAGE of its listed episodes covered (R2.3)."""
+    listed = regular_listed(title)
+    return bool(listed) and covered(title, found, names) < THIN_COVERAGE * len(listed)
+
+
+def more_terms(title, base, aliases):
+    """The further searches for a thin title, in order (R2.3): the line's other names and the title's TVmaze name,
+    each classified under its own name, then the title's name with its first year, classified as the first search's
+    uploads are (`base`). [(term, prog)]."""
+    out, seen = [], {name_key(title["name"]), name_key(base["name"])}
+    for other in [*aliases, title.get("tvmaze_name")]:
+        if other and name_key(other) not in seen:
+            seen.add(name_key(other))
+            out.append((other, request_prog(other, show=title["name"])))
+    year = title.get("first_year") or title.get("year")
+    if year:
+        out.append((f"{title['name']} {year}", base))
+    return out
+
+
+def log_rows(path, columns, rows):
+    """Append rows to a function report (a TSV with a header). A nicety: never lets the run stop."""
+    if not rows:
+        return
+    try:
+        new = not path.exists()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            if new:
+                f.write("\t".join(columns) + "\n")
+            for row in rows:
+                f.write("\t".join(str(row.get(c) if row.get(c) is not None else "").replace("\t", " ")
+                                  for c in columns) + "\n")
+    except OSError as e:
+        say(f"  couldn't write {path}: {e}")
+
+
+def retrieve(title, s=None, family=None, aliases=()):
     """Search archive.org for copies of a (resolved) title and classify and link-check what's found. Nothing is
-    written. Returns ({identifier: classified entries}, {file_key: the file's new link state}). One search, politely;
-    each upload's metadata is cached; a file the store already confirmed recently isn't checked again."""
-    prog = request_prog(title["name"])
+    written. Returns ({identifier: classified entries}, {file_key: the file's new link state}). Each search is polite;
+    each upload's metadata is cached; a file the store already confirmed recently isn't checked again.
+
+    A title sharing its name with siblings (`family`, from resolve: R2.1) is searched by its name and by the shared
+    name, and its uploads classified under the shared name, so a bare "Yu-Gi-Oh! Episode 12" is found and kept; one
+    naming a sibling ("Yu-Gi-Oh! GX 12") is screened out before anything is fetched (R2.2, R2.4). A show the results
+    leave thin is searched for again by further terms (R2.3). `aliases` are the request line's other names."""
+    shared = family["shared"] if family else None
+    base = request_prog(shared, show=title["name"]) if shared else request_prog(title["name"])
     if s:
         s.phase("searching")
     overrides = corrections.uploads()
-    identifiers, away = screen(find(title["name"]), overrides)
+    hits = find(title["name"], [shared] if shared and name_key(shared) != name_key(title["name"]) else [])
+    identifiers, away = screen(hits, overrides, family)
+    when = now_iso()
+    log_rows(SCREENED_FILE, SCREENED_COLUMNS,
+             [{"when": when, "title": title["key"], "name": title["name"], "identifier": i, "upload": hits.get(i),
+               "why": why} for i, why in away.items()])
     if s:
         s.uploads = len(identifiers)
         s.count(len(identifiers), "uploads")
     found = {}
     for identifier in identifiers:   # one at a time: archive.org is a free service, metadata is cached
-        entries = classify_found(identifier, prog, overrides.get(identifier))
+        entries = classify_found(identifier, base, overrides.get(identifier))
         if entries:
             found[identifier] = entries
         if s:
             s.tick()
+    names = match_names(title, family)
+    if title["kind"] == "show" and is_thin(title, found, names):
+        first = " + ".join(dict.fromkeys([title["name"], shared] if shared else [title["name"]]))
+        searches = [{"when": when, "title": title["key"], "name": title["name"], "term": first,
+                     "uploads": len(hits), "kept": len(identifiers), "covered": covered(title, found, names),
+                     "added": None, "listed": len(regular_listed(title))}]
+        looked = set(hits)
+        for term, prog in more_terms(title, base, aliases):
+            if s:
+                s.phase(f"thin, searching {term!r} too")
+            before = covered(title, found, names)
+            more = {i: t for i, t in find(term).items() if i not in looked}
+            looked |= set(more)
+            kept, away = screen(more, overrides, family)
+            log_rows(SCREENED_FILE, SCREENED_COLUMNS,
+                     [{"when": when, "title": title["key"], "name": title["name"], "identifier": i,
+                       "upload": more.get(i), "why": why} for i, why in away.items()])
+            for identifier in kept:
+                entries = classify_found(identifier, prog, overrides.get(identifier))
+                if entries:
+                    found[identifier] = entries
+            after = covered(title, found, names)
+            searches.append({"when": when, "title": title["key"], "name": title["name"], "term": term,
+                             "uploads": len(more), "kept": len(kept), "covered": after, "added": after - before})
+            if not is_thin(title, found, names):
+                break
+        log_rows(SEARCHES_FILE, SEARCHES_COLUMNS, searches)
     keys = [(e["id"], e["file"]) for entries in found.values() for e in entries]
     known = archive.files(keys)
     stale, at = link_check.stale_before(), now_iso()
@@ -168,7 +269,7 @@ def retrieve(title, s=None):
 
 # ---------- the database work for one title, in one transaction ----------
 
-def save_title(title, found, states, programmes, hand, retag, stamp):
+def save_title(title, found, states, programmes, hand, retag, stamp, family=None):
     """Save everything retrieved for one title as one unit: the uploads and their files, the link states, the title,
     its copies (with checks), the loudness flags, and (when `retag`) its labels and renown. Returns the number of
     copies added or replaced."""
@@ -184,7 +285,7 @@ def save_title(title, found, states, programmes, hand, retag, stamp):
             if not state.get("kept"):
                 archive.set_link_state(key, state["playable"], state["checked_at"], state["fail_count"])
         titles.save(title)
-        names = match_names(title)
+        names = match_names(title, family)
         entries = [e for _, es in found.items() for e in es]
         placed = place.placements(title, entries, names)
         adds, replaces = place.plan_copies(title["key"], placed, copies.of_title(title["key"]),
@@ -237,15 +338,17 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None):
             say(f"Already held, no need to look for tapes{tag_}")
         return "held", title["key"]
     s = step(f"Looking for tapes{tag_}", quiet=not n)
+    fam = row.get("family")
+    aliases = [a for a in entry.get("aliases", []) if name_key(a) != name_key(entry["name"])]
     try:
         with s:
-            found, states = retrieve(title, s)
+            found, states = retrieve(title, s, fam, aliases)
     finally:   # timed even when it fails part-way: those are the ones a timeout is for
         times.update(tapes=s.seconds, uploads=s.uploads)
     times["copies"] = len(states)
     stamp = now_iso()
     title.update(origin="requested", requested_at=stamp, links_checked_at=stamp)
-    save_title(title, found, states, programmes, hand, True, stamp)
+    save_title(title, found, states, programmes, hand, True, stamp, fam)
     return status_of(states), title["key"]
 
 
