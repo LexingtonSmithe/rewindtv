@@ -6,10 +6,16 @@ tagging says about them. A title and its children change together, in one transa
 How `save` treats what it is given (so a retrieval never wipes what tagging or a human set):
 - provenance is carried forward: `origin` never reverts from `requested`, and `requested_at`, `requested_as` and
   `links_checked_at` keep their stored value when the incoming one is None;
+- what `enrich` found is carried forward too: `summary` and `wikipedia_link` keep their stored value when the
+  incoming one is None, and an episode's `summary` keeps its stored value unless the incoming episode has one (a
+  re-request with nothing to say never erases it);
 - `labels` and `renown` of None leave the stored ones alone (use `save_labels` / `save_renown` to change them);
 - an episode's `rating`, `rating_source`, `special_kind`, `aired_in_season` and `seasonal` are kept when the incoming
   episode leaves the key out (a key present, even as None, sets it);
 - an episode no longer listed is removed unless a copy is placed on it (then it stays: the copy is real).
+
+`save_enrichment` and `save_episode_summaries` are how `enrich` writes: one column, and a value already there is
+"held" (kept, and reported) unless `replace` is asked for (R4.4a).
 
 An Episode's `seasonal` is None, a name, or (the one episode that is both Christmas and Halloween) a list of names;
 `save` takes either form.
@@ -23,8 +29,8 @@ TAG_VERSION = "1"      # default stamps; the services pass the rules' own versio
 RENOWN_VERSION = "1"
 
 TITLE_SELECT = (
-    "SELECT t.id, t.key, k.name, t.name, t.year, t.summary, t.language, t.origin, t.requested_at, t.requested_as, "
-    "t.links_checked_at, r.name, rs.name, t.rerated, au.name, aus.name, t.animated, ans.name, fo.name, fos.name, "
+    "SELECT t.id, t.key, k.name, t.name, t.year, t.summary, t.wikipedia_link, t.language, t.origin, t.requested_at, "
+    "t.requested_as, t.links_checked_at, r.name, rs.name, t.rerated, au.name, aus.name, t.animated, ans.name, fo.name, fos.name, "
     "t.renown_score, t.renown_confidence, t.wikipedia_views, t.tmdb_votes, t.resolve_version, t.tag_version, "
     "t.renown_version "
     "FROM titles t JOIN title_kinds k ON k.id = t.kind_id LEFT JOIN ratings r ON r.id = t.rating_id "
@@ -33,7 +39,8 @@ TITLE_SELECT = (
     "LEFT JOIN value_sources ans ON ans.id = t.animated_source_id "
     "LEFT JOIN first_shown_on_channels fo ON fo.id = t.first_shown_on_id "
     "LEFT JOIN value_sources fos ON fos.id = t.first_shown_on_source_id")
-EPISODE_FIELDS = ("rating", "rating_source", "special_kind", "aired_in_season", "seasonal")
+EPISODE_FIELDS = ("rating", "rating_source", "special_kind", "aired_in_season", "seasonal", "summary")
+ENRICHED = ("summary", "wikipedia_link")   # the title columns `enrich` fills
 
 
 class UnknownTitle(KeyError):
@@ -119,16 +126,16 @@ def _episodes(conn, ids, out):
     for batch in chunks(list(shows)):
         marks = ",".join("?" * len(batch))
         for (eid, show, season, number, title, aired, tvmaze, special, listed, kind, in_season, rating,
-             rating_src) in conn.execute(
+             rating_src, summary) in conn.execute(
                 "SELECT e.id, e.show_id, e.season_number, e.episode_number, e.title, e.aired, e.tvmaze_id, e.special, "
-                "e.special_listed, sk.name, e.aired_in_season, r.name, vs.name FROM episodes e "
+                "e.special_listed, sk.name, e.aired_in_season, r.name, vs.name, e.summary FROM episodes e "
                 "LEFT JOIN special_kinds sk ON sk.id = e.special_kind_id LEFT JOIN ratings r ON r.id = e.rating_id "
                 f"LEFT JOIN value_sources vs ON vs.id = e.rating_source_id WHERE e.show_id IN ({marks}) "
                 "ORDER BY e.show_id, e.season_number, e.episode_number", batch):
             e = {"season_number": season, "episode_number": number, "title": title, "aired": aired,
                  "tvmaze_id": tvmaze, "special": bool(special), "special_listed": bool(listed),
                  "special_kind": kind, "aired_in_season": in_season, "seasonal": None, "rating": rating,
-                 "rating_source": rating_src}
+                 "rating_source": rating_src, "summary": summary}
             by_id[eid] = e
             out[shows[show]]["episodes"].append(e)
     for batch in chunks(list(by_id)):
@@ -144,10 +151,11 @@ def _load(conn, where, args):
     rows = conn.execute(f"{TITLE_SELECT} {where} ORDER BY t.key", args).fetchall()
     out, ids, tagged = {}, {}, {}
     for r in rows:
-        (tid, key, kind, name, year, summary, language, origin, requested_at, requested_as, checked, rating,
+        (tid, key, kind, name, year, summary, wikipedia_link, language, origin, requested_at, requested_as, checked, rating,
          rating_src, rerated, audience, audience_src, animated, animated_src, shown_on, shown_on_src, score,
          confidence, views, votes, resolve, tag, renown_v) = r
-        t = {"key": key, "kind": kind, "name": name, "year": year, "summary": summary, "language": language,
+        t = {"key": key, "kind": kind, "name": name, "year": year, "summary": summary,
+             "wikipedia_link": wikipedia_link, "language": language,
              "origin": origin, "requested_at": requested_at, "requested_as": requested_as,
              "links_checked_at": checked, "labels": None,
              "renown": None if renown_v is None else {"score": score, "renown_confidence": confidence,
@@ -329,6 +337,8 @@ def _save_episodes(conn, tid, episodes):
         else:
             eid = conn.execute("INSERT INTO episodes (show_id, season_number, episode_number, title, aired, tvmaze_id, "
                                "special, special_listed) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (tid, *at, *base)).lastrowid
+        if e.get("summary") is not None:   # (an episode with nothing to say leaves the stored one alone)
+            conn.execute("UPDATE episodes SET summary = ? WHERE id = ?", (e["summary"], eid))
         if "rating" in e or "rating_source" in e:
             conn.execute("UPDATE episodes SET rating_id = ?, rating_source_id = ? WHERE id = ?",
                          (id_of(conn, "ratings", e.get("rating")), id_of(conn, "value_sources", e.get("rating_source")),
@@ -365,24 +375,26 @@ def save(title):
         raise ValueError(f"title {title['key']!r}: stamps.resolve is needed (the rules version that resolved it)")
     with transaction() as conn:
         kind_id = id_of(conn, "title_kinds", title["kind"])
-        row = conn.execute("SELECT id, kind_id, origin, requested_at, requested_as, links_checked_at FROM titles "
-                           "WHERE key = ?", (title["key"],)).fetchone()
+        row = conn.execute("SELECT id, kind_id, origin, requested_at, requested_as, links_checked_at, summary, "
+                           "wikipedia_link FROM titles WHERE key = ?", (title["key"],)).fetchone()
         if row and row[1] != kind_id:
             raise ValueError(f"title {title['key']!r} is stored as another kind than {title['kind']!r}")
         prior = {"origin": row[2], "requested_at": row[3], "requested_as": row[4],
-                 "links_checked_at": row[5]} if row else {}
+                 "links_checked_at": row[5], "summary": row[6], "wikipedia_link": row[7]} if row else {}
         merged = {c: title.get(c) if title.get(c) is not None else prior.get(c)
-                  for c in ("requested_at", "requested_as", "links_checked_at")}
+                  for c in ("requested_at", "requested_as", "links_checked_at", "summary", "wikipedia_link")}
         origin = "requested" if "requested" in (prior.get("origin"), title.get("origin")) else "discovered"
-        values = (title["name"], title.get("year"), title.get("summary"), title.get("language"), origin,
-                  merged["requested_at"], merged["requested_as"], merged["links_checked_at"], stamps["resolve"])
+        values = (title["name"], title.get("year"), merged["summary"], merged["wikipedia_link"], title.get("language"),
+                  origin, merged["requested_at"], merged["requested_as"], merged["links_checked_at"], stamps["resolve"])
         if row:
             tid = row[0]
-            conn.execute("UPDATE titles SET name = ?, year = ?, summary = ?, language = ?, origin = ?, requested_at = ?, "
-                         "requested_as = ?, links_checked_at = ?, resolve_version = ? WHERE id = ?", (*values, tid))
+            conn.execute("UPDATE titles SET name = ?, year = ?, summary = ?, wikipedia_link = ?, language = ?, "
+                         "origin = ?, requested_at = ?, requested_as = ?, links_checked_at = ?, resolve_version = ? "
+                         "WHERE id = ?", (*values, tid))
         else:
-            tid = conn.execute("INSERT INTO titles (name, year, summary, language, origin, requested_at, requested_as, "
-                               "links_checked_at, resolve_version, key, kind_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            tid = conn.execute("INSERT INTO titles (name, year, summary, wikipedia_link, language, origin, requested_at, "
+                               "requested_as, links_checked_at, resolve_version, key, kind_id) "
+                               "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                (*values, title["key"], kind_id)).lastrowid
         _save_extension(conn, tid, title)
         if title["kind"] == "show" and "episodes" in title:
@@ -418,6 +430,51 @@ def save_labels(key, labels, version=TAG_VERSION):
                                     e["episode_number"]))
                 if cur.rowcount != 1:
                     raise KeyError(f"{key}: no episode {e['season_number']}x{e['episode_number']} to rate")
+
+
+def save_enrichment(key, field, value, replace=False):
+    """Fill one title column that `enrich` finds (`summary` or `wikipedia_link`) with `value`. Returns
+    `("saved", None)`, or `("held", stored)` when the title already has a value and `replace` is false: nothing is
+    written then (R4.4a). Only the one column changes."""
+    if field not in ENRICHED:
+        raise ValueError(f"{field!r} is not a column enrich fills (summary, wikipedia_link)")
+    if not value:
+        raise ValueError(f"{key}: nothing to save for {field}")
+    with transaction() as conn:
+        tid, _ = _need(conn, key)
+        stored = conn.execute(f"SELECT {field} FROM titles WHERE id = ?", (tid,)).fetchone()[0]
+        if stored and not replace:
+            return "held", stored
+        conn.execute(f"UPDATE titles SET {field} = ? WHERE id = ?", (value, tid))
+    return "saved", None
+
+
+def save_episode_summaries(key, summaries, replace=False):
+    """Fill a show's episode summaries, `{tvmaze episode id: text}`, matching `episodes.tvmaze_id`; only that column,
+    in one transaction. An episode that already has a summary is "held" (kept) unless `replace`; an id the show has
+    no episode for is "unmatched"; an empty text is ignored. Returns `{"saved": n, "held": n, "unmatched": n}`."""
+    counts = {"saved": 0, "held": 0, "unmatched": 0}
+    with transaction() as conn:
+        tid, kind = _need(conn, key)
+        if kind != "show":
+            raise ValueError(f"{key} is a {kind}: only a show has episodes")
+        stored = {}
+        for eid, tvmaze, summary in conn.execute(
+                "SELECT id, tvmaze_id, summary FROM episodes WHERE show_id = ? AND tvmaze_id IS NOT NULL", (tid,)):
+            stored.setdefault(tvmaze, []).append((eid, summary))
+        for tvmaze, text in summaries.items():
+            if not text:
+                continue
+            if tvmaze not in stored:
+                counts["unmatched"] += 1
+                continue
+            for eid, summary in stored[tvmaze]:
+                if summary and not replace:
+                    counts["held"] += 1
+                else:
+                    conn.execute("UPDATE episodes SET summary = ? WHERE id = ?", (text, eid))
+                    counts["saved"] += 1
+    return counts
 
 
 def save_renown(key, renown, version=RENOWN_VERSION):
