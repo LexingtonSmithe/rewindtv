@@ -66,6 +66,22 @@ def test_the_plan_names_the_counts_a_sample_and_what_is_reversible(db_with_title
     assert links(db_with_titles)["Blue Peter"] is None                                # nothing written yet
 
 
+def test_the_plan_is_shown_even_before_migration_6_adds_the_column(tmp_path, monkeypatch):
+    """A database still at migration 1 has no wikipedia_link column yet: --plan must describe the seed, not crash."""
+    path = tmp_path / "old.db"
+    raw = sqlite3.connect(path, isolation_level=None)
+    raw.execute(migrations.RECORD + " STRICT")
+    raw.execute("BEGIN")
+    schema.create(raw)
+    raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (1, 'schema', 'then')")
+    raw.execute("COMMIT")
+    raw.close()
+    monkeypatch.setattr(migrations, "_programme_links", lambda: {"a": "x", "b": "y"})
+    out = io.StringIO()
+    assert migrations.migrate_schema(path, show_plan=True, out=out) == []
+    assert "After migration 6 adds titles.wikipedia_link" in out.getvalue() and "2 entries" in out.getvalue()
+
+
 def test_without_yes_it_does_not_run(db_with_titles):
     assert migrations.migrate_schema(db_with_titles, out=io.StringIO()) == []
     assert links(db_with_titles)["Blue Peter"] is None

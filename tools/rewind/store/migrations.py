@@ -110,6 +110,13 @@ def _seed_links(conn):
 
 
 def _seed_links_plan(conn):
+    if "wikipedia_link" not in {r[1] for r in conn.execute("PRAGMA table_info(titles)")}:
+        # Shown before migration 6 (which adds the column) has run: it will add it empty, then this fills it.
+        n = len(_programme_links())
+        return (f"After migration 6 adds titles.wikipedia_link (empty), this would fill it from catalogue/"
+                f"programmes.json ({n} entries) for every title whose folded name matches one. Only NULL links are "
+                "filled; reversible by clearing wikipedia_link for the filled titles. Run with --yes to see the exact "
+                "counts and a sample (the column must exist first).")
     matches = _link_matches(conn)
     empty = conn.execute("SELECT COUNT(*) FROM titles WHERE wikipedia_link IS NULL").fetchone()[0]
     lines = [f"{len(matches)} titles would get a Wikipedia link from catalogue/programmes.json (of {empty} with none; "
