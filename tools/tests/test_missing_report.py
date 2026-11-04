@@ -1,4 +1,4 @@
-from rewind import missing_report
+from rewind.library import missing_report
 
 
 def ep(season, number, copies=0, available=False, special=False):

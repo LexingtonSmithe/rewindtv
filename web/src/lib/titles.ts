@@ -73,7 +73,6 @@ export interface Title {
   audience: string | null;
   animated: boolean;
   language: string | null;
-  wanted_by: string[];
   summary: string | null;
   summary_source: string | null;
   summary_link: string | null;

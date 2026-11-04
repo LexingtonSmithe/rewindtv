@@ -1,0 +1,792 @@
+{
+ "lookups": {
+  "title_kinds": [
+   "show",
+   "film",
+   "segment"
+  ],
+  "media_kinds": [
+   "episode",
+   "film",
+   "tape",
+   "advert"
+  ],
+  "ratings": [
+   "U",
+   "PG",
+   "12",
+   "15",
+   "18"
+  ],
+  "audiences": [
+   "pre-school",
+   "children",
+   "teen",
+   "family",
+   "adult"
+  ],
+  "formats": [
+   "series",
+   "serial",
+   "one-off",
+   "short"
+  ],
+  "first_shown_on_channels": [
+   "BBC One",
+   "BBC Two",
+   "ITV",
+   "Channel 4",
+   "Channel 5",
+   "CBBC",
+   "Sky One",
+   "Nickelodeon",
+   "Cartoon Network",
+   "Disney Channel",
+   "Fox Kids",
+   "US Networks",
+   "Other"
+  ],
+  "recording_channels": [
+   "CBBC",
+   "BBC One",
+   "BBC Two",
+   "Channel 4",
+   "ITV"
+  ],
+  "countries": [
+   "AT",
+   "AU",
+   "BE",
+   "BG",
+   "CA",
+   "CN",
+   "CO",
+   "DE",
+   "EG",
+   "ES",
+   "FR",
+   "GB",
+   "GR",
+   "HK",
+   "HU",
+   "IE",
+   "IL",
+   "IT",
+   "JP",
+   "KR",
+   "MX",
+   "NA",
+   "NL",
+   "NZ",
+   "PH",
+   "PL",
+   "PR",
+   "RO",
+   "SE",
+   "SU",
+   "TR",
+   "TW",
+   "US",
+   "XG",
+   "YU",
+   "ZA"
+  ],
+  "dayparts": [
+   "morning",
+   "lunch",
+   "afternoon",
+   "evening",
+   "night"
+  ],
+  "seasonal_kinds": [
+   "Christmas",
+   "Halloween"
+  ],
+  "segment_roles": [
+   "programme",
+   "breaks",
+   "junctions"
+  ],
+  "special_kinds": [
+   "significant_special",
+   "insignificant_special",
+   "regular"
+  ],
+  "nudity_levels": [
+   "light",
+   "heavy"
+  ],
+  "timings": [
+   "exact",
+   "estimated",
+   "none"
+  ],
+  "match_methods": [
+   "numbers",
+   "title",
+   "date",
+   "order",
+   "special",
+   "film",
+   "segment",
+   "hand",
+   "none"
+  ],
+  "copy_check_kinds": [
+   "placing",
+   "marker",
+   "episode_title",
+   "number",
+   "runtime",
+   "date",
+   "language",
+   "broadcaster",
+   "link"
+  ],
+  "value_sources": [
+   "hand",
+   "listings",
+   "programmes",
+   "summary",
+   "words",
+   "guess",
+   "reports",
+   "tmdb:GB",
+   "tmdb:US",
+   "none",
+   "legacy"
+  ],
+  "advert_categories": [
+   "alcohol",
+   "tobacco",
+   "betting",
+   "adult",
+   "toys",
+   "games",
+   "cereal",
+   "sweets",
+   "fast food",
+   "drinks",
+   "food",
+   "cars",
+   "insurance",
+   "finance",
+   "phones",
+   "shops",
+   "household",
+   "health & beauty",
+   "films",
+   "music",
+   "travel",
+   "tv",
+   "public information",
+   "general"
+  ],
+  "rule_kinds": [
+   "resolve",
+   "place",
+   "tag",
+   "renown",
+   "copy_confidence",
+   "loudness"
+  ]
+ },
+ "match_method_strength": {
+  "order": 0.5
+ },
+ "genres": [
+  {
+   "name": "Comedy",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bcomed(y|ies|ic)\\b|\\bcomic\\b|\\bhumou?r"
+   ],
+   "subs": [
+    {
+     "name": "Sitcom",
+     "takes_subject": false,
+     "patterns": [
+      "\\bsit-?com|situation comedy"
+     ]
+    },
+    {
+     "name": "Sketch",
+     "takes_subject": false,
+     "patterns": [
+      "\\bsketch(es)?\\b"
+     ]
+    },
+    {
+     "name": "Stand-up",
+     "takes_subject": false,
+     "patterns": [
+      "stand-?up|comedians? (perform|on stage)"
+     ]
+    },
+    {
+     "name": "Panel Show",
+     "takes_subject": true,
+     "patterns": [
+      "panel (game|show)|team captains?"
+     ]
+    },
+    {
+     "name": "Satire",
+     "takes_subject": false,
+     "patterns": [
+      "\\bsatir(e|ical|ises?|izes?)\\b|\\bspoof|\\bparod(y|ies)"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Drama",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bdrama\\b"
+   ],
+   "subs": [
+    {
+     "name": "Period",
+     "takes_subject": false,
+     "patterns": [
+      "period drama|costume drama|victorian|edwardian|regency|georgian|18th century|19th century"
+     ]
+    },
+    {
+     "name": "Medical",
+     "takes_subject": false,
+     "patterns": [
+      "\\bhospital\\b|\\bdoctors?\\b|\\bnurses?\\b|\\bsurgeons?|\\bmedical\\b|\\bparamedic"
+     ]
+    },
+    {
+     "name": "Legal",
+     "takes_subject": false,
+     "patterns": [
+      "\\blawyers?\\b|\\bbarristers?\\b|\\bsolicitors?\\b|\\bcourtroom|\\blegal\\b|\\bjudge"
+     ]
+    },
+    {
+     "name": "Teen",
+     "takes_subject": false,
+     "patterns": [
+      "\\bteen(age(rs?)?|s)?\\b|\\bhigh school|sixth form|adolescen"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Soap",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bsoap( opera)?s?\\b"
+   ],
+   "subs": []
+  },
+  {
+   "name": "Crime",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bcrimes?\\b|\\bcriminals?\\b|\\bmurders?\\b"
+   ],
+   "subs": [
+    {
+     "name": "Detective",
+     "takes_subject": false,
+     "patterns": [
+      "\\bdetectives?\\b|\\bsleuth|private (eye|investigator)|\\bwhodunn?it"
+     ]
+    },
+    {
+     "name": "Police",
+     "takes_subject": false,
+     "patterns": [
+      "\\bpolice\\b|\\bcops?\\b|\\bconstable|\\bsergeant|\\bcid\\b|\\bbeat\\b"
+     ]
+    },
+    {
+     "name": "Spy",
+     "takes_subject": false,
+     "patterns": [
+      "\\bspy\\b|\\bspies\\b|\\bespionage|secret agent|\\bmi[56]\\b|\\bkgb\\b|\\bcia\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Sci-Fi & Fantasy",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "science[- ]fiction|\\bsci-?fi\\b|\\bfantasy\\b"
+   ],
+   "subs": [
+    {
+     "name": "Science Fiction",
+     "takes_subject": false,
+     "patterns": [
+      "science[- ]fiction|\\bsci-?fi\\b|\\bspace(ship|craft)?\\b|\\baliens?\\b|\\bfuture\\b|\\brobots?\\b"
+     ]
+    },
+    {
+     "name": "Fantasy",
+     "takes_subject": false,
+     "patterns": [
+      "\\bfantasy\\b|\\bwizards?\\b|\\bmagical\\b|\\bdragons?\\b|\\bsorcer"
+     ]
+    },
+    {
+     "name": "Supernatural",
+     "takes_subject": false,
+     "patterns": [
+      "supernatural|\\bghosts?\\b|\\bvampires?\\b|\\bwitch(es|craft)?\\b|\\bdemons?\\b|\\bparanormal"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Action & Adventure",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\baction\\b|\\badventures?\\b"
+   ],
+   "subs": [
+    {
+     "name": "Superhero",
+     "takes_subject": false,
+     "patterns": [
+      "super-?hero|super-?powers?|\\bcostumed (hero|vigilante)"
+     ]
+    },
+    {
+     "name": "Martial Arts",
+     "takes_subject": false,
+     "patterns": [
+      "martial arts?|kung[- ]fu|karate|\\bninjas?\\b|\\bsamurai"
+     ]
+    },
+    {
+     "name": "Western",
+     "takes_subject": false,
+     "patterns": [
+      "\\bwestern\\b|\\bcowboys?\\b|wild west|\\bgunslinger|\\bsheriff"
+     ]
+    },
+    {
+     "name": "War",
+     "takes_subject": false,
+     "patterns": [
+      "\\bwar\\b|\\bwartime|world war|\\bsoldiers?\\b|\\bbattle(field)?s?\\b|\\barmy\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Horror & Thriller",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bhorror\\b|\\bthriller\\b"
+   ],
+   "subs": [
+    {
+     "name": "Horror",
+     "takes_subject": false,
+     "patterns": [
+      "\\bhorror\\b|\\bslasher|\\bzombies?\\b|\\bmonsters?\\b|\\bgore\\b"
+     ]
+    },
+    {
+     "name": "Thriller",
+     "takes_subject": false,
+     "patterns": [
+      "\\bthriller\\b|\\bsuspense|\\bconspiracy|\\bpsychological\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Children's",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "children'?s|\\bkids?\\b|pre-?school|\\bcbbc\\b|\\bcitv\\b|\\btoddlers?\\b"
+   ],
+   "subs": []
+  },
+  {
+   "name": "Family",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bfamily (show|film|entertainment|viewing)|all the family"
+   ],
+   "subs": []
+  },
+  {
+   "name": "Game Show & Quiz",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "game ?show|\\bquiz"
+   ],
+   "subs": [
+    {
+     "name": "Quiz",
+     "takes_subject": true,
+     "patterns": [
+      "\\bquiz|\\bquestions?\\b|general knowledge"
+     ]
+    },
+    {
+     "name": "Game Show",
+     "takes_subject": false,
+     "patterns": [
+      "game ?show|contestants?|\\bprizes?\\b|\\bjackpot"
+     ]
+    },
+    {
+     "name": "Dating",
+     "takes_subject": false,
+     "patterns": [
+      "\\bdating\\b|\\bblind date|\\bromance\\b|\\bsingles?\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Entertainment & Variety",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bentertainment\\b|\\bvariety\\b"
+   ],
+   "subs": [
+    {
+     "name": "Chat Show",
+     "takes_subject": false,
+     "patterns": [
+      "chat ?show|talk ?show|\\binterviews? (with )?celebrit|\\bcelebrity guests?"
+     ]
+    },
+    {
+     "name": "Talent Show",
+     "takes_subject": false,
+     "patterns": [
+      "talent (show|contest|search)|\\bauditions?\\b|\\bhopefuls\\b"
+     ]
+    },
+    {
+     "name": "Magic",
+     "takes_subject": false,
+     "patterns": [
+      "\\bmagic(ian)?s?\\b|\\billusion(ist)?s?\\b|conjur"
+     ]
+    },
+    {
+     "name": "Hidden Camera",
+     "takes_subject": false,
+     "patterns": [
+      "hidden camera|candid camera|\\bpranks?\\b|\\bwind-?ups?\\b"
+     ]
+    },
+    {
+     "name": "Pro Wrestling",
+     "takes_subject": false,
+     "patterns": [
+      "\\bwwf\\b|\\bwcw\\b|\\bwwe\\b|\\becw\\b|professional wrestling|sports entertainment"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Music",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bmusic(al)?\\b|\\bbands?\\b|\\bsongs?\\b"
+   ],
+   "subs": [
+    {
+     "name": "Chart Show",
+     "takes_subject": false,
+     "patterns": [
+      "\\bcharts?\\b|top (of the pops|40|forty|ten)|\\bsingles chart"
+     ]
+    },
+    {
+     "name": "Live Music",
+     "takes_subject": false,
+     "patterns": [
+      "\\blive (music|performances?|concert|sets?)\\b|\\bconcerts?\\b|\\bgigs?\\b|\\bfestival"
+     ]
+    },
+    {
+     "name": "Classical",
+     "takes_subject": false,
+     "patterns": [
+      "\\bclassical\\b|\\borchestra|\\bopera\\b|\\bsymphon|\\bproms\\b"
+     ]
+    },
+    {
+     "name": "Music Videos",
+     "takes_subject": false,
+     "patterns": [
+      "music videos?|\\bpromos?\\b|\\bvideo (show|chart)"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Documentary & Factual",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bdocumentar(y|ies)\\b|\\bfactual\\b"
+   ],
+   "subs": [
+    {
+     "name": "Nature & Wildlife",
+     "takes_subject": false,
+     "patterns": [
+      "\\bnature\\b|\\bwildlife\\b|\\banimals?\\b|\\bnatural history"
+     ]
+    },
+    {
+     "name": "History",
+     "takes_subject": false,
+     "patterns": [
+      "\\bhistor(y|ical|ian)\\b|\\bancient\\b|\\barchaeolog"
+     ]
+    },
+    {
+     "name": "Science & Technology",
+     "takes_subject": false,
+     "patterns": [
+      "\\bscien(ce|tific|tists?)\\b|\\btechnolog|\\bcomputers?\\b|\\binventions?\\b"
+     ]
+    },
+    {
+     "name": "Current Affairs",
+     "takes_subject": false,
+     "patterns": [
+      "current affairs|\\bpolitic(s|al|ians?)\\b|\\bnews\\b|\\btopical\\b|\\bthe week'?s\\b"
+     ]
+    },
+    {
+     "name": "Arts",
+     "takes_subject": false,
+     "patterns": [
+      "\\barts?\\b|\\bartists?\\b|\\bpainters?\\b|\\bliterature\\b|\\bbooks?\\b|\\bcinema\\b|\\bfilm review"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Lifestyle",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\blifestyle\\b|\\bmakeovers?\\b"
+   ],
+   "subs": [
+    {
+     "name": "Cookery",
+     "takes_subject": false,
+     "patterns": [
+      "\\bcook(ery|ing|s)?\\b|\\bchefs?\\b|\\brecipes?\\b|\\bkitchen\\b"
+     ]
+    },
+    {
+     "name": "Gardening",
+     "takes_subject": false,
+     "patterns": [
+      "\\bgarden(s|ing|ers?)?\\b|\\bplants?\\b"
+     ]
+    },
+    {
+     "name": "Property",
+     "takes_subject": false,
+     "patterns": [
+      "\\bproperty\\b|\\bhouse[- ]hunt|\\bhome[- ]buy|\\bestate agents?\\b|\\bhouses?\\b for sale"
+     ]
+    },
+    {
+     "name": "Antiques",
+     "takes_subject": false,
+     "patterns": [
+      "\\bantiques?\\b|\\bcollectab|\\bauctions?\\b|\\bheirloom"
+     ]
+    },
+    {
+     "name": "DIY & Home",
+     "takes_subject": false,
+     "patterns": [
+      "\\bdiy\\b|do-it-yourself|\\bhome improvement|\\binterior|\\bdecorat"
+     ]
+    },
+    {
+     "name": "Travel",
+     "takes_subject": false,
+     "patterns": [
+      "\\btravel(s|ling|ler)?\\b|\\bholidays?\\b|\\bjourney\\b|\\bdestinations?\\b"
+     ]
+    },
+    {
+     "name": "Fashion & Beauty",
+     "takes_subject": false,
+     "patterns": [
+      "\\bfashion\\b|\\bbeauty\\b|\\bstyl(e|ist)\\b|\\bmake-?up\\b|\\bclothes\\b"
+     ]
+    },
+    {
+     "name": "Motoring",
+     "takes_subject": false,
+     "patterns": [
+      "\\bmotoring\\b|\\bcars?\\b|\\bmotorists?\\b|\\bdriving\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Reality",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\breality\\b|fly-on-the-wall|\\bobservational\\b"
+   ],
+   "subs": [
+    {
+     "name": "Docusoap",
+     "takes_subject": false,
+     "patterns": [
+      "docu-?soap|fly-on-the-wall|\\bfollows? (the )?(staff|lives|workers)"
+     ]
+    },
+    {
+     "name": "Reality Competition",
+     "takes_subject": false,
+     "patterns": [
+      "\\bvoted? off\\b|\\beviction|\\bhousemates?\\b|\\bcontestants? (live|compete)"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Sport",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bsports?\\b|\\bsporting\\b"
+   ],
+   "subs": [
+    {
+     "name": "Football",
+     "takes_subject": false,
+     "patterns": [
+      "\\bfootball\\b|\\bsoccer\\b|premier league|\\bfa cup\\b|\\bworld cup\\b|\\bmatch of the day"
+     ]
+    },
+    {
+     "name": "Rugby",
+     "takes_subject": false,
+     "patterns": [
+      "\\brugby\\b|\\bsix nations\\b|\\bfive nations\\b"
+     ]
+    },
+    {
+     "name": "Cricket",
+     "takes_subject": false,
+     "patterns": [
+      "\\bcricket\\b|\\btest match\\b|\\bwickets?\\b"
+     ]
+    },
+    {
+     "name": "Tennis",
+     "takes_subject": false,
+     "patterns": [
+      "\\btennis\\b|\\bwimbledon\\b"
+     ]
+    },
+    {
+     "name": "Golf",
+     "takes_subject": false,
+     "patterns": [
+      "\\bgolf(ers?)?\\b|\\bthe open championship\\b|\\bryder cup\\b"
+     ]
+    },
+    {
+     "name": "Snooker",
+     "takes_subject": false,
+     "patterns": [
+      "\\bsnooker\\b|\\bpool\\b|\\bbilliards\\b"
+     ]
+    },
+    {
+     "name": "Darts",
+     "takes_subject": false,
+     "patterns": [
+      "\\bdarts\\b"
+     ]
+    },
+    {
+     "name": "Boxing",
+     "takes_subject": false,
+     "patterns": [
+      "\\bboxing\\b|\\bboxers?\\b|\\bheavyweight\\b"
+     ]
+    },
+    {
+     "name": "Wrestling",
+     "takes_subject": false,
+     "patterns": [
+      "amateur wrestling|olympic wrestling|world of sport wrestling|big daddy|giant haystacks|mick mcmanus|british wrestling"
+     ]
+    },
+    {
+     "name": "Athletics",
+     "takes_subject": false,
+     "patterns": [
+      "\\bathletics\\b|\\bmarathon\\b|\\bsprint(er|ing)?s?\\b|\\bolympics?\\b"
+     ]
+    },
+    {
+     "name": "Motor Racing",
+     "takes_subject": false,
+     "patterns": [
+      "\\bformula (one|1)\\b|\\bgrand prix\\b|\\bmotor ?racing\\b|\\brally(ing)?\\b|\\bmotorcycle racing"
+     ]
+    },
+    {
+     "name": "Horse Racing",
+     "takes_subject": false,
+     "patterns": [
+      "\\bhorse racing\\b|\\bthe grand national\\b|\\bderby\\b|\\bracecourse"
+     ]
+    },
+    {
+     "name": "Winter Sports",
+     "takes_subject": false,
+     "patterns": [
+      "\\bski(ing)?\\b|\\bwinter olympics\\b|\\bice skating\\b|\\bbobsleigh\\b|\\bcurling\\b"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "News",
+   "parent": null,
+   "takes_subject": false,
+   "patterns": [
+    "\\bnews\\b|\\bbulletins?\\b|\\bheadlines\\b"
+   ],
+   "subs": []
+  }
+ ]
+}

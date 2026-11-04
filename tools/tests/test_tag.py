@@ -1,6 +1,6 @@
 import pytest
 
-from rewind import tag
+from rewind.library.steps import renown, tag
 
 
 def genres(name, **kw):
@@ -265,11 +265,10 @@ def test_news_defaults_to_a_mild_rating():
 def test_a_season_rated_by_hand_and_nsfw_episodes():
     assert tag.season_ratings({"seasons": {"3": {"rating": "15"}, "4": {"special": True}}}) == {3: "15"}
     assert tag.season_ratings(None) == {}
-    matches = {"a": {"title": "tvmaze:1", "season": 2, "number": 5, "how": "numbers"},
-               "b": {"title": "tvmaze:1", "season": None, "number": None, "how": "none"},
-               "c": {"title": "tvmaze:1", "season": 1, "number": 1, "how": "date"}}
-    items = {"a": {"nsfw": True}, "b": {"nsfw": True}, "c": {}}
-    assert tag.nsfw_episodes(matches, items) == {("tvmaze:1", 2, 5)}   # "b" isn't matched: it keeps its flag
+    copies = [{"season_number": 2, "episode_number": 5, "file": {"nsfw": True}},
+              {"season_number": None, "episode_number": None, "file": {"nsfw": True}},
+              {"season_number": 1, "episode_number": 1, "file": {"nsfw": False}}]
+    assert tag.nsfw_episodes(copies) == {(2, 5)}   # the unplaced one isn't an episode: it keeps its own flag
 
 
 # ---------- seasonal, completeness, renown (task 18) ----------
@@ -303,9 +302,9 @@ def test_completeness_of_a_show_and_its_seasons():
 
 
 def test_renown():
-    assert tag.renown({"vote_count": 468}, {"views": 51234}) == {"tmdb_votes": 468, "wikipedia_views": 51234}
-    assert tag.renown(None, None) == {"tmdb_votes": None, "wikipedia_views": None}
-    assert tag.renown({"vote_count": 468}, {"views": 0})["wikipedia_views"] is None   # a hand list's: not known
+    assert renown.raw_sources({"vote_count": 468}, {"views": 51234}) == {"tmdb_votes": 468, "wikipedia_views": 51234}
+    assert renown.raw_sources(None, None) == {"tmdb_votes": None, "wikipedia_views": None}
+    assert renown.raw_sources({"vote_count": 468}, {"views": 0})["wikipedia_views"] is None   # a hand list's: not known
 
 
 def test_score_renown_ranks_and_weights_the_sources():
@@ -316,20 +315,29 @@ def test_score_renown_ranks_and_weights_the_sources():
         {"renown": {"wikipedia_views": None, "tmdb_votes": 500}},    # votes only
         {"renown": {"wikipedia_views": None, "tmdb_votes": None}},   # nothing
     ]
-    tag.score_renown(titles)
+    renown.score_renown(titles)
     scores = [t["renown"]["score"] for t in titles]
     assert scores[0] == 100 and scores[4] == 0                      # top on both sources, and nothing known
     assert scores[0] > scores[1] > scores[2]                        # order follows the sources
-    assert titles[4]["renown"]["confidence"] == 0.0
+    assert titles[4]["renown"]["renown_confidence"] == 0.0
     # few TMDB votes carry little weight; many carry near-full
-    assert titles[2]["renown"]["confidence"] < titles[0]["renown"]["confidence"]
-    assert titles[0]["renown"]["confidence"] > 0.9                  # 2000 votes: near full weight
+    assert titles[2]["renown"]["renown_confidence"] < titles[0]["renown"]["renown_confidence"]
+    assert titles[0]["renown"]["renown_confidence"] > 0.9                  # 2000 votes: near full weight
 
 
 def test_score_renown_handles_no_data_at_all():
     titles = [{"renown": {"wikipedia_views": None, "tmdb_votes": None}}, {}]
-    tag.score_renown(titles)
-    assert all(t["renown"]["score"] == 0 and t["renown"]["confidence"] == 0.0 for t in titles)
+    renown.score_renown(titles)
+    assert all(t["renown"]["score"] == 0 and t["renown"]["renown_confidence"] == 0.0 for t in titles)
+
+
+def test_a_renown_score_depends_only_on_its_own_sources_and_the_ones_already_stored():
+    stored = [(90000, 2000), (40000, 50), (5000, 5), (None, 500)]
+    one = renown.score({"wikipedia_views": 40000, "tmdb_votes": 50}, stored)
+    assert one["score"] == renown.score({"wikipedia_views": 40000, "tmdb_votes": 50}, list(reversed(stored)))["score"]
+    assert 0 < one["score"] < 100 and one["wikipedia_views"] == 40000 and one["tmdb_votes"] == 50
+    assert renown.score({"wikipedia_views": None, "tmdb_votes": None}, stored) == {
+        "score": 0, "renown_confidence": 0.0, "wikipedia_views": None, "tmdb_votes": None}
 
 
 # ---------- hand corrections to labels (task 19) ----------
@@ -380,84 +388,6 @@ def test_a_hand_correction_survives_re_tagging():
         rating = tag.rating_of(g, ratings={"GB": "PG"}, hand=hand)
         assert (g, source, labels["audience"], by_hand, rating) == (["Antiques"], "hand", "family", ["audience"],
                                                                      ("U", "hand"))
-
-
-# ---------- the tag command (task 20) ----------
-
-def test_tag_run_labels_every_title_and_keeps_them_in_the_database(database, monkeypatch):
-    from rewind import db
-
-    db.save_items([
-        {"id": "rd1", "kind": "episode", "status": "ok", "programme": "Red Dwarf", "title": "Red Dwarf 1x1"},
-        {"id": "rd2", "kind": "episode", "status": "ok", "programme": "Red Dwarf", "title": "Red Dwarf 1x2",
-         "nsfw": True},
-        {"id": "z", "kind": "film", "status": "ok", "title": "Zulu", "year": 1964, "genres": ["war"]},
-        {"id": "tape", "kind": "tape", "status": "ok", "title": "BBC Two 1993 evening", "channel": "BBC Two",
-         "chapters": [{"title": "Red Dwarf"}]},
-    ])
-    episodes = [{"season": 1, "number": n, "title": t, "aired": a} for n, t, a in
-                [(1, "The End", "1988-02-15"), (2, "Future Echoes", "1988-02-22"), (3, "Balance of Power", "1988-02-29")]]
-    episodes.append({"season": 0, "number": 1, "title": "Smeg Ups", "aired": "1994-12-23", "special": True})
-    db.save_title({"key": "tvmaze:368", "kind": "show", "name": "Red Dwarf", "year": 1988, "tvmaze": 368, "tmdb": 326,
-                   "tvmaze_type": "Scripted", "tvmaze_genres": ["Comedy", "Science-Fiction"], "runtime": 30,
-                   "network": "BBC Two", "country": "GB", "language": "English"},
-                  [{"number": 1, "first_aired": "1988-02-15"}, {"number": 0, "first_aired": None}], episodes,
-                  [{"item": "rd1", "season": 1, "number": 1, "how": "numbers"},
-                   {"item": "rd2", "season": 1, "number": 2, "how": "numbers"}])
-    db.save_title({"key": "tmdb-film:14433", "kind": "film", "name": "Zulu", "year": 1964, "tmdb": 14433,
-                   "uploads": ["z"]}, matches=[{"item": "z", "how": "film"}])
-    db.save_title({"key": "segment:tape", "kind": "segment", "name": "BBC Two 1993 evening", "year": 1993,
-                   "first_shown_on": "BBC Two", "role": "programme"}, matches=[{"item": "tape", "how": "segment"}])
-    tmdb = {326: {"genres": ["Comedy", "Sci-Fi & Fantasy"], "ratings": {"GB": "12"}, "vote_count": 468,
-                  "networks": ["BBC Two"], "origin_country": ["GB"], "keywords": ["sitcom"]},
-            14433: {"genres": ["War", "History"], "ratings": {"GB": "PG"}, "vote_count": 592, "origin_country": ["GB"],
-                    "keywords": []}}
-    monkeypatch.setattr(tag, "details", lambda t: tmdb.get(t.get("tmdb")))
-    monkeypatch.setattr(tag, "tmdb_details", lambda titles: 0)
-    monkeypatch.setattr(tag, "load_programmes", lambda: [{"name": "Red Dwarf", "channel": "BBC Two", "views": 9000}])
-    hand = {"red dwarf": {"special": {"1x3": True}, "seasons": {"1": {"rating": "15"}}}}
-    monkeypatch.setattr(tag, "hand_corrections", lambda: hand)
-
-    report = database.parent / "tags.md"
-    for _ in range(2):   # and again: re-tagging gives the same
-        tag.run(report)
-        text = report.read_text(encoding="utf-8")
-        assert "| Red Dwarf | 1988 | Comedy › Sitcom, Sci-Fi & Fantasy › Science Fiction |  | 12 |" in text
-        assert "| BBC Two 1993 evening" not in text and tag.ESTIMATE_NOTE in text   # tapes aren't listed one by one
-        assert "| › Sitcom | 1 | 0 | 1 |" in text   # the show and the tape
-        got = {t["key"]: t for t in db.load_titles()}
-        rd = got["tvmaze:368"]
-        assert rd["genres"] == ["Sitcom", "Science Fiction"] and rd["rating"] == "12"
-        assert rd["rating_source"] == "tmdb:GB" and rd["first_shown_on"] == "BBC Two"
-        assert rd["renown"]["tmdb_votes"] == 468 and rd["renown"]["wikipedia_views"] == 9000
-        # top on views (only one with them), below Zulu on votes: a high score, from both sources
-        assert 70 <= rd["renown"]["score"] <= 100 and rd["renown"]["confidence"] > 0
-        assert rd["completeness"] == 1.0   # episodes 1 and 2 of the two regular ones (3 is a special by hand)
-        assert (rd["episodes_listed"], rd["episodes_available"], rd["copies"]) == (2, 2, 2)
-        assert got["tmdb-film:14433"]["copies"] == 1 and got["tmdb-film:14433"]["available"]
-        assert next(s for s in rd["seasons"] if s["number"] == 1)["rating"] == "15"
-        eps = {(e["season"], e["number"]): e for e in rd["episodes"]}
-        assert (eps[(1, 1)]["copies"], eps[(1, 1)]["available"]) == (1, True)
-        assert (eps[(0, 1)]["copies"], eps[(0, 1)]["available"]) == (0, False)
-        assert eps[(1, 3)]["special"] and not eps[(1, 3)]["special_listed"]
-        assert eps[(0, 1)]["seasonal"] == ["Christmas"]
-        assert eps[(1, 2)]["rating"] == "18" and "rating" not in eps[(1, 1)]   # NSFW-reported
-        assert db.load_matches()["rd1"]["title"] == "tvmaze:368"                # matches left alone
-        zulu = got["tmdb-film:14433"]
-        assert zulu["genres"] == ["Period", "War"] and zulu["rating"] == "PG" and zulu["countries"] == ["GB"]
-        seg = got["segment:tape"]
-        assert seg["genres"] == ["Sitcom", "Science Fiction"] and seg["genres_source"] == "programmes"
-    hand.clear()   # a hand correction taken away goes back to what TVmaze listed
-    tag.run(report)
-    rd = next(t for t in db.load_titles() if t["key"] == "tvmaze:368")
-    eps = {(e["season"], e["number"]): e for e in rd["episodes"]}
-    assert not eps[(1, 3)]["special"] and "rating" not in next(s for s in rd["seasons"] if s["number"] == 1)
-
-
-def test_tag_stops_on_a_wrong_hand_correction(database, monkeypatch):
-    monkeypatch.setattr(tag, "hand_corrections", lambda: {"red dwarf": {"genres": ["Sitcm"]}})
-    with pytest.raises(SystemExit, match="shows.json"):
-        tag.run()
 
 
 # ---------- ratings as today (task 22, the owner's review) ----------

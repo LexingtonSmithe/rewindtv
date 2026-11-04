@@ -1,0 +1,301 @@
+"""The requestor: acquire programmes and films from a flat list. For each named title it does, in this order and for
+that title alone: resolve it (TVmaze for a show, TMDB for a film), find and screen the uploads on archive.org,
+classify them (with the hand corrections), place them on the title, link-check the new copies, flag each added or
+replaced copy `loudness_check = false`, tag the title, score its renown, and save it. A title is complete when it is
+saved; a run stopped part-way leaves every saved title whole. See the `request` command in cli.
+
+One mechanism, strict list in: the command processes *only* the lines of the list it's given, never the database's
+idea of "what's ready". Callers build the lists; the requestor consumes them. A human writes catalogue/requests.txt
+(`--source human`); `--source recheck` takes a list of already-known titles and only searches them again.
+
+Each title's network work (TVmaze, TMDB, archive.org, link checks) is done first, politely and cached, and its
+database work after it in one short transaction, so a failure leaves nothing half-written. The steps are the library's
+(resolve, find, screen, classify, place, link_check, tag, renown); this module is the order they run in.
+"""
+import sys
+from datetime import datetime, timezone
+
+from ..config import FUNCTION_REPORTS
+from ..library import corrections
+from ..library.corrections import hand_corrections
+from ..library.programme_match import load_programmes
+from ..library.progress import done, say, step
+from ..library.request_list import read_list
+from ..library.steps import link_check, place, tag
+from ..library.steps.classify import classify_found, stored
+from ..library.steps.find import find, request_prog
+from ..library.steps.resolve import RESOLVE_VERSION, resolve, to_title
+from ..library.steps.screen import screen
+from ..library.text import name_key
+from ..library.timings import Timings
+from ..store.f2 import archive, availability, connect, copies, titles
+from ._run import writing
+
+SOURCES = ("human", "recheck")
+
+# Where ambiguous and unresolvable names are diverted to, as re-feedable plain lines (R2b.3).
+DIVERT_FILE = FUNCTION_REPORTS / "requests_unresolved.txt"
+DIVERT_HEADER = (
+    "# Names the requestor could not resolve cleanly. Each is a re-feedable plain line, with a comment above\n"
+    "# listing the candidates it found (name, year, source and id). Disambiguate by editing the line — add a\n"
+    "# year, pick a version, or split it into specific titles — then run `request --source human` on it again.\n"
+)
+
+# How long each requested name took, a row per name per run (reports/ is gitignored).
+TIMINGS_FILE = FUNCTION_REPORTS / "request_timings.tsv"
+
+# Where a resolved name's passed-over cross-kind candidate is logged, as a re-feedable plain line (R2b.5). Distinct
+# from the divert file: the title IS committed — this file is only a note that a weaker show/film of the same name
+# was passed over, so the owner can request it too if the pick was wrong.
+CONFIRM_FILE = FUNCTION_REPORTS / "requests_resolved_check.txt"
+CONFIRM_HEADER = (
+    "# Names the requestor resolved by picking the stronger of a show and a film of the same name. The picked\n"
+    "# title is already committed; the passed-over candidate is written below as a re-feedable plain line, with a\n"
+    "# comment saying what was picked over what. If the pick was wrong, feed the line back to `request --source\n"
+    "# human` to request the other one as well — these are different titles, both may legitimately exist.\n"
+)
+
+
+def now_iso():
+    """An ISO timestamp (UTC, to the second) for requested_at / links_checked_at."""
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+# ---------- diverting a name that doesn't resolve cleanly ----------
+
+def write_divert(name, reason, candidates, path=None):
+    """Append a diverted name to requests_unresolved.txt (R2b.3): a comment line naming the reason and every
+    candidate (name, year, source and id), then the name on its own as a re-feedable plain line. The header is
+    written once, when the file is first created."""
+    path = DIVERT_FILE if path is None else path
+    listed = " | ".join(
+        f"{c.get('name') or name} ({c.get('year') or '?'}, {c.get('source')} {c.get('id')})" for c in candidates
+    ) or "nothing found"
+    block = f"# {reason}: {listed}\n{name}\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    header = "" if path.exists() else DIVERT_HEADER + "\n"
+    with path.open("a", encoding="utf-8") as f:
+        f.write(header + block)
+
+
+def write_confirm(picked, passed_over, path=None):
+    """Append a resolved name's passed-over cross-kind candidate to requests_resolved_check.txt (R2b.5): a comment
+    naming what was picked over what, then the passed-over candidate's name as a re-feedable plain line."""
+    path = CONFIRM_FILE if path is None else path
+
+    def describe(c):
+        return f"{c.get('name')} ({c.get('year') or '?'}, {c.get('source')} {c.get('id')})"
+
+    block = f"# picked {describe(picked)} over {describe(passed_over)}\n{passed_over.get('name')}\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    header = "" if path.exists() else CONFIRM_HEADER + "\n"
+    with path.open("a", encoding="utf-8") as f:
+        f.write(header + block)
+
+
+# ---------- is it already held? ----------
+
+def held(title_key):
+    """Whether a title already has a copy that may play (don't re-fetch what's held, R1.2). A copy counts unless it
+    was checked and failed, or viewers reported it broken: availability is the view that says so."""
+    return bool(availability.of_titles([title_key]).get(title_key, {}).get("available"))
+
+
+# ---------- the network work for one title: find, screen, classify, link-check ----------
+
+def match_names(title):
+    """The names an upload's episode title is compared against: the title's name and its TVmaze name."""
+    return list(dict.fromkeys(f" {name_key(n)} " for n in (title["name"], title.get("tvmaze_name")) if n))
+
+
+def retrieve(title, s=None):
+    """Search archive.org for copies of a (resolved) title and classify and link-check what's found. Nothing is
+    written. Returns ({identifier: classified entries}, {file_key: the file's new link state}). One search, politely;
+    each upload's metadata is cached; a file the store already confirmed recently isn't checked again."""
+    prog = request_prog(title["name"])
+    if s:
+        s.phase("searching")
+    overrides = corrections.uploads()
+    identifiers, away = screen(find(title["name"]), overrides)
+    if s:
+        s.uploads = len(identifiers)
+        s.count(len(identifiers), "uploads")
+    found = {}
+    for identifier in identifiers:   # one at a time: archive.org is a free service, metadata is cached
+        entries = classify_found(identifier, prog, overrides.get(identifier))
+        if entries:
+            found[identifier] = entries
+        if s:
+            s.tick()
+    keys = [(e["id"], e["file"]) for entries in found.values() for e in entries]
+    known = archive.files(keys)
+    stale, at = link_check.stale_before(), now_iso()
+    due = [k for k in keys if k not in known or link_check.is_due(known[k], stale)]
+    if s:
+        s.count(len(due), "links")
+    states = {}
+    for key in due:
+        f = known.get(key) or {"identifier": key[0], "file_name": key[1], "playable": None, "fail_count": 0}
+        states[key] = link_check.check(f, at)   # does it still load?
+        if s:
+            s.tick()
+    for key in keys:   # a file left alone keeps the state the store has
+        if key not in states:
+            states[key] = {"playable": known[key]["playable"], "checked_at": known[key]["checked_at"],
+                           "fail_count": known[key]["fail_count"], "dropped": False, "kept": True}
+    if s:
+        s.note = f"({len(identifiers)} uploads, {len(keys)} copies)"
+    return found, states
+
+
+# ---------- the database work for one title, in one transaction ----------
+
+def save_title(title, found, states, programmes, hand, retag, stamp):
+    """Save everything retrieved for one title as one unit: the uploads and their files, the link states, the title,
+    its copies (with checks), the loudness flags, and (when `retag`) its labels and renown. Returns the number of
+    copies added or replaced."""
+    prepared = [(stored(identifier, entries), entries) for identifier, entries in found.items()]
+    gathered = tag.gather(title, programmes) if retag else None   # (network, cached: before the transaction)
+    with connect.transaction():
+        for (item, files), entries in prepared:
+            archive.save_classified(item, files)
+            for e in entries:
+                if e.get("nsfw"):
+                    archive.mark_nsfw((e["id"], e["file"]))
+        for key, state in states.items():
+            if not state.get("kept"):
+                archive.set_link_state(key, state["playable"], state["checked_at"], state["fail_count"])
+        titles.save(title)
+        names = match_names(title)
+        entries = [e for _, es in found.items() for e in es]
+        placed = place.placements(title, entries, names)
+        adds, replaces = place.plan_copies(title["key"], placed, copies.of_title(title["key"]),
+                                           {k: s["playable"] for k, s in states.items()}, stamp)
+        changed = set()
+        for copy, checks in adds:
+            copies.add(copy, checks)
+            changed.add(copy["file_key"])
+        for old, copy, checks in replaces:
+            copies.replace(old, copy, checks)
+            changed.add(copy["file_key"])
+        for key in sorted(changed):
+            archive.set_loudness_check(key, False)   # loudness is measured by its own command, not here
+        if retag:
+            tag.tag_stored(title["key"], gathered, programmes, hand)
+    return len(adds) + len(replaces)
+
+
+def status_of(states):
+    return "found" if any(s["playable"] is not False for s in states.values()) else "resolved"
+
+
+# ---------- handling one name ----------
+
+def handle_human(entry, hand, programmes, refresh=False, n=None, times=None):
+    """`--source human`: resolve the name, find and place its copies, tag and score it, mark it requested (R1.3, R1.5).
+    A name that resolves but has no copy is still saved and marked requested — a protected wishlist entry (R1.5).
+    A name that doesn't resolve cleanly is diverted and skipped entirely — nothing written, no archive search (R2b).
+    When the resolve picked a stronger show or film over a plausible weaker cross-kind candidate, the passed-over one
+    is logged to the confirm file (R2b.5); the title is still committed. Returns (status, title key) where status is
+    "resolved", "found", "held", or a divert reason (`ambiguous`/`versions`/`unresolved`).
+    `n` (a "251/571" position), if given, shows timed progress lines; `times` (a dict), if given, is filled with how
+    long the metadata and tapes steps took, in seconds."""
+    tag_ = f" {n}" if n else ""
+    times = {} if times is None else times
+    with step(f"Getting metadata{tag_} {entry['name']}", quiet=not n) as s:
+        row, seasons, episodes, kind, divert, confirm = resolve(entry, hand.get(name_key(entry["name"])), refresh)
+    times["metadata"] = s.seconds
+    if divert:
+        reason, candidates = divert
+        write_divert(entry["name"], reason, candidates)
+        if n:
+            say(f"Mismatch ({reason}), diverting record{tag_}")
+        return reason, None
+    if confirm:   # a weaker cross-kind candidate was passed over: note it, the picked title stands (R2b.5)
+        write_confirm(*confirm)
+    title = to_title(row, episodes, entry["name"], RESOLVE_VERSION)
+    if held(title["key"]):
+        if n:
+            say(f"Already held, no need to look for tapes{tag_}")
+        return "held", title["key"]
+    s = step(f"Looking for tapes{tag_}", quiet=not n)
+    try:
+        with s:
+            found, states = retrieve(title, s)
+    finally:   # timed even when it fails part-way: those are the ones a timeout is for
+        times.update(tapes=s.seconds, uploads=s.uploads)
+    times["copies"] = len(states)
+    stamp = now_iso()
+    title.update(origin="requested", requested_at=stamp, links_checked_at=stamp)
+    save_title(title, found, states, programmes, hand, True, stamp)
+    return status_of(states), title["key"]
+
+
+def handle_recheck(entry, index, n=None, times=None):
+    """`--source recheck`: the title already exists, resolved and tagged, so search archive.org only — no re-resolve,
+    no re-tag — and stamp links_checked_at, leaving origin alone (R1.4). Returns (status, title key)."""
+    key = index.get(name_key(entry["name"]))
+    if not key:
+        if n:
+            say(f"Not in the catalogue, skipping {n}: {entry['name']}")
+        return "unknown", None
+    if held(key):
+        if n:
+            say(f"Already held, no need to look for tapes {n}: {entry['name']}")
+        return "held", key
+    title = titles.title(key)
+    times = {} if times is None else times
+    s = step(f"Looking for tapes {n} {entry['name']}", quiet=not n)
+    try:
+        with s:
+            found, states = retrieve(title, s)
+    finally:   # timed even when it fails part-way
+        times.update(tapes=s.seconds, uploads=s.uploads)
+    times["copies"] = len(states)
+    stamp = now_iso()
+    title["links_checked_at"] = stamp   # origin is left alone — a recheck is not a deliberate request (R1.4)
+    save_title(title, found, states, None, None, False, stamp)
+    return ("found" if states and status_of(states) == "found" else "checked"), key
+
+
+# ---------- the command ----------
+
+def run(list_path, source, refresh=False):
+    """Handle a flat request list. `--source human` resolves, finds, places, tags and scores each name;
+    `--source recheck` searches already-known titles only. Saved as it goes, so it can be stopped and run again.
+    Returns {status: how many names}."""
+    if source not in SOURCES:
+        sys.exit(f"--source must be one of {', '.join(SOURCES)}")
+    entries = read_list(list_path)
+    done("Validating")
+    say(f"{len(entries)} names from {list_path}")
+    hand = hand_corrections()
+    problems = tag.check_all_hand(hand)
+    if problems:
+        for k, v in problems.items():
+            print(f"catalogue/corrections/titles.json, {k!r}:", *(f"\n  {p}" for p in v), file=sys.stderr)
+        sys.exit("Fix catalogue/corrections/titles.json, then request again")
+    counts, diverted = {}, []
+    with writing("request"):
+        timings = Timings(source, TIMINGS_FILE)
+        if source == "human":
+            programmes = {name_key(p["name"]): p for p in load_programmes()}
+            for i, entry in enumerate(entries, 1):
+                with timings.timed(entry["name"]) as times:
+                    status, _ = handle_human(entry, hand, programmes, refresh, f"{i}/{len(entries)}", times)
+                    times["status"] = status
+                counts[status] = counts.get(status, 0) + 1
+                if status in ("ambiguous", "versions", "unresolved"):   # diverted, not committed (R2b)
+                    diverted.append(entry["name"])
+            if diverted:   # point at the file so the strict human list can be corrected and fed back (R2b.3)
+                say(f"Diverted ({len(diverted)}) to {DIVERT_FILE}: " + ", ".join(diverted))
+        else:
+            index = {name_key(name): key for key, name in titles.names().items()}
+            for i, entry in enumerate(entries, 1):
+                with timings.timed(entry["name"]) as times:
+                    status, _ = handle_recheck(entry, index, f"{i}/{len(entries)}", times)
+                    times["status"] = status
+                counts[status] = counts.get(status, 0) + 1
+    say("Done: " + ", ".join(f"{n} {s}" for s, n in sorted(counts.items())))
+    return counts
+

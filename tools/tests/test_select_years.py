@@ -1,5 +1,5 @@
-from rewind import select
-from rewind.profile_v2 import read_channel
+from rewind.library import select
+from rewind.library.profile_v2 import read_channel
 
 
 def channel(**kw):

@@ -1,6 +1,6 @@
 import json
 
-from rewind import site_catalogue
+from rewind.library import site_catalogue
 
 
 def ep(season, number, aired, available=False, special=False):

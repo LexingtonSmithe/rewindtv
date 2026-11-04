@@ -18,7 +18,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 # The schedule's layout helpers (add, add_break, close_until_open...) are defined afresh on each pass of the
 # loop that lengthens the loop and are only called within that pass, so they do see the current variables.
-"tools/rewind/schedule.py" = ["B023"]
+"tools/rewind/services/schedule.py" = ["B023"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["rewind"]

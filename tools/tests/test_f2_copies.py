@@ -1,0 +1,203 @@
+"""The copies and availability owners (plan A5): placing, displacing, checks and scores, and the views through the
+owners that read them."""
+import sqlite3
+
+import pytest
+
+from rewind.store.f2 import archive, availability, copies
+
+
+def keys(found):
+    return [c["file_key"] for c in found]
+
+
+def test_a_placed_copy_reads_back_with_its_file(f2):
+    f2.show(episodes=[(1, 1), (1, 2)])
+    key = f2.file("up1", "a.mp4", title="Ep 1")
+    copy_id = f2.place("tvmaze:1", key, 1, 2, how="title")
+    [got] = copies.of_title("tvmaze:1")
+    assert (got["id"], got["title_key"], got["file_key"], got["season_number"], got["episode_number"], got["how"]) == (
+        copy_id, "tvmaze:1", key, 1, 2, "title")
+    assert got["stamps"] == {"place": "1", "confidence": None} and got["replaced_by"] is None
+    assert got["file"]["title"] == "Ep 1" and got["file"]["kind"] == "episode"
+
+
+def test_of_titles_gives_a_list_for_each_key_asked(f2):
+    f2.film("tmdb-film:1")
+    f2.film("tmdb-film:2")
+    f2.place("tmdb-film:1", f2.file("up1", "a.mp4", kind="film"), how="film")
+    got = copies.of_titles(["tmdb-film:1", "tmdb-film:2"])
+    assert keys(got["tmdb-film:1"]) == [("up1", "a.mp4")] and got["tmdb-film:2"] == []
+    assert copies.of_title("tmdb-film:2") == []
+
+
+def test_season_only_specials_keep_their_season_number(f2):
+    f2.show(episodes=[(1, 1)])
+    key = f2.file()
+    f2.place("tvmaze:1", key, season=0, number=None, how="special")
+    [got] = copies.of_title("tvmaze:1")
+    assert (got["season_number"], got["episode_number"], got["how"]) == (0, None, "special")
+    assert availability.of_titles(["tvmaze:1"])["tvmaze:1"]["episodes_available"] == 0   # (it is no listed episode)
+
+
+def test_a_copy_on_an_episode_the_show_does_not_list_is_refused(f2):
+    f2.show(episodes=[(1, 1)])
+    with pytest.raises(copies.UnknownEpisode, match="1x9"):
+        f2.place("tvmaze:1", f2.file(), 1, 9)
+
+
+def test_a_copy_needs_a_title_a_file_a_method_and_a_place_stamp(f2):
+    f2.show(episodes=[(1, 1)])
+    key = f2.file()
+    with pytest.raises(KeyError, match="no title"):
+        copies.add(f2.copy("tvmaze:9", key, 1, 1))
+    with pytest.raises(archive.UnknownFile):
+        copies.add(f2.copy("tvmaze:1", ("x", "y"), 1, 1))
+    with pytest.raises(KeyError, match="'guess'"):
+        copies.add(f2.copy("tvmaze:1", key, 1, 1, how="guess"))
+    with pytest.raises(ValueError, match="stamps.place"):
+        copies.add(f2.copy("tvmaze:1", key, 1, 1, stamps={"place": None, "confidence": None}))
+    assert copies.of_title("tvmaze:1") == []
+
+
+def test_the_same_file_cannot_be_placed_twice_in_the_same_place(f2):
+    f2.show(episodes=[(1, 1)])
+    key = f2.file()
+    f2.place("tvmaze:1", key, 1, 1)
+    with pytest.raises(sqlite3.IntegrityError):
+        f2.place("tvmaze:1", key, 1, 1)
+
+
+def test_place_replaces_a_titles_placements_wholly(f2):
+    f2.show(episodes=[(1, 1), (1, 2)])
+    a, b = f2.file("up1", "a.mp4"), f2.file("up2", "b.mp4")
+    first = f2.place("tvmaze:1", a, 1, 1)
+    copies.replace(first, f2.copy("tvmaze:1", b, 1, 1))   # a history row now exists
+    copies.place("tvmaze:1", [f2.copy("tvmaze:1", a, 1, 2, how="order")])
+    assert [(c["file_key"], c["episode_number"], c["how"]) for c in copies.of_title("tvmaze:1")] == [(a, 2, "order")]
+    assert sqlite3.connect(f2.path).execute("SELECT COUNT(*) FROM copies").fetchone()[0] == 1
+    copies.place("tvmaze:1", [])
+    assert copies.of_title("tvmaze:1") == []
+
+
+def test_place_refuses_a_copy_of_another_title_and_changes_nothing(f2):
+    f2.show(episodes=[(1, 1)])
+    f2.film("tmdb-film:1")
+    key = f2.file()
+    f2.place("tvmaze:1", key, 1, 1)
+    with pytest.raises(ValueError, match="tmdb-film:1"):
+        copies.place("tvmaze:1", [f2.copy("tmdb-film:1", key)])
+    assert len(copies.of_title("tvmaze:1")) == 1
+
+
+def test_place_records_the_checks_a_copy_carries(f2):
+    f2.film("tmdb-film:1")
+    key = f2.file("up1", "a.mp4", kind="film")
+    copy = f2.copy("tmdb-film:1", key, how="film")
+    copy["checks"] = [{"check": "placing", "result": "agrees", "detail": None}]
+    copies.place("tmdb-film:1", [copy])
+    [got] = copies.of_title("tmdb-film:1")
+    assert got["stamps"]["confidence"] == copies.CONFIDENCE_VERSION
+    assert copies.scores([got["id"]])[got["id"]]["agrees"] == 1
+
+
+def test_a_displaced_copy_leaves_usable_copies_and_every_read(f2):
+    f2.show(episodes=[(1, 1)])
+    old = f2.place("tvmaze:1", f2.file("up1", "a.mp4"), 1, 1)
+    new = copies.replace(old, f2.copy("tvmaze:1", f2.file("up2", "b.mp4"), 1, 1))
+    assert [c["id"] for c in copies.of_title("tvmaze:1")] == [new]
+    conn = sqlite3.connect(f2.path)
+    assert [r[0] for r in conn.execute("SELECT id FROM usable_copies")] == [new]
+    assert conn.execute("SELECT replaced_by FROM copies WHERE id = ?", (old,)).fetchone()[0] == new
+    assert availability.of_titles(["tvmaze:1"])["tvmaze:1"]["copies"] == 1
+    with pytest.raises(KeyError, match="already displaced"):
+        copies.replace(old, f2.copy("tvmaze:1", f2.file("up3", "c.mp4"), 1, 1))
+
+
+def test_a_failed_replace_leaves_the_old_copy_in_place(f2):
+    f2.show(episodes=[(1, 1)])
+    old = f2.place("tvmaze:1", f2.file("up1", "a.mp4"), 1, 1)
+    with pytest.raises(archive.UnknownFile):
+        copies.replace(old, f2.copy("tvmaze:1", ("x", "y"), 1, 1))
+    assert [c["id"] for c in copies.of_title("tvmaze:1")] == [old]
+
+
+def test_a_broken_file_removes_a_copys_usability_but_not_the_copy(f2):
+    f2.show(episodes=[(1, 1), (1, 2)])
+    good, bad = f2.file("up1", "a.mp4"), f2.file("up2", "b.mp4")
+    f2.place("tvmaze:1", good, 1, 1)
+    f2.place("tvmaze:1", bad, 1, 2)
+    before = availability.of_titles(["tvmaze:1"])["tvmaze:1"]
+    assert (before["copies"], before["episodes_available"], before["only_broken"], before["available"]) == (2, 2, 0, True)
+    archive.mark_broken(bad, "no picture")
+    after = availability.of_titles(["tvmaze:1"])["tvmaze:1"]
+    assert after == {"copies": 2, "episodes_listed": 2, "episodes_available": 1, "only_broken": 1,
+                     "completeness": 0.5, "available": True}
+    assert len(copies.of_title("tvmaze:1")) == 2   # (still placed: "broken" is a mark on the file, not a displacement)
+    archive.mark_broken(bad, None)
+    archive.set_link_state(good, False, "2026-01-01T00:00:00+00:00", 1)
+    archive.set_link_state(bad, False, "2026-01-01T00:00:00+00:00", 1)
+    assert availability.of_titles(["tvmaze:1"])["tvmaze:1"]["available"] is False
+
+
+def test_an_unchecked_copy_counts_as_available(f2):
+    f2.film("tmdb-film:1")
+    f2.place("tmdb-film:1", f2.file(kind="film"), how="film")
+    got = availability.of_titles(["tmdb-film:1", "nothing"])
+    assert list(got) == ["tmdb-film:1"]
+    assert got["tmdb-film:1"] == {"copies": 1, "episodes_listed": 0, "episodes_available": 0, "only_broken": 0,
+                                  "completeness": None, "available": True}
+
+
+def test_seasons_come_from_the_episodes_and_fall_back_to_the_uploads(f2):
+    f2.show(episodes=[(1, 1), (1, 2), (2, 1)])
+    f2.place("tvmaze:1", f2.file("up1", "a.mp4"), 1, 1)
+    f2.show("tvmaze:2", "No list", episodes=[])
+    f2.place("tvmaze:2", f2.file("up2", "b.mp4", year=1993), season=3, number=None, how="numbers")
+    f2.place("tvmaze:2", f2.file("up3", "c.mp4", year=1990, item={"year": 1999}), season=3, number=None, how="numbers")
+    assert availability.seasons("tvmaze:1") == [
+        {"season_number": 1, "year": 1991, "first_aired": "1991-01-01", "episodes_listed": 2, "episodes_available": 1,
+         "completeness": 0.5},
+        {"season_number": 2, "year": 1992, "first_aired": "1992-01-01", "episodes_listed": 1, "episodes_available": 0,
+         "completeness": 0.0}]
+    assert availability.seasons("tvmaze:2") == [
+        {"season_number": 3, "year": 1990, "first_aired": None, "episodes_listed": 0, "episodes_available": 0,
+         "completeness": None}]
+    assert availability.seasons("nothing") == []
+
+
+def test_checks_are_recorded_redone_and_stamped(f2):
+    f2.film("tmdb-film:1")
+    cid = f2.place("tmdb-film:1", f2.file(kind="film"), how="film")
+    copies.set_checks(cid, [{"check": "placing", "result": "agrees", "detail": "title"},
+                            {"check": "runtime", "result": "unknown", "detail": None}], version="5")
+    assert copies.of_title("tmdb-film:1")[0]["stamps"]["confidence"] == "5"
+    copies.set_checks(cid, [{"check": "date", "result": "agrees", "detail": None}])
+    assert copies.scores([cid])[cid]["total"] == 1 and copies.of_title("tmdb-film:1")[0]["stamps"]["confidence"] == "1"
+    copies.set_checks(cid, [])
+    assert copies.of_title("tmdb-film:1")[0]["stamps"]["confidence"] is None
+    with pytest.raises(KeyError, match="no copy 999"):
+        copies.set_checks(999, [])
+
+
+def test_a_bad_check_changes_nothing(f2):
+    f2.film("tmdb-film:1")
+    cid = f2.place("tmdb-film:1", f2.file(kind="film"), how="film", checks=[{"check": "date", "result": "agrees"}])
+    with pytest.raises(sqlite3.IntegrityError):
+        copies.set_checks(cid, [{"check": "runtime", "result": "maybe"}])
+    assert copies.scores([cid])[cid]["agrees"] == 1
+
+
+def test_scores_weigh_the_placing_by_its_methods_strength(f2):
+    f2.film("tmdb-film:1")
+    f2.film("tmdb-film:2")
+    checks = [{"check": "placing", "result": "agrees"}, {"check": "runtime", "result": "agrees"},
+              {"check": "date", "result": "unknown"}, {"check": "language", "result": "disagrees"}]
+    by_order = f2.place("tmdb-film:1", f2.file("up1", "a.mp4", kind="film"), how="order", checks=checks)
+    by_title = f2.place("tmdb-film:2", f2.file("up2", "b.mp4", kind="film"), how="title", checks=checks)
+    bare = f2.place("tmdb-film:2", f2.file("up3", "c.mp4", kind="film"), how="hand")
+    got = copies.scores([by_order, by_title, bare, by_order])
+    assert got[by_order] == {"agrees": 1.5, "disagrees": 1, "unknown": 1, "basis": 3, "score": 0.5, "total": 4}
+    assert got[by_title]["agrees"] == 2 and got[by_title]["score"] == pytest.approx(2 / 3)
+    assert got[bare] == {"agrees": 0, "disagrees": 0, "unknown": 0, "basis": 0, "score": 0.0, "total": 0}
+    assert copies.scores([]) == {}

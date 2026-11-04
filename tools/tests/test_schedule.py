@@ -1,16 +1,9 @@
 import pytest
 
-from rewind.schedule import (
-    ANY_TIME,
-    DAY,
-    airtime_shares,
-    compact,
-    daypart,
-    episode_order,
-    film_fits,
-    no_watershed,
-    parts_for,
-)
+from rewind.library.copies import episode_order
+from rewind.library.layout import no_watershed
+from rewind.library.tags import ANY_TIME
+from rewind.services.schedule import DAY, airtime_shares, compact, daypart, film_fits, parts_for
 
 H = 3600
 
@@ -115,7 +108,7 @@ def test_film_fits(length, nudity, start, fits):
 def test_listings_merge_the_same_film_across_channels(tmp_path):
     import json
 
-    from rewind.schedule import write_listings
+    from rewind.services.schedule import write_listings
     film = {"key": "Film: Rio Lobo (1970)", "name": "Rio Lobo", "kind": "film", "year": 1970, "episodes": 1}
     show = {"key": "Sharpe", "name": "Sharpe", "kind": "show", "year": 1993, "episodes": 14}
     write_listings(tmp_path / "listings.json", {3: [{**film, "channels": [3]}, {**show, "channels": [3]}],

@@ -23,13 +23,17 @@ Viewers only ever see "Channel 1–5"; the real names are used internally to fin
 ```
 tools/          Python: builds the catalogue from archive.org and Wikipedia, and writes the schedules
   catalogue.py    the command-line entry point (a thin shim over the package)
-  rewind/         the package: archive, programmes, classify, films, crawl, schedule, loudness, reports, db, cli…
+  rewind/         the package: store/ (the table owners), library/ (sources/, steps/ and shared helpers), services/
+                  (one module per command), cli; services import the library and the store, never each other
   tests/          pytest tests (no network)
-catalogue/      in git: overrides.json (hand corrections to uploads), shows.json (to titles: matches, tags,
-                ratings), programmes.json (the popular-programme list), profiles/ (each profile's version 2
-                channels: preset_0_profile.json … preset_5_profile.json, preset_0 being Classic), requests.txt and
-                request_recurring.txt (the request command's acquisition lists)
-reports/        (not committed) reports.html (viewer reports), matches.md, tags.md and missing.md (from match and tag)
+catalogue/      in git, hand-owned inputs only (tools never write here): corrections/uploads.json (hand corrections
+                to uploads), corrections/titles.json (to titles: matches, tags, ratings), lists/ (soaps, news,
+                favourites and the other content hand lists), programmes.json (the popular-programme list),
+                profiles/ (each profile's version 2 channels: preset_0_profile.json … preset_5_profile.json, preset_0
+                being Classic), requests.txt and request_recurring.txt (the request command's acquisition lists)
+reports/        (not committed) function_reports/ (what a service wrote after it acted: reports.html, the request
+                timings, unresolved and resolved-check names, the import report) and user_reports/ (matches.md,
+                tags.md and missing.md)
 web/            the site: Vite + TypeScript, five pages
   index.html      the TV: the set, controls, P301 (what's on now, and Report Issue) and P302 (the next three hours)
   guide.html      the full guide: every channel, a day per tab, today and the six days after
@@ -57,15 +61,15 @@ how much the articles are read today, 250 per channel; news bulletins are a shor
 archive.org for uploads named after each, and also finds off-air tapes (an evening's TV, adverts and all) and
 feature films. Uploads are filtered hard: the title must start with the programme's name; clips, trailers, dubs,
 other countries' versions, American game shows and public-access channels, modern rips and unrelated YouTube
-re-uploads are turned away. `catalogue/overrides.json` handles what the rules can't.
+re-uploads are turned away. `catalogue/corrections/uploads.json` handles what the rules can't.
 
 **Requesting programmes.** The `request` command acquires named titles from a flat list (`catalogue/requests.txt`,
 one programme or film per line). For each it resolves the data (TVmaze for a show, TMDB for a film, tried together),
 tags it, and searches archive.org for a copy — committing the title whether or not a copy is found, marked as
 `requested` (as opposed to `discovered`, how the crawl brings titles in). It only commits a name that resolves to a
-single confident match; ambiguous names (several series, or UK/US versions) go to `catalogue/requests_unresolved.txt`
+single confident match; ambiguous names (several series, or UK/US versions) go to `reports/function_reports/requests_unresolved.txt`
 for you to disambiguate and feed back, and a name where it picked the stronger of a same-named show and film is noted
-in `catalogue/requests_resolved_check.txt`. `--source recheck` re-searches already-known titles for copies without
+in `reports/function_reports/requests_resolved_check.txt`. `--source recheck` re-searches already-known titles for copies without
 re-resolving. `catalogue/request_recurring.txt` holds whole channels and recurring competitions, which need their
 own process rather than this one-name-one-lookup command.
 
@@ -133,21 +137,23 @@ card.
 ## Building the schedules
 
 Needs Python 3.10+ (standard library only) and, for loudness and the reports tool's checks, ffmpeg and ffprobe.
-`reports` also needs web/'s packages installed and wrangler logged in. For development:
+`viewer-reports` also needs web/'s packages installed and wrangler logged in. For development:
 `python -m pip install -r requirements-dev.txt`.
 
 ```bash
-python -I tools/catalogue.py crawl            # find new uploads, sort everything, check links
-python -I tools/catalogue.py crawl --quick    # re-sort what's known (after editing filters or overrides)
-python -I tools/catalogue.py crawl --full     # search the whole archive again, not just recent uploads
-python -I tools/catalogue.py programmes       # rebuild the popular-programme list from Wikipedia (slow)
-python -I tools/catalogue.py loudness         # measure loudness, soonest-airing first (hours; resumable)
-python -I tools/catalogue.py schedule         # write web/public/schedules/<id>/ for every profile
-python -I tools/catalogue.py reports          # pull viewer reports, act on them, write reports/reports.html
-python -I tools/catalogue.py match            # titles for everything wanted, matched to TVmaze and TMDB; then tag
-python -I tools/catalogue.py tag              # genres, labels, ratings, completeness; the catalogue page's data
-python -I tools/catalogue.py request --source human catalogue/requests.txt   # acquire titles from a flat list
+python -I tools/catalogue.py request catalogue/requests.txt --source human   # retrieve each named title, whole (see below)
+python -I tools/catalogue.py request LIST --source recheck                   # search known titles for fresh copies
+python -I tools/catalogue.py tag LIST                    # labels and renown of exactly these titles (or --keys K...)
+python -I tools/catalogue.py link-check [LIST]           # check due video links (a list's titles', or all that are due)
+python -I tools/catalogue.py loudness [LIST]             # measure files not yet measured (hand-run; needs ffmpeg)
+python -I tools/catalogue.py site                        # write the catalogue page's data (web/public/catalogue.json)
+python -I tools/catalogue.py data-reports NAME           # matches | tags | missing -> reports/user_reports/NAME.md and .txt
+python -I tools/catalogue.py schedule                    # write web/public/schedules/<id>/ for every profile
+python -I tools/catalogue.py viewer-reports              # pull viewer reports, act on them, write reports/function_reports/reports.html
 ```
+
+`crawl`, `match` and `programmes` are retired: titles come in by `request`, one at a time, each finished (resolved,
+placed, link-checked, tagged, scored) when it is saved. What they gathered before is still in the database.
 
 Crawling and measuring are slow and polite to the free services they use; everything they fetch is cached, so
 later runs only do what's new. A crawl and a loudness run can go at the same time, and both can be stopped and
@@ -159,7 +165,8 @@ The catalogue, crawl state, loudness measurements and the caches of what archive
 are kept in one SQLite file, outside the project because it changes constantly and can be rebuilt:
 `%LOCALAPPDATA%\rewind-tv\rewind.db` on Windows, `~/.local/share/rewind-tv/rewind.db` elsewhere. Set
 `REWIND_DATABASE` to put it somewhere else. Every command prints where it is. It isn't in git: copy it somewhere
-safe if you want a backup, as rebuilding it from scratch takes hours of crawling.
+safe if you want a backup. The database from before the overhaul is kept beside it as
+`rewind.legacy.<date>.db`; only pre-overhaul code can open it (`import-legacy` builds a new database from one).
 
 It can be queried with any SQLite tool. Each catalogue entry is a JSON document in `items.data`, with its
 kind, status and channel as columns:
@@ -204,12 +211,12 @@ so each title is only asked about once. `match` then runs `tag`.
 - **Completeness** (episodes with a copy that plays, of those listed) and **renown** (TMDB's votes and Wikipedia's
   pageviews).
 
-It writes three reports to check: `reports/matches.md`, `reports/tags.md` (genre counts, a "To check" list, every
-show and film) and `reports/missing.md` (what's wanted and not found, and each show's missing episodes). It also
+It writes three reports to check: `reports/user_reports/matches.md`, `reports/user_reports/tags.md` (genre counts, a "To check" list, every
+show and film) and `reports/user_reports/missing.md` (what's wanted and not found, and each show's missing episodes). It also
 writes the catalogue page's data, `web/public/catalogue.json` and `web/public/titles/`, which go out with the next
 deploy.
 
-Corrections go in `catalogue/shows.json`, under the title's name (a film's as "Title (Year)"):
+Corrections go in `catalogue/corrections/titles.json`, under the title's name (a film's as "Title (Year)"):
 
 ```json
 {
@@ -257,7 +264,7 @@ Each release:
 
 ```bash
 python -I tools/catalogue.py schedule    # rebuild every profile's schedules (web/public/schedules/<id>/)
-python -I tools/catalogue.py tag         # rebuild the catalogue page's data (match does this too)
+python -I tools/catalogue.py site        # rebuild the catalogue page's data
 cd web && npm run deploy                 # typecheck, build, upload
 ```
 
@@ -289,7 +296,7 @@ npx wrangler pages secret put TURNSTILE_SECRET --project-name rewindtv    # the 
 npx wrangler pages secret put REPORT_SALT --project-name rewindtv         # optional: any long random string
 ```
 
-To check them, run `python -I tools/catalogue.py reports` (`--no-pull` to skip fetching). It pulls new reports with
+To check them, run `python -I tools/catalogue.py viewer-reports` (`--no-pull` to skip fetching). It pulls new reports with
 wrangler and goes through each video's. Broken, NSFW and Quality: Sound only happen automatically once more than 10
 different viewers have made that report of that video, counting every report kept, so one person can't empty the
 catalogue (`AUTO_AFTER` in `tools/rewind/reports.py`). With fewer, they're flagged on the page for your judgement and
@@ -297,7 +304,7 @@ looked at again as more come in. Once past the threshold:
 
 | Report | What happens |
 |---|---|
-| Broken (any) | Checked. If archive.org turns the file away or it's under 90% of its listed length, the file is dropped (`"broken"` in overrides.json). If it plays, it's left for you. |
+| Broken (any) | Checked. If archive.org turns the file away or it's under 90% of its listed length, the file is dropped (`"broken"` in corrections/uploads.json). If it plays, it's left for you. |
 | NSFW (any) | Tagged `"nsfw": true`: never on a children's channel (`nsfw: false`, e.g. CBBC), night only elsewhere, never in a break |
 | Quality: Sound | Measured again around the reported moments. If it's 1 dB or more louder than on file, its level is updated so the player turns it down |
 | Incorrect data, Quality: Image or Data, Site | Left for you to decide |
@@ -305,7 +312,7 @@ looked at again as more come in. Once past the threshold:
 A reason's details count together: six viewers reporting NSFW: Nudity and five NSFW: Swearing make eleven.
 
 A check that can't be made this time (archive.org being slow) waits for the next run. Changes go into the database
-at once, so `schedule` then deploy is enough, without a crawl. `reports/reports.html` lists every report kept, by
+at once, so `schedule` then deploy is enough, without a crawl. `reports/function_reports/reports.html` lists every report kept, by
 upload with its total, opening to each reason's count and outcome and then each report. It filters to the last 1,
 3 or 7 days, or all.
 
@@ -318,7 +325,7 @@ function reports {
     $project = 'C:\path\to\rewindtv'
     Push-Location $project
     try {
-        python -I tools/catalogue.py reports $(if ($NoPull) { '--no-pull' })
+        python -I tools/catalogue.py viewer-reports $(if ($NoPull) { '--no-pull' })
         if ($LASTEXITCODE -eq 0 -and -not $NoOpen) { Invoke-Item "$project\reports\reports.html" }
     } finally { Pop-Location }
 }

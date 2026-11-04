@@ -1,0 +1,181 @@
+"""Owner of `copies` and `copy_checks`: where a file sits in the catalogue (a title, and a show's episode), how it got
+there (`how`, a match method), the rules versions that placed and checked it, and the checks that make up its
+confidence. A better copy displaces a worse one (`replaced_by`); displaced copies stay as history, out of every
+read here. A Copy is the contract's section 5 dict; `file_key` is `(identifier, file_name)`.
+
+`place_version` comes from the Copy's `stamps.place`; the checks' `confidence_version` from `stamps.confidence`, or
+the `version` given to `set_checks` (default CONFIDENCE_VERSION).
+"""
+from . import archive
+from .connect import chunks, connection, now, transaction
+from .lookups import id_of
+
+CONFIDENCE_VERSION = "1"
+
+COPY_SELECT = (
+    "SELECT c.id, t.key, a.identifier, f.file_name, COALESCE(e.season_number, c.season_number), e.episode_number, "
+    "c.start_s, c.end_s, m.name, c.placed_at, c.place_version, c.confidence_version, c.replaced_by, c.media_file_id "
+    "FROM copies c JOIN titles t ON t.id = c.title_id JOIN media_files f ON f.id = c.media_file_id "
+    "JOIN archive_items a ON a.id = f.item_id JOIN match_methods m ON m.id = c.method_id "
+    "LEFT JOIN episodes e ON e.id = c.episode_id")
+
+
+class UnknownEpisode(KeyError):
+    """A copy placed on an episode the show doesn't list."""
+
+    def __str__(self):
+        return f"no episode {self.args[0]!r}"
+
+
+def _copies(conn, where, args):
+    rows = conn.execute(f"{COPY_SELECT} {where} ORDER BY c.id", args).fetchall()
+    found = archive.files_by_id([r[13] for r in rows])
+    return [{"id": cid, "title_key": key, "file_key": (identifier, file_name), "season_number": season,
+             "episode_number": number, "start_s": start, "end_s": end, "how": how, "placed_at": placed_at,
+             "stamps": {"place": place, "confidence": confidence}, "replaced_by": replaced_by, "file": found[fid]}
+            for (cid, key, identifier, file_name, season, number, start, end, how, placed_at, place, confidence,
+                 replaced_by, fid) in rows]
+
+
+def of_title(key):
+    """The title's Copys not displaced, each with its file's facts."""
+    return of_titles([key])[key]
+
+
+def of_titles(keys):
+    """{key: [Copy]} for each key given (an empty list for a title with none)."""
+    conn = connection()
+    out = {k: [] for k in keys}
+    for batch in chunks(list(out)):
+        for c in _copies(conn, f"WHERE c.replaced_by IS NULL AND t.key IN ({','.join('?' * len(batch))})", batch):
+            out[c["title_key"]].append(c)
+    return out
+
+
+def _title_id(conn, key):
+    row = conn.execute("SELECT id FROM titles WHERE key = ?", (key,)).fetchone()
+    if row is None:
+        raise KeyError(f"no title {key!r}")
+    return row[0]
+
+
+def _insert(conn, copy):
+    """Insert one Copy (its checks are recorded by the caller). Returns its id."""
+    tid = _title_id(conn, copy["title_key"])
+    fid = archive.file_id(tuple(copy["file_key"]), conn)
+    if fid is None:
+        raise archive.UnknownFile(copy["file_key"])
+    number, season = copy.get("episode_number"), copy.get("season_number")
+    episode_id = None
+    if number is not None:
+        row = conn.execute("SELECT id FROM episodes WHERE show_id = ? AND season_number = ? AND episode_number = ?",
+                           (tid, season, number)).fetchone()
+        if row is None:
+            raise UnknownEpisode(f"{copy['title_key']} {season}x{number}")
+        episode_id, season = row[0], None   # (an episode copy's season is the episode's own)
+    stamps = copy.get("stamps") or {}
+    if not stamps.get("place"):
+        raise ValueError(f"copy of {copy['title_key']}: stamps.place is needed (the rules version that placed it)")
+    return conn.execute(
+        "INSERT INTO copies (media_file_id, title_id, episode_id, season_number, start_s, end_s, method_id, placed_at, "
+        "place_version, confidence_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (fid, tid, episode_id, season, copy.get("start_s"), copy.get("end_s"), id_of(conn, "match_methods", copy["how"]),
+         copy.get("placed_at") or now(), stamps["place"], None)).lastrowid
+
+
+def _record_checks(conn, copy_id, checks, version):
+    conn.execute("DELETE FROM copy_checks WHERE copy_id = ?", (copy_id,))
+    for c in checks:
+        conn.execute("INSERT INTO copy_checks (copy_id, check_id, result, detail) VALUES (?, ?, ?, ?)",
+                     (copy_id, id_of(conn, "copy_check_kinds", c["check"]), c["result"], c.get("detail")))
+    conn.execute("UPDATE copies SET confidence_version = ? WHERE id = ?", (version if checks else None, copy_id))
+
+
+def place(key, copies):
+    """Replace a title's placements (displaced ones too) with these Copys, in one transaction. A Copy may carry
+    `checks` (a list of CopyChecks), recorded with it."""
+    with transaction() as conn:
+        tid = _title_id(conn, key)
+        _delete_title_copies(conn, tid)
+        for copy in copies:
+            if copy["title_key"] != key:
+                raise ValueError(f"copy of {copy['title_key']!r} given for {key!r}")
+            copy_id = _insert(conn, copy)
+            if copy.get("checks"):
+                _record_checks(conn, copy_id, copy["checks"], (copy.get("stamps") or {}).get("confidence")
+                               or CONFIDENCE_VERSION)
+
+
+def add(copy, checks=()):
+    """One new Copy with its CopyChecks. Returns its id. A file already placed in that spot raises IntegrityError."""
+    with transaction() as conn:
+        copy_id = _insert(conn, copy)
+        if checks:
+            _record_checks(conn, copy_id, checks, (copy.get("stamps") or {}).get("confidence") or CONFIDENCE_VERSION)
+    return copy_id
+
+
+def replace(old_id, copy, checks=()):
+    """A better copy displaces `old_id` (which keeps its row, with `replaced_by` set). Returns the new id."""
+    with transaction() as conn:
+        if conn.execute("SELECT 1 FROM copies WHERE id = ? AND replaced_by IS NULL", (old_id,)).fetchone() is None:
+            raise KeyError(f"no copy {old_id} to replace (or it is already displaced)")
+        new_id = _insert(conn, copy)
+        if checks:
+            _record_checks(conn, new_id, checks, (copy.get("stamps") or {}).get("confidence") or CONFIDENCE_VERSION)
+        conn.execute("UPDATE copies SET replaced_by = ? WHERE id = ?", (new_id, old_id))
+    return new_id
+
+
+def set_checks(copy_id, checks, version=CONFIDENCE_VERSION):
+    """Record or redo a copy's checks, stamping `confidence_version`."""
+    with transaction() as conn:
+        if conn.execute("SELECT 1 FROM copies WHERE id = ?", (copy_id,)).fetchone() is None:
+            raise KeyError(f"no copy {copy_id}")
+        _record_checks(conn, copy_id, checks, version)
+
+
+def scores(copy_ids):
+    """{copy_id: Score} from the `copy_scores` view: `agrees` (a placing check counts for its method's strength),
+    `disagrees`, `unknown`, `basis` (checks that could be made), `score` (agrees out of basis, 0 with none) and
+    `total` (checks recorded)."""
+    conn = connection()
+    out = {}
+    for batch in chunks(list(dict.fromkeys(copy_ids))):
+        for cid, agrees, disagrees, unknown, basis, total in conn.execute(
+                "SELECT copy_id, agrees, disagrees, unknown, basis, total FROM copy_scores "
+                f"WHERE copy_id IN ({','.join('?' * len(batch))})", batch):
+            out[cid] = {"agrees": agrees, "disagrees": disagrees, "unknown": unknown, "basis": basis,
+                        "score": agrees / basis if basis else 0.0, "total": total}
+    return out
+
+
+def titles_of_files(file_keys):
+    """{file_key: [title key]} for the files with a copy not displaced (the titles a file plays for)."""
+    conn = connection()
+    out = {}
+    for batch in chunks(list(dict.fromkeys(file_keys)), 250):
+        marks = ",".join("(?, ?)" for _ in batch)
+        args = [part for fk in batch for part in fk]
+        for identifier, file_name, key in conn.execute(
+                "SELECT a.identifier, f.file_name, t.key FROM copies c JOIN titles t ON t.id = c.title_id "
+                "JOIN media_files f ON f.id = c.media_file_id JOIN archive_items a ON a.id = f.item_id "
+                f"WHERE c.replaced_by IS NULL AND (a.identifier, f.file_name) IN (VALUES {marks}) ORDER BY t.key",
+                args):
+            out.setdefault((identifier, file_name), []).append(key)
+    return out
+
+
+def _delete_title_copies(conn, title_id):
+    ids = [i for (i,) in conn.execute("SELECT id FROM copies WHERE title_id = ?", (title_id,))]
+    for batch in chunks(ids):
+        marks = ",".join("?" * len(batch))
+        conn.execute(f"UPDATE copies SET replaced_by = NULL WHERE replaced_by IN ({marks})", batch)
+        conn.execute(f"DELETE FROM copy_checks WHERE copy_id IN ({marks})", batch)
+        conn.execute(f"DELETE FROM copies WHERE id IN ({marks})", batch)
+
+
+def delete_for_title(key):
+    """Remove every copy of a title, displaced ones too (the title is going: see titles.delete)."""
+    with transaction() as conn:
+        _delete_title_copies(conn, _title_id(conn, key))

@@ -1,0 +1,96 @@
+"""Opening an F2 database (plan decision 2): one connection per thread and path, foreign keys on, WAL, and a check that
+the file is an F2 database at the schema the code expects. Only the store's owners use this; the path is
+`config.DATABASE.path`. Nothing is created here: an F2 file is only ever built new, by `schema.open_new`
+(`import-legacy`), and brought up to date by `migrate-schema`.
+"""
+import sqlite3
+import threading
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from itertools import islice
+
+from ...config import DATABASE
+from ..migrations import CannotMigrate, SchemaBehind
+
+LATEST = 1   # the F2 schema's migration number this code expects (schema.create is migration 1)
+
+_local = threading.local()
+_checked = {}   # path -> the file's mtime when it was last verified, so a connection per thread isn't a check each
+
+
+def now():
+    """The current time as the contract stores it: ISO 8601, UTC, to the second."""
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def chunks(items, size=500):
+    """Lists of at most `size` items (SQLite limits how many `?` one statement may carry)."""
+    it = iter(items)
+    while batch := list(islice(it, size)):
+        yield batch
+
+
+def check(conn, path):
+    """Refuse a file that isn't an F2 database (CannotMigrate) or is behind the code (SchemaBehind)."""
+    tables = {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if "schema_migrations" not in tables or "write_lock" not in tables or "media_files" not in tables:
+        raise CannotMigrate(f"{path} is not an F2 database (the new schema is made by `import-legacy`)")
+    latest = conn.execute("SELECT MAX(number) FROM schema_migrations").fetchone()[0] or 0
+    if latest < LATEST:
+        raise SchemaBehind(f"The database at {path} is at migration {latest}, the code needs {LATEST}. "
+                           "Run `python -I tools/catalogue.py migrate-schema` first.")
+
+
+def connection():
+    """This thread's connection to the F2 database at DATABASE.path (which must already exist)."""
+    path = DATABASE.path
+    conn = getattr(_local, "conn", None)
+    if conn is None or getattr(_local, "path", None) != path:
+        close()
+        if not path.exists():
+            raise FileNotFoundError(f"No F2 database at {path} (build one with `import-legacy`)")
+        conn = sqlite3.connect(path, timeout=60, isolation_level=None)   # autocommit unless in transaction()
+        try:
+            conn.execute("PRAGMA foreign_keys=ON")
+            if _checked.get(path) != path.stat().st_mtime_ns:
+                check(conn, path)
+                _checked[path] = path.stat().st_mtime_ns
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+        except BaseException:
+            conn.close()
+            raise
+        _local.conn, _local.path = conn, path
+    return conn
+
+
+def close():
+    """Close this thread's connection (tests, and before a file is moved)."""
+    conn = getattr(_local, "conn", None)
+    if conn is not None:
+        conn.close()
+    _local.conn = _local.path = None
+
+
+@contextmanager
+def transaction():
+    """One transaction; inside another, a savepoint, so an owner can call another owner's write and the whole still
+    commits or rolls back together (a title's copies go with it, a loudness level and its flag are one change)."""
+    conn = connection()
+    if conn.in_transaction:
+        conn.execute("SAVEPOINT nested")
+        try:
+            yield conn
+            conn.execute("RELEASE nested")
+        except BaseException:
+            conn.execute("ROLLBACK TO nested")
+            conn.execute("RELEASE nested")
+            raise
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise

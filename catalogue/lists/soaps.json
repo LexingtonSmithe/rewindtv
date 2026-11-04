@@ -1,0 +1,43 @@
+{
+ "BBC One": [
+  {
+   "name": "EastEnders",
+   "start": 1985,
+   "end": 9999
+  },
+  {
+   "name": "Eldorado",
+   "start": 1992,
+   "end": 1993
+  }
+ ],
+ "ITV": [
+  {
+   "name": "Coronation Street",
+   "start": 1960,
+   "end": 9999
+  },
+  {
+   "name": "Emmerdale",
+   "start": 1972,
+   "end": 9999
+  },
+  {
+   "name": "Crossroads",
+   "start": 1964,
+   "end": 2003
+  }
+ ],
+ "Channel 4": [
+  {
+   "name": "Brookside",
+   "start": 1982,
+   "end": 2003
+  },
+  {
+   "name": "Hollyoaks",
+   "start": 1995,
+   "end": 9999
+  }
+ ]
+}

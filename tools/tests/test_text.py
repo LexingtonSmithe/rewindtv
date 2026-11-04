@@ -1,8 +1,8 @@
 import pytest
 
-from rewind.classify import in_period
-from rewind.films import film_name
-from rewind.text import file_label, find_date, norm, programme_name, seconds, years_in
+from rewind.library.films import film_name
+from rewind.library.steps.classify import in_period
+from rewind.library.text import file_label, find_date, norm, programme_name, seconds, years_in
 
 
 @pytest.mark.parametrize("title, expected", [

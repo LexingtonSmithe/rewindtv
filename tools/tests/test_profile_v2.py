@@ -1,7 +1,7 @@
 import pytest
 
-from rewind import profile_v2
-from rewind.profile_v2 import ProfileError, read, read_channel
+from rewind.library import profile_v2
+from rewind.library.profile_v2 import ProfileError, read, read_channel
 
 
 def ch(**kw):

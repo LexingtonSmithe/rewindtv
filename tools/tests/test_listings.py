@@ -1,5 +1,5 @@
-from rewind.channels import tape_channel
-from rewind.listings import estimate_chapters, parse_chapters, parse_run_order
+from rewind.library.channels import tape_channel
+from rewind.library.listings import estimate_chapters, parse_chapters, parse_run_order
 
 DESC = ("0:00:00 - Popstars (ITV, Oct 26, 2002)\n"
         "1:04:08 - Who Wants to Be a Millionaire?\n"

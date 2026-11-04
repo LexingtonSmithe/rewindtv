@@ -1,6 +1,6 @@
 import pytest
 
-from rewind import tags
+from rewind.library import tags
 
 GRANDSTAND = {"genres": ["Sport"]}
 BOXING = {"genres": ["Boxing"]}

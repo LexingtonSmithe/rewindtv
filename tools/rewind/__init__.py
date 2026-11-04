@@ -1,52 +1,51 @@
 """Rewind TV's catalogue of British television on the Internet Archive, and the schedules built from it.
 
-    python -I tools/catalogue.py crawl           find new uploads, sort every known item, check links
-    python -I tools/catalogue.py crawl --full    search the whole archive again, not just recent uploads
-    python -I tools/catalogue.py crawl --quick   no searching or link checks: re-sort what's already known
-                                                 (use after editing the filters or catalogue/overrides.json)
+    python -I tools/catalogue.py request LIST --source human|recheck
+                                                 retrieve each named title, one at a time: resolve, find, screen,
+                                                 classify (with hand corrections), place, link-check the new copies,
+                                                 flag them for loudness, tag, score renown, save. recheck searches
+                                                 known titles only.
+    python -I tools/catalogue.py tag LIST        labels and renown of exactly these titles (--keys K..; --all only
+                                                 for a confirmed correction); no reports, no site
+    python -I tools/catalogue.py link-check [LIST]
+                                                 check the due video links (never confirmed, or older than
+                                                 RECHECK_DAYS); a 4xx drops one, three failures drop one
+    python -I tools/catalogue.py loudness [LIST] measure files with loudness_check false (by hand; needs ffmpeg)
+    python -I tools/catalogue.py viewer-reports  pull viewers' reports from the site, act on them (marks go on the
+                                                 files in the database) and write reports/function_reports/reports.html
+    python -I tools/catalogue.py site            the catalogue page's data (web/public/catalogue.json, titles/)
+    python -I tools/catalogue.py data-reports NAME
+                                                 matches | tags | missing, from the database alone ->
+                                                 reports/user_reports/NAME.md and NAME.txt (a re-feedable list)
     python -I tools/catalogue.py schedule        tagged catalogue -> web/public/schedules/<id>/<id>_schedule_N.json,
                                                  a folder per profile (--profile for just one)
-    python -I tools/catalogue.py match           titles for everything wanted, matched to TVmaze and TMDB; then tag
-    python -I tools/catalogue.py tag             genres, labels, ratings, completeness; the catalogue page's data
-    python -I tools/catalogue.py request LIST --source human|recheck
-                                                 acquire the named titles from a flat list: resolve, tag and search
-                                                 archive.org for a copy of each (human); or search known titles only
-                                                 for a fresh copy (recheck). Skips anything already held.
-    python -I tools/catalogue.py programmes      rebuild the list of popular programmes from Wikipedia
-    python -I tools/catalogue.py loudness        measure each video's loudness, for levelling the volume
-    python -I tools/catalogue.py reports         pull viewers' "Report Issue" reports from the site, act on them
-                                                 and write reports/reports.html (then run `schedule`)
-    python -I tools/catalogue.py migrate         import the JSON files used before the database (once)
+    python -I tools/catalogue.py import-legacy   build a new-schema database from today's (read-only on today's)
+    python -I tools/catalogue.py migrate-schema  bring the database's schema up to date, after a backup
+                                                 (--plan to see what data-changing ones would do; --yes to run them)
+`crawl`, `match` and `programmes` are retired; what they gathered stays in the database.
+The catalogue keeps every upload archive.org has given us (accepted or not, with the reason for each rejection) in
+an SQLite database (see db and store). Accepted tapes carry their programme listing (exact from timestamps, or
+estimated from a running order). The schedule slots films in roughly every 16 hours.
+Inputs and outputs are kept apart. catalogue/ holds only hand-owned inputs, which tools read and never write: the
+profiles, the popular-programme list, request lists, hand corrections (corrections/uploads.json for uploads,
+corrections/titles.json for titles) and the content hand lists (lists/: soaps, news, favourites…). What the tools
+write goes to web/public/ (the site), reports/function_reports/ (what a service wrote after it acted) and
+reports/user_reports/ (what the owner asked for).
 
-The crawl keeps every item it has seen in an SQLite database (see db), accepted or not, with the reason
-for each rejection. Accepted tapes carry their programme listing (exact from timestamps, or estimated from
-a running order), summaries from TVmaze/Wikipedia, and whether the video still loads.
-
-Films (1960-2005, from the archive's feature_films collection) are catalogued too, with genres from
-their subject tags and Wikipedia, and the channels whose genres they suit (CHANNEL_GENRES). The
-schedule slots in one roughly every 16 hours.
-
-Modules, in the order the data flows:
+The layout (foundations R3): services import the library and the store, never each other; the library imports the
+store; only cli imports services.
     config      paths, where the database is, the user agent, load_json
-    db          the SQLite database: catalogue, crawl state, loudness, and the caches
-    text        small text helpers shared by everything (norm, years_in, find_date, programme_name…)
-    channels    which channel a tape is from, and the channel numbers viewers see
-    archive     archive.org: search, item metadata, link checks
-    listings    a tape's programme listing, from timestamps or a running order
-    summaries   programme summaries from TVmaze and Wikipedia
-    programmes  the popular programmes list from Wikipedia, and matching uploads to it
-    profiles    the crawl/match seed of hand-picked programme lists, and helpers shared with schedule
-    profile_v2  version 2 profiles: a profile is channels, each a set of settings over the tagged catalogue
-    select      which tagged titles (and episodes) a channel's settings take
-    plan        a channel plan: queues, pools, break pieces and the layout knobs, for the layout to lay out
-    films       feature films: names, cheap checks, genres
-    adverts     the advert catalogue: what each is for, who it aired to, which channels may show it
-    classify    sorting one archive item into tapes, episodes, a film or a rejection
-    crawl       the whole crawl: search, classify, summarise, check links, save the catalogue
-    request     the requestor: acquire named titles from a flat list (resolve, tag, one archive search each)
-    loudness    measuring each video's loudness with ffmpeg
-    schedule    laying each channel's plan out into its loop; reading each profile's version 2 file
-    reports     viewers' reports from the site: pulling them, checking and acting on them, the summary
-    migrate     one-off import of the JSON files used before the database
+    db          the old schema's connection (unused by any service since the cut-over; goes with the F1 owners)
+    store/      schema migrations; store/f2/ the database's owners and import; store/f2/bridge.py rebuilds today's
+                shapes for schedule, site and data-reports until they read the owners directly
+    library/    no commands: what the services share
+        sources/    archive.org (archive), TVmaze (tvmaze), TMDB (tmdb), Wikipedia (wikipedia), and how the
+                    listings are asked and cached (fetch)
+        steps/      resolve, find, screen, classify, place, link_check, tag, renown, loudness (measure)
+        text, progress, timings, channels, listings, summaries, films, adverts, copies, tags, layout,
+        programme_match (popular programmes and which uploads are their episodes), request_list, profiles,
+        profile_v2, select, plan, the reports' writers, corrections and lists (the hand data's checking loaders)
+    services/   one module per command: request, tag, link_check, loudness, viewer_reports, site, data_reports,
+                schedule, import_legacy, migrate_schema; _run holds the write lock around a writer's run
     cli         the command line
 """

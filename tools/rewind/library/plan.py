@@ -1,0 +1,170 @@
+"""A channel plan (design 6.9, task 32): everything a channel shows gathered into one plain structure, and the
+rules for laying it out. Every scheduled profile — Classic included (task 34) — is a version 2 profile, so there is
+one route: the **select** route builds the plan from the tagged catalogue through `select.py`, applying the five
+settled pitfalls (fair shares, films, dayparts, loop length, news) and the generalised watershed. The old legacy
+route (Classic's hard-coded channel string and the version 1 themed path for Alex) was removed with the switch-over.
+
+The plan is a dict of plain data: queues (name -> list of media items in order), the film/news/segment pools, the
+break pieces, the hours on air, the layout flags and the layout knobs (`profile_v2.GLOBAL_SETTINGS`, as seconds
+where the layout counts in seconds). The layout slots media dicts carrying `duration/chapters/description/…`; the
+select route resolves each chosen episode or film or segment to its media item by its best copy's `item` key.
+"""
+import random
+
+from . import layout, select
+from .adverts import YEARS as ADVERT_YEARS
+from .adverts import suits as advert_suits
+from .copies import usable
+
+# The layout counts in seconds; the knobs come in as the units a profile hand-edits (hours, fractions, per-day).
+HOUR = 3600
+DAY = 24 * HOUR
+
+
+def _channel_knobs(ch):
+    """A v2 channel's inherited global settings as the layout wants them: hours -> seconds, per-day left as a count.
+    Films are handled by `films_per_day`/`min_film_gap` in the layout, not as a single gap here."""
+    return {"max_share": ch["max_share"], "max_per_day": ch["max_per_day"],
+            "repeat_gap": ch["repeat_gap"] * HOUR, "max_loop_days": ch["max_loop_days"],
+            "films_per_day": ch["films_per_day"], "min_film_gap": ch["min_film_gap"] * HOUR,
+            "news_every": ch["news_every"] * HOUR}
+
+
+def build_plan(cat, channel, seed=1997, titles=None, copies=None):
+    """A channel plan for a checked version 2 channel (`channel`, from `profile_v2.read`), built from the tagged
+    catalogue (`titles`/`copies`) through the select route. `cat` carries the flat crawl items the layout slots."""
+    return _select_plan(cat, channel, titles or [], copies or {}, seed)
+
+
+def _rated(media, rating):
+    """A copy of a resolved media item carrying its effective rating, so the layout's watershed can read it. The
+    flat crawl item has no rating of its own; the rating lives on the tagged title/season/episode. A shallow copy
+    keeps the shared crawl item untouched. No rating leaves the media unchanged."""
+    if not rating:
+        return media
+    return {**media, "rating": rating}
+
+
+def _media_for(copy_list, items):
+    """The media item for a title's best copy: the link-checked one first, resolved by the copy's `item` key against
+    the flat crawl items. None if none is usable or none resolves."""
+    for c in sorted((c for c in copy_list if usable(c)), key=lambda c: c["playable"] is not True):
+        it = items.get(c["item"])
+        if it is not None:
+            return it
+    return None
+
+
+def _select_plan(cat, ch, titles, copies, seed):
+    """A v2 channel's plan from the tagged catalogue (design 6.1-6.9). Builds queues from `select` + `episodes_for`,
+    the film/news/segment pools from the tags, and the break pieces from the channel's advert settings. Resolves
+    every chosen copy to its media item so the layout slots the same dicts as the legacy route."""
+    items = {t.get("key", t["id"]): t for t in cat["items"]}
+    chosen = select.select(ch, titles)
+    classic_style = bool(ch.get("first_shown_on"))
+    films_mode = ch["films"]
+    # A children's channel (nsfw false, e.g. CBBC) never shows an upload viewers reported NSFW; elsewhere such an
+    # upload waits for the night (the layout's `late` set and `_rating_18`).
+    children = not ch["nsfw"]
+
+    queues, by_prog = {}, {}
+    if films_mode != "only":
+        for t in chosen:
+            if t["kind"] != "show" or "News" in (t.get("genres") or []):
+                continue
+            eps = []
+            for e in select.episodes_for(t, ch):
+                media = _media_for((copies.get(t["key"]) or {}).get((e["season"], e["number"]), []), items)
+                if media is not None and not (children and media.get("nsfw")):
+                    # Carry the episode's effective rating (episode -> season -> show) onto the media the layout
+                    # slots, so the generalised watershed can hold an 18 back — the crawl item has no rating of its
+                    # own.
+                    eps.append(_rated(media, select.effective_rating(e, t)))
+            if eps:
+                queues[t["name"]] = eps
+                by_prog[t["name"]] = eps
+
+    def pool(kind, role=None):
+        out = []
+        for t in chosen:
+            # A segment with no role recorded is shown whole, like one tagged "programme" (match.segment_role).
+            if t["kind"] != kind or (role is not None and (t.get("role") or "programme") != role):
+                continue
+            media = _media_for((copies.get(t["key"]) or {}).get((None, None), []), items)
+            if media is not None:
+                # A film or segment's effective rating is its own; carry it so the watershed holds an 18 back.
+                out.append(_rated(media, t.get("rating")))
+        return out
+
+    # The news pool: titles with the News genre (not News as a subject), picked like any other show.
+    news = []
+    if films_mode != "only":
+        for t in chosen:
+            if t["kind"] == "show" and "News" in (t.get("genres") or []):
+                for e in select.episodes_for(t, ch):
+                    media = _media_for((copies.get(t["key"]) or {}).get((e["season"], e["number"]), []), items)
+                    if media is not None and not media.get("nsfw"):
+                        news.append(_rated(media, select.effective_rating(e, t)))
+    random.Random(seed).shuffle(news)
+
+    films = [] if films_mode == "no" else pool("film")
+    if children:
+        news = [t for t in news if not t.get("nsfw")]
+        films = [f for f in films if not f.get("nsfw")]
+    # Segments (off-air blocks, shown whole like films): only on a Classic-style channel that asks for them. Each is
+    # a queue of one, like a legacy tape, so the layout shows it whole. Only `programme`-role segments go whole; a
+    # tape's `breaks` or `junctions` become break pieces below, as the legacy route cuts them. A films-"only"
+    # channel shows nothing but films back-to-back, so segments are suppressed too (they'd interleave between films).
+    segments = pool("segment", role="programme") if ch["segments"] and classic_style and films_mode != "only" else []
+    if children:
+        segments = [sg for sg in segments if not sg.get("nsfw")]
+    for seg in segments:
+        queues[seg.get("key", seg["id"])] = [seg]
+
+    opens, closes = ch["hours"][0] * HOUR, ch["hours"][1] * HOUR
+    commercial = ch["breaks"] and classic_style
+    rng = random.Random(seed)
+    pieces = []
+    if commercial:
+        good = [t for t in cat["items"] if t["status"] == "ok" and t.get("playable") is not False]
+        rule = "children" if ch["children_adverts"] else "general"
+        pool_reels = layout.break_reels(good, (ADVERT_YEARS[0], 2005), True, rule, random.Random(seed + ch["number"]), titles)
+        pieces = [p for p in layout.cut_reels(pool_reels, rng) if advert_suits(p, rule)]
+        pieces = [p for p in pieces if not p["reel"].get("nsfw")]
+        break_len = layout.BREAK_LEN
+    elif ch.get("junctions") and classic_style:
+        # The BBC had no adverts: short continuity reels (segments tagged `junctions`, first shown on this channel)
+        # become the junctions between programmes, cut to JUNCTION_LEN as the legacy route does. Non-commercial, so
+        # the layout labels them continuity junctions rather than ad breaks.
+        junctions = pool("segment", role="junctions")
+        pieces = [p for p in layout.cut_reels(junctions, rng, layout.JUNCTION_LEN) if not p["reel"].get("nsfw")]
+        break_len = layout.JUNCTION_LEN
+    else:
+        break_len = layout.BREAK_LEN
+
+    knobs = _channel_knobs(ch)
+    news_hours = (closes - 3 * HOUR, closes) if (opens, closes) != (0, DAY) else layout.NEWS_HOURS
+    news_gap = max(knobs["news_every"], layout.NEWS_REPEAT / len(news)) if news else knobs["news_every"]
+    rng.shuffle(films)
+    return {
+        "queues": dict(queues), "by_prog": by_prog, "tapes": segments, "films": films, "news": news,
+        "segments": segments, "pieces": pieces, "commercial": commercial, "children": children, "themed": False,
+        "watershed": ch["watershed"],
+        "rating": _rating_18 if ch["watershed"] else layout.no_watershed,
+        "dayparts_filter": frozenset(ch["dayparts"]) if ch.get("dayparts") else None,
+        "films_mode": films_mode, "break_len": break_len,
+        "opens": opens, "closes": closes, "news_hours": news_hours, "news_gap": news_gap,
+        "number": ch["number"], "profile": ch["profile"],
+        "label": ch.get("name") or f"Channel {ch['number']}",
+        "closed_text": "This channel has closed down. Transmission resumes shortly.", "knobs": knobs,
+    }
+
+
+def _rating_18(item):
+    """The generalised watershed (design 6.9): anything rated 18 waits for the night, like today's nudity. Reads the
+    effective rating `_select_plan` stamped onto the media (episode -> season -> show via `select.effective_rating`,
+    a film/segment's own rating), since the flat crawl item carries no rating itself. Returns a `schedule.WATERSHED`
+    key ("light") for an 18, else None, so `film_fits` can hold it to 21:00-05:30."""
+    if item.get("nsfw"):
+        return "light"
+    return "light" if item.get("rating") == "18" else None

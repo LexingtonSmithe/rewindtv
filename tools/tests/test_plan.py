@@ -5,9 +5,10 @@ web/public/: `run` monkeypatches schedule.SCHEDULES/ROOT to tmp_path, as test_re
 autouse conftest fixture redirects the report/site modules."""
 import json
 
-from rewind import plan, schedule
-from rewind.profile_v2 import read_channel
-from rewind.schedule import DAY, daypart
+from rewind.library import plan
+from rewind.library.profile_v2 import read_channel
+from rewind.services import schedule
+from rewind.services.schedule import DAY, daypart
 
 H = 3600
 

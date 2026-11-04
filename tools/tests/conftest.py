@@ -1,6 +1,6 @@
 import pytest
 
-from rewind.text import norm
+from rewind.library.text import norm
 
 
 def make_prog(name, start, end, kids=False, channel="ITV"):
@@ -13,16 +13,64 @@ def prog():
     return make_prog
 
 
+@pytest.fixture(scope="session", autouse=True)
+def catalogue_unchanged():
+    """catalogue/ is byte-for-byte the same after the whole run as before it (R5.1)."""
+    from catalogue_guard import snapshot
+
+    from rewind.config import ROOT
+    before = snapshot(ROOT / "catalogue")
+    yield
+    assert snapshot(ROOT / "catalogue") == before, "a test run changed catalogue/: tools never write there (R5.1)"
+
+
+@pytest.fixture(autouse=True)
+def nothing_written_in_the_catalogue(monkeypatch):
+    """Any write under catalogue/ fails the test that made it (R5.1): it holds only hand-owned inputs."""
+    from catalogue_guard import install
+
+    from rewind.config import ROOT
+    install(monkeypatch, ROOT / "catalogue")
+
+
 @pytest.fixture(autouse=True)
 def nothing_written_outside(tmp_path, monkeypatch):
     """Every test's reports and catalogue page data go to its own folder, never reports/ or web/public/."""
-    from rewind import match_report, missing_report, request, site_catalogue, tag_report
+    from rewind.library import matches_report, missing_report, site_catalogue, tag_report
+    from rewind.services import data_reports, link_check, loudness, request, viewer_reports
 
-    for module in (match_report, missing_report, tag_report):
+    monkeypatch.setattr(viewer_reports, "REPORTS_DIR", tmp_path / "reports")
+    for module in (matches_report, missing_report, tag_report):
         monkeypatch.setattr(module, "REPORTS", tmp_path / "reports")
+    monkeypatch.setattr(data_reports, "USER_REPORTS", tmp_path / "user_reports")
     monkeypatch.setattr(site_catalogue, "OUT", tmp_path / "public")
     monkeypatch.setattr(request, "DIVERT_FILE", tmp_path / "requests_unresolved.txt")
     monkeypatch.setattr(request, "CONFIRM_FILE", tmp_path / "requests_resolved_check.txt")
+    monkeypatch.setattr(request, "TIMINGS_FILE", tmp_path / "reports" / "request_timings.tsv")
+    monkeypatch.setattr(link_check, "LOST_FILE", tmp_path / "reports" / "link_check_lost.txt")
+    monkeypatch.setattr(link_check, "TIMINGS_FILE", tmp_path / "reports" / "link_check_timings.tsv")
+    monkeypatch.setattr(loudness, "REPORT", tmp_path / "reports" / "loudness.md")
+    # The upload corrections: read, never written; each test's own (absent unless the test writes it), not the real one
+    from rewind.library import corrections
+    monkeypatch.setattr(corrections, "UPLOADS", tmp_path / "uploads.json")
+    # import-legacy's report (reports/function_reports/import_legacy.md) goes to the test's own folder too
+    from rewind.store.f2 import import_legacy
+    monkeypatch.setattr(import_legacy, "REPORT_DIR", tmp_path / "function_reports")
+
+
+@pytest.fixture
+def f2(tmp_path, monkeypatch):
+    """A fresh F2 database (the new schema, lookups seeded, no data) in the test's folder, pointed at by
+    DATABASE.path; with the helpers that put a small catalogue into it through the owners."""
+    from f2_fixtures import Catalogue
+
+    from rewind.config import DATABASE
+    from rewind.store.f2 import connect, schema
+    path = tmp_path / "f2.db"
+    schema.open_new(path).close()
+    monkeypatch.setattr(DATABASE, "path", path)
+    yield Catalogue(path)
+    connect.close()
 
 
 @pytest.fixture

@@ -1,0 +1,155 @@
+"""Feature films from the archive's feature_films collection: names, cheap checks, and genres from Wikipedia."""
+import re
+
+from .sources.wikipedia import wikipedia
+from .text import as_list, seconds
+
+# Each channel shows films of its own kind; a film can suit more than one channel.
+CHANNEL_GENRES = {
+    "BBC One": {"drama", "romance"},
+    "BBC Two": {"comedy", "family"},
+    "ITV": {"action", "adventure", "war", "western"},
+    "Channel 4": {"thriller", "horror", "crime", "mystery", "sci-fi"},
+    "CBBC": {"animation", "family"},
+}
+GENRES = {
+    "action": r"\baction\b|martial arts|kung fu|karate",
+    "adventure": r"adventure|swashbuckl",
+    "war": r"\bwar film\b|^war$",
+    "western": r"\bwestern\b",
+    "drama": r"\bdrama",
+    "romance": r"romanc|romantic",
+    "comedy": r"comed|parody|spoof",
+    "family": r"\bfamily\b|children",
+    "animation": r"animat|cartoon",
+    "thriller": r"thriller|suspense|chiller",
+    "horror": r"horror|zombie|vampire|slasher",
+    "crime": r"\bcrime\b|gangster|heist|\bnoir\b",
+    "mystery": r"mystery|detective",
+    "sci-fi": r"sci-?fi|science fiction",
+}
+NOT_FOR_CHILDREN = {"drama", "crime", "horror", "thriller", "war", "romance"}
+PORN = re.compile(r"porn|xxx|hardcore|\badult film", re.I)
+EXPERIMENTAL = re.compile(r"experimental|avant.garde", re.I)
+# Nudity is guessed from the archive's subject tags and description; films can be re-rated by override.
+HEAVY_NUDITY = re.compile(r"erotic|softcore|sexploitation|sex comedy|\bsex\b|adults? only|nudist|\bnaked\b|\bnude\b", re.I)
+LIGHT_NUDITY = re.compile(r"nudity|topless|exploitation|grindhouse|giallo|mondo\b", re.I)
+FOREIGN = re.compile(r"argentin|mexic|turk|espaÃ±ol|espanol|comedia|clasico|\bcine\b|bollywood|hindi|tamil|telugu|soviet|russian|german (cinema|film)|italian sex", re.I)  # noqa: E501
+ENGLISH_LEAD = re.compile(r"\b(American|British|English|Scottish|Welsh|Irish|Canadian|Australian|New Zealand|English-language)\b")
+
+
+def is_film(md):
+    coll = md.get("collection") or []
+    return "feature_films" in ([coll] if isinstance(coll, str) else coll)
+
+
+DISC_RIP = re.compile(r"\b(BD|DVD|BR)[ -]?RIP\b|Blu-?Ray|WEB-?DL|x26[45]|snyder cut", re.I)  # modern releases, not TV prints
+NOISE = re.compile(r"\b(HD|SD|(1080|720|480)p|full\W+(movie|version)|version|full$|remastered|colou?ri[sz]ed|[SK]?VCD(-\d+)?|DivX|Xvid|upscaled?|restored)\b", re.I)  # noqa: E501
+
+
+def film_name(title):
+    """'MADAME AND HER NIECE(1969)' -> 'Madame and Her Niece'; 'Rio Lobo (1970 John Wayne Western)' -> 'Rio Lobo'"""
+    name = re.sub(r"\s*[\(\[][^\)\]]*(?:[\)\]]|$)", " ", title)   # anything in brackets, even unclosed
+    name = NOISE.sub(" ", re.sub(r"\b(19|20)\d\d\b", " ", name))
+    name = re.split(r"\s+[-â€“|]\s+", name)[0]
+    name = re.sub(r"\s+", " ", name).strip(" -â€“:|.,")
+    if name.isupper():
+        name = re.sub(r"\b(And|Of|The|A|An|In|On|To|For)\b", lambda m: m.group(0).lower(), name.title())
+        name = name[0].upper() + name[1:]
+    return name
+
+
+def classify_film(identifier, md, files, title, desc, reject):
+    """Cheap checks only; the Wikipedia lookup that settles language and genre happens in film_details."""
+    try:
+        year = int(str(md.get("year") or md.get("date") or "")[:4])
+    except ValueError:
+        return reject("film: no year")
+    if not 1960 <= year <= 2005:
+        return reject("film: not from 1960-2005")
+    subjects = [s.strip() for v in as_list(md.get("subject")) for s in v.split(";") if s.strip()]
+    tags = title + " " + " ".join(subjects)
+    if PORN.search(tags + " " + desc):
+        return reject("film: pornographic")
+    if EXPERIMENTAL.search(tags):
+        return reject("film: experimental")
+    if DISC_RIP.search(title):
+        return reject("film: modern disc rip")
+    if re.search(r"documentar", tags, re.I):
+        return reject("film: documentary")
+    rating = ("heavy" if HEAVY_NUDITY.search(tags + " " + desc)
+              else "light" if LIGHT_NUDITY.search(tags + " " + desc) else None)
+    languages = " ".join(as_list(md.get("language"))).lower()
+    if languages and not re.search(r"\beng|english", languages):
+        return reject("film: not in English")
+    if not languages and FOREIGN.search(" ".join(subjects)):
+        return reject("film: not in English")
+    mp4s = [f for f in files if f["name"].lower().endswith(".mp4") and seconds(f.get("length") or 0) > 0]
+    if not mp4s:
+        return reject("film: no browser-playable copy")
+    # The longest mp4 is the whole film (multi-part uploads have no single long file);
+    # among equals, the h.264 copy is better quality than the old 512kb one.
+    pick = max(mp4s, key=lambda f: (round(seconds(f["length"]) / 60),
+                                    f.get("format") == "h.264" or f["name"].endswith(".ia.mp4")))
+    duration = seconds(pick["length"])
+    if not 60 * 60 <= duration <= 4 * 3600:
+        return reject("film: not feature length in one file")
+    return {
+        "id": identifier,
+        "kind": "film",
+        "status": "ok",
+        "title": film_name(title),
+        "year": year,
+        "english": bool(languages),
+        "nudity": rating,
+        "subjects": subjects[:20],
+        "file": pick["name"],
+        "duration": round(duration, 2),
+        "description": desc[:4000],
+    }
+
+
+def old_genres(subjects, lead):
+    """A film's genres from the archive's subject tags and the lead of its Wikipedia article (or of the upload's own
+    description): the words GENRES recognises. What tagging reads again from the stored metadata."""
+    text = "\n".join(subjects + [lead])
+    genres = sorted(g for g, pattern in GENRES.items() if re.search(pattern, text, re.I | re.M))
+    if "horror" in genres or "thriller" in genres:
+        genres = [g for g in genres if g not in ("family", "animation")]
+    return genres
+
+
+def archive_subjects(md):
+    """The subject tags an archive upload's metadata lists (split at semicolons), as classify_film reads them."""
+    return [s.strip() for v in as_list(md.get("subject")) for s in v.split(";") if s.strip()]
+
+
+def film_details(t):
+    """Summary and genres from Wikipedia ('â€¦ is a 1973 American martial arts film'), plus the archive's
+    own subject tags. Films not in English, or with no genre at all, are rejected."""
+    info = wikipedia(t["title"], t["year"]) or {}
+    lead = info.get("summary", "").split(". ")[0]
+    if not lead:
+        # Uploaders often paste Wikipedia's own lead into the description.
+        first = re.sub(r"\s+", " ", t["description"]).split(". ")[0]
+        lead = first if re.search(r"\bis an? (\d{4} )?[\w\s-]*\bfilm\b", first) else ""
+    tagged_english = t.pop("english", False) or any(s.lower() in ("english", "english language") for s in t["subjects"])
+    dubbed = re.search(r"\bdub(bed)?\b", " ".join(t["subjects"]) + " " + t["description"][:600], re.I)
+    # Wikipedia's "a 1980 Japanese epic film" beats an archive tag that may only mean English subtitles.
+    english = (ENGLISH_LEAD.search(lead) or dubbed) if lead else tagged_english
+    if not english:
+        t.update(status="rejected", reason="film: language unknown or not English")
+        return
+    if re.search(r"documentar", lead, re.I):
+        t.update(status="rejected", reason="film: documentary")
+        return
+    t["genres"] = old_genres(t["subjects"], lead)
+    t["channels"] = [ch for ch, wanted in CHANNEL_GENRES.items() if wanted & set(t["genres"])]
+    if t.get("nudity") or NOT_FOR_CHILDREN & set(t["genres"]):
+        t["channels"] = [ch for ch in t["channels"] if ch != "CBBC"]   # "a family drama" isn't a children's film
+    if not t["channels"]:
+        t.update(status="rejected", reason="film: genre unknown")
+        return
+    label = f"{t['title']} ({t['year']})"
+    t["timing"] = "exact"
+    t["chapters"] = [{"at": 0, "title": label, **info}]

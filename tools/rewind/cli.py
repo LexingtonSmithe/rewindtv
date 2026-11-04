@@ -1,70 +1,102 @@
-"""The command line: crawl, schedule, programmes, loudness, match, tag, reports. See the package docstring."""
+"""The command line: request, tag, link-check, loudness, viewer-reports, site, data-reports, schedule, import-legacy,
+migrate-schema. See the package docstring."""
 import argparse
 import sys
 from pathlib import Path
 
 from . import __doc__ as PACKAGE_DOC
-from .channels import ON_AIR
 from .config import DATABASE, ROOT
-from .crawl import crawl
-from .loudness import measure_all
-from .migrate import migrate
-from .profiles import all_profile_ids
-from .programmes import build_programmes
-from .reports import process_reports
-from .schedule import schedule_all
+from .library.channels import ON_AIR
+from .library.profiles import all_profile_ids
+from .store.migrations import SchemaBehind
+
+
+def path_arg(path):
+    """A path given on the command line: relative ones are from the project folder."""
+    return path if path.is_absolute() else ROOT / path
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=PACKAGE_DOC.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("crawl", help="update the catalogue")
-    c.add_argument("--full", action="store_true", help="search the whole archive, not just recent uploads")
-    c.add_argument("--quick", action="store_true", help="no searching or link checks")
+    rq = sub.add_parser("request", help="acquire programmes and films from a flat list: resolve, find, place, tag and "
+                                        "score each named title, one at a time")
+    rq.add_argument("list", type=Path, help="the flat list to work through (one name per line, alternates after |)")
+    rq.add_argument("--source", choices=["human", "recheck"], required=True,
+                    help="human: resolve and retrieve each name; recheck: search already-known titles only")
+    rq.add_argument("--refresh", action="store_true", help="ask TVmaze and TMDB again instead of using what's cached")
+    t = sub.add_parser("tag", help="work out the labels and renown of exactly the titles you give it (no reports, "
+                                   "no site)")
+    t.add_argument("list", type=Path, nargs="?", help="a flat list of names (the request-list format)")
+    t.add_argument("--keys", nargs="+", metavar="KEY", help="title keys instead of a list")
+    t.add_argument("--all", action="store_true", dest="everything",
+                   help="every title: only for a confirmed correction, named by --confirmed")
+    t.add_argument("--confirmed", metavar="NAME", help="the confirmed correction that needs --all")
+    lc = sub.add_parser("link-check", help="check that stored videos still load (the due ones, or a list's titles')")
+    lc.add_argument("list", type=Path, nargs="?", help="a flat list of names: only their titles' copies")
+    ld = sub.add_parser("loudness", help="measure the loudness of files not yet measured, for levelling the volume "
+                                         "(needs ffmpeg; run by hand)")
+    ld.add_argument("list", type=Path, nargs="?", help="a flat list of names: only their titles' copies")
+    r = sub.add_parser("viewer-reports", help="pull viewers' reports from the site, act on them, and write the "
+                                              "reports page")
+    r.add_argument("--no-pull", action="store_true", help="just deal with reports already pulled")
+    r.add_argument("--out", type=Path, help="where the page goes (default: reports/function_reports/reports.html)")
+    sub.add_parser("site", help="write the catalogue page's data (web/public/catalogue.json and titles/)")
+    dr = sub.add_parser("data-reports", help="answer a named question about the catalogue from the database "
+                                             "(reports/user_reports/<name>.md and .txt); no name lists them")
+    dr.add_argument("name", nargs="?", help="matches, tags or missing")
     s = sub.add_parser("schedule", help="write each profile's schedules (web/public/schedules/<id>/) from the catalogue")
     s.add_argument("--seed", type=int, default=1997, help="change to shuffle the running order")
     s.add_argument("--channel", type=int, choices=sorted(ON_AIR.values()), help="just this channel number")
     s.add_argument("--profile", choices=all_profile_ids(), help="just this profile (default: every one)")
-    sub.add_parser("programmes", help="rebuild catalogue/programmes.json from Wikipedia")
-    sub.add_parser("loudness", help="measure each video's loudness, for levelling the volume (needs ffmpeg)")
-    sub.add_parser("migrate", help="import the old JSON catalogue and caches into the database")
-    r = sub.add_parser("reports", help="pull viewers' reports from the site, act on them, and write the reports page")
-    r.add_argument("--no-pull", action="store_true", help="just deal with reports already pulled")
-    r.add_argument("--out", type=Path, help="where the page goes (default: reports/reports.html)")
-    m = sub.add_parser("match", help="match each programme to TVmaze and TMDB, and each upload to its episode")
-    m.add_argument("--show", metavar="NAME", help="just this programme")
-    m.add_argument("--refresh", action="store_true", help="ask TVmaze and TMDB again instead of using what's cached")
-    m.add_argument("--report-only", action="store_true", help="just write reports/matches.md from what's matched")
-    sub.add_parser("tag", help="work out every show's, film's and tape's genres, labels, rating and measures "
-                              "(match runs this at the end)")
-    rq = sub.add_parser("request", help="acquire programmes and films from a flat list: resolve, tag and search "
-                                        "archive.org for a copy of each named title")
-    rq.add_argument("list", type=Path, help="the flat list to work through (one name per line, alternates after |)")
-    rq.add_argument("--source", choices=["human", "recheck"], required=True,
-                    help="human: resolve, tag and search each name; recheck: search already-known titles only")
-    rq.add_argument("--refresh", action="store_true", help="ask TVmaze and TMDB again instead of using what's cached")
+    ms = sub.add_parser("migrate-schema", help="bring the database's schema up to date (backs it up first)")
+    ms.add_argument("--plan", action="store_true", help="show what the data-changing migrations would do, and stop")
+    ms.add_argument("--yes", action="store_true", help="run data-changing migrations (after seeing their --plan)")
+    il = sub.add_parser("import-legacy", help="build a new-schema database from today's (read-only on today's)")
+    il.add_argument("--target", type=Path, help="the new database file, which must not exist or be empty "
+                                                "(default: rewind-f2.db beside the current one)")
     ap.epilog = f"Data is kept in {DATABASE.path} (set REWIND_DATABASE to move it)."
     args = ap.parse_args(argv)
     print(f"Database: {DATABASE.path}", file=sys.stderr)
-    if args.cmd == "migrate":
-        migrate()
-    elif args.cmd == "crawl":
-        crawl(args.full, args.quick)
-    elif args.cmd == "programmes":
-        build_programmes()
-    elif args.cmd == "loudness":
-        measure_all()
-    elif args.cmd == "match":
-        from .match import run
-        from .match_report import write_report
-        write_report() if args.report_only else run(args.show, args.refresh)
+    if args.cmd == "migrate-schema":
+        from .services import migrate_schema
+        migrate_schema.run(show_plan=args.plan, yes=args.yes)
+        return
+    if args.cmd == "import-legacy":
+        from .services import import_legacy
+        import_legacy.run(args.target)
+        return
+    from .library.corrections import BadCorrections
+    from .library.lists import BadList
+    try:
+        run_command(args)
+    except (SchemaBehind, BadCorrections, BadList) as e:   # migrate-schema first; or fix the hand file named
+        sys.exit(str(e))
+
+
+def run_command(args):
+    """Hand the command to its service (the one place that imports them)."""
+    if args.cmd == "request":
+        from .services import request
+        request.run(path_arg(args.list), args.source, args.refresh)
     elif args.cmd == "tag":
-        from .tag import run as tag
-        tag()
-    elif args.cmd == "request":
-        from .request import run as request
-        request(args.list if args.list.is_absolute() else ROOT / args.list, args.source, args.refresh)
-    elif args.cmd == "reports":
-        process_reports(not args.no_pull, args.out if not args.out or args.out.is_absolute() else ROOT / args.out)
+        from .services import tag
+        tag.run(path_arg(args.list) if args.list else None, args.keys, args.everything, args.confirmed)
+    elif args.cmd == "link-check":
+        from .services import link_check
+        link_check.run(path_arg(args.list) if args.list else None)
+    elif args.cmd == "loudness":
+        from .services import loudness
+        loudness.run(path_arg(args.list) if args.list else None)
+    elif args.cmd == "viewer-reports":
+        from .services import viewer_reports
+        viewer_reports.process_reports(not args.no_pull, path_arg(args.out) if args.out else None)
+    elif args.cmd == "site":
+        from .services import site
+        site.run()
+    elif args.cmd == "data-reports":
+        from .services import data_reports
+        data_reports.run(args.name)
     else:
-        schedule_all(args.seed, args.channel, args.profile)
+        from .services import schedule
+        schedule.schedule_all(args.seed, args.channel, args.profile)

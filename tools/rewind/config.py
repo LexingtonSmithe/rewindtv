@@ -4,14 +4,11 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-OVERRIDES = ROOT / "catalogue" / "overrides.json"     # hand corrections: in git
-PROGRAMMES = ROOT / "catalogue" / "programmes.json"   # the popular-programme list: in git
+PROGRAMMES = ROOT / "catalogue" / "programmes.json"   # the popular-programme list: a hand-owned input, in git
+USER_REPORTS = ROOT / "reports" / "user_reports"          # what the owner asked for (data-reports): never read back
+FUNCTION_REPORTS = ROOT / "reports" / "function_reports"  # what a service wrote after it acted
 SCHEDULES = ROOT / "web" / "public" / "schedules"   # a folder per profile: schedules/<id>/<id>_schedule_N.json etc.
 UA = {"User-Agent": "rewind-tv-pilot/0.1 (personal project)"}
-
-# Before the database, the catalogue and caches were JSON files here; `migrate` imports them.
-LEGACY_CATALOGUE = ROOT / "catalogue" / "catalogue.json"
-LEGACY_CACHE = ROOT / "tools" / ".cache"
 
 
 def _default_database():

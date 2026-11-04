@@ -1,4 +1,4 @@
-from rewind import copies
+from rewind.library import copies
 
 ITEMS = {
     "a": {"id": "a", "status": "ok", "file": "a.mp4", "playable": True, "checked": "2026-10-01"},

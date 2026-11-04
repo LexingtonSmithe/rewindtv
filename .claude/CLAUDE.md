@@ -1,5 +1,25 @@
 # Rewind TV: context for AI assistants
 
+> [!CAUTION]
+> ## ⚠️ OVERRIDDEN BY KIRO — READ THESE FIRST ⚠️
+>
+> **Much of this file describes the old MVP batch pipeline (`programmes` → `crawl` → `match` → `tag` → `schedule`),
+> which is being replaced.** Where anything below conflicts with the documents listed here, **they win**.
+>
+> - **`.kiro/steering/architecture-principles.md`**: the rules every change must follow. These are the principles,
+>   the decisions already made, the questions to answer before implementing, and the red flags.
+> - **`.kiro/steering/historic-data-changes.md`**: any change that affects data already in the catalogue needs a
+>   warning first, then a targeted correction proposal, and waits for the owner's go-ahead.
+> - **`.kiro/specs/architecture/architecture.md`**: the architecture as it stands today, the target design, the
+>   gap between them, and a flow diagram for each scenario.
+> - **`.kiro/specs/methodical-catalogue/`** and **`.kiro/specs/franchise-matching/`**: the specs being built now.
+>
+> In particular: `crawl`, `match` and `programmes` are being retired. Don't extend them. Don't add jobs onto
+> existing commands. Tools never write into `catalogue/`.
+>
+> Treat the rest of this file as background on how things worked, and on the user's content rules and preferences.
+> Those still hold unless a document above says otherwise.
+
 Claude Code loads this file automatically. Read the [README](../README.md) first: it covers what the project is,
 the layout, how it works and the commands. This file adds what isn't obvious from the code.
 
@@ -172,7 +192,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   are scoped to `#tapeInfo`; a generic `details` rule once restyled the header menu.
 - When a wrong upload slips through, prefer a general rule in `classify.py` or `programmes.py` (e.g.
   `title_problem`, `US_GAME_SHOW`, `PUBLIC_ACCESS`) with a test. Fall back to an exclude in
-  `catalogue/overrides.json`.
+  `catalogue/corrections/uploads.json`.
 
 ## The catalogue: titles, copies, tags (`match.py`, `copies.py`, `tag.py`, `tags.py`)
 
@@ -188,7 +208,7 @@ uploads are **copies** found of it, one source among others. Don't go back to bu
   `episodes` has its own `title`). A title's labels live in its JSON `data`.
 - **Wanted** (`match.wanted_programmes`): Classic's list (`load_programmes()`: `programmes.json` with the news,
   soap and hand lists) and every profile's lists. Every wanted programme gets a title, uploads or not; a programme
-  with uploads on no list keeps one too. `"wanted": false` in `shows.json` takes one off. A title is deleted only
+  with uploads on no list keeps one too. `"wanted": false` in `corrections/titles.json` takes one off. A title is deleted only
   when neither wanted nor uploaded: losing its uploads never deletes it.
 - **Copies** (`copies.py`): a title's uploads by episode, from `matches` and the items (source, link, playable,
   checked, fails, nsfw). An episode is **available** when a copy isn't known to be unplayable. Completeness counts
@@ -201,7 +221,7 @@ uploads are **copies** found of it, one source among others. Don't go back to bu
   and runs `tag` at the end.
 
 `python -I tools/catalogue.py tag` (about 4 seconds; no requests beyond details not yet fetched) works everything
-out again each time and saves it on the titles, seasons and episodes. It stops first if `shows.json` has a wrong
+out again each time and saves it on the titles, seasons and episodes. It stops first if `corrections/titles.json` has a wrong
 value, listing every one.
 
 - **Genres** (`tags.py`): one two-level table, `GENRES` (17 genres, each with its sub-genres and the summary words
@@ -233,7 +253,7 @@ value, listing every one.
   (`tags.ESTIMATE_MARK`) and the user's note `tags.ESTIMATE_NOTE`, wherever ratings or guessed completeness are
   shown; keep that when tags and ratings go into the site's descriptions. Viewers' NSFW reports rate the matched
   episode 18.
-- **Hand corrections** in `catalogue/shows.json`, by the title's name (a film's as "Title (Year)"): `tvmaze`,
+- **Hand corrections** in `catalogue/corrections/titles.json`, by the title's name (a film's as "Title (Year)"): `tvmaze`,
   `tmdb`, `wanted`, `genres` (replaces), `genres+`, `genres-`, `subjects`, `rating`, `seasons`
   (`{"3": {"rating": "15"}}`), `special` (`{"0x2": true}`), `first_shown_on`, `countries`, `format`, `animated`,
   `audience`. Each is checked. `_why` is a note to self.
@@ -252,9 +272,9 @@ value, listing every one.
 - `python -I tools/catalogue.py match` matches each programme (wanted or with uploads) to a TVmaze show and a TMDB
   one, reads its seasons and episodes, and matches each upload to its episode; then films, segments, TMDB details
   and `tag`. `save_items` leaves these tables alone. `--show NAME` does one show, `--refresh` asks the listings
-  again, and `--report-only` just rewrites `reports/matches.md`. A full run with new programmes takes a couple of
+  again, and `--report-only` just rewrites `reports/user_reports/matches.md`. A full run with new programmes takes a couple of
   hours, one request at a time; afterwards it's minutes, from the cache.
-- It only re-matches a show when its uploads, its `catalogue/shows.json` entry or `RULES_VERSION` change. Bump
+- It only re-matches a show when its uploads, its `catalogue/corrections/titles.json` entry or `RULES_VERSION` change. Bump
   `RULES_VERSION` after changing the matching rules.
 - Names compare folded, without apostrophes ("The Queens Nose" is The Queen's Nose), with "The" optional, and
   without what uploaders add and the listings leave off (": The Animated Series").
@@ -264,7 +284,7 @@ value, listing every one.
   - the version whose run covers most upload years wins, then a British one for Classic programmes, then the one
     that began nearest the earliest upload;
   - no version covering any upload year means no match.
-  - Hand fixes go in `shows.json` (`{"tvmaze": id}` or `null`).
+  - Hand fixes go in `corrections/titles.json` (`{"tvmaze": id}` or `null`).
 - Matching uploads, the first rule that gives one answer: numbers, then date, then title, then order (an absolute
   number or a "101"-style production code, checked against the upload's own title), then none.
   - Dates aren't title words: TVmaze titles soap episodes by date.
@@ -300,8 +320,8 @@ value, listing every one.
 the lines in that list (a strict allow-list; it never queries the DB for "what to do"). `requests.txt` is the
 human wishlist. For each name it resolves show (TVmaze) and film (TMDB) independently, in parallel, and commits
 only a single confident match: an **exact** name match beats a **loose** one across kinds (so "Red Dwarf" the show
-beats "The Red Dwarf" the film), the passed-over one logged to `catalogue/requests_resolved_check.txt`; a genuine
-exact/exact tie, several in-era series, or UK/US versions divert to `catalogue/requests_unresolved.txt` (nothing
+beats "The Red Dwarf" the film), the passed-over one logged to `reports/function_reports/requests_resolved_check.txt`; a genuine
+exact/exact tie, several in-era series, or UK/US versions divert to `reports/function_reports/requests_unresolved.txt` (nothing
 committed — the owner edits and re-feeds). A resolved name is created/tagged/searched and marked `origin=requested`
 even with no copy. `--source human` tags only the titles it touched (not the whole catalogue). `--source recheck`
 takes a list of already-known titles and does the archive search only, stamping `links_checked_at`, leaving origin.
@@ -338,7 +358,7 @@ never triggers a crawl.
   (the player only ever turns a video down, so other sound complaints come to no harm).
   Everything else is left for the user to decide. Changes go into the database at once, so a `schedule` is
   enough, without a crawl.
-- The tool writes `reports/reports.html` from every report kept: uploads by total (most first), expanding to each
+- The tool writes `reports/function_reports/reports.html` from every report kept: uploads by total (most first), expanding to each
   reason's count and outcome, then each report (channel, video time, report time). It filters to 1, 3, 7 or all
   days. The data goes in as JSON with `<` escaped and is rendered with `textContent`: titles come from archive.org.
 
