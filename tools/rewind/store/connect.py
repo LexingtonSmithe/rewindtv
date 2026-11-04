@@ -62,6 +62,14 @@ def connection():
     return conn
 
 
+def read_only(path):
+    """A fresh read-only connection to an F2 database file at `path`, for a reader that must not touch it — the
+    before/after comparison (title-matching R7.3) opens the older copy, which is at an earlier migration and must be
+    left exactly as it is. Not checked against LATEST (it is deliberately older) and not pooled. The caller closes
+    it. Opening a database file lives here, never outside the store (architecture R2)."""
+    return sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=60)
+
+
 def close():
     """Close this thread's connection (tests, and before a file is moved)."""
     conn = getattr(_local, "conn", None)

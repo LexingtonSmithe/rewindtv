@@ -174,7 +174,12 @@ def title(key):
 
 def titles(keys):
     """{key: Title} for those that exist."""
-    conn = connection()
+    return titles_on(connection(), keys)
+
+
+def titles_on(conn, keys):
+    """{key: Title} for those that exist, read on a given connection (for a migration, which owns its own
+    connection: the back-fill reads the titles its copies belong to, title-matching R6.8)."""
     out = {}
     for batch in chunks(list(dict.fromkeys(keys))):
         out.update(_load(conn, _where_keys(batch), batch))

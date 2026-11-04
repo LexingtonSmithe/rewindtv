@@ -2,6 +2,7 @@ import pytest
 
 from rewind.library import profile_v2
 from rewind.library.profile_v2 import ProfileError, read, read_channel
+from rewind.store import copies
 
 
 def ch(**kw):
@@ -188,4 +189,4 @@ def test_the_copy_floor_is_a_profile_setting_a_channel_overrides():
                          "channels": [{"number": 1}, {"number": 2, "min_copy_confidence": "settled"}]})
     one, two = p["channels"]
     assert p["settings"]["min_copy_confidence"] == (2.0, 2) and one["min_copy_confidence"] == (2.0, 2)
-    assert two["min_copy_confidence"] == (3, 3)
+    assert two["min_copy_confidence"] == copies.LEVELS["settled"]   # a level name resolves to its floor

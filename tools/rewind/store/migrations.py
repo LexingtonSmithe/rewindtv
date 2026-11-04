@@ -38,9 +38,11 @@ class CannotMigrate(RuntimeError):
 class Migration:
     number: int
     name: str
-    apply: Callable[[sqlite3.Connection], None]
+    apply: Callable[[sqlite3.Connection], None] | None = None
     changes_data: bool = False   # True: a correction, run only with --yes after its plan has been seen
     plan: Callable[[sqlite3.Connection], str] | None = None   # counts and a before/after sample, for --plan
+    # A data-changing migration whose evidence lives in the library (which the store can't import) leaves `apply` and
+    # `plan` None: the service supplies them as a hook, {number: (apply(conn), plan(conn))}, at migrate_schema().
 
 
 def _built_new(conn):
@@ -63,7 +65,11 @@ MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     Migration(2, "match method: sibling", _sibling_method),
     Migration(3, "media files: language and language_mismatch", _language_columns),
-    # Migration(4, "...", apply, changes_data=..., plan=...),   <- the next change goes here
+    # 4 and 5 change stored data from stored data alone (no network); their apply/plan live in the library
+    # (library.steps.backfill), supplied as hooks by services.migrate_schema (the store can't import the library).
+    Migration(4, "back-fill file language from stored metadata", changes_data=True),
+    Migration(5, "back-fill copy checks from stored data", changes_data=True),
+    # <- the next change goes here (4 runs before 5: the language check reads the column)
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"
@@ -87,13 +93,35 @@ def pending(conn):
     return [m for m in MIGRATIONS if m.number not in done]
 
 
-def run(conn, migrations):
+def _apply_of(m, hooks):
+    """The function that applies a migration: its own `apply`, or (for a data-changing one with none) the apply half
+    of its hook. A data-changing migration with neither can't be run."""
+    if m.apply is not None:
+        return m.apply
+    hook = (hooks or {}).get(m.number)
+    if hook is None:
+        raise CannotMigrate(f"migration {m.number} ({m.name}) needs a hook to run, and none was given")
+    return hook[0]
+
+
+def _plan_of(m, hooks):
+    """The function that plans a migration (counts and a sample for --plan): its own `plan`, or the plan half of its
+    hook, or None."""
+    if m.plan is not None:
+        return m.plan
+    hook = (hooks or {}).get(m.number)
+    return hook[1] if hook else None
+
+
+def run(conn, migrations, hooks=None):
     """Apply these migrations in order, each in its own transaction, recording each. Stops at the first failure,
-    leaving the database at the last one that succeeded."""
+    leaving the database at the last one that succeeded. `hooks` supplies the apply for a data-changing migration
+    whose evidence lives in the library (title-matching R6.8)."""
     for m in migrations:
+        apply = _apply_of(m, hooks)
         conn.execute("BEGIN IMMEDIATE")
         try:
-            m.apply(conn)
+            apply(conn)
             conn.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, ?)",
                          (m.number, m.name, datetime.now(timezone.utc).replace(microsecond=0).isoformat()))
             conn.execute("COMMIT")
@@ -133,9 +161,11 @@ def backup(path):
     return target
 
 
-def migrate_schema(path, show_plan=False, yes=False, out=sys.stderr):
+def migrate_schema(path, show_plan=False, yes=False, out=sys.stderr, hooks=None):
     """The `migrate-schema` command: list what's pending; with `show_plan`, print each data-changing migration's
-    plan and stop; otherwise back up and run them (data-changing ones only with `yes`). Returns the numbers run."""
+    plan and stop; otherwise back up and run them (data-changing ones only with `yes`). Returns the numbers run.
+    `hooks` {number: (apply(conn), plan(conn))} supplies the apply/plan of a data-changing migration whose evidence
+    lives in the library (title-matching R6.8)."""
     path = Path(path)
     if not path.exists():
         raise CannotMigrate(f"No database at {path} (build one with `import-legacy`)")
@@ -154,12 +184,13 @@ def migrate_schema(path, show_plan=False, yes=False, out=sys.stderr):
         corrections = [m for m in waiting if m.changes_data]
         if show_plan or (corrections and not yes):
             for m in corrections:
-                print(f"\nPlan for {m.number}. {m.name}:\n{m.plan(conn) if m.plan else '(no plan given)'}", file=out)
+                plan = _plan_of(m, hooks)
+                print(f"\nPlan for {m.number}. {m.name}:\n{plan(conn) if plan else '(no plan given)'}", file=out)
             if not show_plan:
                 print("\nThese change stored data: review the plan above, then run again with --yes.", file=out)
             return []
         print(f"Backed up to {backup(path)}", file=out)
-        run(conn, waiting)
+        run(conn, waiting, hooks)
         print(f"Done: now at migration {LATEST}.", file=out)
         return [m.number for m in waiting]
     finally:

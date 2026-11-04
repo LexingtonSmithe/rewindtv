@@ -313,7 +313,7 @@ def queue_files(ch, copies, n=3):
 
 def test_a_channel_with_a_floor_skips_an_episode_whose_only_copy_is_weak():
     copies = show_copies("Alpha", 3)
-    scored(copies, 1, agrees=3, basis=3, total=9)           # strong
+    scored(copies, 1, agrees=4, basis=4, total=9)           # strong (settled is (4, 4))
     scored(copies, 2, agrees=1, basis=1, total=9)           # weak
     scored(copies, 3, agrees=4, disagrees=1, basis=5, total=9)   # disagreeing
     assert queue_files(channel(genres=["Drama"], min_copy_confidence="settled"), copies) == ["Alpha-1-1.mp4"]
@@ -324,7 +324,7 @@ def test_a_channel_with_a_floor_skips_an_episode_whose_only_copy_is_weak():
 def test_a_copy_with_no_checks_passes_the_floor_and_a_second_copy_can_carry_the_episode():
     copies = show_copies("Alpha", 2)                        # unscored, as the import's are
     weak = {**copies[(1, 2)][0], "score": {"agrees": 1, "disagrees": 0, "basis": 1, "total": 9}}
-    strong = {**copies[(1, 2)][0], "score": {"agrees": 3, "disagrees": 0, "basis": 3, "total": 3}}
+    strong = {**copies[(1, 2)][0], "score": {"agrees": 4, "disagrees": 0, "basis": 4, "total": 4}}
     copies[(1, 2)] = [weak, strong]
     assert queue_files(channel(genres=["Drama"], min_copy_confidence="settled"), copies, 2) == [
         "Alpha-1-1.mp4", "Alpha-1-2.mp4"]

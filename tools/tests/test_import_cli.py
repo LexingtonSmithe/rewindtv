@@ -178,10 +178,11 @@ def test_migrate_schema_is_wired_to_the_current_database(imported, monkeypatch):
     target, _ = imported
     monkeypatch.setattr(DATABASE, "path", target)
     calls = []
-    monkeypatch.setattr(migrations, "migrate_schema", lambda path, show_plan, yes: calls.append((path, show_plan, yes)))
+    monkeypatch.setattr(migrations, "migrate_schema",
+                        lambda path, show_plan, yes, hooks: calls.append((path, show_plan, yes, bool(hooks))))
     run("migrate-schema", "--plan")
     run("migrate-schema", "--yes")
-    assert calls == [(target, True, False), (target, False, True)]
+    assert calls == [(target, True, False, True), (target, False, True, True)]
 
 
 def test_migrate_schema_finds_the_new_database_up_to_date_and_changes_nothing(imported):

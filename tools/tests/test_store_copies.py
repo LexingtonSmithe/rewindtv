@@ -277,8 +277,9 @@ def test_the_levels_a_score_falls_in():
     def s(agrees, disagrees, basis, total):
         return {"agrees": agrees, "disagrees": disagrees, "basis": basis, "total": total}
     assert copies.level_of(None) == copies.level_of(s(0, 0, 0, 0)) == "unscored"
-    assert copies.level_of(s(3, 0, 3, 9)) == "strong"
-    assert copies.level_of(s(2, 0, 2, 9)) == "weak"                # perfect on almost nothing
+    assert copies.level_of(s(4, 0, 4, 9)) == "strong"              # settled is (4, 4): four checks, all agreeing
+    assert copies.level_of(s(3, 0, 3, 9)) == "weak"                # perfect on too little (below settled)
+    assert copies.level_of(s(2, 0, 2, 9)) == "weak"
     assert copies.level_of(s(5, 1, 6, 9)) == "disagreeing"
 
 

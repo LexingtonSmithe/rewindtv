@@ -1,12 +1,23 @@
-"""The `migrate-schema` command: bring the database's schema up to date, after a backup."""
+"""The `migrate-schema` command: bring the database's schema up to date, after a backup.
+
+The data-changing migrations (title-matching R4.4, R6.8) work their answers out from stored data alone, through the
+library's back-fill step; the store can't import the library, so the apply/plan for those migrations are passed in
+here as hooks, {number: (apply(conn), plan(conn))}.
+"""
 import sys
 
 from ..config import DATABASE
+from ..library.steps import backfill
 from ..store import migrations
+
+HOOKS = {
+    4: (backfill.apply_language, backfill.plan_language),
+    5: (backfill.apply_checks, backfill.plan_checks),
+}
 
 
 def run(show_plan=False, yes=False):
     try:
-        migrations.migrate_schema(DATABASE.path, show_plan=show_plan, yes=yes)
+        migrations.migrate_schema(DATABASE.path, show_plan=show_plan, yes=yes, hooks=HOOKS)
     except migrations.CannotMigrate as e:
         sys.exit(str(e))

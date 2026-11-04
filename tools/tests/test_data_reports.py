@@ -43,7 +43,7 @@ def test_an_unknown_question_is_refused():
         data_reports.run("nonsense")
 
 
-@pytest.mark.parametrize("name", ["matches", "tags", "missing", "low-confidence"])
+@pytest.mark.parametrize("name", ["matches", "tags", "missing", "low-confidence", "language"])
 def test_each_question_writes_its_report_and_list_and_changes_nothing(catalogue, name):
     before = snapshot()
     md, txt = data_reports.run(name)
@@ -121,3 +121,22 @@ def test_low_confidence_with_nothing_weak_writes_an_empty_list(catalogue):
     md, txt = data_reports.run("low-confidence")
     assert names_in(txt) == [] and "None." in md.read_text(encoding="utf-8")
     assert "no checks recorded yet" in md.read_text(encoding="utf-8")     # (the legacy copies are unscored)
+
+
+# ---------- language (title-matching R4.4) ----------
+
+def test_language_lists_the_files_whose_text_disagreed_with_the_field(catalogue):
+    from rewind.store import archive, connect
+    # One file placed on Red Dwarf 1x3 with a flagged mismatch (set directly through the owner's back-fill writer).
+    catalogue.place("tvmaze:1", catalogue.file("de", "a.mp4", title="Red Dwarf (German dub)"), 1, 3)
+    conn = connect.connection()
+    conn.execute("BEGIN")
+    archive.fill_language(conn, {archive.file_id(("de", "a.mp4"), conn): ("English", "field=English; text=German")})
+    conn.execute("COMMIT")
+    before = snapshot()
+    md, txt = data_reports.run("language")
+    report = md.read_text(encoding="utf-8")
+    assert report.startswith("# Language mismatches")
+    assert "de/a.mp4: English — field=English; text=German [tvmaze:1]" in report
+    assert names_in(txt) == ["Red Dwarf"]
+    assert snapshot() == before                                  # the database is as it was

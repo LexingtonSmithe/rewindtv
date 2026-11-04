@@ -13,9 +13,12 @@ from .lookups import id_of
 CONFIDENCE_VERSION = "2"   # the checks' rules stamp (2: every check recorded where the copy is placed, R3.7)
 
 # The two named levels of copy confidence, as `(agrees, basis)` floors (title-matching R6.5). A copy at or above
-# "settled" is left alone (R3.5). "placed": no floor beyond the placing rules themselves, for now. Provisional:
-# set from the real spread once the checks are back-filled.
-LEVELS = {"settled": (3, 3), "placed": None}
+# "settled" is left alone (R3.5). These are set from the real spread of the back-filled catalogue (R6.8): with
+# `settled = (4, 4)` a copy placed by `numbers`/`title` with its link and runtime checks agreeing is settled (full
+# agreement over four or more checks), while one placed by `order` (which counts half) or `date` alone, or with any
+# disagreement, is not. "placed" is None: R3.1/R3.2 already reject an upload that contradicts the title at placement,
+# so there is no extra placing floor; a placed copy is simply one the rules put somewhere.
+LEVELS = {"settled": (4, 4), "placed": None}
 
 COPY_SELECT = (
     "SELECT c.id, t.key, a.identifier, f.file_name, COALESCE(e.season_number, c.season_number), e.episode_number, "
@@ -247,6 +250,35 @@ def replace(old_id, copy, checks=()):
             _record_checks(conn, new_id, checks, (copy.get("stamps") or {}).get("confidence") or CONFIDENCE_VERSION)
         conn.execute("UPDATE copies SET replaced_by = ? WHERE id = ?", (new_id, old_id))
     return new_id
+
+
+def without_checks(conn):
+    """The live copies that have no checks recorded (the import's, until back-filled): [(copy id, title key,
+    file_key, season, number, how)], in copy order. A read on a given connection, for the back-fill's plan and apply
+    (title-matching R6.8)."""
+    return [(cid, key, (identifier, file_name), season, number, how)
+            for cid, key, identifier, file_name, season, number, how in conn.execute(
+                "SELECT c.id, t.key, a.identifier, f.file_name, COALESCE(e.season_number, c.season_number), "
+                "e.episode_number, m.name FROM copies c JOIN titles t ON t.id = c.title_id "
+                "JOIN media_files f ON f.id = c.media_file_id JOIN archive_items a ON a.id = f.item_id "
+                "JOIN match_methods m ON m.id = c.method_id LEFT JOIN episodes e ON e.id = c.episode_id "
+                "WHERE c.replaced_by IS NULL AND NOT EXISTS (SELECT 1 FROM copy_checks k WHERE k.copy_id = c.id) "
+                "ORDER BY c.id")]
+
+
+def fill_checks(conn, rows, version=CONFIDENCE_VERSION):
+    """Back-fill the checks of copies that have none (title-matching R6.8), on a given connection (the migration owns
+    the transaction). `rows` is {copy id: [CopyCheck]}. Idempotent: a copy that already has checks is skipped, so a
+    re-run changes nothing. Returns how many copies were filled."""
+    filled = 0
+    for copy_id, checks in rows.items():
+        if conn.execute("SELECT 1 FROM copy_checks WHERE copy_id = ?", (copy_id,)).fetchone():
+            continue   # already has checks (a re-run, or placed since): leave it
+        if conn.execute("SELECT 1 FROM copies WHERE id = ? AND replaced_by IS NULL", (copy_id,)).fetchone() is None:
+            continue   # gone or displaced since the plan was read
+        _record_checks(conn, copy_id, checks, version)
+        filled += 1
+    return filled
 
 
 def set_checks(copy_id, checks, version=CONFIDENCE_VERSION):

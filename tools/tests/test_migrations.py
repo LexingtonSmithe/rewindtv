@@ -110,7 +110,11 @@ def test_a_database_at_migration_1_migrates_to_what_a_new_one_is(built, tmp_path
     raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (1, 'the schema', 'then')")
     raw.execute("COMMIT")
     raw.close()
-    assert migrations.migrate_schema(old, out=io.StringIO()) == list(range(2, migrations.LATEST + 1))
+    # 4 and 5 change stored data, so they wait for --yes (and their hooks); on this empty database the hooks have
+    # nothing to fill. The schema shape (tables, views, lookups) is the same as a fresh database all the same, as
+    # 4 and 5 add none.
+    hooks = {4: (lambda conn: None, lambda conn: "nothing"), 5: (lambda conn: None, lambda conn: "nothing")}
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
 
     def shape(path):
         with sqlite3.connect(path) as conn:

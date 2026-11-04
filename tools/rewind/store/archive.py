@@ -156,6 +156,50 @@ def save_classified(item, files):
             _save_file(conn, item_id, item["identifier"], f)
 
 
+def _has_language_column(conn):
+    """Whether `media_files.language` exists yet (migration 3). A plan run before the schema migrations have been
+    applied sees it absent: every file is then "without language"."""
+    return any(r[1] == "language" for r in conn.execute("PRAGMA table_info(media_files)"))
+
+
+def files_without_language(conn):
+    """The files whose `language` isn't set yet, with their item's identifier (so the back-fill can read the item's
+    stored metadata): [(file id, identifier, file_name)] in file order. A read on a given connection, for the
+    language back-fill's plan and apply (title-matching R4.4). Before the column exists (a plan run before the schema
+    migrations), every file counts as without a language."""
+    column = "f.language IS NULL" if _has_language_column(conn) else "1 = 1"
+    return conn.execute(f"SELECT f.id, a.identifier, f.file_name FROM media_files f "
+                        f"JOIN archive_items a ON a.id = f.item_id WHERE {column} "
+                        f"ORDER BY f.id").fetchall()
+
+
+def fill_language(conn, answers):
+    """Back-fill `language` and `language_mismatch` for files that have no language yet (title-matching R4.4), on a
+    given connection (the migration owns the transaction). `answers` is {file id: (language, mismatch)}; a file whose
+    language is None is left out (nothing to say). Idempotent: a file whose language is already set is skipped.
+    Returns how many files were filled."""
+    filled = 0
+    for fid, (language, mismatch) in answers.items():
+        if language is None:
+            continue
+        if conn.execute("SELECT 1 FROM media_files WHERE id = ? AND language IS NULL", (fid,)).fetchone() is None:
+            continue
+        conn.execute("UPDATE media_files SET language = ?, language_mismatch = ? WHERE id = ?",
+                     (language, mismatch, fid))
+        filled += 1
+    return filled
+
+
+def language_mismatches():
+    """{file_key: (language, mismatch)} for every file whose stored text pointed to a different language than its
+    field (title-matching R4.4), for the `language` data-report."""
+    return {(identifier, file_name): (language, mismatch) for identifier, file_name, language, mismatch
+            in connection().execute(
+                "SELECT a.identifier, f.file_name, f.language, f.language_mismatch FROM media_files f "
+                "JOIN archive_items a ON a.id = f.item_id WHERE f.language_mismatch IS NOT NULL "
+                "ORDER BY a.identifier, f.file_name")}
+
+
 def file(identifier, file_name):
     """A MediaFile, or None."""
     return files([(identifier, file_name)]).get((identifier, file_name))
