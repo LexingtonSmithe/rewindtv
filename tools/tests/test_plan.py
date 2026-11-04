@@ -295,3 +295,36 @@ def test_segments_need_first_shown_on(tmp_path, monkeypatch):
     items = [ep_item("Alpha", 1, n) for n in range(1, 7)] + [film_item("Block")]
     p = plan.build_plan({"items": items}, ch, 1997, titles=titles, copies=copies)
     assert p["segments"] == []
+
+
+# ---------- a copy-confidence floor (title-matching R6.7) ----------
+
+
+def scored(copies, episode, **score):
+    """Put a score on the copy of one episode."""
+    copies[(1, episode)][0]["score"] = {"agrees": 0, "disagrees": 0, "basis": 0, "total": 0, **score}
+
+
+def queue_files(ch, copies, n=3):
+    cat = {"items": [ep_item("Alpha", 1, i) for i in range(1, n + 1)]}
+    built = plan.build_plan(cat, ch, 1997, titles=[show("Alpha", n)], copies={"Alpha": copies})
+    return [m["file"] for m in built["queues"].get("Alpha", [])]
+
+
+def test_a_channel_with_a_floor_skips_an_episode_whose_only_copy_is_weak():
+    copies = show_copies("Alpha", 3)
+    scored(copies, 1, agrees=3, basis=3, total=9)           # strong
+    scored(copies, 2, agrees=1, basis=1, total=9)           # weak
+    scored(copies, 3, agrees=4, disagrees=1, basis=5, total=9)   # disagreeing
+    assert queue_files(channel(genres=["Drama"], min_copy_confidence="settled"), copies) == ["Alpha-1-1.mp4"]
+    assert queue_files(channel(genres=["Drama"]), copies) == [f"Alpha-1-{n}.mp4" for n in (1, 2, 3)]   # no floor
+    assert queue_files(channel(genres=["Drama"], min_copy_confidence="1/1"), copies) == ["Alpha-1-1.mp4", "Alpha-1-2.mp4"]
+
+
+def test_a_copy_with_no_checks_passes_the_floor_and_a_second_copy_can_carry_the_episode():
+    copies = show_copies("Alpha", 2)                        # unscored, as the import's are
+    weak = {**copies[(1, 2)][0], "score": {"agrees": 1, "disagrees": 0, "basis": 1, "total": 9}}
+    strong = {**copies[(1, 2)][0], "score": {"agrees": 3, "disagrees": 0, "basis": 3, "total": 3}}
+    copies[(1, 2)] = [weak, strong]
+    assert queue_files(channel(genres=["Drama"], min_copy_confidence="settled"), copies, 2) == [
+        "Alpha-1-1.mp4", "Alpha-1-2.mp4"]

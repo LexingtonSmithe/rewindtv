@@ -94,14 +94,17 @@ def load_items(conn):
 
 
 def load_matches(conn):
-    """{item key: {title, season, number, how}} from the copies not displaced."""
-    return {key: {"title": title, "season": season, "number": number, "how": how}
-            for key, title, season, number, how in conn.execute(
-                "SELECT f.key, t.key, COALESCE(e.season_number, c.season_number), e.episode_number, m.name "
+    """{item key: {title, season, number, how, score}} from the copies not displaced. `score` is the copy's
+    confidence parts (`agrees`, `disagrees`, `basis`, `total`, from the `copy_scores` view) for the readers that
+    rank or filter by it (plan's `min_copy_confidence`); legacy readers ignore it."""
+    return {key: {"title": title, "season": season, "number": number, "how": how,
+                  "score": {"agrees": agrees, "disagrees": disagrees, "basis": basis, "total": total}}
+            for key, title, season, number, how, agrees, disagrees, basis, total in conn.execute(
+                "SELECT f.key, t.key, COALESCE(e.season_number, c.season_number), e.episode_number, m.name, "
+                "s.agrees, s.disagrees, s.basis, s.total "
                 "FROM copies c JOIN media_files f ON f.id = c.media_file_id JOIN titles t ON t.id = c.title_id "
                 "LEFT JOIN episodes e ON e.id = c.episode_id JOIN match_methods m ON m.id = c.method_id "
-                "WHERE c.replaced_by IS NULL")}
-
+                "JOIN copy_scores s ON s.copy_id = c.id WHERE c.replaced_by IS NULL")}
 
 def loudness(conn, with_estimates=False):
     rows = conn.execute("SELECT a.identifier || '/' || f.file_name, l.lufs, l.estimated FROM loudness l "

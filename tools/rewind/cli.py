@@ -44,7 +44,7 @@ def main(argv=None):
     sub.add_parser("site", help="write the catalogue page's data (web/public/catalogue.json and titles/)")
     dr = sub.add_parser("data-reports", help="answer a named question about the catalogue from the database "
                                              "(reports/user_reports/<name>.md and .txt); no name lists them")
-    dr.add_argument("name", nargs="?", help="matches, tags or missing")
+    dr.add_argument("name", nargs="?", help="matches, tags, missing or low-confidence")
     s = sub.add_parser("schedule", help="write each profile's schedules (web/public/schedules/<id>/) from the catalogue")
     s.add_argument("--seed", type=int, default=1997, help="change to shuffle the running order")
     s.add_argument("--channel", type=int, choices=sorted(ON_AIR.values()), help="just this channel number")

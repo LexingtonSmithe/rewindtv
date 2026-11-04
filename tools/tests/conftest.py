@@ -36,11 +36,11 @@ def nothing_written_in_the_catalogue(monkeypatch):
 @pytest.fixture(autouse=True)
 def nothing_written_outside(tmp_path, monkeypatch):
     """Every test's reports and catalogue page data go to its own folder, never reports/ or web/public/."""
-    from rewind.library import matches_report, missing_report, site_catalogue, tag_report
+    from rewind.library import low_confidence_report, matches_report, missing_report, site_catalogue, tag_report
     from rewind.services import data_reports, link_check, loudness, request, viewer_reports
 
     monkeypatch.setattr(viewer_reports, "REPORTS_DIR", tmp_path / "reports")
-    for module in (matches_report, missing_report, tag_report):
+    for module in (low_confidence_report, matches_report, missing_report, tag_report):
         monkeypatch.setattr(module, "REPORTS", tmp_path / "reports")
     monkeypatch.setattr(data_reports, "USER_REPORTS", tmp_path / "user_reports")
     monkeypatch.setattr(site_catalogue, "OUT", tmp_path / "public")

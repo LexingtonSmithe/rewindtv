@@ -5,6 +5,7 @@ included (task 34) — is a version 2 file; the version 1 conversion for Alex's 
 """
 import re
 
+from ..store.copies import LEVELS
 from .tags import AUDIENCES, FIRST_SHOWN_ON, FORMATS_OF, check_entry
 from .tags import RATINGS as RATING_VALUES
 
@@ -147,6 +148,18 @@ def _positive(v, where):
     return float(v)
 
 
+def _copy_floor(v, where):
+    """A copy-confidence floor (title-matching R6.7): a level name from store.copies.LEVELS ("settled", "placed") or
+    "agrees/basis" ("2/3": at least that on at least that many checks made). Returns the `(agrees, basis)` floor, or
+    None for a level that sets no floor. A copy below it is kept off the channel (plan._media_for)."""
+    if isinstance(v, str) and v.strip().lower() in LEVELS:
+        return LEVELS[v.strip().lower()]
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*/\s*(\d+)\s*", v) if isinstance(v, str) else None
+    if m is None or float(m[1]) > int(m[2]) or int(m[2]) == 0:
+        raise ProfileError(f"{where}: should be a level ({', '.join(LEVELS)}) or \"agrees/basis\" like \"2/3\", not {v!r}")
+    return (float(m[1]), int(m[2]))
+
+
 # The layout knobs: tuning, not identity. A profile sets them once in `settings`; a channel may override any.
 # (The loop length isn't here: it's worked out from the runs against the shares, capped at max_loop_days.)
 GLOBAL_SETTINGS = {
@@ -157,6 +170,7 @@ GLOBAL_SETTINGS = {
     "news_every": (_int, 36),          # hours between news editions on a channel that has News-genre shows
     "repeat_gap": (_int, 3),           # hours before a show comes round again while anything else suits
     "max_per_day": (_int, 4),          # most times a show goes out in a day
+    "min_copy_confidence": (_copy_floor, None),   # keep a copy below this off the channel (None: no floor)
 }
 
 

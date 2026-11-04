@@ -10,14 +10,16 @@ beside it (reports/user_reports/<name>.txt, the request-list format) so the answ
     data-reports missing          what's wanted and not there: the shows with nothing found or episodes missing (feed
                                   it to `request --source recheck`)
 
+    data-reports low-confidence   the copies whose checks are weak or disagree, and the episodes held only by one
+                                  (feed it to `request --source recheck`)
 A new question is added as its own entry here, not as an option on another.
 """
 import sys
 
 from ..config import USER_REPORTS
-from ..library import matches_report, missing_report, tag_report
+from ..library import low_confidence_report, matches_report, missing_report, tag_report
 from ..library.steps.tag import completeness
-from ..store import bridge
+from ..store import bridge, copies, titles
 
 LIST_HEADER = "# Re-feedable list (one name per line, the request-list format). Written with {md}.\n"
 
@@ -43,10 +45,16 @@ def _missing(out):
     return missing_report.names(titles)
 
 
+def _low_confidence(out):
+    review = copies.review()
+    by_key = titles.names()
+    low_confidence_report.write_report(review, by_key, out)
+    return low_confidence_report.names(review, by_key)
 QUESTIONS = {
     "matches": (_matches, "how each title was matched to TVmaze and TMDB, and its copies placed"),
     "tags": (_tags, "each title's labels, and the ones the rules are least sure of"),
     "missing": (_missing, "the shows with nothing found, and the episodes missing from those with some"),
+    "low-confidence": (_low_confidence, "the copies whose checks are weak or disagree, and the episodes held only by one"),
 }
 
 
@@ -59,7 +67,7 @@ def run(name=None):
     if name is None:
         print("Questions data-reports can answer:", file=sys.stderr)
         for q, about in questions().items():
-            print(f"  data-reports {q:9} {about}", file=sys.stderr)
+            print(f"  data-reports {q:14} {about}", file=sys.stderr)
         return []
     if name not in QUESTIONS:
         sys.exit(f"No question called {name!r}. It can answer: {', '.join(QUESTIONS)}")

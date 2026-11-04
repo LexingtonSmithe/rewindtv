@@ -136,6 +136,83 @@ def strengths():
     return dict(connection().execute("SELECT name, strength FROM match_methods"))
 
 
+def rank_copy(playable, score):
+    """How a copy ranks against another of the same spot (R6.3, and R4.1's first two steps), higher is better: a copy
+    checked and playable over one never checked (`playable` None) over one known dead (False), then `rank_key` of its
+    Score (None, or a copy with no checks: neutral). Ties are the pick's to break; the library's, not this owner's."""
+    tier = 0 if playable is False else 2 if playable else 1
+    return (tier, rank_key(score or {"agrees": 0, "disagrees": 0, "basis": 0}))
+def label(score):
+    """A Score as `agrees/basis of total` (R6.2): "2/2 of 9" reads as weak, a perfect score on almost nothing. `order`
+    counts half, so agrees may be fractional ("1.5/2 of 9")."""
+    return f"{score['agrees']:g}/{score['basis']} of {score['total']}"
+def level_of(score):
+    """Where a Score sits against the levels (R6.4): "unscored" (no checks recorded), "disagreeing" (any check
+    disagrees), "strong" (at or above LEVELS["settled"]) or "weak" (below it). A copy with no Score is unscored."""
+    if score is None or score["total"] == 0:
+        return "unscored"
+    if score["disagrees"]:
+        return "disagreeing"
+    return "strong" if is_settled(score) else "weak"
+def checks_of(copy_ids):
+    """{copy_id: [{check, result, detail}]} in the order the check kinds are listed, for each copy given (an empty
+    list for one with none)."""
+    conn = connection()
+    out = {cid: [] for cid in copy_ids}
+    for batch in chunks(list(out)):
+        for cid, name, result, detail in conn.execute(
+                "SELECT k.copy_id, n.name, k.result, k.detail FROM copy_checks k "
+                "JOIN copy_check_kinds n ON n.id = k.check_id "
+                f"WHERE k.copy_id IN ({','.join('?' * len(batch))}) ORDER BY k.copy_id, n.sort", batch):
+            out[cid].append({"check": name, "result": result, "detail": detail})
+    return out
+def _usable(copy):
+    """Whether a copy may play: its file isn't marked broken and wasn't found dead (never checked counts)."""
+    return copy["file"]["broken"] is None and copy["file"]["playable"] is not False
+def review(keys=None):
+    """What `data-reports low-confidence` and the per-title spread (R6.4) read, from one pass over the live copies of
+    these titles (every title with a copy when `keys` is None):
+      "spread": {title key: {"strong", "weak", "disagreeing", "unscored"}} (counts of its copies, by `level_of`),
+      "rows":   [{title_key, copy_id, file_key, season_number, episode_number, usable, score, level, checks}] for the
+                copies that are weak or disagreeing, in title key then copy order,
+      "open":   {title key: [(season, number)]} episodes whose every usable copy is weak or disagreeing (R3.5 would
+                look for a better one); an unscored copy is neutral, as it is for `is_settled`.
+    A computed read, not a SQL view: the levels are Python constants that are set from the real spread (R6.5), and a
+    view would hold a second copy of them."""
+    conn = connection()
+    if keys is None:
+        keys = [k for (k,) in conn.execute("SELECT DISTINCT t.key FROM copies c JOIN titles t ON t.id = c.title_id "
+                                           "WHERE c.replaced_by IS NULL ORDER BY t.key")]
+    found = of_titles(sorted(set(keys)))
+    got = scores([c["id"] for cs in found.values() for c in cs])
+    spread, flagged, open_eps = {}, [], {}
+    for key, cs in found.items():
+        counts = spread[key] = dict.fromkeys(("strong", "weak", "disagreeing", "unscored"), 0)
+        usable_by_spot = {}
+        for c in cs:
+            level = level_of(got.get(c["id"]))
+            counts[level] += 1
+            if level in ("weak", "disagreeing"):
+                flagged.append((key, c, level))
+            if c["episode_number"] is not None and _usable(c):
+                usable_by_spot.setdefault((c["season_number"], c["episode_number"]), []).append(level)
+        spots = sorted(s for s, levels in usable_by_spot.items() if all(lv in ("weak", "disagreeing") for lv in levels))
+        if spots:
+            open_eps[key] = spots
+    checks = checks_of([c["id"] for _, c, _ in flagged])
+    rows = [{"title_key": key, "copy_id": c["id"], "file_key": c["file_key"], "season_number": c["season_number"],
+             "episode_number": c["episode_number"], "usable": _usable(c), "score": got[c["id"]], "level": level,
+             "checks": checks[c["id"]]} for key, c, level in flagged]
+    return {"spread": spread, "rows": rows, "open": open_eps}
+def spread(keys=None):
+    """{title key: {"strong", "weak", "disagreeing", "unscored"}} counts of each title's copies (R6.4)."""
+    return review(keys)["spread"]
+def weak_rows(keys=None):
+    """The copies that are weak or disagreeing, with their score and checks (see `review`)."""
+    return review(keys)["rows"]
+def weak_only_episodes(keys=None):
+    """{title key: [(season, number)]} episodes held only by weak or disagreeing copies (see `review`)."""
+    return review(keys)["open"]
 def place(key, copies):
     """Replace a title's placements (displaced ones too) with these Copys, in one transaction. A Copy may carry
     `checks` (a list of CopyChecks), recorded with it."""

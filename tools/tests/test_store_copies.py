@@ -262,3 +262,114 @@ def test_set_check_replaces_one_check_and_keeps_the_rest(f2):
     assert copies.scores([cid])[cid]["agrees"] == 2 and copies.scores([cid])[cid]["total"] == 2
     with pytest.raises(KeyError):
         copies.set_check(999, chk("date", "agrees"))
+
+
+# ---------- display, ranking of a spot's copies, and the per-title spread (title-matching R6.2-R6.4) ----------
+
+
+def test_a_score_is_shown_as_score_over_basis_of_total():
+    assert copies.label({"agrees": 2, "basis": 2, "total": 9}) == "2/2 of 9"
+    assert copies.label({"agrees": 1.5, "basis": 2, "total": 9}) == "1.5/2 of 9"        # `order` counts half
+    assert copies.label({"agrees": 0, "basis": 0, "total": 0}) == "0/0 of 0"
+
+
+def test_the_levels_a_score_falls_in():
+    def s(agrees, disagrees, basis, total):
+        return {"agrees": agrees, "disagrees": disagrees, "basis": basis, "total": total}
+    assert copies.level_of(None) == copies.level_of(s(0, 0, 0, 0)) == "unscored"
+    assert copies.level_of(s(3, 0, 3, 9)) == "strong"
+    assert copies.level_of(s(2, 0, 2, 9)) == "weak"                # perfect on almost nothing
+    assert copies.level_of(s(5, 1, 6, 9)) == "disagreeing"
+
+
+def test_a_checked_playable_copy_ranks_over_a_never_checked_one_and_a_dead_one_last():
+    strong = {"agrees": 5, "disagrees": 0, "basis": 5}
+    weak = {"agrees": 1, "disagrees": 0, "basis": 1}
+    assert copies.rank_copy(True, weak) > copies.rank_copy(None, strong)       # checked and playable first
+    assert copies.rank_copy(None, weak) > copies.rank_copy(False, strong)      # dead is last whatever its score
+    assert copies.rank_copy(True, strong) > copies.rank_copy(True, weak)       # then higher confidence
+    assert copies.rank_copy(True, {"agrees": 4, "disagrees": 1, "basis": 5}) < copies.rank_copy(True, weak)
+    assert copies.rank_copy(True, None) == copies.rank_copy(True, {"agrees": 0, "disagrees": 0, "basis": 0})
+
+
+def test_checks_of_lists_each_copys_checks_with_their_detail(f2):
+    f2.show(episodes=[(1, 1), (1, 2)])
+    one = f2.place("tvmaze:1", f2.file("up1", "a.mp4"), 1, 1,
+                   checks=[chk("placing", "agrees", "title"), chk("runtime", "disagrees", "9 min")])
+    two = f2.place("tvmaze:1", f2.file("up2", "a.mp4"), 1, 2)
+    got = copies.checks_of([one, two, 999])
+    assert got[one] == [chk("placing", "agrees", "title"), chk("runtime", "disagrees", "9 min")]
+    assert got[two] == [] and got[999] == []
+
+
+STRONG = [chk(c, "agrees") for c in ("placing", "number", "runtime", "link")]
+WEAK = [chk("placing", "agrees")]
+BAD = [chk("placing", "agrees"), chk("number", "agrees"), chk("runtime", "disagrees", "60 min")]
+
+
+def test_the_spread_counts_each_titles_copies_by_level(f2):
+    f2.show(episodes=[(1, 1), (1, 2), (1, 3), (1, 4)])
+    f2.film("tmdb-film:1")
+    f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=STRONG)
+    f2.place("tvmaze:1", f2.file("b", "a.mp4"), 1, 2, checks=WEAK)
+    f2.place("tvmaze:1", f2.file("c", "a.mp4"), 1, 3, checks=BAD)
+    f2.place("tvmaze:1", f2.file("d", "a.mp4"), 1, 4)                      # the import's: no checks
+    f2.place("tmdb-film:1", f2.file("e", "a.mp4", kind="film"), how="film", checks=STRONG)
+    assert copies.spread() == {"tmdb-film:1": {"strong": 1, "weak": 0, "disagreeing": 0, "unscored": 0},
+                               "tvmaze:1": {"strong": 1, "weak": 1, "disagreeing": 1, "unscored": 1}}
+    assert copies.spread(["tmdb-film:1", "tvmaze:1"]) == copies.spread()
+    assert list(copies.spread(["tmdb-film:1"])) == ["tmdb-film:1"]
+
+
+def test_a_title_with_one_strong_and_one_weak_copy_of_an_episode_is_not_open(f2):
+    f2.show(episodes=[(1, 1)])
+    f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=STRONG)
+    f2.place("tvmaze:1", f2.file("b", "a.mp4"), 1, 1, checks=WEAK)
+    got = copies.review()
+    assert got["spread"]["tvmaze:1"] == {"strong": 1, "weak": 1, "disagreeing": 0, "unscored": 0}
+    assert [r["file_key"] for r in got["rows"]] == [("b", "a.mp4")] and got["open"] == {}
+
+
+def test_episodes_held_only_by_a_weak_or_disagreeing_copy_are_open(f2):
+    f2.show(episodes=[(1, 1), (1, 2), (1, 3)])
+    f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=WEAK)
+    f2.place("tvmaze:1", f2.file("b", "a.mp4"), 1, 2, checks=BAD)
+    f2.place("tvmaze:1", f2.file("c", "a.mp4"), 1, 3, checks=STRONG)
+    f2.place("tvmaze:1", f2.file("d", "a.mp4"), 1, 3, checks=WEAK)     # episode 3: one strong, one weak
+    assert copies.weak_only_episodes() == {"tvmaze:1": [(1, 1), (1, 2)]}
+    assert copies.weak_only_episodes(["nothing"]) == {}
+    rows = {r["file_key"][0]: r for r in copies.weak_rows()}
+    assert set(rows) == {"a", "b", "d"} and rows["b"]["level"] == "disagreeing" and rows["a"]["level"] == "weak"
+    assert [c["check"] for c in rows["b"]["checks"]] == ["placing", "number", "runtime"]
+    assert rows["b"]["score"]["disagrees"] == 1 and rows["b"]["usable"] is True
+
+
+def test_a_weak_copy_that_does_not_play_is_a_row_but_does_not_hold_its_episode_open(f2):
+    f2.show(episodes=[(1, 1)])
+    key = f2.file("a", "a.mp4")
+    f2.place("tvmaze:1", key, 1, 1, checks=WEAK)
+    archive.set_link_state(key, False, "2026-01-01T00:00:00+00:00", 3)
+    [row] = copies.weak_rows()
+    assert row["usable"] is False and copies.weak_only_episodes() == {}
+
+
+def test_a_displaced_copy_is_not_in_the_review(f2):
+    f2.show(episodes=[(1, 1)])
+    old = f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=WEAK)
+    copies.replace(old, f2.copy("tvmaze:1", f2.file("b", "a.mp4"), 1, 1), STRONG)
+    assert copies.spread() == {"tvmaze:1": {"strong": 1, "weak": 0, "disagreeing": 0, "unscored": 0}}
+    assert copies.weak_rows() == [] and copies.weak_only_episodes() == {}
+
+
+def test_the_bridge_carries_each_copys_score_to_the_legacy_readers(f2):
+    from rewind.library import copies as library_copies
+    f2.show(episodes=[(1, 1), (1, 2)])
+    f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=STRONG)
+    f2.place("tvmaze:1", f2.file("b", "a.mp4"), 1, 2)                      # no checks: total 0
+    from rewind.store import bridge
+    matches = bridge.legacy_matches()
+    assert matches["a/a.mp4"]["score"] == {"agrees": 4, "disagrees": 0, "basis": 4, "total": 4}
+    assert matches["b/a.mp4"]["score"]["total"] == 0
+    items = {e.get("key", e["id"]): e for e in bridge.legacy_items()}
+    found = library_copies.copies(matches, items)["tvmaze:1"]
+    assert found[(1, 1)][0]["score"]["basis"] == 4 and found[(1, 2)][0]["score"]["total"] == 0

@@ -43,7 +43,7 @@ def test_an_unknown_question_is_refused():
         data_reports.run("nonsense")
 
 
-@pytest.mark.parametrize("name", ["matches", "tags", "missing"])
+@pytest.mark.parametrize("name", ["matches", "tags", "missing", "low-confidence"])
 def test_each_question_writes_its_report_and_list_and_changes_nothing(catalogue, name):
     before = snapshot()
     md, txt = data_reports.run(name)
@@ -85,3 +85,39 @@ def test_site_writes_only_the_catalogue_pages(catalogue, tmp_path):
     assert "wanted_by" not in page and page["name"] == "Red Dwarf"
     assert snapshot() == before
     assert not (tmp_path / "user_reports").exists()               # no reports as a side effect
+
+
+# ---------- low-confidence (title-matching R6.6) ----------
+
+STRONG = [{"check": c, "result": "agrees"} for c in ("placing", "number", "runtime", "link")]
+WEAK = [{"check": "placing", "result": "agrees"}]
+BAD = [{"check": "placing", "result": "agrees"}, {"check": "runtime", "result": "disagrees", "detail": "60 min"}]
+
+
+def names_in(txt):
+    return [n for n in txt.read_text(encoding="utf-8").splitlines() if not n.startswith("#")]
+
+
+def test_low_confidence_lists_the_weak_copies_and_the_episodes_held_only_by_one(catalogue):
+    catalogue.show("tvmaze:3", "Strong Show", episodes=((1, 1),))
+    catalogue.place("tvmaze:3", catalogue.file("s1", "a.mp4"), 1, 1, checks=STRONG)
+    catalogue.place("tvmaze:2", catalogue.file("b1", "a.mp4"), 1, 1, checks=WEAK)
+    catalogue.place("tvmaze:2", catalogue.file("b2", "a.mp4"), 1, 2, checks=BAD)
+    catalogue.place("tvmaze:1", catalogue.file("rd3", "a.mp4"), 1, 3, checks=STRONG)
+    before = snapshot()
+    md, txt = data_reports.run("low-confidence")
+    assert md.name == "low-confidence.md" and txt.name == "low-confidence.txt" and md.parent == data_reports.USER_REPORTS
+    assert names_in(txt) == ["Blake's 7"]                       # the strong show and Red Dwarf's unscored copies are not
+    report = md.read_text(encoding="utf-8")
+    assert report.startswith("# Low confidence")
+    assert "## Blake's 7" in report and "Held only by a weak or disagreeing copy: 1x1, 1x2." in report
+    assert "1x1 b1/a.mp4: 1/1 of 1 weak" in report
+    assert "1x2 b2/a.mp4: 1/2 of 2 disagreeing" in report and "runtime disagrees (60 min)" in report
+    assert "Strong Show" not in report
+    assert snapshot() == before                                  # the database is as it was
+
+
+def test_low_confidence_with_nothing_weak_writes_an_empty_list(catalogue):
+    md, txt = data_reports.run("low-confidence")
+    assert names_in(txt) == [] and "None." in md.read_text(encoding="utf-8")
+    assert "no checks recorded yet" in md.read_text(encoding="utf-8")     # (the legacy copies are unscored)

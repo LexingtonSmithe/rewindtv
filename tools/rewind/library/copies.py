@@ -17,9 +17,10 @@ def link(item):
     return f"https://archive.org/details/{item['id']}"
 
 
-def copy_of(item):
-    """What's known of one copy, from its item."""
-    return {"item": item.get("key", item["id"]), "source": item.get("source") or ARCHIVE,
+def copy_of(item, score=None):
+    """What's known of one copy, from its item, and its confidence parts when it has been scored (`score`)."""
+    got = {"score": score} if score is not None else {}
+    return {**got, "item": item.get("key", item["id"]), "source": item.get("source") or ARCHIVE,
             "link": item.get("link") or link(item), "file": item.get("file"), "playable": item.get("playable"),
             "checked": item.get("checked"), "fails": item.get("fails", 0), "nsfw": bool(item.get("nsfw"))}
 
@@ -38,7 +39,7 @@ def copies(matches, items):
         if item is None or item.get("status") != "ok":
             continue
         episode = (m["season"], m["number"]) if m.get("number") is not None else (None, None)
-        out.setdefault(m["title"], {}).setdefault(episode, []).append(copy_of(item))
+        out.setdefault(m["title"], {}).setdefault(episode, []).append(copy_of(item, m.get("score")))
     return out
 
 

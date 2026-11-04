@@ -11,6 +11,7 @@ select route resolves each chosen episode or film or segment to its media item b
 """
 import random
 
+from ..store.copies import meets
 from . import layout, select
 from .adverts import YEARS as ADVERT_YEARS
 from .adverts import suits as advert_suits
@@ -45,10 +46,13 @@ def _rated(media, rating):
     return {**media, "rating": rating}
 
 
-def _media_for(copy_list, items):
+def _media_for(copy_list, items, floor=None):
     """The media item for a title's best copy: the link-checked one first, resolved by the copy's `item` key against
-    the flat crawl items. None if none is usable or none resolves."""
-    for c in sorted((c for c in copy_list if usable(c)), key=lambda c: c["playable"] is not True):
+    the flat crawl items. None if none is usable or none resolves. With a `floor` (a channel's `min_copy_confidence`,
+    R6.7) a copy scored below it is left out; a copy with no score passes. Which of several copies plays is still the
+    first usable (the single pick is R4)."""
+    for c in sorted((c for c in copy_list if usable(c) and meets(c.get("score"), floor)),
+                    key=lambda c: c["playable"] is not True):
         it = items.get(c["item"])
         if it is not None:
             return it
@@ -62,6 +66,7 @@ def _select_plan(cat, ch, titles, copies, seed):
     items = {t.get("key", t["id"]): t for t in cat["items"]}
     chosen = select.select(ch, titles)
     classic_style = bool(ch.get("first_shown_on"))
+    floor = ch.get("min_copy_confidence")
     films_mode = ch["films"]
     # A children's channel (nsfw false, e.g. CBBC) never shows an upload viewers reported NSFW; elsewhere such an
     # upload waits for the night (the layout's `late` set and `_rating_18`).
@@ -74,7 +79,7 @@ def _select_plan(cat, ch, titles, copies, seed):
                 continue
             eps = []
             for e in select.episodes_for(t, ch):
-                media = _media_for((copies.get(t["key"]) or {}).get((e["season"], e["number"]), []), items)
+                media = _media_for((copies.get(t["key"]) or {}).get((e["season"], e["number"]), []), items, floor)
                 if media is not None and not (children and media.get("nsfw")):
                     # Carry the episode's effective rating (episode -> season -> show) onto the media the layout
                     # slots, so the generalised watershed can hold an 18 back — the crawl item has no rating of its
@@ -90,7 +95,7 @@ def _select_plan(cat, ch, titles, copies, seed):
             # A segment with no role recorded is shown whole, like one tagged "programme" (match.segment_role).
             if t["kind"] != kind or (role is not None and (t.get("role") or "programme") != role):
                 continue
-            media = _media_for((copies.get(t["key"]) or {}).get((None, None), []), items)
+            media = _media_for((copies.get(t["key"]) or {}).get((None, None), []), items, floor)
             if media is not None:
                 # A film or segment's effective rating is its own; carry it so the watershed holds an 18 back.
                 out.append(_rated(media, t.get("rating")))
@@ -102,7 +107,7 @@ def _select_plan(cat, ch, titles, copies, seed):
         for t in chosen:
             if t["kind"] == "show" and "News" in (t.get("genres") or []):
                 for e in select.episodes_for(t, ch):
-                    media = _media_for((copies.get(t["key"]) or {}).get((e["season"], e["number"]), []), items)
+                    media = _media_for((copies.get(t["key"]) or {}).get((e["season"], e["number"]), []), items, floor)
                     if media is not None and not media.get("nsfw"):
                         news.append(_rated(media, select.effective_rating(e, t)))
     random.Random(seed).shuffle(news)

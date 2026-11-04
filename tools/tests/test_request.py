@@ -8,7 +8,7 @@ import pytest
 
 from rewind.library.request_list import parse_line
 from rewind.library.steps import resolve as resolver
-from rewind.services import request
+from rewind.services import data_reports, request
 from rewind.store import archive, availability, connect, copies, lock, titles
 
 DATA = Path(__file__).parent / "data"
@@ -600,3 +600,15 @@ def test_a_weak_copy_is_kept_when_what_is_found_is_no_better(world, f2, tmp_path
     world.uploads("Red Dwarf", entry("rd1", "Red Dwarf S01E01", duration=300.0))     # its runtime is off too, and fewer
     request.run(write_list(tmp_path, "Red Dwarf\n"), "recheck")                      # checks could be made on it
     assert [c["file_key"][0] for c in copies.of_title("tvmaze:368")] == ["old1"]
+
+
+def test_the_low_confidence_list_is_what_a_recheck_fills(world, f2, tmp_path):
+    """R6.6: the list `data-reports low-confidence` writes, fed to `request --source recheck`, replaces the weak copy."""
+    f2.show("tvmaze:368", "Red Dwarf", episodes=((1, 1), (1, 2)))
+    f2.place("tvmaze:368", f2.file("weak1", "a.mp4"), 1, 1, checks=[{"check": "placing", "result": "agrees"}])
+    settled = [{"check": c, "result": "agrees"} for c in ("placing", "number", "runtime", "link")]
+    f2.place("tvmaze:368", f2.file("keep2", "a.mp4"), 1, 2, checks=settled)
+    _, listed = data_reports.run("low-confidence")
+    world.uploads("Red Dwarf", entry("rd1", "Red Dwarf S01E01"), entry("rd2", "Red Dwarf S01E02"))
+    assert request.run(listed, "recheck") == {"found": 1}
+    assert {(c["episode_number"], c["file_key"][0]) for c in copies.of_title("tvmaze:368")} == {(1, "rd1"), (2, "keep2")}

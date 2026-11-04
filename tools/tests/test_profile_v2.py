@@ -163,3 +163,29 @@ def test_the_classic_preset_file_reads():
     assert p["settings"]["max_share"] == 0.06 and p["settings"]["films_per_day"] == 1.5
     # No `wanted` setting anywhere: the wanted list is only the crawl/match seed now (user's decision, R9.1).
     assert all("wanted" not in c for c in data["channels"])
+
+
+def test_min_copy_confidence_is_a_level_name_or_a_score_over_basis():
+    from rewind.store import copies
+    def floor(value):
+        return read("brother", {"version": 2, "channels": [{"number": 1, "min_copy_confidence": value}]})["channels"][0][
+            "min_copy_confidence"]
+    assert floor("settled") == copies.LEVELS["settled"]
+    assert floor("Placed") == copies.LEVELS["placed"]
+    assert floor("2/3") == (2.0, 3) and floor("1.5/2") == (1.5, 2)
+    assert floor(None) is None
+    assert read("brother", {"version": 2, "channels": [{"number": 1}]})["channels"][0]["min_copy_confidence"] is None
+
+
+@pytest.mark.parametrize("bad", ["strong", "4/3", "2/0", 3, "2-3", True])
+def test_a_bad_min_copy_confidence_is_refused(bad):
+    with pytest.raises(ProfileError, match="min_copy_confidence"):
+        read("brother", {"version": 2, "channels": [{"number": 1, "min_copy_confidence": bad}]})
+
+
+def test_the_copy_floor_is_a_profile_setting_a_channel_overrides():
+    p = read("brother", {"version": 2, "settings": {"min_copy_confidence": "2/2"},
+                         "channels": [{"number": 1}, {"number": 2, "min_copy_confidence": "settled"}]})
+    one, two = p["channels"]
+    assert p["settings"]["min_copy_confidence"] == (2.0, 2) and one["min_copy_confidence"] == (2.0, 2)
+    assert two["min_copy_confidence"] == (3, 3)
