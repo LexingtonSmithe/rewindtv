@@ -9,6 +9,8 @@ import pytest
 
 from rewind.store import migrations, schema
 
+READ_THE_FILE = migrations._programme_links   # the real reader, before any test fakes it
+
 
 @pytest.fixture
 def db_with_titles(tmp_path, monkeypatch):
@@ -110,14 +112,13 @@ def test_the_migrations_name_fold_matches_the_librarys():
 
 
 def test_programme_links_reads_the_config_file_and_folds_names(tmp_path, monkeypatch):
-    import rewind.config as config
     prog = tmp_path / "programmes.json"
     prog.write_text(json.dumps([
         {"name": "Pokémon", "link": "https://en.wikipedia.org/wiki/Pokemon"},
         {"name": "No Link"},                                    # no link: skipped
         {"link": "https://en.wikipedia.org/wiki/No_Name"},      # no name: skipped
     ]), encoding="utf-8")
-    monkeypatch.setattr(config, "PROGRAMMES", prog)
+    monkeypatch.setattr(migrations, "legacy_programmes", lambda: prog)
     assert migrations._programme_links() == {"pokemon": "https://en.wikipedia.org/wiki/Pokemon"}
 
 
@@ -126,3 +127,15 @@ def test_a_new_database_records_7_without_running_it(f2):
     conn = connection()
     assert 7 in migrations.applied(conn)   # recorded as a data-changing migration without running (a fresh file)
     assert conn.execute("SELECT COUNT(*) FROM titles WHERE wikipedia_link IS NOT NULL").fetchone()[0] == 0
+
+
+def test_with_the_list_retired_the_plan_says_so_and_the_seed_fills_nothing(db_with_titles, monkeypatch, tmp_path):
+    """retire-programmes-json R5.2: once catalogue/programmes.json is gone, migration 7 still runs on a database that
+    needs it, and does nothing."""
+    monkeypatch.setattr(migrations, "_programme_links", READ_THE_FILE)   # (the fixture fakes the file's links)
+    monkeypatch.setattr(migrations, "legacy_programmes", lambda: tmp_path / "gone.json")
+    out = io.StringIO()
+    assert migrations.migrate_schema(db_with_titles, show_plan=True, out=out) == []
+    assert "programmes.json is gone: nothing to seed" in out.getvalue()
+    assert migrations.migrate_schema(db_with_titles, yes=True, out=io.StringIO()) == [7]
+    assert links(db_with_titles)["Blue Peter"] is None

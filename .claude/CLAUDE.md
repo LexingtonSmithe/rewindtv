@@ -35,8 +35,10 @@ to the user's work accounts.
 
 ## Data flow
 
-1. `python -I tools/catalogue.py programmes` builds `catalogue/programmes.json` from Wikipedia: decade
-   categories, infobox channel and years, ranked by pageviews, plus the hand list `NEWS_PROGRAMMES`.
+1. Wikipedia's popular-programme list (decade categories, infobox channel and years, ranked by pageviews) was built
+   once by the retired `programmes` command into `catalogue/programmes.json`. It now lives in the database:
+   `wikipedia_entries`, one row per show, owned by `store/wikipedia.py` and read through `library/listed.entry_of`
+   with the hand lists' news and soap flags (retire-programmes-json, Nov 2026). The file is gone.
 2. `crawl` searches archive.org (advancedsearch and metadata APIs), classifies each upload
    (`tools/rewind/classify.py`) as a tape, episode, film or reject, and link-checks it. Results go into SQLite.
 3. `loudness` runs ffmpeg `ebur128` over each video in airing order (two passes: one file per upload first,
@@ -206,8 +208,8 @@ uploads are **copies** found of it, one source among others. Don't go back to bu
 - **Titles** (`titles` table, `kind` show | film | segment; event comes in phase 5): one row each, with `seasons`
   and `episodes` for shows, and `matches` linking each upload (item) to a title and episode (`title_key`, since
   `episodes` has its own `title`). A title's labels live in its JSON `data`.
-- **Wanted** (`match.wanted_programmes`): Classic's list (`load_programmes()`: `programmes.json` with the news,
-  soap and hand lists) and every profile's lists. Every wanted programme gets a title, uploads or not; a programme
+- **Wanted** (`match.wanted_programmes`, retired with `match`): Classic's list (the popular-programme list, now
+  `wikipedia_entries`, with the news, soap and hand lists) and every profile's lists. Every wanted programme gets a title, uploads or not; a programme
   with uploads on no list keeps one too. `"wanted": false` in `corrections/titles.json` takes one off. A title is deleted only
   when neither wanted nor uploaded: losing its uploads never deletes it.
 - **Copies** (`copies.py`): a title's uploads by episode, from `matches` and the items (source, link, playable,
@@ -374,7 +376,7 @@ never triggers a crawl.
   are wrestling), This Week (the American programme). 148 shows have uploads that couldn't be put to episodes
   (Live & Kicking's "Live & Kicking: 00"), so their completeness is a guess.
 
-- Daytime favourites are missing from `programmes.json` (Countdown, Changing Rooms, Ground Force, Countryfile,
+- Daytime favourites are missing from the popular-programme list (`wikipedia_entries`; request them instead) (Countdown, Changing Rooms, Ground Force, Countryfile,
   Flog It!, Animal Hospital, Going for a Song). They're probably in Wikipedia categories that aren't read yet.
 - The news pool is thin (about 29 editions), and there's none for CBBC (no Newsround).
 - Broken-file detection could happen offline: parse ffmpeg's "Duration" during the loudness pass and drop short

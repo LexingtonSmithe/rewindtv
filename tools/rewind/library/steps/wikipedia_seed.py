@@ -17,12 +17,14 @@ reaches the network: it reads the file and the database.
 """
 from datetime import datetime, timezone
 
-from ...config import FUNCTION_REPORTS, PROGRAMMES, load_json
+from ...config import FUNCTION_REPORTS, load_json
 from ...store import titles, wikipedia
+from ...store.migrations import legacy_programmes
 from ..text import name_key
 from .tag import channel_name
 
 REPORT = FUNCTION_REPORTS / "wikipedia_entries_seed.md"
+PROGRAMMES = legacy_programmes()   # the retired list's path: gone once retired, when the seed does nothing (R5.2)
 OPEN_END = 9999
 
 

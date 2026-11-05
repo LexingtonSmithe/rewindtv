@@ -28,8 +28,7 @@ tools/          Python: builds the catalogue from archive.org and Wikipedia, and
   tests/          pytest tests (no network)
 catalogue/      in git, hand-owned inputs only (tools never write here): corrections/uploads.json (hand corrections
                 to uploads), corrections/titles.json (to titles: matches, tags, ratings), lists/ (soaps, news,
-                favourites and the other content hand lists), programmes.json (the popular-programme list),
-                profiles/ (each profile's version 2 channels: preset_0_profile.json … preset_5_profile.json, preset_0
+                favourites and the other content hand lists), profiles/ (each profile's version 2 channels: preset_0_profile.json … preset_5_profile.json, preset_0
                 being Classic), requests.txt and request_recurring.txt (the request command's acquisition lists)
 reports/        (not committed) function_reports/ (what a service wrote after it acted: reports.html, the request
                 timings, unresolved and resolved-check names, the import report) and user_reports/ (matches.md,
@@ -55,9 +54,10 @@ web/            the site: Vite + TypeScript, five pages
 
 ## How it works
 
-**Finding programmes.** The popular-programme list (`programmes.json`) comes from Wikipedia's 1960s–2000s
-British television series, kept if their infobox says they were on in 1990–2005 (1984 for children's), ranked by
-how much the articles are read today, 250 per channel; news bulletins are a short hand list. The crawl searches
+**Finding programmes.** The popular-programme list came from Wikipedia's 1960s–2000s British television series,
+kept if their infobox says they were on in 1990–2005 (1984 for children's), ranked by how much the articles are read
+today, 250 per channel; news bulletins are a short hand list. It was built once, and now lives in the database
+(`wikipedia_entries`, one row per show), where `tag` reads each show's channel, summary and page views from it. The crawl searches
 archive.org for uploads named after each, and also finds off-air tapes (an evening's TV, adverts and all) and
 feature films. Uploads are filtered hard: the title must start with the programme's name; clips, trailers, dubs,
 other countries' versions, American game shows and public-access channels, modern rips and unrelated YouTube
@@ -327,10 +327,49 @@ function reports {
     Push-Location $project
     try {
         python -I tools/catalogue.py viewer-reports $(if ($NoPull) { '--no-pull' })
-        if ($LASTEXITCODE -eq 0 -and -not $NoOpen) { Invoke-Item "$project\reports\reports.html" }
+        if ($LASTEXITCODE -eq 0 -and -not $NoOpen) { Invoke-Item "$project\reports\function_reports\reports.html" }
     } finally { Pop-Location }
 }
 ```
+
+## Reports
+
+Everything here is written under `reports/`, which isn't in git. The `user_reports/` folder holds what you ask for, and
+the tools never read it back. The `function_reports/` folder holds what a command wrote about what it just did. Files
+marked *re-feedable* are request lists: edit them, then pass them to a command again.
+
+### `reports/user_reports/`: written by `data-reports NAME`, each as `NAME.md` and `NAME.txt`
+
+| Report | What it's for |
+|---|---|
+| `matches` | How each title was matched to TVmaze and TMDB, and where its copies were placed |
+| `tags` | Each title's labels, and the ones the rules are least sure of |
+| `missing` | Shows with nothing found, and the episodes missing from those with some |
+| `low-confidence` | Copies whose checks are weak or disagree, and episodes held by only one copy |
+| `language` | Files whose text points to a different language than archive.org's field says |
+| `compare` | What the checks and the single pick changed, against an older copy of the database (`--before`) |
+| `enrichment-gaps` | Titles shown on the site with no summary or Wikipedia link (`--field` lists them, re-feedable) |
+
+### `reports/function_reports/`: written as a command runs
+
+| Report | What it's for | Written by |
+|---|---|---|
+| `requests_unresolved.txt` | Names that matched several titles or none, with the candidates (re-feedable) | `request`, rewritten each run |
+| `requests_resolved_check.txt` | Picks worth a second look: a same-name show or film passed over, a franchise auto-pick, uploads that look like a sibling (re-feedable) | `request` |
+| `requests_retired.txt` | Earlier titles retired because their line now resolves to another, with the line to restore each | `request` |
+| `request_screened.tsv` | Uploads turned away, and why: another series, a hand exclude, the film checks, corroboration, a kind clash | `request`, a row per upload per run |
+| `request_searches.tsv` | The extra searches a thinly covered show got, and what each one found | `request` |
+| `request_timings.tsv` | How long each name took | `request` |
+| `link_check_lost.txt` | Titles left with nothing that plays (re-feedable to `request --source recheck`) | `link-check` |
+| `link_check_timings.tsv` | How long each title took | `link-check` |
+| `enrich_not_found.txt` | Titles a field couldn't be found for, and why (re-feedable) | `enrich`, after every run, a stopped one too |
+| `enrich_held.txt` | Titles that already had the field: the stored value, which is kept, shown beside the one found | `enrich` |
+| `enrich_timings.tsv` | How long each title took | `enrich` |
+| `loudness.md` | A summary of the last loudness run | `loudness` |
+| `reports.html` | Viewers' reports by upload: counts, outcomes, each report; filters to 1, 3, 7 or all days | `viewer-reports` |
+| `copy_revives.tsv` | Copies brought back when a copy was marked wrong, so each revive can be undone by id | `mark-wrong`, and `viewer-reports` when it drops a copy |
+| `consolidate_displaced.tsv` | Copies displaced when a spot's extra copies were consolidated, so the change can be undone by id | `migrate-schema` (the consolidation migration) |
+| `import_legacy.md` | What the import from the old database brought across | `import-legacy` |
 
 ## Checks
 

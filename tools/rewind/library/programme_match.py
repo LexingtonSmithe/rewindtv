@@ -1,9 +1,9 @@
-"""Popular programmes, and which uploads count as their episodes.
+"""Programmes, and which uploads count as their episodes.
 
-The best-known British programmes of the era (catalogue/programmes.json, built from Wikipedia's decade categories by
-the `programmes` command), with the news, soaps and wanted programmes from the hand lists (`lists`). An upload is
-matched to a programme by its title (`match_programme`), kept or turned away by `title_problem`, and found on archive.org
-by `programme_search`.
+The news, soaps and wanted programmes from the hand lists (`lists`), shaped as programmes. An upload is matched to a
+programme by its title (`match_programme`), kept or turned away by `title_problem`, and found on archive.org by
+`programme_search`. (Wikipedia's popular-programme list, once read here from catalogue/programmes.json, is in the
+database now: store.wikipedia, read through library.listed.)
 """
 import http.client
 import re
@@ -12,7 +12,6 @@ import time
 import urllib.error
 import urllib.parse
 
-from ..config import PROGRAMMES, load_json
 from . import lists
 from .sources.archive import fetch_json
 from .text import batches, clean_description, norm, years_in
@@ -40,21 +39,6 @@ def hand_programmes():
 def news_programmes():
     return [{"name": name, "channel": channel, "start": 1960, "end": 9999, "kids": channel == "CBBC", "views": 0, "news": True}
             for channel, names in lists.news() for name in names]
-
-
-def load_programmes():
-    """The popular programmes from Wikipedia, the news bulletins and the soaps."""
-    progs = load_json(PROGRAMMES, [])
-    for flag, hand in (("news", news_programmes()), ("soap", soap_programmes()), ("hand", hand_programmes())):
-        listed = {p["name"]: p for p in hand}
-        for p in progs:
-            if p["name"] in listed:   # on Wikipedia's list too (Newsround): still news, or a soap
-                p[flag] = True
-                del listed[p["name"]]
-        progs += listed.values()
-    for p in progs:
-        p["norm"] = f" {norm(p['name'])} "
-    return sorted(progs, key=lambda p: -len(p["norm"]))   # "Bad Girls" before "Girls"
 
 
 def match_programme(title, progs):

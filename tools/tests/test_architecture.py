@@ -100,3 +100,15 @@ def test_f2_owners_import_only_the_shared_config_and_each_other():
     offenders = [f"{p.name}: {line.strip()}" for p in sorted(F2.glob("*.py")) if p.name not in F2_BUILDERS | {"bridge.py"}
                  for line in p.read_text(encoding="utf-8").splitlines() if reaching_up.match(line)]
     assert offenders == [], "\n".join(offenders)
+
+
+def test_nothing_but_the_migrations_reads_the_retired_programme_list():
+    """retire-programmes-json R5.3: catalogue/programmes.json is gone; only store/migrations.py still names its path
+    (for migrations 7 and 11, which find nothing and do nothing without it). Everything else reads the list from
+    the database (store.wikipedia, through library.listed)."""
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parent.parent / "rewind"
+    naming = sorted(str(p.relative_to(root)) for p in root.rglob("*.py")
+                    if '"programmes.json"' in p.read_text(encoding="utf-8"))
+    assert naming == [str(pathlib.Path("store/migrations.py"))]
+    assert not (root.parent.parent / "catalogue" / "programmes.json").exists()

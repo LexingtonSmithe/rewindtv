@@ -110,11 +110,19 @@ def _name_key(name):
     return re.sub(r"[^a-z0-9]+", " ", folded.lower().replace("&", "and")).strip()
 
 
+def legacy_programmes():
+    """Where the retired popular-programme list was (retire-programmes-json R5): read only by migrations 7 and 11, and
+    gone now, so on a database that still needs them they find nothing and do nothing (R5.2)."""
+    from ..config import ROOT
+    return ROOT / "catalogue" / "programmes.json"
+
+
 def _programme_links():
     """`{name_key: link}` from the legacy catalogue/programmes.json: the last entry wins if two fold to one name.
-    Reads the file once, here only."""
-    from ..config import PROGRAMMES, load_json
-    return {_name_key(p["name"]): p["link"] for p in load_json(PROGRAMMES, []) if p.get("name") and p.get("link")}
+    Reads the file once, here only; {} once it has gone."""
+    from ..config import load_json
+    return {_name_key(p["name"]): p["link"] for p in load_json(legacy_programmes(), [])
+            if p.get("name") and p.get("link")}
 
 
 def _link_matches(conn):
@@ -142,6 +150,8 @@ def _seed_links_plan(conn):
                 f"programmes.json ({n} entries) for every title whose folded name matches one. Only NULL links are "
                 "filled; reversible by clearing wikipedia_link for the filled titles. Run with --yes to see the exact "
                 "counts and a sample (the column must exist first).")
+    if not _programme_links():
+        return "catalogue/programmes.json is gone: nothing to seed (the migration records itself and stops)."
     matches = _link_matches(conn)
     empty = conn.execute("SELECT COUNT(*) FROM titles WHERE wikipedia_link IS NULL").fetchone()[0]
     lines = [f"{len(matches)} titles would get a Wikipedia link from catalogue/programmes.json (of {empty} with none; "
