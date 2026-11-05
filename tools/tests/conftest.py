@@ -65,6 +65,9 @@ def nothing_written_outside(tmp_path, monkeypatch):
     # migration 8's displaced-copies log (reports/function_reports/consolidate_displaced.tsv) goes to the test's own folder
     from rewind.library.steps import consolidate
     monkeypatch.setattr(consolidate, "DISPLACED_LOG", tmp_path / "function_reports" / "consolidate_displaced.tsv")
+    # migration 13's log of copies marked wrong (reports/function_reports/sibling_marked_wrong.tsv) likewise
+    from rewind.library.steps import sibling_correction
+    monkeypatch.setattr(sibling_correction, "MARKED_LOG", tmp_path / "function_reports" / "sibling_marked_wrong.tsv")
 
 
 @pytest.fixture

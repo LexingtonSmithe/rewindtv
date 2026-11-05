@@ -262,7 +262,12 @@ MIGRATIONS = [
     Migration(11, "seed wikipedia_entries from programmes.json, one entry per show", changes_data=True),
     Migration(12, "the fitting list entry for Trust, Finders Keepers and Space Cadets", _fit_entries,
               changes_data=True, plan=_fit_entries_plan),
-    # Migration(13, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    # 13 runs the sibling check over the imported copies, which came across with no family: a copy naming another
+    # series sharing its title's name (TVmaze's) is marked wrong and its spot revived. The family is rebuilt with
+    # library.steps.resolve and judged by screen, so its apply/plan live in the library
+    # (library.steps.sibling_correction), supplied as a hook.
+    Migration(13, "mark imported copies of another series sharing the name wrong", changes_data=True),
+    # Migration(14, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"
