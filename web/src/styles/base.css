@@ -1,5 +1,7 @@
-/* Shared by every page: the teletext palette, the page header, teletext-style panels and the footer. */
+/* Shared by every page: the page frame, the theme's values, the page header, teletext-style panels and the footer.
+   (Spec: .kiro/specs/page-layout.) */
 :root {
+  /* The teletext palette */
   --tt-blue: #0000d0;
   --tt-blue-dark: #0000a8;
   --tt-cyan: #00e0e0;
@@ -7,17 +9,47 @@
   --tt-green: #20e020;
   --tt-red: #e00000;
   --tt-magenta: #d000d0;
+
+  /* The theme: values named for what they're for, so a theme is one block of these (the default is teletext) */
+  --font-display: VT323, monospace;
+  --font-body: VT323, monospace;
   --bg: #0d0d12;
+  --bg-image: none;
+  --text: #fff;
+  --text-muted: var(--tt-cyan);
+  --accent: var(--tt-yellow);
+  --link: var(--tt-green);
+  --header-bg: var(--tt-blue);
+  --logo: var(--tt-yellow);
+  --button-bg: var(--tt-cyan);
+  --button-text: #000;
+  --button-hover: var(--tt-yellow);
+  --panel-bg: #000;
+  --panel-border: #111;
+  --panel-ring: #222;
+  --panel-rule: var(--tt-blue);
+  --menu-bg: #000;
+  --menu-hover-bg: var(--tt-blue);
+  --menu-hover-text: var(--tt-yellow);
+
+  /* The frame: every page is this wide, inside its margins, so moving between pages doesn't jump */
+  --frame: min(1440px, calc(100vw - 32px));
+  --frame-gap: 14px;
+  --panel-inset: 14px;
 }
 * {
   box-sizing: border-box;
+}
+/* Keep the scrollbar's room on every page, so short pages and long ones line up */
+html {
+  scrollbar-gutter: stable;
 }
 html,
 body {
   margin: 0;
   background: var(--bg);
-  color: #fff;
-  font-family: VT323, monospace;
+  color: var(--text);
+  font-family: var(--font-body);
 }
 body {
   min-height: 100vh;
@@ -26,9 +58,19 @@ body {
   align-items: center;
   padding: 24px 16px;
   gap: 20px;
+  background-image: var(--bg-image);
+  background-size: cover;
+  background-attachment: fixed;
+}
+/* The page: header, then the page's panels, one under another */
+.page {
+  width: var(--frame);
+  display: flex;
+  flex-direction: column;
+  gap: var(--frame-gap);
 }
 a {
-  color: var(--tt-green);
+  color: var(--link);
 }
 
 /* Header: a teletext title band, like the top of a P100 index page. */
@@ -38,7 +80,7 @@ header {
   align-items: center;
   gap: 1ch;
   flex-wrap: wrap;
-  background: var(--tt-blue);
+  background: var(--header-bg);
   padding: 4px 14px;
   border-radius: 4px;
   box-shadow:
@@ -49,9 +91,10 @@ header {
   display: flex;
   align-items: center;
   gap: 12px;
+  font-family: var(--font-display);
   font-size: 44px;
   line-height: 1;
-  color: var(--tt-yellow);
+  color: var(--logo);
   letter-spacing: 2px;
   text-decoration: none;
 }
@@ -80,53 +123,61 @@ header {
 .nav > a,
 .menu summary {
   display: block;
-  font:
-    24px/1.25 VT323,
-    monospace;
-  color: #000;
-  background: var(--tt-cyan);
+  font: 24px/1.25 var(--font-display);
+  color: var(--button-text);
+  background: var(--button-bg);
   padding: 2px 10px;
   text-decoration: none;
   cursor: pointer;
 }
 .nav > a:hover {
-  background: var(--tt-yellow);
+  background: var(--button-hover);
 }
 
 /* A teletext page: black, with a header row of page number, service name, date and time. */
 .panel {
-  background: #000;
-  border: 2px solid #111;
+  background: var(--panel-bg);
+  border: 2px solid var(--panel-border);
   border-radius: 4px;
   padding: 0 0 14px;
   box-shadow:
-    0 0 0 1px #222,
+    0 0 0 1px var(--panel-ring),
     0 10px 30px rgba(0, 0, 0, 0.5);
+}
+/* What's in a panel sits in from its edges; the teletext bar runs edge to edge */
+.panel > :not(.ttbar) {
+  margin-left: var(--panel-inset);
+  margin-right: var(--panel-inset);
+}
+/* A panel that lays out its own edges (the full guide: a sticky day band across it, a padded detail card) */
+.panel.flush > :not(.ttbar) {
+  margin-left: 0;
+  margin-right: 0;
 }
 .ttbar {
   display: flex;
   gap: 1ch;
   padding: 4px 14px;
   font-size: 20px;
-  color: #fff;
-  background: #000;
-  border-bottom: 2px solid var(--tt-blue);
+  color: var(--text);
+  background: var(--panel-bg);
+  border-bottom: 2px solid var(--panel-rule);
 }
 .ttbar .svc,
 .ttbar .tt-clock {
-  color: var(--tt-yellow);
+  color: var(--accent);
 }
 .ttbar .spacer {
   flex: 1;
 }
 .ttbar .full {
-  color: #000;
-  background: var(--tt-cyan);
+  color: var(--button-text);
+  background: var(--button-bg);
   padding: 0 8px;
   text-decoration: none;
 }
 .ttbar .full:hover {
-  background: var(--tt-yellow);
+  background: var(--button-hover);
 }
 
 /* Star a programme and the TV changes to it as it starts. In a guide it sits at the right of the card, centred. */
@@ -134,9 +185,7 @@ header {
   background: none;
   border: 0;
   padding: 0 4px;
-  font:
-    26px/1 VT323,
-    monospace;
+  font: 26px/1 var(--font-display);
   color: rgba(255, 255, 255, 0.4);
   cursor: pointer;
 }
@@ -167,18 +216,14 @@ header {
 }
 
 footer {
-  color: var(--tt-cyan);
-  font:
-    18px/1.4 VT323,
-    monospace;
+  color: var(--text-muted);
+  font: 18px/1.4 var(--font-body);
   text-align: center;
 }
 kbd {
-  font:
-    18px VT323,
-    monospace;
-  color: var(--tt-yellow);
-  background: var(--tt-blue);
+  font: 18px var(--font-body);
+  color: var(--accent);
+  background: var(--header-bg);
   padding: 0 6px;
 }
 
@@ -215,7 +260,7 @@ footer p {
 }
 .menu summary:hover,
 .menu[open] summary {
-  background: var(--tt-yellow);
+  background: var(--button-hover);
 }
 /* The list drops straight down from the button, as wide as it, in the same lettering */
 .menu-items {
@@ -227,20 +272,18 @@ footer p {
   z-index: 20;
   display: flex;
   flex-direction: column;
-  background: #000;
-  border: 2px solid var(--tt-blue);
+  background: var(--menu-bg);
+  border: 2px solid var(--panel-rule);
   border-top: none;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
 }
 /* (the profile menu's choices are buttons, looking the same as the Teletext menu's links) */
 .nav .menu-items a,
 .nav .menu-items button {
-  font:
-    24px/1.25 VT323,
-    monospace;
+  font: 24px/1.25 var(--font-display);
   background: none;
   border: 0;
-  color: #fff;
+  color: var(--text);
   padding: 2px 10px;
   text-align: left;
   text-decoration: none;
@@ -250,6 +293,6 @@ footer p {
 .nav .menu-items a:hover,
 .nav .menu-items button:hover,
 .nav .menu-items button:focus-visible {
-  background: var(--tt-blue);
-  color: var(--tt-yellow);
+  background: var(--menu-hover-bg);
+  color: var(--menu-hover-text);
 }

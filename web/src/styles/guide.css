@@ -3,15 +3,6 @@
   --hour: 220px;
   --label: 56px;
 }
-body {
-  gap: 16px;
-}
-.page {
-  width: min(1440px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
 
 /* Day tabs: today and the six days after it. */
 .tabs {

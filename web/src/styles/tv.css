@@ -1,6 +1,6 @@
 /* The TV page: the set with what's on now beside it, and the channel guide across the full width below. */
 :root {
-  --page: min(1800px, calc(100vw - 32px)); /* the page's width, inside its margins */
+  --page: var(--frame); /* the page's width, inside its margins: the shared frame (base.css) */
   --now-min: 340px; /* the narrowest the Now panel gets beside the set */
   --bezel: 16px; /* the set's bezel, a box-shadow outside the screen: room is left for it so its edge lines up */
 }
@@ -11,11 +11,6 @@ body[data-size='standard'] {
 body[data-size='large'] {
   /* the window's height, less the header, the controls and the gaps between them, so the controls stay on screen */
   --w: min(1440px, calc(var(--page) - var(--now-min) - 20px - 2 * var(--bezel)), calc((100vh - 210px) * 4 / 3));
-}
-header,
-.stage,
-.guide {
-  width: var(--page);
 }
 .stage {
   display: grid;
@@ -634,12 +629,7 @@ body:has(.player.fill) {
   cursor: none;
 }
 
-/* ---------- Now / guide: styled after a teletext page ---------- */
-.now > :not(.ttbar),
-.guide > :not(.ttbar) {
-  margin-left: 14px;
-  margin-right: 14px;
-}
+/* ---------- Now / guide: styled after a teletext page (their inner margin is the shared .panel one) ---------- */
 .head {
   display: flex;
   gap: 10px;

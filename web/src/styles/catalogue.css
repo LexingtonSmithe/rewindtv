@@ -1,18 +1,4 @@
 /* The catalogue: everything on Rewind TV in one searchable, sortable list. */
-body {
-  gap: 16px;
-}
-.page {
-  width: min(1200px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.panel > :not(.ttbar) {
-  margin-left: 14px;
-  margin-right: 14px;
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;

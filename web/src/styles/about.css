@@ -1,15 +1,4 @@
 /* About Rewind TV: where the programmes come from, the numbers behind the schedule, and how it's put together. */
-.page {
-  width: min(960px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.panel > :not(.ttbar) {
-  margin-left: 14px;
-  margin-right: 14px;
-}
 h2 {
   font-weight: normal;
   font-size: 26px;

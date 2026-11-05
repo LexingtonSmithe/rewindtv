@@ -1,10 +1,4 @@
 /* Games: a teletext "coming soon" page. */
-.page {
-  width: min(900px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
 .soon {
   padding: 60px 14px 50px;
   text-align: center;

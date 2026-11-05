@@ -15,174 +15,176 @@
     <script type="module" src="/src/tv/main.ts"></script>
   </head>
   <body data-size="standard">
-    <header>
-      <a class="logo" href="index.html"><span class="mosaic" aria-hidden="true"><i></i><i></i><i></i><i></i></span>REWIND TV</a>
-      <nav class="nav">
-        <details class="menu">
-          <summary>Teletext</summary>
-          <div class="menu-items">
-            <a href="guide.html">TV Guide</a>
-            <a href="catalogue.html">Catalogue</a>
-            <a href="games.html">Games</a>
-            <a href="stats.html">Stats</a>
+    <div class="page">
+      <header>
+        <a class="logo" href="index.html"><span class="mosaic" aria-hidden="true"><i></i><i></i><i></i><i></i></span>REWIND TV</a>
+        <nav class="nav">
+          <details class="menu">
+            <summary>Teletext</summary>
+            <div class="menu-items">
+              <a href="guide.html">TV Guide</a>
+              <a href="catalogue.html">Catalogue</a>
+              <a href="games.html">Games</a>
+              <a href="stats.html">Stats</a>
+            </div>
+          </details>
+          <details class="menu" id="profileMenu">
+            <summary>Classic</summary>
+            <div class="menu-items"></div>
+          </details>
+          <a href="about.html">About</a>
+        </nav>
+      </header>
+
+      <!-- The set, and what's on now beside it (below it on narrow screens) -->
+      <div class="stage">
+      <div class="player" id="player">
+        <div class="tv snow" id="tv">
+          <video id="video" playsinline preload="auto"></video>
+          <video id="video2" class="standby" playsinline preload="auto" muted></video>
+          <canvas id="snow" width="320" height="240"></canvas>
+          <div class="testcard">
+            <div class="bars">
+              <i></i>
+              <i></i>
+              <i></i>
+              <i></i>
+              <i></i>
+              <i></i>
+              <i></i>
+              <i></i>
+            </div>
+            <p id="cardMsg">We apologise for the break in transmission</p>
           </div>
-        </details>
-        <details class="menu" id="profileMenu">
-          <summary>Classic</summary>
-          <div class="menu-items"></div>
-        </details>
-        <a href="about.html">About</a>
-      </nav>
-    </header>
-
-    <!-- The set, and what's on now beside it (below it on narrow screens) -->
-    <div class="stage">
-    <div class="player" id="player">
-      <div class="tv snow" id="tv">
-        <video id="video" playsinline preload="auto"></video>
-        <video id="video2" class="standby" playsinline preload="auto" muted></video>
-        <canvas id="snow" width="320" height="240"></canvas>
-        <div class="testcard">
-          <div class="bars">
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
-            <i></i>
+          <div class="grain"></div>
+          <div class="caption" id="caption"></div>
+          <div class="nextup" id="nextup">
+            <b>NEXT</b>
+            <span id="nextTitle"></span>
           </div>
-          <p id="cardMsg">We apologise for the break in transmission</p>
+          <div class="crt"></div>
+          <div class="power"></div>
+          <div class="zap"></div>
+          <div class="osd" id="osd">3</div>
+          <div class="vol hide" id="volBar"></div>
+          <div class="tunein" id="tunein">
+            <b>TUNE IN</b>
+            <small>click or press any key</small>
+          </div>
         </div>
-        <div class="grain"></div>
-        <div class="caption" id="caption"></div>
-        <div class="nextup" id="nextup">
-          <b>NEXT</b>
-          <span id="nextTitle"></span>
-        </div>
-        <div class="crt"></div>
-        <div class="power"></div>
-        <div class="zap"></div>
-        <div class="osd" id="osd">3</div>
-        <div class="vol hide" id="volBar"></div>
-        <div class="tunein" id="tunein">
-          <b>TUNE IN</b>
-          <small>click or press any key</small>
-        </div>
-      </div>
 
-      <div class="controls">
-        <button class="icon" id="muteBtn" title="Mute (M)" aria-label="Mute"></button>
-        <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="Volume" />
-        <span class="pct" id="volPct">80%</span>
-        <div class="vol-ctl" role="group" aria-label="Volume">
-          <button id="volDown" title="Volume down" aria-label="Volume down">V−</button>
-          <button id="volUp" title="Volume up" aria-label="Volume up">V+</button>
-        </div>
-        <div class="chan-ctl" role="group" aria-label="Channel">
-          <button id="chDown" title="Channel down (Page Down or −)" aria-label="Channel down">C−</button>
-          <button id="chUp" title="Channel up (Page Up or +)" aria-label="Channel up">C+</button>
-        </div>
-        <span class="spacer"></span>
-        <div class="sizes" role="group" aria-label="Player size">
-          <button data-size="standard" title="Standard (S)">Standard</button>
-          <button data-size="large" title="Large (S)">Large</button>
-          <button data-size="fullscreen" title="Full screen (F)">
-            <svg viewBox="0 0 24 24">
-              <path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" />
-            </svg>
-            Full screen
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <section class="panel now">
-      <div class="ttbar">
-        <span class="pg">P301</span>
-        <span class="svc" data-chan>Channel 3</span>
-        <span class="spacer"></span>
-        <span class="tt-date"></span>
-        <span class="tt-clock"></span>
-      </div>
-      <div class="head">
-        <span class="tag">NOW</span>
-        <span id="nowMeta"></span>
-      </div>
-      <div class="titlerow">
-        <div class="ptitle" id="nowTitle">Adjusting the aerial…</div>
-        <span class="kind" id="nowKind" hidden>Film</span>
-      </div>
-      <div class="ep" id="nowEp"></div>
-      <div class="timeline" aria-label="How far through the programme">
-        <span id="tlStart"></span>
-        <div class="bar"><i id="tlFill"></i></div>
-        <span id="tlEnd"></span>
-      </div>
-      <div class="tl-left" id="tlLeft"></div>
-      <p class="sum" id="nowSum"></p>
-      <div class="factrow">
-        <div class="facts">
-          <div id="nowAired"></div>
-          <div id="nowRating"></div>
-        </div>
-        <div class="tags" id="nowTags"></div>
-      </div>
-      <div class="about-tape">
-        About this tape:
-        <a id="tapeLink" href="#" target="_blank" rel="noopener">Archive.org</a>
-      </div>
-      <div class="about-show" id="aboutShow">
-        About this show:
-        <a id="showLink" href="#" target="_blank" rel="noopener">Wikipedia</a>
-      </div>
-      <!-- Only shown when the rating carries a "*" (an estimated rating, see now.ts). -->
-      <div class="estimate-note" id="nowEstimateNote" hidden></div>
-      <!-- Report Issue: a fixed list, sent to /api/report (functions/api/report.ts) -->
-      <div class="report" id="report">
-        <div class="report-row">
-          <button type="button" id="reportBtn" aria-expanded="false" aria-controls="reportList">Report Issue</button>
-          <span id="reportMsg" role="status" aria-live="polite"></span>
-        </div>
-        <div class="report-list" id="reportList" role="group" aria-label="Report a problem" hidden></div>
-        <div class="report-details" id="reportDetails" role="group" hidden></div>
-        <div id="reportCheck"></div>
-      </div>
-    </section>
-    </div>
-
-    <section class="panel guide">
-      <div class="ttbar">
-        <span class="pg">P302</span>
-        <span class="svc">Channel Guide</span>
-        <span class="spacer"></span>
-        <a class="full" href="guide.html">Full guide &rsaquo;</a>
-      </div>
-      <div class="grow">
-        <span></span>
-        <div class="scale" id="scale"></div>
-      </div>
-      <div id="lanes"></div>
-      <div class="pick" id="pick" hidden>
-        <div class="head">
-          <span class="tag next" id="pickTag">LATER</span>
-          <span id="pickMeta"></span>
+        <div class="controls">
+          <button class="icon" id="muteBtn" title="Mute (M)" aria-label="Mute"></button>
+          <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="Volume" />
+          <span class="pct" id="volPct">80%</span>
+          <div class="vol-ctl" role="group" aria-label="Volume">
+            <button id="volDown" title="Volume down" aria-label="Volume down">V−</button>
+            <button id="volUp" title="Volume up" aria-label="Volume up">V+</button>
+          </div>
+          <div class="chan-ctl" role="group" aria-label="Channel">
+            <button id="chDown" title="Channel down (Page Down or −)" aria-label="Channel down">C−</button>
+            <button id="chUp" title="Channel up (Page Up or +)" aria-label="Channel up">C+</button>
+          </div>
           <span class="spacer"></span>
-          <span id="pickStar"></span>
-          <a href="#" id="pickWatch" hidden>watch</a>
-          <a href="#" id="pickClose">close</a>
+          <div class="sizes" role="group" aria-label="Player size">
+            <button data-size="standard" title="Standard (S)">Standard</button>
+            <button data-size="large" title="Large (S)">Large</button>
+            <button data-size="fullscreen" title="Full screen (F)">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" />
+              </svg>
+              Full screen
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <section class="panel now">
+        <div class="ttbar">
+          <span class="pg">P301</span>
+          <span class="svc" data-chan>Channel 3</span>
+          <span class="spacer"></span>
+          <span class="tt-date"></span>
+          <span class="tt-clock"></span>
+        </div>
+        <div class="head">
+          <span class="tag">NOW</span>
+          <span id="nowMeta"></span>
         </div>
         <div class="titlerow">
-          <div class="ptitle" id="pickTitle"></div>
-          <span class="kind" id="pickKind" hidden>Film</span>
+          <div class="ptitle" id="nowTitle">Adjusting the aerial…</div>
+          <span class="kind" id="nowKind" hidden>Film</span>
         </div>
-        <div class="ep" id="pickEp"></div>
-        <p class="sum" id="pickSum"></p>
-        <!-- First aired, rating, tags, links: the same as P301, from lib/programmeDetails.ts -->
-        <div id="pickMore"></div>
+        <div class="ep" id="nowEp"></div>
+        <div class="timeline" aria-label="How far through the programme">
+          <span id="tlStart"></span>
+          <div class="bar"><i id="tlFill"></i></div>
+          <span id="tlEnd"></span>
+        </div>
+        <div class="tl-left" id="tlLeft"></div>
+        <p class="sum" id="nowSum"></p>
+        <div class="factrow">
+          <div class="facts">
+            <div id="nowAired"></div>
+            <div id="nowRating"></div>
+          </div>
+          <div class="tags" id="nowTags"></div>
+        </div>
+        <div class="about-tape">
+          About this tape:
+          <a id="tapeLink" href="#" target="_blank" rel="noopener">Archive.org</a>
+        </div>
+        <div class="about-show" id="aboutShow">
+          About this show:
+          <a id="showLink" href="#" target="_blank" rel="noopener">Wikipedia</a>
+        </div>
+        <!-- Only shown when the rating carries a "*" (an estimated rating, see now.ts). -->
+        <div class="estimate-note" id="nowEstimateNote" hidden></div>
+        <!-- Report Issue: a fixed list, sent to /api/report (functions/api/report.ts) -->
+        <div class="report" id="report">
+          <div class="report-row">
+            <button type="button" id="reportBtn" aria-expanded="false" aria-controls="reportList">Report Issue</button>
+            <span id="reportMsg" role="status" aria-live="polite"></span>
+          </div>
+          <div class="report-list" id="reportList" role="group" aria-label="Report a problem" hidden></div>
+          <div class="report-details" id="reportDetails" role="group" hidden></div>
+          <div id="reportCheck"></div>
+        </div>
+      </section>
       </div>
-    </section>
+
+      <section class="panel guide">
+        <div class="ttbar">
+          <span class="pg">P302</span>
+          <span class="svc">Channel Guide</span>
+          <span class="spacer"></span>
+          <a class="full" href="guide.html">Full guide &rsaquo;</a>
+        </div>
+        <div class="grow">
+          <span></span>
+          <div class="scale" id="scale"></div>
+        </div>
+        <div id="lanes"></div>
+        <div class="pick" id="pick" hidden>
+          <div class="head">
+            <span class="tag next" id="pickTag">LATER</span>
+            <span id="pickMeta"></span>
+            <span class="spacer"></span>
+            <span id="pickStar"></span>
+            <a href="#" id="pickWatch" hidden>watch</a>
+            <a href="#" id="pickClose">close</a>
+          </div>
+          <div class="titlerow">
+            <div class="ptitle" id="pickTitle"></div>
+            <span class="kind" id="pickKind" hidden>Film</span>
+          </div>
+          <div class="ep" id="pickEp"></div>
+          <p class="sum" id="pickSum"></p>
+          <!-- First aired, rating, tags, links: the same as P301, from lib/programmeDetails.ts -->
+          <div id="pickMore"></div>
+        </div>
+      </section>
+    </div>
 
     <footer>
       <p>
