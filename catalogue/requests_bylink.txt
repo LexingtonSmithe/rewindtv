@@ -1,0 +1,83 @@
+# Sport broadcasts to bring in by archive.org link (link-request, once it takes one-off broadcasts).
+# Found by the supply check of 5 Nov 2026 (reports/user_reports/sport_supply.md); each upload's own archive.org
+# details were read to set the fields.
+#
+# One broadcast per line:
+#   identifier[/file name] | Tournament (the title) | Who played (the episode) | Date played (first aired) | Sport | Channel [EVENT]
+# - identifier: the archive.org item; "/file name" picks one file when the item holds several.
+# - Sport: the sub-genre under Sport (Football, Motor Racing, Boxing...).
+# - Channel: the UK channel it first went out on (as first_shown_on), not the recording's.
+# - A note after "#" says what's worth knowing about that copy.
+# - A broadcast split over several files (halves, extra time) is listed once per file with "(part N)": parts of one
+#   episode need link-request to keep them together.
+
+# ---------- Football ----------
+england-vs-argentina-fifa-world-cup-1998-full-match-itv-central | 1998 FIFA World Cup | Argentina v England (round of 16) | 1998-06-30 | Football | ITV [EVENT]   # ITV Central recording; tape cuts out at the penalties
+11-world-cup-classics-s-1.-e-11-england-vs-argentina-1998 | 1998 FIFA World Cup | Argentina v England (round of 16) | 1998-06-30 | Football | ITV [EVENT]   # a second copy (World Cup Classics repeat), 173 minutes
+argentina-vs-england-7th-june-2002 | 2002 FIFA World Cup | Argentina v England (group F) | 2002-06-07 | Football | BBC One [EVENT]   # BBC coverage, match only
+2-1990-sf-west-germany-england | 1990 FIFA World Cup | West Germany v England (semi-final) | 1990-07-04 | Football | BBC One [EVENT]   # also shown on ITV; commentary on this copy not checked
+baymun1999final_uefatv-eng | 1998-99 UEFA Champions League | Manchester United v Bayern Munich (final) | 1999-05-26 | Football | ITV [EVENT]   # English commentary (UEFA TV)
+manchester-united-vs-bayern-munich-final-champions-league-1998-1999-partido-comp | 1998-99 UEFA Champions League | Manchester United v Bayern Munich (final) | 1999-05-26 | Football | ITV [EVENT]   # a second copy, English commentary
+UEFAChampionsLeagueFinal2005ACMilanVsLiverpoolFCSecondHalf/UEFA Champions League Final 2005 AC Milan vs Liverpool FC First Half.mp4 | 2004-05 UEFA Champions League | AC Milan v Liverpool (final, part 1) | 2005-05-25 | Football | ITV [EVENT]
+UEFAChampionsLeagueFinal2005ACMilanVsLiverpoolFCSecondHalf/UEFA Champions League Final 2005 AC Milan vs Liverpool FC Second Half.mp4 | 2004-05 UEFA Champions League | AC Milan v Liverpool (final, part 2) | 2005-05-25 | Football | ITV [EVENT]
+UEFAChampionsLeagueFinal2005ACMilanVsLiverpoolFCSecondHalf/UEFA Champions League Final 2005 AC Milan vs Liverpool FC Extra Time.mp4 | 2004-05 UEFA Champions League | AC Milan v Liverpool (final, part 3) | 2005-05-25 | Football | ITV [EVENT]
+UEFAChampionsLeagueFinal2005ACMilanVsLiverpoolFCSecondHalf/UEFA Champions League Final 2005 AC Milan vs Liverpool FC Penalty Kick.mp4 | 2004-05 UEFA Champions League | AC Milan v Liverpool (final, part 4) | 2005-05-25 | Football | ITV [EVENT]
+1993-05-20-arsenal-vs.-sheffield-wednesday-fa-cup-final-replay/1993-05-20 - Arsenal vs. Sheffield Wednesday (FA Cup Final Replay).mp4 | 1992-93 FA Cup | Arsenal v Sheffield Wednesday (final replay) | 1993-05-20 | Football | BBC One [EVENT]   # also live on ITV; from the club DVD
+1998-05-16-arsenal-vs.-newcastle-united-fa-cup-final | 1997-98 FA Cup | Arsenal v Newcastle United (final) | 1998-05-16 | Football | BBC One [EVENT]   # club DVD
+2002-05-04-arsenal-vs.-chelsea-fa-cup-final | 2001-02 FA Cup | Arsenal v Chelsea (final) | 2002-05-04 | Football | BBC One [EVENT]   # club DVD
+2003-05-17-arsenal-vs.-southampton-fa-cup-final | 2002-03 FA Cup | Arsenal v Southampton (final) | 2003-05-17 | Football | BBC One [EVENT]   # from a VHS recording
+2005-05-21-arsenal-vs.-manchester-united-fa-cup-final/2005-05-21 - Arsenal vs. Manchester United (FA Cup Final).mp4 | 2004-05 FA Cup | Arsenal v Manchester United (final) | 2005-05-21 | Football | BBC One [EVENT]   # club DVD
+1971-fa-cup-final-arsenal-vs.-liverpool/1971-05-08 - Arsenal vs. Liverpool (FA Cup Final) (1st Half).mp4 | 1970-71 FA Cup | Arsenal v Liverpool (final, part 1) | 1971-05-08 | Football | BBC One [EVENT]
+1971-fa-cup-final-arsenal-vs.-liverpool/1971-05-08 - Arsenal vs. Liverpool (FA Cup Final) (2nd Half).mp4 | 1970-71 FA Cup | Arsenal v Liverpool (final, part 2) | 1971-05-08 | Football | BBC One [EVENT]
+1971-fa-cup-final-arsenal-vs.-liverpool/1971-05-08 - Arsenal vs. Liverpool (FA Cup Final) (Extra Time & Trophy Lift).mp4 | 1970-71 FA Cup | Arsenal v Liverpool (final, part 3) | 1971-05-08 | Football | BBC One [EVENT]
+blackpool-vs-bolton-wanderers-1953-fa-cup-final | 1952-53 FA Cup | Blackpool v Bolton Wanderers (final) | 1953-05-02 | Football | BBC One [EVENT]   # the Matthews final; BBC Television before BBC One
+man-utd-vs-arsenal-25th-february-2001-full-match | 2000-01 Premier League | Manchester United v Arsenal | 2001-02-25 | Football | Sky Sports [EVENT]   # Sky, not a terrestrial channel
+
+# ---------- Motor Racing (full races from the f1-<year> season uploads) ----------
+f1-1992-full-race-reply-grand-prix-highlights-and-reviews/S1992E04 - 1992 Hungarian Grand Prix.mp4 | 1992 Formula One World Championship | Hungarian Grand Prix (Mansell takes the title) | 1992-08-16 | Motor Racing | BBC Two [EVENT]
+f1-1994-full-race-replys-grand-prix-highlights-and-reviews/S1994E03 - 1994 British Grand Prix.mp4 | 1994 Formula One World Championship | British Grand Prix (Hill wins at Silverstone) | 1994-07-10 | Motor Racing | BBC Two [EVENT]
+f1-1994-full-race-replys-grand-prix-highlights-and-reviews/S1994E05 - 1994 Japanese Grand Prix.mp4 | 1994 Formula One World Championship | Japanese Grand Prix (Hill in the rain) | 1994-11-06 | Motor Racing | BBC Two [EVENT]
+f1-1995-full-race-replys-grand-prix-highlights-and-reviews/S1995E03 - 1995 British Grand Prix.mp4 | 1995 Formula One World Championship | British Grand Prix (Herbert wins) | 1995-07-16 | Motor Racing | BBC Two [EVENT]
+f1-1996-full-race-replys-grand-prix-highlights-and-reviews/S1996E03 - 1996 Monaco Grand Prix.mp4 | 1996 Formula One World Championship | Monaco Grand Prix | 1996-05-19 | Motor Racing | BBC Two [EVENT]
+f1-1996-full-race-replys-grand-prix-highlights-and-reviews/S1996E01 - 1996 Spanish Grand Prix.mp4 | 1996 Formula One World Championship | Spanish Grand Prix | 1996-06-02 | Motor Racing | BBC Two [EVENT]
+f1-1997-full-race-replys-grand-prix-highlights-and-reviews/S1997E06 - 1997 Hungarian Grand Prix.mp4 | 1997 Formula One World Championship | Hungarian Grand Prix (Hill's Arrows nearly wins) | 1997-08-10 | Motor Racing | ITV [EVENT]
+f1-1997-full-race-replys-grand-prix-highlights-and-reviews/S1997E08 - 1997 European Grand Prix.mp4 | 1997 Formula One World Championship | European Grand Prix (the Jerez decider) | 1997-10-26 | Motor Racing | ITV [EVENT]
+f1-1998-full-race-replys-grand-prix-highlights-and-reviews/S1998E07 - 1998 Belgian Grand Prix.mp4 | 1998 Formula One World Championship | Belgian Grand Prix (Hill wins for Jordan) | 1998-08-30 | Motor Racing | ITV [EVENT]
+f1-1999-full-race-replys-grand-prix-highlights-and-reviews/S1999E10 - 1999 British Grand Prix.mp4 | 1999 Formula One World Championship | British Grand Prix (Coulthard wins) | 1999-07-11 | Motor Racing | ITV [EVENT]
+f1-1999-full-race-replys-grand-prix-highlights-and-reviews/S1999E16 - 1999 European Grand Prix.mp4 | 1999 Formula One World Championship | European Grand Prix (Herbert wins for Stewart) | 1999-09-26 | Motor Racing | ITV [EVENT]
+f1-2000-full-race-replys-grand-prix-highlights-and-reviews/S2000E27 - British GP.mp4 | 2000 Formula One World Championship | British Grand Prix (Coulthard wins) | 2000-04-23 | Motor Racing | ITV [EVENT]
+f1-2003-full-race-replys-grand-prix-highlights-and-reviews/S2003E07 - 2003 British Grand Prix.mp4 | 2003 Formula One World Championship | British Grand Prix | 2003-07-20 | Motor Racing | ITV [EVENT]
+f1-2005-full-race-replys-grand-prix-highlights-and-reviews/S2005E04 - 2005 Japanese Grand Prix.mp4 | 2005 Formula One World Championship | Japanese Grand Prix (Raikkonen from 17th) | 2005-10-09 | Motor Racing | ITV [EVENT]
+
+# ---------- Boxing ----------
+holyfield-lewis-i | Undisputed World Heavyweight Championship | Evander Holyfield v Lennox Lewis I | 1999-03-13 | Boxing | Sky Box Office [EVENT]   # a VHS recording of the American pay-per-view, 224 minutes with the undercard
+EvanderHolyfieldVsLennoxLewisI | Undisputed World Heavyweight Championship | Evander Holyfield v Lennox Lewis I | 1999-03-13 | Boxing | Sky Box Office [EVENT]   # a shorter copy, the fight only (61 minutes)
+EvanderHolyfieldVsLennoxLewisII | Undisputed World Heavyweight Championship | Evander Holyfield v Lennox Lewis II | 1999-11-13 | Boxing | Sky Box Office [EVENT]   # UK channel to check
+MikeTysonVsLennoxLewisFullFight | World Heavyweight Championship | Lennox Lewis v Mike Tyson | 2002-06-08 | Boxing | Sky Box Office [EVENT]
+naseem-hamed-vs-marco-antonio-barrera-apr-07-2001-mgm-grand-las-vegas | World Featherweight Championship | Naseem Hamed v Marco Antonio Barrera | 2001-04-07 | Boxing | Sky Sports [EVENT]
+youtube-mPCKZV_Mro4 | World Featherweight Championship | Naseem Hamed v Jose Badillo | 1997-07-19 | Boxing | Sky Sports [EVENT]   # date and channel to check; uploaded from YouTube
+
+# ---------- Rugby ----------
+youtube-bcq71KkrFN4 | 1991 Rugby World Cup | Australia v England (final) | 1991-11-02 | Rugby | ITV [EVENT]   # a Screensport recording, 58 minutes: probably not the whole match
+
+# ---------- Darts ----------
+1986-world-professional-darts-championship-eric-bristow-vs-dave-whticome-ai-restored.mp-4/1986 World Professional Darts Championship Eric Bristow vs Dave whticome VHS Original.mp4 | 1986 Embassy World Darts Championship | Eric Bristow v Dave Whitcombe (final) | 1986-01-12 | Darts | BBC Two [EVENT]   # date to check; the item also has an AI-restored copy
+1986-world-darts-championship-semi-finals-eric-bristow-vs-allen-glazer-restored-partially-complete/1986 World Professional Darts Championship Semi-Finals Eric Bristow vs Allen Glazer VHS Original Partially Complete.mp4 | 1986 Embassy World Darts Championship | Eric Bristow v Alan Glazier (semi-final) | 1986-01-11 | Darts | BBC Two [EVENT]   # about two-thirds of the match survives; date to check
+
+# ---------- Golf (official season videos, not broadcasts) ----------
+vid-20230504-133221 | Ryder Cup | Europe v USA 1991: The Battle at Kiawah Island | 1991-09-29 | Golf | BBC Two [EVENT]   # the PGA European Tour's VHS review; date is the final day
+vid-20240519-134348 | Ryder Cup | Europe v USA 1993 (The Belfry) | 1993-09-26 | Golf | BBC Two [EVENT]   # the PGA European Tour's VHS review; date is the final day
+
+# ---------- Winter Sports ----------
+torvill-dean-performing-bolero-torvill-dean-perform-ravels-bolero-at-the-budapest-winter-olympics | 1984 Winter Olympics | Torvill and Dean: Bolero (ice dance free dance) | 1984-02-14 | Winter Sports | BBC One [EVENT]   # the routine only, 5 minutes; Sarajevo, not Budapest as the upload says
+
+# ---------- Not included ----------
+# Portugal v England, Euro 2004 (portugalinglaterraeuro2004): Portuguese commentary.
+# The Argentina v England copies titled in Spanish (1998 and 2002): Spanish commentary.
+# AC Milan v Liverpool 2005 in HD (UclFinal2005AcMilanVsLiverpoolFcHdtv720p): goal clips and highlights, Arabic.
+# Valencia v Leeds 2001 (valencialeeds): DVD VOB files, which won't play in the browser.
+# Man Utd v Real Madrid 2000: already in the catalogue as a tape.
+# Tyson v Lewis 2002 on VCD (tyson-vs-lewis-2002-vcd): no video file the player can use.
+# Wimbledon: no British finals before 2008; 2003 is highlights and 2004 has Greek commentary.
+# Cricket: only reviews of 1981 ("Ian Botham Ashes 1981", BBC Two 1992; "Botham: The Legend of 81"); no matches.
+# Damon Hill: The Fight for Victory (1996) and Mansell and Williams 1992: season-review videos, not races.

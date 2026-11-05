@@ -1,0 +1,73 @@
+# Requests for the thinnest channels (schedule review, Nov 2026). Run with:
+#   python -I tools/catalogue.py request catalogue/requests_thin_channels.txt --source human
+# Left out: names requested in the last few days that found nothing (Hollyoaks, Play School, Jackanory,
+# Gladiators, Ski Sunday, Brookside), and the family films already in requests.txt.
+
+# Sport (preset 1, channel 1: Sport genre, BBC/ITV/Channel 4, 1965-2005)
+Grandstand (1958) [TV]
+World of Sport (1965) [TV]
+Pot Black (1969) [TV]
+Football Focus (1974) [TV]
+Sportsnight (1968) [TV]
+Superstars (1973) [TV]
+Rugby Special (1966) [TV]
+Grand Prix (1978) [TV]
+Transworld Sport (1987) [TV]
+Saint and Greavsie (1985) [TV]
+The Big Match (1968) [TV]
+Football Italia (1992) [TV]
+
+# Soaps (preset 2, channel 2: Soap genre, BBC/ITV/Channel 4, 1985-2005)
+Eldorado (1992) [TV]
+Crossroads (1964) [TV]
+Doctors (2000) [TV]
+Families (1990) [TV]
+Albion Market (1985) [TV]
+Night and Day (2001) [TV]
+
+# Wrestling (preset 4, channel 1: Brother's Corner's includes). Only the shows archive.org has shown real uploads of;
+# WWE gets most taken down, so expect few.
+WWE Raw | WWF Raw | WWF Monday Night Raw (1993) [TV]
+WCW Monday Nitro (1995) [TV]
+WWF Superstars of Wrestling (1986) [TV]
+WWF Heat | WWE Heat | Sunday Night Heat (1998) [TV]
+
+# Kids Classics (preset 5, channel 4: children's and pre-school, 1950-1979)
+Andy Pandy (1950) [TV]
+The Flowerpot Men | Bill and Ben (1952) [TV]
+The Woodentops (1955) [TV]
+Trumpton (1967) [TV]
+Chigley (1969) [TV]
+Pogles' Wood (1966) [TV]
+The Herbs (1968) [TV]
+Mary, Mungo and Midge (1969) [TV]
+Pipkins (1973) [TV]
+Crackerjack (1955) [TV]
+Magpie (1968) [TV]
+Vision On (1964) [TV]
+Tiswas (1974) [TV]
+Multi-Coloured Swap Shop (1976) [TV]
+Worzel Gummidge (1979) [TV]
+Thunderbirds (1965) [TV]
+Stingray (1964) [TV]
+Captain Scarlet and the Mysterons (1967) [TV]
+Joe 90 (1968) [TV]
+Fireball XL5 (1962) [TV]
+The Tomorrow People (1973) [TV]
+Catweazle (1970) [TV]
+Here Come the Double Deckers (1970) [TV]
+Noggin the Nog (1959) [TV]
+Roobarb (1974) [TV]
+Paddington (1976) [TV]
+Captain Pugwash (1957) [TV]
+Hector's House (1965) [TV]
+Bod (1975) [TV]
+Fingerbobs (1972) [TV]
+Chorlton and the Wheelies (1976) [TV]
+Jamie and the Magic Torch (1976) [TV]
+Crystal Tipps and Alistair (1971) [TV]
+The Adventures of Black Beauty (1972) [TV]
+Follyfoot (1971) [TV]
+Animal Magic (1962) [TV]
+Rentaghost (1976) [TV]
+Ludwig (1977) [TV]
