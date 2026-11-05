@@ -202,7 +202,7 @@ def test_a_vhs_rip_is_not_a_disc_rip(uploads):
 
 
 def no_year(collection):
-    upload = film_upload(collection)
+    upload = film_upload(collection, title="The Italian Job")
     del upload["metadata"]["year"]
     return upload
 
@@ -220,8 +220,23 @@ def test_an_untrusted_film_with_no_year_is_still_turned_away(uploads):
 
 
 def test_a_trusted_film_from_outside_the_years_is_still_turned_away(uploads):
-    uploads["ij"] = film_upload(["feature_films"], year="1955")
+    uploads["ij"] = film_upload(["feature_films"], title="Plan 9 from Outer Space", year="1957")
     assert classify.classify_requested_film("ij", {})[0]["reason"] == "film: not from 1960-2005"
+
+
+@pytest.mark.parametrize("title, year, date, expected", [
+    ("Quadrophenia (1979)", None, "2026-09-15", 1979),   # the title's year, not the upload's date
+    ("Quadrophenia", None, "2026-09-15", "film: no year"),   # an upload's date is no year at all (untrusted)
+    ("Quadrophenia", "1979", None, 1979),
+    ("Quadrophenia (1979)", "1983", None, 1979),         # the title's year comes first
+])
+def test_the_films_year_is_the_titles_never_an_upload_date(title, year, date, expected):
+    upload = film_upload(["vhsvault"], title=title, year=year)
+    md = {k: v for k, v in upload["metadata"].items() if v is not None}
+    if date:
+        md["date"] = date
+    e = films.classify_film("q", md, upload["files"], title, "", lambda reason: {"reason": reason})
+    assert e.get("year", e.get("reason")) == expected
 
 
 # ---------- R4: what we know of the film, before any upload is judged ----------
@@ -357,9 +372,9 @@ def test_with_no_cast_and_crew_to_ask_a_trusted_copy_is_kept(uploads, cast_and_c
 
 
 def test_a_year_well_away_from_the_films_is_a_different_film(uploads):
-    uploads["remake"] = upload(["feature_films"], "Running Scared (2006)", year=None)
+    uploads["remake"] = upload(["feature_films"], "Running Scared (1999)", year=None)
     found, why = film("remake", ref=reference(RUNNING_SCARED_1986_ID), name="Running Scared")
-    assert found == [] and why == "corroboration: disagrees (trusted): year 2006, the film is 1986"
+    assert found == [] and why == "corroboration: disagrees (trusted): year 1999, the film is 1986"
 
 
 def test_a_later_year_on_an_off_air_recording_is_when_it_was_shown(uploads):
