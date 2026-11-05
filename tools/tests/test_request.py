@@ -580,6 +580,62 @@ def test_a_marker_only_inside_a_longer_one_is_the_longer_ones():
     assert screen.judge("Yu-Gi-Oh! Duel Monsters 12", fam)[0] == "it"
 
 
+def _shows(*names):
+    return [{"id": i, "name": n, "premiered": "1990-01-01"} for i, n in enumerate(names, 1)]
+
+
+def test_a_sibling_named_only_the_shared_name_again_is_no_sibling():
+    """"Click Click" under "Click" gives the marker "click", which every Click upload carries."""
+    row = {"name": "Click", "tvmaze_name": "Click", "kind": "show", "tvmaze": 1}
+    assert resolver.family({"name": "Click"}, row, {"shows": _shows("Click", "Click Click"), "films": []}) is None
+    fam = resolver.family({"name": "Click"}, row, {"shows": _shows("Click", "Click Click", "Click Online"), "films": []})
+    assert [s["name"] for s in fam["siblings"]] == ["Click Online"]
+
+
+def test_a_marker_inside_one_of_its_own_episode_titles_is_the_episodes():
+    """TMDB's film "Goosebumps: Click" and The Bill's spin-off "The Bill: Target" don't take the title's own episodes
+    "Click" and "Moving Target" away; an upload naming the sibling and no such episode still goes."""
+    row = {"name": "The Bill", "tvmaze_name": "The Bill", "kind": "show", "tvmaze": 1}
+    seen = {"shows": _shows("The Bill", "The Bill Dana Show"),
+            "films": [{"id": 9, "title": "The Bill: Target", "original_title": "", "release_date": "2008-01-01"}]}
+    fam = resolver.family({"name": "The Bill"}, row, seen, ["Moving Target (1)", "A Friend in Need", None])
+    assert fam["episode_titles"] == ["Moving Target (1)"]   # only the ones taking in a marker
+    from rewind.library.steps import screen
+    assert screen.judge("Copy of 23x82 - Moving Target - Part 1", fam)[0] == "unspecified"
+    assert screen.judge("The Bill: Target (2008)", fam) == ("another", fam["siblings"][1])
+    assert screen.judge("The Bill Dana Show S01E02 The Hypnotist", fam)[0] == "another"
+
+
+def test_an_episodes_part_need_not_be_in_the_upload():
+    """Voyager's own "Dark Frontier, Part I" keeps TMDB's "Star Trek: Voyager - Dark Frontier" from taking it."""
+    from rewind.library.steps import screen
+    fam = {"shared": "Star Trek: Voyager", "marker": "", "episode_titles": ["Dark Frontier, Part I"],
+           "siblings": [{"name": "Star Trek: Voyager - Dark Frontier", "marker": "dark frontier"}]}
+    assert screen.judge("Star.Trek.Voyager.S05E15.Dark.Frontier", fam)[0] == "unspecified"
+
+
+def test_a_sequels_number_is_no_marker():
+    """"Inspector Gadget 2" would take every "part 2" upload; "BEYBLADE X" is a series, not a number."""
+    row = {"name": "Inspector Gadget", "tvmaze_name": "Inspector Gadget", "kind": "show", "tvmaze": 1}
+    films = [{"id": 9, "title": "Inspector Gadget 2", "original_title": "", "release_date": "2003-01-01"}]
+    assert resolver.family({"name": "Inspector Gadget"}, row,
+                           {"shows": _shows("Inspector Gadget"), "films": films}) is None
+    row = {"name": "Beyblade", "tvmaze_name": "Beyblade", "kind": "show", "tvmaze": 1}
+    fam = resolver.family({"name": "Beyblade"}, row, {"shows": _shows("Beyblade", "BEYBLADE X"), "films": []})
+    assert [s["marker"] for s in fam["siblings"]] == ["x"]
+
+
+def test_a_favourites_special_is_not_screened_by_the_family(monkeypatch):
+    """TMDB lists "Red Dwarf: Smeg Ups" as a film; for a favourite it's a special, kept (programme_match.is_special)."""
+    from rewind.library import programme_match
+    from rewind.library.steps import screen
+    monkeypatch.setattr(programme_match.lists, "favourites", lambda: {"Red Dwarf"})
+    fam = {"shared": "Red Dwarf", "marker": "", "siblings": [{"name": "Red Dwarf: Smeg Ups", "marker": "smeg ups"}]}
+    hits = {"a": "Red Dwarf Smeg Ups (1994 UK VHS)"}
+    assert screen.screen(hits, {}, fam, {"name": "Red Dwarf"}) == (["a"], {})
+    assert screen.screen(hits, {}, fam) == ([], {"a": "another series: Red Dwarf: Smeg Ups"})   # (no programme given)
+
+
 def test_find_searches_each_name_once_and_merges(monkeypatch):
     from rewind.library.steps import find
     asked = []

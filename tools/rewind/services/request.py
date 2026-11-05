@@ -292,7 +292,7 @@ def retrieve(title, s=None, family=None, aliases=()):
     film = title["kind"] == "film"   # a film is searched for, and its uploads checked, as a film (R1, R2.1)
     hits = (find_film if film else find)(title["name"],
                                          [shared] if shared and name_key(shared) != name_key(title["name"]) else [])
-    identifiers, away = screen(hits, overrides, family)
+    identifiers, away = screen(hits, overrides, family, base)
     # what we know of a film, read once for all its uploads, before any is judged (R4; cached, shared with tag)
     reference = film_reference(title) if film and identifiers else None
     when = now_iso()
@@ -325,7 +325,7 @@ def retrieve(title, s=None, family=None, aliases=()):
             before = covered(title, found, names, family)
             more = {i: t for i, t in find(term).items() if i not in looked}
             looked |= set(more)
-            kept, away = screen(more, overrides, family)
+            kept, away = screen(more, overrides, family, prog)
             log_rows(SCREENED_FILE, SCREENED_COLUMNS,
                      [{"when": when, "title": title["key"], "name": title["name"], "identifier": i,
                        "upload": more.get(i), "why": why} for i, why in away.items()])

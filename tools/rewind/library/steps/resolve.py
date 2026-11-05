@@ -11,6 +11,7 @@ from ..sources.fetch import Unavailable
 from ..sources.tmdb import tmdb_find, tmdb_search_movie, tmdb_search_tv
 from ..sources.tvmaze import tvmaze_search, tvmaze_show
 from ..text import name_key
+from .screen import episode_words, is_numeral
 
 RESOLVE_VERSION = "1"   # the rules stamp stored with a resolved title (foundations R13)
 
@@ -485,7 +486,7 @@ def resolve(entry, hand=None, refresh=False):
     seen = {"shows": [], "films": []}
     out = _resolve(entry, hand, refresh, seen)
     if out[0]:
-        out[0]["family"] = family(entry, out[0], seen)
+        out[0]["family"] = family(entry, out[0], seen, [e.get("title") for e in out[2] or []])
     return out
 
 
@@ -500,15 +501,25 @@ def marker(shared, name):
     return other[len(key):].strip() if other.startswith(key) else other
 
 
-def family(entry, row, seen):
+def words(text):
+    return set(name_key(text).split())
+
+
+def family(entry, row, seen, episode_titles=()):
     """The chosen title's family, from the TVmaze and TMDB answers `resolve` already had (no extra requests):
     {"shared": the shared name, "marker": the chosen title's marker, "siblings": [{name, marker, source, id, year,
-    end}]}, or None when nothing else shares its name.
+    end}], "episode_titles": [...]}, or None when nothing else shares its name.
 
     The shared name is the line's name, or else the first of its aliases, that the chosen title is named or starts
     with ("Yu-Gi-Oh! (2000-2006)" chose Duel Monsters; "Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh!" names it outright).
     Every title of the searches starting with it is a sibling, whatever its era: an upload naming a later series
-    ("Yu-Gi-Oh! Zexal") is no more a copy of the chosen one than an in-era one's."""
+    ("Yu-Gi-Oh! Zexal") is no more a copy of the chosen one than an in-era one's.
+
+    A sibling whose marker is only the shared name again ("Click Click" under "Click"), or only a number ("Inspector
+    Gadget 2", "... III"), is no sibling: every upload names it, or a part number looks like it. `episode_titles` are
+    the chosen title's own episodes; those whose words take in a sibling's marker are kept as `episode_titles`, so
+    `screen.judge` can tell "Goosebumps S03E05 Click" (its own episode) from the TMDB film "Goosebumps: Click", and
+    The Bill's "Moving Target" from "The Bill: Target"."""
     chosen = row.get("tvmaze_name") or row["name"]
     mine = ("tvmaze", row.get("tvmaze")) if row["kind"] == "show" else ("tmdb", row.get("tmdb"))
     for shared in [entry["name"], *entry.get("aliases", [])]:
@@ -527,8 +538,12 @@ def family(entry, row, seen):
         own = marker(shared, chosen)
         listed = [{**s, "marker": marker(shared, s["name"])} for s in siblings.values()]
         listed = [s for s in listed if s["marker"] and s["marker"] != own]   # (another listing of the chosen one)
+        listed = [s for s in listed if not set(s["marker"].split()) <= words(shared)   # (the shared name again)
+                  and not all(is_numeral(w) for w in s["marker"].split())]          # (a sequel's number)
         if listed:
-            return {"shared": shared, "marker": own, "siblings": listed}
+            markers = [set(s["marker"].split()) for s in listed]
+            own_titles = sorted({t for t in episode_titles if t and any(m <= episode_words(t)[0] for m in markers)})
+            return {"shared": shared, "marker": own, "siblings": listed, "episode_titles": own_titles}
     return None
 
 
