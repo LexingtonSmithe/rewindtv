@@ -88,13 +88,19 @@ def film_name(title):
     return name
 
 
-def classify_film(identifier, md, files, title, desc, reject):
-    """Cheap checks only; the Wikipedia lookup that settles language and genre happens in film_details."""
+def classify_film(identifier, md, files, title, desc, reject, trusted=False):
+    """Cheap checks only; the Wikipedia lookup that settles language and genre happens in film_details.
+
+    An upload with no year is turned away, unless it comes from a `trusted` collection (film-collection-coverage
+    R5.3): there it goes on with no year, to be judged by its description. A modern disc rip is spotted in the title,
+    the subject tags or the video files' names (R5.2): the marker is often only in the file name."""
     try:
         year = int(str(md.get("year") or md.get("date") or "")[:4])
     except ValueError:
-        return reject("film: no year")
-    if not 1960 <= year <= 2005:
+        if not trusted:
+            return reject("film: no year")
+        year = None
+    if year is not None and not 1960 <= year <= 2005:
         return reject("film: not from 1960-2005")
     subjects = [s.strip() for v in as_list(md.get("subject")) for s in v.split(";") if s.strip()]
     tags = title + " " + " ".join(subjects)
@@ -102,7 +108,7 @@ def classify_film(identifier, md, files, title, desc, reject):
         return reject("film: pornographic")
     if EXPERIMENTAL.search(tags):
         return reject("film: experimental")
-    if DISC_RIP.search(title):
+    if DISC_RIP.search(" ".join([tags, *(f["name"] for f in files)])):
         return reject("film: modern disc rip")
     if re.search(r"documentar", tags, re.I):
         return reject("film: documentary")

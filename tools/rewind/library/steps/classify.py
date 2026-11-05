@@ -331,7 +331,7 @@ def classify_requested_film(identifier, override):
     tier = trust_tier(md)
     if tier == "refused":
         return [reject("film: refused collection")]
-    entry = classify_film(identifier, md, meta.get("files", []), title, desc, reject)
+    entry = classify_film(identifier, md, meta.get("files", []), title, desc, reject, trusted=tier == "trusted")
     if entry.get("status") == "ok":
         entry["tier"] = tier
     return [entry]

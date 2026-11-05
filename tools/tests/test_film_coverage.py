@@ -147,3 +147,52 @@ def test_a_film_that_cannot_be_fetched_is_no_copy(monkeypatch):
 
     monkeypatch.setattr(classify, "item_metadata", down)
     assert classify.classify_found("ij", request_prog("The Italian Job"), kind="film") == []
+
+
+# ---------- R5: the junk guards ----------
+
+def rip_upload(collection, name="film.mp4", subjects=None):
+    upload = film_upload(collection)
+    upload["files"][0]["name"] = name
+    if subjects:
+        upload["metadata"]["subject"] = subjects
+    return upload
+
+
+@pytest.mark.parametrize("collection", [["feature_films"], ["vhsvault"]])
+@pytest.mark.parametrize("name, subjects", [
+    ("The.Italian.Job.1969.1080p.BluRay.x264.mp4", None),   # the marker only in the file name...
+    ("film.mp4", ["heist", "BDRip"]),                      # ...or only in the subject tags
+])
+def test_a_modern_disc_rip_is_turned_away_wherever_it_says_so(uploads, collection, name, subjects):
+    """R5.2, on every tier: the title is clean, the marker is in the file name or the subjects."""
+    uploads["ij"] = rip_upload(collection, name, subjects)
+    assert classify.classify_requested_film("ij", {})[0]["reason"] == "film: modern disc rip"
+
+
+def test_a_vhs_rip_is_not_a_disc_rip(uploads):
+    """Little Shop's subjects say "VHS rip": an off-tape copy, which is what's wanted."""
+    assert classify.classify_requested_film(LITTLE_SHOP, {})[0]["status"] == "ok"
+
+
+def no_year(collection):
+    upload = film_upload(collection)
+    del upload["metadata"]["year"]
+    return upload
+
+
+def test_a_trusted_film_with_no_year_goes_on_with_none(uploads):
+    """R5.3: a trusted copy with no year isn't turned away for it; its description will be the judge."""
+    uploads["ij"] = no_year(["opensource_movies"])
+    found = classify.classify_found("ij", request_prog("The Italian Job"), kind="film")
+    assert [(e["tier"], e["year"]) for e in found] == [("trusted", None)]
+
+
+def test_an_untrusted_film_with_no_year_is_still_turned_away(uploads):
+    uploads["ij"] = no_year(["vhsvault"])
+    assert classify.classify_requested_film("ij", {})[0]["reason"] == "film: no year"
+
+
+def test_a_trusted_film_from_outside_the_years_is_still_turned_away(uploads):
+    uploads["ij"] = film_upload(["feature_films"], year="1955")
+    assert classify.classify_requested_film("ij", {})[0]["reason"] == "film: not from 1960-2005"
