@@ -1075,3 +1075,11 @@ body:has(.player.fill) {
 .player.fill {
   margin: 0;
 }
+
+/* The TV's keys, under the guide, in the footer's lettering (the shared footer follows the page) */
+.keys {
+  margin: 0;
+  color: var(--text-muted);
+  font: 18px/1.4 var(--font-body);
+  text-align: center;
+}

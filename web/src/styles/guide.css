@@ -49,12 +49,6 @@
 
 /* The listings: a column per channel down the whole day. The page scrolls, with the day tabs and channel numbers
    kept in view at the top. */
-/* The page header stays at the top, so the way back to the TV is always there */
-body > .page > header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
 .guide-head {
   position: sticky;
   top: var(--header-h, 0px);

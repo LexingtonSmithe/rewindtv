@@ -73,8 +73,12 @@ a {
   color: var(--link);
 }
 
-/* Header: a teletext title band, like the top of a P100 index page. */
+/* Header: a teletext title band, like the top of a P100 index page. It stays at the top on every page, so the way
+   back to the TV is always there. (Written once, in web/partials/header.html.) */
 header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -132,6 +136,14 @@ header {
 }
 .nav > a:hover {
   background: var(--button-hover);
+}
+/* The page you're on: its button lit, or the Teletext menu's when the page is one of its */
+.nav > a[aria-current='page'],
+.menu:has([aria-current='page']) summary {
+  background: var(--button-hover);
+}
+.nav .menu-items a[aria-current='page'] {
+  color: var(--accent);
 }
 
 /* A teletext page: black, with a header row of page number, service name, date and time. */

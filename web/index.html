@@ -5,36 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Rewind TV</title>
     <meta name="description" content="Five channels of 1990s and early 2000s British television, live from the Internet Archive." />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="theme-color" content="#0000d0" />
+    <!-- rewind:head -->
     <meta property="og:title" content="Rewind TV" />
     <meta property="og:description" content="Five channels of 1990s and early 2000s British television, live from the Internet Archive." />
     <meta property="og:type" content="website" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link href="https://fonts.googleapis.com/css2?family=VT323&family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
     <script type="module" src="/src/tv/main.ts"></script>
   </head>
   <body data-size="standard">
     <div class="page">
-      <header>
-        <a class="logo" href="index.html"><span class="mosaic" aria-hidden="true"><i></i><i></i><i></i><i></i></span>REWIND TV</a>
-        <nav class="nav">
-          <details class="menu">
-            <summary>Teletext</summary>
-            <div class="menu-items">
-              <a href="guide.html">TV Guide</a>
-              <a href="catalogue.html">Catalogue</a>
-              <a href="games.html">Games</a>
-              <a href="stats.html">Stats</a>
-            </div>
-          </details>
-          <details class="menu" id="profileMenu">
-            <summary>Classic</summary>
-            <div class="menu-items"></div>
-          </details>
-          <a href="about.html">About</a>
-        </nav>
-      </header>
+      <!-- rewind:header -->
 
       <!-- The set, and what's on now beside it (below it on narrow screens) -->
       <div class="stage">
@@ -184,19 +163,13 @@
           <div id="pickMore"></div>
         </div>
       </section>
-    </div>
-
-    <footer>
-      <p>
+      <!-- The TV's keys; the shared footer follows the page -->
+      <p class="keys">
         <kbd>1</kbd>–<kbd>5</kbd> channel · <kbd>PgUp</kbd><kbd>PgDn</kbd> next/previous channel ·
         <kbd>↑</kbd><kbd>↓</kbd> volume · <kbd>M</kbd> mute · <kbd>S</kbd> size · <kbd>F</kbd> full screen ·
         <kbd>R</kbd> retune
       </p>
-      <p>
-        All programming plays from the <a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a>:
-        <a href="https://archive.org/donate" target="_blank" rel="noopener">please donate to them</a> ·
-        <a href="guide.html">Full TV guide</a> · <a href="catalogue.html">Catalogue</a> · <a href="about.html">About Rewind TV</a>
-      </p>
-    </footer>
+    </div>
+    <!-- rewind:footer -->
   </body>
 </html>
