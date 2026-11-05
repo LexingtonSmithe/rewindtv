@@ -60,8 +60,32 @@ def test_minimum_completeness_and_renown():
     assert names(select(channel(min_renown=50), pool)) == ["Popular"]   # min_renown is the 0–100 score
 
 
-def test_no_filters_takes_everything_watchable():
-    assert len(select(channel(), ALL)) == len(ALL)
+def test_no_filters_and_no_includes_takes_nothing():
+    # The owner's rule: a channel that sets no filter at all qualifies nothing by filter. With no includes either,
+    # it selects nothing — it does not fall back to the whole catalogue.
+    assert select(channel(), ALL) == []
+
+
+def test_no_filters_with_includes_takes_only_the_includes():
+    # No filters at all makes an includes-only channel: only its named includes, never the whole catalogue.
+    assert names(select(channel(include=["Red Dwarf", "The Simpsons"]), ALL)) == ["Red Dwarf", "The Simpsons"]
+
+
+def test_empty_genres_but_another_filter_still_selects_by_that_filter():
+    # The Classic/kids regression guard: empty genres but a first_shown_on (or audience/year) filter stays
+    # filter-driven, not includes-only. first_shown_on alone still selects its shows.
+    assert names(select(channel(first_shown_on=["BBC One", "BBC Two"]), ALL)) == ["Only Fools and Horses", "Red Dwarf"]
+    # a year window alone (no genres) stays filter-driven too
+    classic = show("Classic Show", genres=[], first_shown_on="BBC One",
+                   seasons=[{"number": 1, "year": 1985}])
+    assert names(select(channel(year_from=1980, year_to=1990), [classic])) == ["Classic Show"]
+
+
+def test_includes_always_add_on_top_of_a_filter_driven_channel():
+    # include adds its named titles over the filter result, for a filter-driven channel.
+    picked = names(select(channel(genres=["Comedy"], include=["Grandstand"]), ALL))
+    assert "Grandstand" in picked          # added by include though it's Sport
+    assert "Only Fools and Horses" in picked   # still taken by the genre filter
 
 
 def test_excludes_then_includes_by_name():
