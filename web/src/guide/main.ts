@@ -92,6 +92,20 @@ function sizeClass(height: number): string {
   return 'tall'; // the title over two lines, and the episode
 }
 
+/** A box's line of text (20px at line-height 1.1), and its top and bottom padding: see .prog in guide.css. */
+const BOX_LINE = 22;
+const BOX_PADDING = 8;
+
+/**
+ * How many whole lines a tall box gives its title and its episode line, so neither is cut through the middle of a
+ * line: the title up to two, the episode line the rest. (Smaller boxes have fixed one-line layouts.)
+ */
+function boxLines(height: number): { title: number; episode: number } {
+  const rows = Math.max(2, Math.floor((height - BOX_PADDING) / BOX_LINE));
+  const title = rows >= 3 ? 2 : 1;
+  return { title, episode: rows - title };
+}
+
 /** Marks the boxes with anything hidden or cut short, which grow to show it all on hover. */
 function markCut(grid: HTMLElement): void {
   const boxes = [...grid.querySelectorAll<HTMLElement>('.prog:not(.off)')];
@@ -184,7 +198,13 @@ function render(): void {
       prog.style.top = `${y(a)}px`;
       prog.style.setProperty('--h', `${height}px`);
       // What fits: the start time and title, then the episode, then a star. Anything cut off shows on hover.
-      prog.classList.add(sizeClass(height));
+      const size = sizeClass(height);
+      prog.classList.add(size);
+      if (size === 'tall') {
+        const lines = boxLines(height);
+        prog.style.setProperty('--t-lines', String(lines.title));
+        prog.style.setProperty('--e-lines', String(lines.episode));
+      }
       const est = b.approx ? '≈' : '';
       // A programme's second line and hover title say more from its details (R3); a break or closedown, nothing.
       const d = b.off ? null : programmeDetails(b);

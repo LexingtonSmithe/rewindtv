@@ -64,6 +64,13 @@
 .chans {
   margin-top: 8px;
 }
+/* (Over the flush panel's zero side margins, base.css) the listings sit in from the panel's edges as the channel
+   numbers above them do, so the columns line up with their buttons */
+.panel.flush > .grid,
+.panel.flush > .earlier {
+  margin-left: 14px;
+  margin-right: 14px;
+}
 /* Today's finished programmes are folded away; this brings them back */
 .earlier {
   display: block;
@@ -153,10 +160,12 @@ a.lbl:hover {
   color: #666;
   cursor: default;
 }
-/* A break between programmes: a pink bar, as in the TV's guide */
+/* A break between programmes: a pink bar, as in the TV's guide. It has no black edge of its own, so the gap under a
+   programme is the same 3px with a break or without; a short break shows as a pink line, not a thicker gap. */
 .prog.off.brk {
   background: var(--tt-magenta);
   color: #fff;
+  border-bottom: 0;
 }
 .prog.sel {
   outline: 3px solid var(--tt-yellow);
@@ -202,12 +211,16 @@ a.lbl:hover {
   padding: 0;
 }
 
-/* Tall boxes show everything they have room for */
+/* Tall boxes show as many whole lines as they have room for (--t-lines and --e-lines, from guide/main.ts boxLines),
+   ending in "…" rather than cut through a line; hovering shows the rest */
 .prog.tall .t {
-  display: block;
+  -webkit-line-clamp: var(--t-lines, 2);
 }
 .prog.tall .e {
   white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: var(--e-lines, 1);
+  -webkit-box-orient: vertical;
 }
 
 /* Hovering over (or tabbing to) a box outlines it, and a box with anything cut off grows over the ones below to

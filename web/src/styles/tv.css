@@ -738,6 +738,29 @@ body:has(.player.fill) {
 .sum a {
   color: var(--tt-green);
 }
+/* Beside the set, P301 is never taller than it: the panel takes the set's height (height 0, so it adds none of its
+   own to the row) and a long description scrolls in its place, keeping at least three lines. Stacked under the set
+   on narrow screens, it's as tall as it needs. */
+@media (min-width: 1101px) {
+  .now {
+    align-self: stretch;
+    height: 0;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .now > * {
+    flex-shrink: 0;
+  }
+  .now > .sum {
+    flex-shrink: 1;
+    min-height: 3.45em;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--tt-blue) transparent;
+  }
+}
 /* "About this tape" in P301 (not the header's Teletext menu, also a <details>) */
 #tapeInfo {
   margin-top: 12px;
