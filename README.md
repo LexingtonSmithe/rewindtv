@@ -48,6 +48,7 @@ web/            the site: Vite + TypeScript, five pages
                   <id>_schedule_1…5.json, <id>_stats.json, <id>_listings.json), catalogue.json and titles/
   functions/      the one Pages Function: api/report.ts, POST /api/report, storing viewer reports in D1
   tests/          tests for the function (not in functions/, where Pages would take them for routes)
+  e2e/            Playwright end-to-end tests (npm run e2e), with their own small fixtures in e2e/fixtures/
   wrangler.toml   the Pages project and its D1 binding; reports-schema.sql makes the D1 table
   .env            the public Turnstile site key for Report Issue
 ```
@@ -378,3 +379,18 @@ cd web && npm run typecheck && npm run lint && npm test && npx prettier --check 
 python -m pytest
 python -m ruff check tools
 ```
+
+The end-to-end tests drive the site in headless Chromium. They serve their own fixtures from `web/e2e/fixtures/`
+(written by `node e2e/fixtures/make.ts`, one preset per awkward profile shape) instead of `web/public/`, fix the
+clock, and never reach archive.org, Turnstile or the live site. Install the browser once, then run them:
+
+```bash
+cd web && npx playwright install chromium
+```
+
+```bash
+cd web && npm run e2e
+```
+
+Tests marked `test.fail()` are known bugs: each passes while the bug is there, and its comment says which line to
+remove once it's fixed.
