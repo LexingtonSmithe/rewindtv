@@ -473,8 +473,8 @@ def listing(by_prog, news, tapes, films, pieces, number):
     out = [{"key": n, "name": n, "kind": "show", "year": first_year(q), "episodes": len(q)} for n, q in by_prog.items()]
     out += [{"key": n, "name": n, "kind": "news", "year": first_year(q), "episodes": len(q)} for n, q in bulletins.items()]
     out += [{"key": t["id"], "name": t["title"], "kind": "tape", "year": t.get("year"), "episodes": 1} for t in tapes]
-    out += [{"key": f"Film: {film_label(f)}", "name": film_name(f), "kind": "film", "year": f["year"], "episodes": 1}
-            for f in films]
+    out += [{"key": f"Film: {film_label(f)}", "name": film_name(f), "kind": "film", "year": f.get("year"),
+             "episodes": 1} for f in films]
     reels = {p["reel"]["id"]: p["reel"] for p in pieces}
     out += [{"key": r["id"], "name": r["title"], "kind": "reel", "year": r.get("year"), "episodes": 1} for r in reels.values()]
     for e in out:

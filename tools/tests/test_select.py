@@ -83,3 +83,19 @@ def test_films_and_segments_are_watchable_by_a_copy():
     none = {"key": "g", "kind": "film", "name": "Lost Film", "genres": ["War"], "subjects": [], "available": False,
             "copies": 0}
     assert names(select(channel(genres=["War"]), [film, none])) == ["Zulu"]
+
+
+def test_first_shown_on_does_not_rule_out_a_film():
+    # A film has no broadcast channel (first_shown_on is show-only); a channel that sets first_shown_on for its
+    # shows must still take films. The show behaviour is unchanged: a show without the channel still fails.
+    zulu = {"key": "f", "kind": "film", "name": "Zulu", "genres": ["War"], "subjects": [], "available": True}
+    ch = channel(first_shown_on=["BBC One"])
+    assert names(select(ch, [zulu, RED_DWARF, ONLY_FOOLS])) == ["Only Fools and Horses", "Zulu"]  # Red Dwarf (BBC Two) still out
+    assert names(select(ch, [zulu])) == ["Zulu"]
+
+
+def test_format_and_completeness_are_show_only_and_keep_films():
+    # Films carry no `format` and no episode `completeness`; neither filter may rule a film out.
+    film = {"key": "f", "kind": "film", "name": "Zulu", "genres": ["War"], "subjects": [], "available": True}
+    assert names(select(channel(format=["series"]), [film, RED_DWARF])) == ["Zulu"]   # Red Dwarf has no format set
+    assert names(select(channel(min_completeness=0.5), [film])) == ["Zulu"]

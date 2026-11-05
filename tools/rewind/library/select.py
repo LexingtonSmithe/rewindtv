@@ -49,22 +49,28 @@ def named_by(title, lines):
 def passes_filters(title, ch):
     """Whether a title passes a channel's label filters (design 6.2): at least one of each chosen label, animated
     either way, and the minimum completeness and renown. Genres use tags.matches, so Sport takes Boxing;
-    exclude_genres rules a title out even if genres let it in. Years are task 31."""
+    exclude_genres rules a title out even if genres let it in. The show-only filters (first_shown_on, format and
+    min_completeness) apply to shows alone: a film or segment carries none of these, so they must not rule it out.
+    Years are task 31."""
     if ch["exclude_genres"] and any(genre_matches(title, e) for e in ch["exclude_genres"]):
         return False
     if ch["genres"] and not any(genre_matches(title, e) for e in ch["genres"]):
         return False
     if ch["countries"] and not (set(title.get("countries") or []) & set(ch["countries"])):
         return False
-    if ch["first_shown_on"] and title.get("first_shown_on") not in ch["first_shown_on"]:
+    # first_shown_on, format and completeness are show-only: a film (or segment) is a cinema/off-air release with no
+    # broadcast channel, no series format and no episode completeness (bridge.load_titles only ever sets them on a
+    # show), so these filters must not rule one out — they'd drop every film, which carries none of them.
+    if ch["first_shown_on"] and title["kind"] == "show" and title.get("first_shown_on") not in ch["first_shown_on"]:
         return False
-    if ch["format"] and title.get("format") not in ch["format"]:
+    if ch["format"] and title["kind"] == "show" and title.get("format") not in ch["format"]:
         return False
     if ch["audience"] and title.get("audience") not in ch["audience"]:
         return False
     if ch["animated"] is not None and bool(title.get("animated")) != ch["animated"]:
         return False
-    if ch["min_completeness"] is not None and (title.get("completeness") or 0) < ch["min_completeness"]:
+    if (ch["min_completeness"] is not None and title["kind"] == "show"
+            and (title.get("completeness") or 0) < ch["min_completeness"]):
         return False
     if ch["min_renown"] is not None and ((title.get("renown") or {}).get("score") or 0) < ch["min_renown"]:
         return False
