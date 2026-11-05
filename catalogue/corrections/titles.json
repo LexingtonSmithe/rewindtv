@@ -178,5 +178,41 @@
  "Dark Star": {
   "tmdb": 1410,
   "_why": "John Carpenter's 1974 film (film-collection-coverage proposal 1)"
+ },
+ "Lovejoy": {
+  "genres-": ["Antiques"],
+  "_why": "a comedy-drama about an antiques dealer, not an antiques programme: it filled lifestyle channels (schedule review, Nov 2026)"
+ },
+ "Big Cat Diary": {
+  "genres-": ["Drama"],
+  "_why": "a wildlife documentary series (schedule review, Nov 2026)"
+ },
+ "Pandora's Box": {
+  "genres-": ["Drama"],
+  "_why": "Adam Curtis's 1992 documentary series (schedule review, Nov 2026)"
+ },
+ "The Living Dead": {
+  "genres-": ["Drama"],
+  "_why": "Adam Curtis's 1995 documentary series (schedule review, Nov 2026)"
+ },
+ "The Story of Tracy Beaker": {
+  "animated": false,
+  "_why": "live action (schedule review, Nov 2026)"
+ },
+ "DuckTales": {
+  "audience": "children",
+  "_why": "for school-age children, not pre-school (schedule review, Nov 2026)"
+ },
+ "Inspector Gadget": {
+  "audience": "children",
+  "_why": "for school-age children, not pre-school (schedule review, Nov 2026)"
+ },
+ "Aaahh!!! Real Monsters": {
+  "audience": "children",
+  "_why": "for school-age children, not pre-school (schedule review, Nov 2026)"
+ },
+ "Danger Mouse": {
+  "audience": "children",
+  "_why": "for school-age children, not pre-school (schedule review, Nov 2026)"
  }
 }
