@@ -600,6 +600,15 @@ def _resolve(entry, hand, refresh, seen):
         if title and (title.get("tvmaze") or str(title.get("matched") or "").startswith("hand")):
             return title, seasons, episodes, "show", None, None
 
+    # Likewise a hand `tmdb` id names the film outright: same-year namesakes don't make it ambiguous, and TMDB
+    # listing it under another name ("Horror of Dracula" is TMDB's "Dracula") doesn't leave it unresolved. Its year
+    # is the candidate's, else a one-year window's.
+    if hand and hand.get("tmdb"):
+        pick = next((c for c in film_cands if c["id"] == hand["tmdb"]), None)
+        year = pick["year"] if pick else (window[0] if window and window[0] == window[1] else None)
+        return ({"key": f"tmdb-film:{hand['tmdb']}", "kind": "film", "name": name, "year": year, "tvmaze": None,
+                 "tmdb": hand["tmdb"], "matched": "hand"}, [], [], "film", None, None)
+
     show_cands = show["candidates"]
     all_cands = show_cands + film_cands
 

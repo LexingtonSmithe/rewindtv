@@ -355,6 +355,21 @@ def test_a_year_tagged_film_with_one_survivor_resolves_and_is_saved(world, monke
     assert world.film_searched == ["The Italian Job"]
 
 
+def test_a_hand_tmdb_id_names_the_film_over_namesakes_or_a_different_tmdb_name(world, monkeypatch, tmp_path):
+    """A hand `tmdb` correction is a deliberate answer, as a hand `tvmaze` one is: two 1976 Taxi Drivers don't make
+    it ambiguous, and a film TMDB lists under another name still resolves (found with Horror of Dracula)."""
+    namesakes = [{"id": 103, "title": "Taxi Driver", "original_title": "Taxi Driver", "release_date": "1976-02-09"},
+                 {"id": 612176, "title": "Taxi Driver", "original_title": "Taxi Driver", "release_date": "1976-01-01"}]
+    monkeypatch.setattr(resolver, "tmdb_search_movie",
+                        lambda title, year=None: namesakes if title == "Taxi Driver" else [])
+    monkeypatch.setattr(request, "hand_corrections",
+                        lambda: {"taxi driver": {"tmdb": 103}, "horror of dracula": {"tmdb": 11868}})
+    request.run(write_list(tmp_path, "Taxi Driver (1976-1976)\nHorror of Dracula (1958-1958)\n"), "human")
+    got = {t["tmdb_id"]: t for t in map(titles.title, titles.title_keys())}
+    assert set(got) == {103, 11868} and not request.DIVERT_FILE.exists()
+    assert got[103]["kind"] == "film" and got[11868]["name"] == "Horror of Dracula"
+
+
 def test_a_bare_name_with_several_in_era_candidates_diverts_ambiguous(world, monkeypatch, tmp_path):
     monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: STAR_TREK)
     nothing_saved(world, monkeypatch)

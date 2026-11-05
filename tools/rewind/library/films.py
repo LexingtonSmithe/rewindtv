@@ -90,10 +90,17 @@ def is_film(md):
 # How far a requested film's copy is trusted by where it was uploaded (film-collection-coverage R2): a mapping rule,
 # kept in code like NETWORK_NAMES. Trusted collections are curated film homes; refused ones are public-access and
 # social-media buckets, never a film's copy; everything else is untrusted (VHS rips, community uploads, TV buckets).
+#
+# opensource_movies is archive.org's open "Community Video" bucket, where anyone's upload lands: untrusted (owner
+# decision, 5 Nov 2026, after it let concert recordings and a drama episode in as films). Its honest copies mostly
+# name the film and its year in the title, which corroboration counts as agreeing (corroboration.titled_year).
 TRUSTED_COLLECTIONS = frozenset({
-    "feature_films", "feature_films_unsorted", "opensource_movies", "moviesandfilms", "SciFi_Horror", "Comedy_Films",
+    "feature_films", "feature_films_unsorted", "moviesandfilms", "SciFi_Horror", "Comedy_Films",
     "film_scifi", "Film_Noir", "colorized-movies",
 })
+# A title in another script ("فيلم مدغشقر (Madagascar) 2005 مدبلج") is a dubbed or foreign release: any letter past
+# Latin Extended (Greek, Cyrillic, Arabic, Hebrew, CJK…).
+NON_LATIN = re.compile(r"[^\W\d_\u0000-ɏḀ-ỿ]")
 REFUSED_COLLECTIONS = frozenset({"mnnny", "asdk12ak", "twitchstreams"})
 REFUSED_PREFIXES = ("dailymotion-",)
 
@@ -153,6 +160,8 @@ def classify_film(identifier, md, files, title, desc, reject, trusted=False):
     rating = ("heavy" if HEAVY_NUDITY.search(tags + " " + desc)
               else "light" if LIGHT_NUDITY.search(tags + " " + desc) else None)
     languages = " ".join(as_list(md.get("language"))).lower()
+    if NON_LATIN.search(title):
+        return reject("film: not in English (title in another script)")
     if languages and not re.search(r"\beng|english", languages):
         return reject("film: not in English")
     if not languages and FOREIGN.search(" ".join(subjects)):

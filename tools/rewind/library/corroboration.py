@@ -148,6 +148,26 @@ def upload_year(year, title, description, named=()):
     return one(years_in(title)) or one([year] if isinstance(year, int) else []) or one(years_in(description))
 
 
+TITLE_YEAR_SLACK = 1   # a release date and a country's first showing can fall either side of New Year
+
+
+def titled_year(title, film_name, reference, released):
+    """Why the upload's title is evidence enough when its description is thin, or "": it names the film and the
+    year the film came out ("Madagascar (2005)"). Owner decision (5 Nov 2026), with community uploads untrusted:
+    such a title is how most honest copies there are labelled, and a concert or an episode under the film's name
+    rarely carries its year too ("1969 Dark Star Symphony" isn't the 1974 Dark Star)."""
+    if not released:
+        return ""
+    named = {y for n in (film_name, reference.get("title")) if n for y in years_in(n)}
+    found = {y for y in years_in(title) if y not in named}
+    def words(s):
+        return " " + " ".join(key(w) for w in WORD.findall(s or "")) + " "
+    names = [words(n) for n in (film_name, reference.get("title")) if words(n).strip()]
+    if len(found) == 1 and abs(found.pop() - released) <= TITLE_YEAR_SLACK and any(n in words(title) for n in names):
+        return "its title names the film and its year"
+    return ""
+
+
 def corroborate(upload, reference, film_name="", people=None):
     """(verdict, why) for an upload — {"title", "description", "subjects", "year"} — offered as a copy of the film
     `reference` describes (films.film_reference: overview, keywords, genres, year, title), or None when nothing is
@@ -182,10 +202,13 @@ def corroborate(upload, reference, film_name="", people=None):
             shared and f"names {', '.join(shared)}", phrase_hits and f"keywords {', '.join(phrase_hits)}",
             single_hits and f"keywords {', '.join(single_hits)}") if x)
     rich = len(WORD.findall(description)) >= RICH_WORDS and len(theirs) >= RICH_NAMES
+    titled = titled_year(title, film_name, reference, released)
     if not (rich and len(overview_names) >= REFERENCE_NAMES and not single_hits):
-        return "inconclusive", "too little to judge by"
+        return ("agrees", titled) if titled else ("inconclusive", "too little to judge by")
     cast = people() if people else None
     if cast is None:
+        if titled:
+            return "agrees", titled
         return "inconclusive", "names none of the film's, and its cast and crew can't be had"
     named = sorted(theirs & people_names(cast, skip))
     if named:

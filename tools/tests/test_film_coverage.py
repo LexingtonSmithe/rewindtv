@@ -98,16 +98,17 @@ def test_find_film_searches_each_name_once_as_a_film(monkeypatch):
 
 @pytest.mark.parametrize("collection, tier", [
     (["feature_films"], "trusted"),
-    (["opensource_movies"], "trusted"),
-    ("opensource_movies", "trusted"),                      # archive.org gives a single collection as a string
+    (["moviesandfilms"], "trusted"),
+    ("feature_films", "trusted"),                          # archive.org gives a single collection as a string
+    (["opensource_movies"], "untrusted"),                  # the open Community Video bucket (owner, 5 Nov 2026)
     (["vhsvault"], "untrusted"),
     (["vhsmovies", "vhsvault"], "untrusted"),
     (["television"], "untrusted"),
     ([], "untrusted"),
     (["twitchstreams"], "refused"),
     (["dailymotion-backup-123"], "refused"),
-    (["community", "opensource_movies"], "trusted"),       # trusted if any is trusted (R2.3)...
-    (["twitchstreams", "opensource_movies"], "trusted"),   # ...even beside a refused one
+    (["opensource_movies", "feature_films"], "trusted"),   # trusted if any is trusted (R2.3)...
+    (["twitchstreams", "feature_films"], "trusted"),       # ...even beside a refused one
     (["community", "mnnny"], "refused"),                   # else refused if any is refused
 ])
 def test_trust_tier(collection, tier):
@@ -148,7 +149,7 @@ def test_the_same_upload_requested_as_a_film_is_held_to_the_film_checks(uploads)
     assert reason == "film: not feature length in one file"
 
 
-@pytest.mark.parametrize("collection", [["feature_films"], ["opensource_movies"]])
+@pytest.mark.parametrize("collection", [["feature_films"], ["moviesandfilms"]])
 def test_a_trusted_copy_carries_its_tier(uploads, collection):
     """With nothing known of the film, a trusted copy is kept on trust (inconclusive)."""
     uploads["ij"] = film_upload(collection)
@@ -209,7 +210,7 @@ def no_year(collection):
 
 def test_a_trusted_film_with_no_year_goes_on_with_none(uploads):
     """R5.3: a trusted copy with no year isn't turned away for it; its description will be the judge."""
-    uploads["ij"] = no_year(["opensource_movies"])
+    uploads["ij"] = no_year(["feature_films"])
     found = classify.classify_found("ij", request_prog("The Italian Job"), kind="film")
     assert [(e["tier"], e["year"]) for e in found] == [("trusted", None)]
 
@@ -318,9 +319,12 @@ def test_little_shop_agrees_and_is_kept_though_untrusted(uploads, cast_and_crew)
 
 
 def test_the_wrong_running_scared_is_turned_away_though_trusted(uploads, cast_and_crew):
-    """R3.6: Paul Walker's 2006 film, offered as Billy Crystal's 1986 one. opensource_movies is trusted, and the
+    """R3.6: Paul Walker's 2006 film, offered as Billy Crystal's 1986 one, from a trusted collection; the
     upload has no year to give it away, but it names Joey Gazelle, Oleg, Rydell and its cast, none of them the 1986
-    film's people or places, nor its cast or crew."""
+    film's people or places, nor its cast or crew. (Since opensource_movies became untrusted, it's turned away for
+    having no year before it's judged; here it's offered from a trusted collection to keep the judging tested.)"""
+    uploads[RUNNING_SCARED_2006] = {**uploads[RUNNING_SCARED_2006], "metadata": {
+        **uploads[RUNNING_SCARED_2006]["metadata"], "collection": "feature_films"}}
     found, why = film(RUNNING_SCARED_2006, ref=reference(RUNNING_SCARED_1986_ID), name="Running Scared")
     assert found == []
     assert why.startswith("corroboration: disagrees (trusted): names ")
@@ -447,3 +451,33 @@ def test_a_kind_clash_is_split_off_and_the_rest_kept():
     kept, clashes = place.without_kind_clashes(RUNNING_SCARED_SHOW, [(film_file, None, None, "none"),
                                                                       (episode, 1, 1, "numbers")])
     assert kept == [(episode, 1, 1, "numbers")] and clashes == [(film_file, None, None, "none")]
+
+
+# ---------- the community bucket untrusted, the title's year, other scripts (owner decision, 5 Nov 2026) ----------
+
+def test_the_community_bucket_is_untrusted_so_the_real_running_scared_upload_goes(uploads):
+    found, why = film(RUNNING_SCARED_2006, ref=reference(RUNNING_SCARED_1986_ID), name="Running Scared")
+    assert found == [] and why == "film: no year"
+
+
+def test_a_thin_untrusted_copy_titled_with_the_films_year_agrees(uploads):
+    uploads["ls"] = upload(["opensource_movies"], "Little Shop of Horrors (1986)")
+    found, why = film("ls", ref=reference(LITTLE_SHOP_ID))
+    assert [(e["tier"], e["corroboration"]) for e in found] == [("untrusted", "agrees")] and why is None
+
+
+@pytest.mark.parametrize("title", [
+    "Little Shop of Horrors",              # no year in the title (the upload's own year field doesn't count)
+    "Little Shop of Horrors (1983)",       # another year
+    "Horror Shop Live 1986",               # the year, but not the film's name
+])
+def test_a_thin_untrusted_copy_without_the_films_name_and_year_in_its_title_is_turned_away(uploads, title):
+    uploads["ls"] = upload(["opensource_movies"], title)
+    found, why = film("ls", ref=reference(LITTLE_SHOP_ID))
+    assert found == [] and why == "corroboration: inconclusive (untrusted): too little to judge by"
+
+
+def test_a_title_in_another_script_is_turned_away_as_not_in_english(uploads):
+    uploads["ls"] = upload(["feature_films"], "فيلم (Little Shop of Horrors) 1986")
+    found, why = film("ls", ref=reference(LITTLE_SHOP_ID))
+    assert found == [] and why == "film: not in English (title in another script)"

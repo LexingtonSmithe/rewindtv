@@ -134,5 +134,49 @@
  "Wish You Were Here...?": {
   "wanted": false,
   "_why": "no genre, not wanted (tags review)"
+ },
+ "Peeping Tom": {
+  "tmdb": 11167,
+  "_why": "Michael Powell's 1960 film, not the 1897 short (film-collection-coverage proposal 1)"
+ },
+ "Madagascar": {
+  "tmdb": 953,
+  "_why": "DreamWorks' 2005 animated film, not the 1898 short (film-collection-coverage proposal 1)"
+ },
+ "The Pit and the Pendulum": {
+  "tmdb": 28501,
+  "_why": "Corman's 1961 film, not the 1909 short (film-collection-coverage proposal 1)"
+ },
+ "The Hunchback of Notre Dame": {
+  "tmdb": 10545,
+  "_why": "Disney's 1996 animated film (owner's pick), not the 1911 film (film-collection-coverage proposal 1)"
+ },
+ "The Terror": {
+  "tmdb": 31655,
+  "_why": "Corman's 1963 film, not the 1911 one (film-collection-coverage proposal 1)"
+ },
+ "Victim": {
+  "tmdb": 43028,
+  "_why": "the 1961 Dirk Bogarde film, not the 1916 one (film-collection-coverage proposal 1)"
+ },
+ "The Last Man on Earth": {
+  "tmdb": 21159,
+  "_why": "the 1964 Vincent Price film, not the 1924 one (film-collection-coverage proposal 1)"
+ },
+ "Horror of Dracula": {
+  "tmdb": 11868,
+  "_why": "Hammer's 1958 Dracula, not a 2010 film (film-collection-coverage proposal 1)"
+ },
+ "Charade": {
+  "tmdb": 4808,
+  "_why": "the 1963 Cary Grant film, not the 1953 one (film-collection-coverage proposal 1)"
+ },
+ "Taxi Driver": {
+  "tmdb": 103,
+  "_why": "Scorsese's 1976 film, not the 1954 one (film-collection-coverage proposal 1)"
+ },
+ "Dark Star": {
+  "tmdb": 1410,
+  "_why": "John Carpenter's 1974 film (film-collection-coverage proposal 1)"
  }
 }
