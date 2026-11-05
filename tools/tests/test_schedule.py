@@ -216,6 +216,22 @@ def _run_schedule(monkeypatch, tmp_path, built_plan):
     return result, json.loads(out.read_text(encoding="utf-8"))
 
 
+def test_a_24_hour_channel_with_dayparts_goes_off_air_outside_them_rather_than_ending(monkeypatch, tmp_path):
+    """A channel on all day but shown only afternoons and evenings (preset 1's Sport): the loop opens at 00:00, night,
+    where nothing may air. That used to end the loop there, leaving every day closed down; now it's off air until
+    14:00, and every programme goes out within its dayparts."""
+    queues = {"Show A": _show_queue("Show A"), "Show B": _show_queue("Show B")}
+    built = {**_plan("no", queues=queues), "dayparts_filter": frozenset({"afternoon", "evening"})}
+    result, loop = _run_schedule(monkeypatch, tmp_path, built)
+    clock, starts = 0.0, []
+    for m, length, *_ in loop["slots"]:
+        if not loop["media"][m].get("closedown"):
+            starts.append(clock % DAY)
+        clock += length
+    assert len(starts) >= 12 and result["hours_on_air"] > 0
+    assert all(14 * H <= s < 22 * H for s in starts)                # afternoon and evening only
+
+
 def test_films_only_channel_lays_out_its_whole_pool(monkeypatch, tmp_path):
     """A films:"only" channel shows its whole film pool back-to-back across a multi-day loop, not one film. The old
     bug collapsed it to a single film on a one-day loop (the films_per_day/min_film_gap pacing meant for mixed

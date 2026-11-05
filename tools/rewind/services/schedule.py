@@ -116,6 +116,14 @@ def daypart(clock):
     return next(name for start, name in reversed(DAYPARTS) if hour >= start)
 
 
+def next_part_start(clock, parts):
+    """When the day next reaches one of `parts` after `clock` (a daypart boundary), or None if none of them comes
+    within a day."""
+    day_start = clock - clock % DAY
+    starts = sorted(day_start + d * DAY + start * 3600 for d in (0, 1) for start, name in DAYPARTS if name in parts)
+    return next((s for s in starts if s > clock), None)
+
+
 def parts_for(t):
     """The parts of the day a programme or tape suits; any time if nothing says otherwise."""
     if t.get("soap"):
@@ -398,6 +406,14 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
                 if closes - tod < end - clock and (opens, closes) != (0, DAY):
                     close_until_open()   # nothing fits before tonight's close: close early
                     continue
+                if dayparts_filter is not None and part not in dayparts_filter:
+                    # Outside the channel's dayparts (a 24-hour channel shown only afternoons and evenings): off air
+                    # until the next part it shows, rather than ending the loop at its first night.
+                    resume = next_part_start(clock, dayparts_filter)
+                    if resume is not None and resume < end:
+                        items.append(closedown(resume - clock, closed_text))
+                        clock = resume
+                        continue
                 break
             name = best[-1]
             tape = next_up(name)
@@ -441,7 +457,9 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         tod = s % DAY
         print(f"  day {int(s // DAY) + 1} {int(tod // 3600):02d}:{int(tod % 3600 // 60):02d} UTC  "
               f"{film_label(f)} {f['duration'] / 3600:.1f}h {rating(f) or ''}", file=sys.stderr)
-    if off_air > days * (DAY - (closes - opens) + 3600):
+    # (the hours it's closed include those outside its dayparts, when it has them)
+    shown = sum(1800 for t in range(opens, closes, 1800) if dayparts_filter is None or daypart(t) in dayparts_filter)
+    if off_air > days * (DAY - shown + 3600):
         print("  Warning: more than an hour a day off air beyond the channel's closed hours: it needs more programmes.",
               file=sys.stderr)
 
