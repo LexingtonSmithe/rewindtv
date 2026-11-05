@@ -1,0 +1,3994 @@
+{
+ "titles": [
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-advert-reel-1991"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-advert-reel-1991",
+   "name": "1991 ITV Advert Compilation",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-advert-reel-1994"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-advert-reel-1994",
+   "name": "1994 ITV Advert Compilation",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-advert-reel-1998"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-advert-reel-1998",
+   "name": "1998 ITV Advert Compilation",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-advert-reel-2003"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-advert-reel-2003",
+   "name": "2003 ITV Advert Compilation",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [
+     "absolutely"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Absolutely",
+   "type": "show",
+   "year": 1993,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90020"
+  },
+  {
+   "join": {
+    "names": [
+     "bbc nine oclock news"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "BBC Nine O’Clock News",
+   "type": "show",
+   "year": 1997,
+   "tags": [
+    "News"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90001"
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-bbc-continuity-1990"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-bbc-continuity-1990",
+   "name": "BBC One Continuity 1990",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-bbc-continuity-1995"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-bbc-continuity-1995",
+   "name": "BBC One Continuity 1995",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-bbc1-daytime-1996"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-bbc1-daytime-1996",
+   "name": "BBC One Daytime (12 March 1996)",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-bbc2-daytime-1992"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-bbc2-daytime-1992",
+   "name": "BBC Two Daytime 1992 (PAL VHS)",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [
+     "bergerac"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Bergerac",
+   "type": "show",
+   "year": 1991,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90003"
+  },
+  {
+   "join": {
+    "names": [
+     "brassed off"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Brassed Off",
+   "type": "film",
+   "year": 1996,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false,
+   "slug": "tmdb-film-90004"
+  },
+  {
+   "join": {
+    "names": [
+     "brookside"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Brookside",
+   "type": "show",
+   "year": 1999,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90011"
+  },
+  {
+   "join": {
+    "names": [
+     "byker grove"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Byker Grove",
+   "type": "show",
+   "year": 1993,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90016"
+  },
+  {
+   "join": {
+    "names": [
+     "casualty"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Casualty",
+   "type": "show",
+   "year": 1996,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90002"
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-cbbc-1995"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-cbbc-1995",
+   "name": "CBBC 1995",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-c4-daytime-1999"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-c4-daytime-1999",
+   "name": "Channel 4 Daytime 1999",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-c4-daytime-2001"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-c4-daytime-2001",
+   "name": "Channel 4 Daytime 2001",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [
+     "coronation street"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Coronation Street",
+   "type": "show",
+   "year": 1995,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-e2e-coronation-street"
+  },
+  {
+   "join": {
+    "names": [
+     "desmonds"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Desmond’s",
+   "type": "show",
+   "year": 1993,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90018"
+  },
+  {
+   "join": {
+    "names": [
+     "drop the dead donkey"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Drop the Dead Donkey",
+   "type": "show",
+   "year": 1993,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90019"
+  },
+  {
+   "join": {
+    "names": [
+     "eastenders"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "EastEnders",
+   "type": "show",
+   "year": 1996,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90000"
+  },
+  {
+   "join": {
+    "names": [
+     "eurotrash"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Eurotrash",
+   "type": "show",
+   "year": 1993,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90022"
+  },
+  {
+   "join": {
+    "names": [
+     "father ted"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Father Ted",
+   "type": "show",
+   "year": 1996,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90012"
+  },
+  {
+   "join": {
+    "names": [
+     "gladiators"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Gladiators",
+   "type": "show",
+   "year": 1993,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90023"
+  },
+  {
+   "join": {
+    "names": [
+     "grange hill"
+    ],
+    "ids": []
+   },
+   "copies": 0,
+   "unplaced": 0,
+   "name": "Grange Hill",
+   "type": "show",
+   "year": 1978,
+   "tags": [
+    "Children's › Drama"
+   ],
+   "completeness": 0,
+   "estimated": false,
+   "playable": false,
+   "listed": true,
+   "slug": "tvmaze-e2e-grange-hill"
+  },
+  {
+   "join": {
+    "names": [
+     "have i got news for you"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Have I Got News for You",
+   "type": "show",
+   "year": 1993,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90006"
+  },
+  {
+   "join": {
+    "names": [
+     "hellraiser"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Hellraiser",
+   "type": "film",
+   "year": 1987,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false,
+   "slug": "tmdb-film-90024"
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-itv-late-1997"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-itv-late-1997",
+   "name": "ITV Late Night 1997",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-itv-morning-1994"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "slug": "segment-e2e-itv-morning-1994",
+   "name": "ITV Morning 1994",
+   "type": "segment",
+   "year": null,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [
+     "knightmare"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Knightmare",
+   "type": "show",
+   "year": 1987,
+   "tags": [
+    "Children's › Game Show"
+   ],
+   "completeness": 12,
+   "estimated": true,
+   "playable": true,
+   "listed": false,
+   "slug": "tvmaze-90026"
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-1"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 001",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-1",
+   "year": 1991,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-2"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 002",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-2",
+   "year": 1992,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-3"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 003",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-3",
+   "year": 1993,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-4"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 004",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-4",
+   "year": 1994,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-5"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 005",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-5",
+   "year": 1995,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-6"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 006",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-6",
+   "year": 1996,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-7"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 007",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-7",
+   "year": 1997,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-8"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 008",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-8",
+   "year": 1998,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-9"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 009",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-9",
+   "year": 1999,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-10"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 010",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-10",
+   "year": 2000,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-11"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 011",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-11",
+   "year": 2001,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-12"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 012",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-12",
+   "year": 2002,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-13"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 013",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-13",
+   "year": 2003,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-14"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 014",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-14",
+   "year": 2004,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-15"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 015",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-15",
+   "year": 2005,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-16"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 016",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-16",
+   "year": 1990,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-17"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 017",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-17",
+   "year": 1991,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-18"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 018",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-18",
+   "year": 1992,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-19"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 019",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-19",
+   "year": 1993,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-20"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 020",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-20",
+   "year": 1994,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-21"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 021",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-21",
+   "year": 1995,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-22"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 022",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-22",
+   "year": 1996,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-23"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 023",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-23",
+   "year": 1997,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-24"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 024",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-24",
+   "year": 1998,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-25"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 025",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-25",
+   "year": 1999,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-26"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 026",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-26",
+   "year": 2000,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-27"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 027",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-27",
+   "year": 2001,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-28"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 028",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-28",
+   "year": 2002,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-29"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 029",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-29",
+   "year": 2003,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-30"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 030",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-30",
+   "year": 2004,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-31"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 031",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-31",
+   "year": 2005,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-32"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 032",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-32",
+   "year": 1990,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-33"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 033",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-33",
+   "year": 1991,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-34"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 034",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-34",
+   "year": 1992,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-35"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 035",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-35",
+   "year": 1993,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-36"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 036",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-36",
+   "year": 1994,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-37"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 037",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-37",
+   "year": 1995,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-38"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 038",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-38",
+   "year": 1996,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-39"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 039",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-39",
+   "year": 1997,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-40"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 040",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-40",
+   "year": 1998,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-41"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 041",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-41",
+   "year": 1999,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-42"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 042",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-42",
+   "year": 2000,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-43"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 043",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-43",
+   "year": 2001,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-44"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 044",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-44",
+   "year": 2002,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-45"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 045",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-45",
+   "year": 2003,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-46"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 046",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-46",
+   "year": 2004,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-47"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 047",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-47",
+   "year": 2005,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-48"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 048",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-48",
+   "year": 1990,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-49"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 049",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-49",
+   "year": 1991,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-50"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 050",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-50",
+   "year": 1992,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-51"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 051",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-51",
+   "year": 1993,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-52"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 052",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-52",
+   "year": 1994,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-53"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 053",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-53",
+   "year": 1995,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-54"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 054",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-54",
+   "year": 1996,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-55"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 055",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-55",
+   "year": 1997,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-56"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 056",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-56",
+   "year": 1998,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-57"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 057",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-57",
+   "year": 1999,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-58"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 058",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-58",
+   "year": 2000,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-59"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 059",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-59",
+   "year": 2001,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-60"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 060",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-60",
+   "year": 2002,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-61"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 061",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-61",
+   "year": 2003,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-62"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 062",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-62",
+   "year": 2004,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-63"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 063",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-63",
+   "year": 2005,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-64"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 064",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-64",
+   "year": 1990,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-65"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 065",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-65",
+   "year": 1991,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-66"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 066",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-66",
+   "year": 1992,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-67"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 067",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-67",
+   "year": 1993,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-68"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 068",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-68",
+   "year": 1994,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-69"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 069",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-69",
+   "year": 1995,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-70"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 070",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-70",
+   "year": 1996,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-71"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 071",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-71",
+   "year": 1997,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-72"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 072",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-72",
+   "year": 1998,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-73"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 073",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-73",
+   "year": 1999,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-74"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 074",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-74",
+   "year": 2000,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-75"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 075",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-75",
+   "year": 2001,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-76"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 076",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-76",
+   "year": 2002,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-77"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 077",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-77",
+   "year": 2003,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-78"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 078",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-78",
+   "year": 2004,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-79"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 079",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-79",
+   "year": 2005,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-80"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 080",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-80",
+   "year": 1990,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-81"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 081",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-81",
+   "year": 1991,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-82"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 082",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-82",
+   "year": 1992,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-83"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 083",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-83",
+   "year": 1993,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-84"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 084",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-84",
+   "year": 1994,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-85"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 085",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-85",
+   "year": 1995,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-86"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 086",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-86",
+   "year": 1996,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-87"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 087",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-87",
+   "year": 1997,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-88"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 088",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-88",
+   "year": 1998,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-89"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 089",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-89",
+   "year": 1999,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-90"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 090",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-90",
+   "year": 2000,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-91"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 091",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-91",
+   "year": 2001,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-92"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 092",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-92",
+   "year": 2002,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-93"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 093",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-93",
+   "year": 2003,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-94"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 094",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-94",
+   "year": 2004,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-95"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 095",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-95",
+   "year": 2005,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-96"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 096",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-96",
+   "year": 1990,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-97"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 097",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-97",
+   "year": 1991,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-98"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 098",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-98",
+   "year": 1992,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-99"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 099",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-99",
+   "year": 1993,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-100"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 100",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-100",
+   "year": 1994,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-101"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 101",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-101",
+   "year": 1995,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-102"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 102",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-102",
+   "year": 1996,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-103"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 103",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-103",
+   "year": 1997,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-104"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 104",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-104",
+   "year": 1998,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-105"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 105",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-105",
+   "year": 1999,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-106"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 106",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-106",
+   "year": 2000,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-107"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 107",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-107",
+   "year": 2001,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-108"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 108",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-108",
+   "year": 2002,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-109"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 109",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-109",
+   "year": 2003,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-110"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 110",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-110",
+   "year": 2004,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-111"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 111",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-111",
+   "year": 2005,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-112"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 112",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-112",
+   "year": 1990,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-113"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 113",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-113",
+   "year": 1991,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-114"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 114",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-114",
+   "year": 1992,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-115"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 115",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-115",
+   "year": 1993,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-116"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 116",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-116",
+   "year": 1994,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-117"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 117",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-117",
+   "year": 1995,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-118"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 118",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-118",
+   "year": 1996,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-119"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 119",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-119",
+   "year": 1997,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-120"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 120",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-120",
+   "year": 1998,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-121"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 121",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-121",
+   "year": 1999,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-122"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 122",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-122",
+   "year": 2000,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-123"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 123",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-123",
+   "year": 2001,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-124"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 124",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-124",
+   "year": 2002,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-125"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 125",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-125",
+   "year": 2003,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-126"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 126",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-126",
+   "year": 2004,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-127"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 127",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-127",
+   "year": 2005,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-128"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 128",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-128",
+   "year": 1990,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-129"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 129",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-129",
+   "year": 1991,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-130"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 130",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-130",
+   "year": 1992,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-131"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 131",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-131",
+   "year": 1993,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-132"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 132",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-132",
+   "year": 1994,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-133"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 133",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-133",
+   "year": 1995,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-134"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 134",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-134",
+   "year": 1996,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-135"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 135",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-135",
+   "year": 1997,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-136"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 136",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-136",
+   "year": 1998,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-137"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 137",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-137",
+   "year": 1999,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-138"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 138",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-138",
+   "year": 2000,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-139"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 139",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-139",
+   "year": 2001,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-140"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 140",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-140",
+   "year": 2002,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-141"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 141",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-141",
+   "year": 2003,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-142"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 142",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-142",
+   "year": 2004,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-143"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 143",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-143",
+   "year": 2005,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-144"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 144",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-144",
+   "year": 1990,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-145"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 145",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-145",
+   "year": 1991,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-146"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 146",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-146",
+   "year": 1992,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-147"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 147",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-147",
+   "year": 1993,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-148"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 148",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-148",
+   "year": 1994,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-149"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 149",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-149",
+   "year": 1995,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [],
+    "ids": [
+     "e2e-oddity-150"
+    ]
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Off-Air Oddity 150",
+   "type": "segment",
+   "slug": "segment-e2e-oddity-150",
+   "year": 1996,
+   "tags": [
+    "Entertainment & Variety"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false
+  },
+  {
+   "join": {
+    "names": [
+     "red dwarf"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Red Dwarf",
+   "type": "show",
+   "year": 1989,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-e2e-red-dwarf"
+  },
+  {
+   "join": {
+    "names": [
+     "shallow grave"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Shallow Grave",
+   "type": "film",
+   "year": 1994,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false,
+   "slug": "tmdb-film-90013"
+  },
+  {
+   "join": {
+    "names": [
+     "spaced"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Spaced",
+   "type": "show",
+   "year": 1999,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90014"
+  },
+  {
+   "join": {
+    "names": [
+     "the bill"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "The Bill",
+   "type": "show",
+   "year": 1994,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-e2e-the-bill"
+  },
+  {
+   "join": {
+    "names": [
+     "the iron giant"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "The Iron Giant",
+   "type": "film",
+   "year": 1999,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false,
+   "slug": "tmdb-film-90017"
+  },
+  {
+   "join": {
+    "names": [
+     "the queens nose"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "The Queen’s Nose",
+   "type": "show",
+   "year": 1995,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90015"
+  },
+  {
+   "join": {
+    "names": [
+     "the word"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "The Word",
+   "type": "show",
+   "year": 1993,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 40,
+   "estimated": false,
+   "playable": true,
+   "listed": true,
+   "slug": "tvmaze-90021"
+  },
+  {
+   "join": {
+    "names": [
+     "withnail and i"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Withnail and I",
+   "type": "film",
+   "year": 1987,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false,
+   "slug": "tmdb-film-90007"
+  },
+  {
+   "join": {
+    "names": [
+     "zulu"
+    ],
+    "ids": []
+   },
+   "copies": 1,
+   "unplaced": 0,
+   "name": "Zulu",
+   "type": "film",
+   "year": 1964,
+   "tags": [
+    "Comedy › Sitcom"
+   ],
+   "completeness": 100,
+   "estimated": false,
+   "playable": true,
+   "listed": false,
+   "slug": "tmdb-film-e2e-zulu"
+  }
+ ]
+}

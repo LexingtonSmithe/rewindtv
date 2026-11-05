@@ -1,0 +1,122 @@
+{
+ "slug": "tvmaze-e2e-red-dwarf",
+ "name": "Red Dwarf",
+ "type": "show",
+ "year": 1989,
+ "years": [1988,1999],
+ "genres": [
+  "Comedy › Sitcom",
+  "Science Fiction"
+ ],
+ "subjects": [],
+ "rating": "PG",
+ "rating_estimated": false,
+ "estimate_note": "Any data with this symbol is not guaranteed to reflect actual value, viewer discretion is advised.",
+ "first_shown_on": "BBC Two",
+ "countries": [
+  "GB"
+ ],
+ "format": "series",
+ "audience": null,
+ "animated": false,
+ "language": "English",
+ "summary": "The last human alive drifts through deep space with a hologram, a cat and a robot.",
+ "summary_source": "Wikipedia",
+ "summary_link": "https://en.wikipedia.org/wiki/Red_Dwarf",
+ "links": [
+  {
+   "name": "Wikipedia",
+   "url": "https://en.wikipedia.org/wiki/Red_Dwarf"
+  }
+ ],
+ "join": {
+  "names": [
+   "red dwarf"
+  ],
+  "ids": []
+ },
+ "listed": 7,
+ "available": 4,
+ "completeness": 40,
+ "completeness_estimated": false,
+ "groups": [
+  {
+   "label": "Series 3",
+   "available": 3,
+   "total": 6,
+   "episodes": [
+    {
+     "season": 3,
+     "number": 1,
+     "title": "Backwards",
+     "aired": "1989-11-14",
+     "seasonal": [],
+     "available": true,
+     "watch": "https://archive.org/details/e2e-red-dwarf-3x01"
+    },
+    {
+     "season": 3,
+     "number": 2,
+     "title": "Marooned",
+     "aired": "1989-11-15",
+     "seasonal": [],
+     "available": true,
+     "watch": "https://archive.org/details/e2e-red-dwarf-3x02"
+    },
+    {
+     "season": 3,
+     "number": 3,
+     "title": "Polymorph",
+     "aired": "1989-11-16",
+     "seasonal": [],
+     "available": true,
+     "watch": "https://archive.org/details/e2e-red-dwarf-3x03"
+    },
+    {
+     "season": 3,
+     "number": 4,
+     "title": "Bodyswap",
+     "aired": "1989-11-17",
+     "seasonal": [],
+     "available": false,
+     "watch": null
+    },
+    {
+     "season": 3,
+     "number": 5,
+     "title": "Timeslides",
+     "aired": "1989-11-18",
+     "seasonal": [],
+     "available": false,
+     "watch": null
+    },
+    {
+     "season": 3,
+     "number": 6,
+     "title": "The Last Day",
+     "aired": "1989-11-19",
+     "seasonal": [],
+     "available": false,
+     "watch": null
+    }
+   ]
+  },
+  {
+   "label": "Specials",
+   "available": 1,
+   "total": 1,
+   "episodes": [
+    {
+     "season": 0,
+     "number": 1,
+     "title": "Smeg Ups",
+     "aired": "1989-11-14",
+     "seasonal": [],
+     "available": true,
+     "watch": "https://archive.org/details/e2e-red-dwarf-0x01"
+    }
+   ]
+  }
+ ],
+ "unplaced": 2
+}

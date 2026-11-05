@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { PROFILES } from '../src/lib/profile';
 import { CHANNELS, Schedule, type ScheduleFile } from '../src/lib/schedule';
+import type { Title, TitleSummary } from '../src/lib/titles';
 
 const files = import.meta.glob<ScheduleFile>('../e2e/fixtures/public/schedules/*/*_schedule_*.json', {
   eager: true,
@@ -53,5 +54,28 @@ describe('e2e fixtures', () => {
         .flat()
         .every((e) => kinds.has(e.kind)),
     ).toBe(true);
+  });
+});
+
+const catalogue = import.meta.glob<{ titles: TitleSummary[] }>('../e2e/fixtures/public/catalogue.json', {
+  eager: true,
+  import: 'default',
+});
+const titlePages = import.meta.glob<Title>('../e2e/fixtures/public/titles/*.json', { eager: true, import: 'default' });
+
+describe('e2e catalogue fixtures', () => {
+  const titles = Object.values(catalogue)[0]!.titles;
+
+  it('has unique slugs, and enough titles for the letter tabs', () => {
+    expect(new Set(titles.map((t) => t.slug)).size).toBe(titles.length);
+    expect(titles.length).toBeGreaterThan(150);
+  });
+
+  it.each(Object.entries(titlePages))('%s matches its catalogue line', (path, page) => {
+    expect(path).toContain(`/${page.slug}.json`);
+    const line = titles.find((t) => t.slug === page.slug);
+    expect(line?.name).toBe(page.name);
+    expect(line?.type).toBe(page.type);
+    for (const g of page.groups ?? []) expect(g.episodes.length).toBe(g.total);
   });
 });

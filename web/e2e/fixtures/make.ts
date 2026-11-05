@@ -9,9 +9,11 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { PanelInfo } from '../../src/lib/panel.ts';
 import type { Chapter, Media, ScheduleFile } from '../../src/lib/schedule.ts';
+import { type Episode, type Title, type TitleSummary, nameKey } from '../../src/lib/titles.ts';
 
 const DAY = 86400;
-const OUT = join(import.meta.dirname, 'public', 'schedules');
+const PUBLIC = join(import.meta.dirname, 'public');
+const OUT = join(PUBLIC, 'schedules');
 
 // ---------- what goes on air ----------
 
@@ -248,7 +250,11 @@ function write(path: string, data: unknown): void {
   writeFileSync(path, `${text}\n`);
 }
 
+/** Everything any preset shows, for the catalogue. */
+const shown = new Map<string, Listing>();
+
 function preset(id: string, files: ScheduleFile[], built: string, hours?: Record<number, [number, number]>): void {
+  for (const f of files) for (const l of listingsOf(f)) if (l.kind !== 'reel') shown.set(`${l.kind}/${l.key}`, l);
   for (const f of files) write(join(OUT, id, `${id}_schedule_${f.number}.json`), f);
   write(join(OUT, id, `${id}_listings.json`), listingsFile(files));
   write(join(OUT, id, `${id}_stats.json`), statsFile(files, built, hours));
@@ -603,10 +609,219 @@ function lateNight(): void {
 
 // preset_5 is never built: no folder at all.
 
+// ---------- the catalogue: catalogue.json and a few titles/<slug>.json ----------
+
+const ESTIMATE_NOTE =
+  'Any data with this symbol is not guaranteed to reflect actual value, viewer discretion is advised.';
+
+/** Every title any preset shows, a few no preset shows, and enough filler for the list to be split by letter. */
+function catalogue(): void {
+  const titles: TitleSummary[] = [];
+  let id = 90000;
+  const summary = (s: Omit<TitleSummary, 'slug' | 'join' | 'copies' | 'unplaced'> & Partial<TitleSummary>) => {
+    const slug =
+      s.slug ?? (s.type === 'film' ? `tmdb-film-${id++}` : s.type === 'segment' ? 'segment-x' : `tvmaze-${id++}`);
+    const t: TitleSummary = {
+      join: { names: s.type === 'segment' ? [] : [nameKey(s.name)], ids: [] },
+      copies: s.playable ? 1 : 0,
+      unplaced: 0,
+      ...s,
+      slug,
+    };
+    titles.push(t);
+    return t;
+  };
+
+  for (const l of shown.values()) {
+    const year = l.year;
+    if (l.kind === 'tape')
+      summary({
+        slug: `segment-${l.key}`,
+        name: l.name,
+        type: 'segment',
+        year,
+        tags: ['Entertainment & Variety'],
+        join: { names: [], ids: [l.key] },
+        completeness: 100,
+        estimated: false,
+        playable: true,
+        listed: false,
+      });
+    else
+      summary({
+        name: l.name,
+        type: l.kind === 'film' ? 'film' : 'show',
+        year,
+        tags: l.kind === 'news' ? ['News'] : ['Comedy › Sitcom'],
+        completeness: l.kind === 'film' ? 100 : 40,
+        estimated: false,
+        playable: true,
+        listed: l.kind !== 'film',
+      });
+  }
+  // On no preset: nothing to watch (greyed, star disabled), and a guessed completeness.
+  summary({
+    name: 'Grange Hill',
+    type: 'show',
+    year: 1978,
+    tags: ["Children's › Drama"],
+    completeness: 0,
+    estimated: false,
+    playable: false,
+    listed: true,
+  });
+  summary({
+    name: 'Knightmare',
+    type: 'show',
+    year: 1987,
+    tags: ["Children's › Game Show"],
+    completeness: 12,
+    estimated: true,
+    playable: true,
+    listed: false,
+  });
+  // Filler: more than 150 titles in all, so the list is split into a tab per letter.
+  for (let n = 1; n <= 150; n++)
+    summary({
+      name: `Off-Air Oddity ${String(n).padStart(3, '0')}`,
+      type: 'segment',
+      slug: `segment-e2e-oddity-${n}`,
+      year: 1990 + (n % 16),
+      tags: ['Entertainment & Variety'],
+      join: { names: [], ids: [`e2e-oddity-${n}`] },
+      completeness: 100,
+      estimated: false,
+      playable: true,
+      listed: false,
+    });
+  titles.sort((a, b) => a.name.localeCompare(b.name));
+  write(join(PUBLIC, 'catalogue.json'), { titles });
+
+  // Title pages. The slugs the tests open are fixed here.
+  const page = (name: string, extra: Partial<Title>) => {
+    const s = titles.find((t) => t.name === name)!;
+    s.slug = extra.slug ?? s.slug;
+    const t: Title = {
+      slug: s.slug,
+      name,
+      type: s.type,
+      year: s.year,
+      years: s.year ? [s.year, s.year] : null,
+      genres: s.tags,
+      subjects: [],
+      rating: 'PG',
+      rating_estimated: false,
+      estimate_note: ESTIMATE_NOTE,
+      first_shown_on: null,
+      countries: ['GB'],
+      format: null,
+      audience: null,
+      animated: false,
+      language: 'English',
+      summary: null,
+      summary_source: null,
+      summary_link: null,
+      links: [],
+      join: s.join,
+      listed: null,
+      available: null,
+      completeness: s.completeness,
+      completeness_estimated: s.estimated,
+      ...extra,
+    };
+    write(join(PUBLIC, 'titles', `${t.slug}.json`), t);
+  };
+  const ep = (season: number, number: number, title: string | null, available: boolean): Episode => ({
+    season,
+    number,
+    title,
+    aired: `1989-11-${pad(13 + number)}`,
+    seasonal: [],
+    available,
+    watch: available ? `https://archive.org/details/e2e-red-dwarf-${season}x${pad(number)}` : null,
+  });
+  page('Red Dwarf', {
+    slug: 'tvmaze-e2e-red-dwarf',
+    years: [1988, 1999],
+    genres: ['Comedy › Sitcom', 'Science Fiction'],
+    first_shown_on: 'BBC Two',
+    format: 'series',
+    summary: 'The last human alive drifts through deep space with a hologram, a cat and a robot.',
+    summary_source: 'Wikipedia',
+    summary_link: 'https://en.wikipedia.org/wiki/Red_Dwarf',
+    links: [{ name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Red_Dwarf' }],
+    listed: 7,
+    available: 4,
+    groups: [
+      {
+        label: 'Series 3',
+        available: 3,
+        total: 6,
+        episodes: [
+          ep(3, 1, 'Backwards', true),
+          ep(3, 2, 'Marooned', true),
+          ep(3, 3, 'Polymorph', true),
+          ep(3, 4, 'Bodyswap', false),
+          ep(3, 5, 'Timeslides', false),
+          ep(3, 6, 'The Last Day', false),
+        ],
+      },
+      { label: 'Specials', available: 1, total: 1, episodes: [{ ...ep(0, 1, 'Smeg Ups', true), seasonal: [] }] },
+    ],
+    unplaced: 2,
+  });
+  page('The Bill', {
+    slug: 'tvmaze-e2e-the-bill',
+    rating: '12*',
+    rating_estimated: true,
+    listed: 0,
+    available: 0,
+    groups: [],
+  });
+  page('Coronation Street', {
+    slug: 'tvmaze-e2e-coronation-street',
+    years: [1960, 2026],
+    listed: 2,
+    available: 1,
+    groups: [
+      {
+        label: '1995',
+        available: 1,
+        total: 2,
+        episodes: [
+          { season: 1995, number: 1, title: null, aired: '1995-10-02', seasonal: [], available: true, watch: null },
+          {
+            season: 1995,
+            number: 2,
+            title: null,
+            aired: '1995-12-25',
+            seasonal: ['Christmas'],
+            available: false,
+            watch: null,
+          },
+        ],
+      },
+    ],
+  });
+  page('Zulu', {
+    slug: 'tmdb-film-e2e-zulu',
+    genres: ['War', 'Action & Adventure'],
+    copies: [
+      { link: 'https://archive.org/details/e2e-zulu-1964', playable: true, checked: '2026-01-01' },
+      { link: 'https://archive.org/details/e2e-zulu-old', playable: false, checked: '2026-01-01' },
+    ],
+  });
+  page('Grange Hill', { slug: 'tvmaze-e2e-grange-hill', listed: 0, available: 0, groups: [] });
+  // The catalogue's slugs for these follow their pages.
+  write(join(PUBLIC, 'catalogue.json'), { titles });
+}
+
 rmSync(OUT, { recursive: true, force: true });
+rmSync(join(PUBLIC, 'titles'), { recursive: true, force: true });
 classic();
 oneFilm();
 shortYears();
 onlyAds();
 lateNight();
-console.log(`Fixtures written to ${OUT}`);
+catalogue();
+console.log(`Fixtures written to ${PUBLIC}`);

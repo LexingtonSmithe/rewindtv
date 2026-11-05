@@ -1,0 +1,49 @@
+{
+ "slug": "tmdb-film-e2e-zulu",
+ "name": "Zulu",
+ "type": "film",
+ "year": 1964,
+ "years": [1964,1964],
+ "genres": [
+  "War",
+  "Action & Adventure"
+ ],
+ "subjects": [],
+ "rating": "PG",
+ "rating_estimated": false,
+ "estimate_note": "Any data with this symbol is not guaranteed to reflect actual value, viewer discretion is advised.",
+ "first_shown_on": null,
+ "countries": [
+  "GB"
+ ],
+ "format": null,
+ "audience": null,
+ "animated": false,
+ "language": "English",
+ "summary": null,
+ "summary_source": null,
+ "summary_link": null,
+ "links": [],
+ "join": {
+  "names": [
+   "zulu"
+  ],
+  "ids": []
+ },
+ "listed": null,
+ "available": null,
+ "completeness": 100,
+ "completeness_estimated": false,
+ "copies": [
+  {
+   "link": "https://archive.org/details/e2e-zulu-1964",
+   "playable": true,
+   "checked": "2026-01-01"
+  },
+  {
+   "link": "https://archive.org/details/e2e-zulu-old",
+   "playable": false,
+   "checked": "2026-01-01"
+  }
+ ]
+}

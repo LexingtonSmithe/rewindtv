@@ -1,0 +1,37 @@
+{
+ "slug": "tvmaze-e2e-the-bill",
+ "name": "The Bill",
+ "type": "show",
+ "year": 1994,
+ "years": [1994,1994],
+ "genres": [
+  "Comedy › Sitcom"
+ ],
+ "subjects": [],
+ "rating": "12*",
+ "rating_estimated": true,
+ "estimate_note": "Any data with this symbol is not guaranteed to reflect actual value, viewer discretion is advised.",
+ "first_shown_on": null,
+ "countries": [
+  "GB"
+ ],
+ "format": null,
+ "audience": null,
+ "animated": false,
+ "language": "English",
+ "summary": null,
+ "summary_source": null,
+ "summary_link": null,
+ "links": [],
+ "join": {
+  "names": [
+   "the bill"
+  ],
+  "ids": []
+ },
+ "listed": 0,
+ "available": 0,
+ "completeness": 40,
+ "completeness_estimated": false,
+ "groups": []
+}
