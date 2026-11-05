@@ -993,6 +993,111 @@ def test_a_non_sibling_near_name_stops_the_auto_pick_firing(world, monkeypatch, 
     assert not request.CONFIRM_FILE.exists()
 
 
+# ---------- a [TV] or [FILM] tag settles the kind (request-kind-tag R2-R5) ----------
+
+WHO_SHOWS = [_show(920, "Doctor Who", "2005-03-26", None, "GB"),
+             _show(921, "Doctor Who Confidential", "2005-03-26", None, "GB")]
+WHO_FILM = [{"id": 620, "title": "Doctor Who", "original_title": "Doctor Who", "release_date": "1996-05-12"}]
+ZULU_FILM = [{"id": 14433, "title": "Zulu", "original_title": "Zulu", "release_date": "1964-01-22"}]
+
+
+def doctor_who(monkeypatch):
+    """An exact show and an exact film of one name: a tie that diverts untagged."""
+    autopick_world(monkeypatch, WHO_SHOWS, {920: _built(920, "Doctor Who", "2005-03-26")})
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: WHO_FILM)
+
+
+def test_a_tv_tag_settles_a_show_and_film_tie_on_the_show(world, monkeypatch, tmp_path):
+    doctor_who(monkeypatch)
+    assert request.run(write_list(tmp_path, "Doctor Who [TV]\n"), "human") == {"resolved": 1}
+    assert only_title()["key"] == "tvmaze:920" and not request.DIVERT_FILE.exists()
+    note = request.CONFIRM_FILE.read_text(encoding="utf-8")
+    # the passed-over film, with the line that would request it too (R4.1)
+    assert "by [TV]; passed over film Doctor Who (1996, tmdb 620)\nDoctor Who (1996) [FILM]\n" in note
+
+
+def test_a_film_tag_settles_a_show_and_film_tie_on_the_film(world, monkeypatch, tmp_path):
+    doctor_who(monkeypatch)
+    assert request.run(write_list(tmp_path, "Doctor Who [FILM]\n"), "human") == {"resolved": 1}
+    t = only_title()
+    assert t["key"] == "tmdb-film:620" and t["kind"] == "film" and not request.DIVERT_FILE.exists()
+    assert world.film_searched == ["Doctor Who"]
+    assert "passed over show Doctor Who (2005, tvmaze 920)\nDoctor Who (2005) [TV]\n" in \
+        request.CONFIRM_FILE.read_text(encoding="utf-8")
+
+
+def test_the_untagged_tie_still_diverts(world, monkeypatch, tmp_path):
+    doctor_who(monkeypatch)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Doctor Who\n"), "human") == {"ambiguous": 1}
+    assert request.DIVERT_FILE.read_text(encoding="utf-8").endswith("\nDoctor Who\n")
+
+
+def test_both_kinds_of_one_name_in_one_run_keep_both_titles(world, monkeypatch, tmp_path):
+    doctor_who(monkeypatch)
+    monkeypatch.setattr(request.profiles, "included_lines", lambda: [])   # (so only the kind rule keeps them)
+    counts = request.run(write_list(tmp_path, "Doctor Who [TV]\nDoctor Who [FILM]\n"), "human")
+    assert counts == {"resolved": 2}
+    assert sorted(titles.title_keys()) == ["tmdb-film:620", "tvmaze:920"]   # neither retired the other (R5.1)
+    assert not request.RETIRED_FILE.exists()
+
+
+def test_a_tagged_kind_with_nothing_diverts_unresolved_naming_the_other_kind(world, monkeypatch, tmp_path):
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: ZULU_FILM)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Zulu [TV]\n"), "human") == {"unresolved": 1}
+    text = request.DIVERT_FILE.read_text(encoding="utf-8")
+    assert "# unresolved as TV: nothing found (found as a film: Zulu (1964, tmdb 14433))\nZulu [TV]\n" in text
+
+
+def test_a_tagged_show_with_uk_and_us_versions_still_diverts_versions(world, monkeypatch, tmp_path):
+    monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: THE_OFFICE)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "The Office [TV]\n"), "human") == {"versions": 1}
+    text = request.DIVERT_FILE.read_text(encoding="utf-8")
+    assert "# versions as TV:" in text and text.endswith("\nThe Office [TV]\n")
+
+
+def test_a_tagged_film_with_sibling_films_still_diverts(world, monkeypatch, tmp_path):
+    shrek = [{"id": 808, "title": "Shrek", "original_title": "Shrek", "release_date": "2001-04-22"},
+             {"id": 809, "title": "Shrek 2", "original_title": "Shrek 2", "release_date": "2004-05-19"}]
+    monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: [])
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: shrek)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Shrek [FILM]\n"), "human") == {"ambiguous": 1}
+    assert request.DIVERT_FILE.read_text(encoding="utf-8").endswith("\nShrek [FILM]\n")
+
+
+def test_a_hand_id_of_the_other_kind_is_ignored_for_a_tagged_line(world, monkeypatch, tmp_path, capsys):
+    doctor_who(monkeypatch)
+    monkeypatch.setattr(request, "hand_corrections", lambda: {"doctor who": {"tvmaze": 920}})
+    request.run(write_list(tmp_path, "Doctor Who [FILM]\n"), "human")
+    assert only_title()["key"] == "tmdb-film:620"
+    assert "Doctor Who [FILM]: hand tvmaze id ignored" in capsys.readouterr().err
+
+
+def test_a_tagged_line_leaves_an_earlier_title_of_the_other_kind_and_notes_it(world, monkeypatch, tmp_path):
+    """R5.1, R5.2: an untagged line made the show; the line tagged [FILM] makes the film and keeps the show."""
+    monkeypatch.setattr(request.profiles, "included_lines", lambda: [])   # (a profile names Red Dwarf: kept anyway)
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: RED_DWARF_FILM)
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+    assert titles.title_keys() == ["tvmaze:368"]
+    request.run(write_list(tmp_path, "Red Dwarf [FILM]\n"), "human")
+    assert sorted(titles.title_keys()) == ["tmdb-film:61225", "tvmaze:368"]
+    assert not request.RETIRED_FILE.exists()
+    assert ("# Red Dwarf [FILM] left an earlier show of this name in place: Red Dwarf (tvmaze:368), 0 copies"
+            in request.CONFIRM_FILE.read_text(encoding="utf-8"))
+
+
+def test_an_untagged_line_still_retires_the_other_kind(world, monkeypatch, tmp_path):
+    """Untagged lines retire as before: the film a [FILM] line made goes when the bare line now picks the show."""
+    monkeypatch.setattr(request.profiles, "included_lines", lambda: [])
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: RED_DWARF_FILM)
+    request.run(write_list(tmp_path, "Red Dwarf [FILM]\n"), "human")
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+    assert titles.title_keys() == ["tvmaze:368"] and request.RETIRED_FILE.exists()
+
+
 # ---------- film-collection-coverage R4: a film's reference, read once before its uploads are judged ----------
 
 def film_world(world, monkeypatch):

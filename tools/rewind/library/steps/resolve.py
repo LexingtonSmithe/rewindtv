@@ -6,7 +6,8 @@ for the lookups.
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from ..request_list import YEARS
+from ..progress import say
+from ..request_list import YEARS, tag_of
 from ..sources.fetch import Unavailable
 from ..sources.tmdb import tmdb_find, tmdb_search_movie, tmdb_search_tv
 from ..sources.tvmaze import tvmaze_search, tvmaze_show
@@ -482,11 +483,22 @@ def autopick(pick, passed):
 
 def resolve(entry, hand=None, refresh=False):
     """Resolve a requested name, or divert it: see `_resolve`. A resolved title's row also carries its `family`
-    (title-matching R2.1): the shared name and the siblings found by the same searches, for find and screen."""
-    seen = {"shows": [], "films": []}
+    (title-matching R2.1): the shared name and the siblings found by the same searches, for find and screen.
+
+    For a tagged line (request-kind-tag R2) the other kind's candidates were set aside, not decided on. A resolved
+    row then carries `passed_kind`: the other kind's exact in-era match, if there was one (R4.1). A divert's
+    candidates take the other kind's too, each marked `other`, so the divert file can show what the tag passed by
+    (R2.3)."""
+    seen = {"shows": [], "films": [], "other": []}
     out = _resolve(entry, hand, refresh, seen)
     if out[0]:
         out[0]["family"] = family(entry, out[0], seen, [e.get("title") for e in out[2] or []])
+        passed = next((c for c in seen["other"] if c["exact"]), None)
+        if passed:
+            out[0]["passed_kind"] = passed
+    elif out[4] and seen["other"]:
+        reason, candidates = out[4]
+        out = (*out[:4], (reason, candidates + [{**c, "other": True} for c in seen["other"]]), out[5])
     return out
 
 
@@ -574,9 +586,20 @@ def _resolve(entry, hand, refresh, seen):
 
     Films take the year-filter confidence directly (choose_tmdb_film + the window). Shows reuse choose_tvmaze's
     heuristics (exact vs subtitled name, year window, country) rather than a naive filter — TV is less certain, so
-    shows divert more often, which is correct, not a failure (R2b.2)."""
+    shows divert more often, which is correct, not a failure (R2b.2).
+
+    **A kind tag (request-kind-tag R2):** a `[TV]` or `[FILM]` line (`entry["kind"]`) still searches both services,
+    but the other kind's candidates are set aside in `seen["other"]` before anything is decided, so the rules below
+    run on the tagged kind alone: no cross-kind tie, no fall-back to the other kind. A hand id of the other kind is
+    ignored for the line, and said so (R2.5)."""
     name = entry["name"]
     window = year_hint(entry)
+    kind = entry.get("kind")
+    if kind and hand:
+        other_id = "tmdb" if kind == "show" else "tvmaze"
+        if hand.get(other_id) is not None:
+            say(f"  {name} {tag_of(kind)}: hand {other_id} id ignored")
+            hand = {k: v for k, v in hand.items() if k != other_id}
 
     def show_side():
         """The in-era TVmaze contenders, and whether a hand correction names this as a show. Candidates come from
@@ -606,6 +629,10 @@ def _resolve(entry, hand, refresh, seen):
     with ThreadPoolExecutor(2) as ex:
         show_future, film_future = ex.submit(show_side), ex.submit(film_side)
         show, film_cands = show_future.result(), film_future.result()
+    if kind == "show":   # a tagged line decides on its own kind only; the other is kept aside for the notes (R2.1)
+        seen["other"], film_cands = film_cands, []
+    elif kind == "film":
+        seen["other"], show = show["candidates"], {**show, "candidates": []}
 
     # A hand correction is a deliberate answer: resolve the named show (via match_one, which honours it), whatever
     # the search turned up, and let it win outright over any film.
@@ -696,10 +723,9 @@ def _resolve(entry, hand, refresh, seen):
 
     if len(exact) > 1:
         # Several exact matches — a genuine tie (Fargo show + Fargo film, or two exact shows): the owner decides.
-        # TODO (deferred, architecture gap 15): a cross-kind show+film tie (Doctor Who, The X-Files) still diverts
-        # here by design — no silent show-over-film preference. The owner's chosen way to settle it by hand is a
-        # per-line `[TV]`/`[FILM]` tag, which needs its own design (parse_line syntax, interaction with the
-        # (year-year) window and | alias syntax, and a branch here that reads it). Not built yet.
+        # A cross-kind show+film tie (Doctor Who, The X-Files) diverts here by design — no silent show-over-film
+        # preference. The owner settles it on the line with a `[TV]`/`[FILM]` tag (request-kind-tag), which drops the
+        # other kind before this point, so a tagged line only reaches here with several exacts of its own kind.
         return None, [], [], None, ("ambiguous", all_cands), None
 
     # No exact match. A single loose candidate of one kind resolves quietly; anything more (several loose, or loose

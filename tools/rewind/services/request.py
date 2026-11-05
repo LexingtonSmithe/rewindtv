@@ -20,7 +20,7 @@ from ..library import corrections, profiles
 from ..library.corrections import hand_corrections
 from ..library.films import film_reference
 from ..library.progress import done, say, step
-from ..library.request_list import read_list
+from ..library.request_list import read_list, tag_of
 from ..library.steps import link_check, place, retire, tag
 from ..library.steps.classify import classify_found, stored
 from ..library.steps.find import find, find_film, request_prog
@@ -118,29 +118,57 @@ def write_retired(line, chosen, retired, path=None):
 def mistaken_titles(title, entry, other_line_keys=frozenset()):
     """The earlier titles a resolved line makes mistaken (R5.2, R5.4), as retire.mistaken wants them. `title` is the
     Title the line resolved to; `entry` the request list line (its name and aliases). Reads the store owners and the
-    profiles' include lines — all without the network."""
+    profiles' include lines — all without the network.
+
+    Returns (to retire, kept): a tagged line (request-kind-tag R5.1) retires only titles of its own kind, and the
+    other kind's are kept, for a note (R5.2). An untagged line retires every mistaken title, as before."""
     line_keys = retire.line_keys_of(entry["name"], entry.get("aliases", []))
     by_request = titles.by_request(line_keys)
     legacy = titles.requested_without_line()
     included = profiles.included_lines()
-    return retire.mistaken(line_keys, title["key"], by_request, legacy, included, other_line_keys)
+    found = retire.mistaken(line_keys, title["key"], by_request, legacy, included, other_line_keys)
+    if not entry.get("kind") or not found:
+        return found, []
+    own = set(titles.title_keys(title["kind"]))
+    return [r for r in found if r["key"] in own], [r for r in found if r["key"] not in own]
 
 
 # ---------- diverting a name that doesn't resolve cleanly ----------
 
-def write_divert(name, reason, candidates, path=None):
+def kind_words(kind):
+    """How a note names a kind: "TV" for a show, "a film" for a film (request-kind-tag)."""
+    return "TV" if kind == "show" else "a film"
+
+
+def tagged(line, kind):
+    """A re-feedable line with its kind tag, if it had one ("Fargo" -> "Fargo [TV]")."""
+    tag = tag_of(kind)
+    return f"{line} {tag}" if tag else line
+
+
+def write_divert(name, reason, candidates, path=None, kind=None):
     """Append a diverted name to requests_unresolved.txt (R2b.3): a comment line naming the reason and every
     candidate (name, year, source and id), then the name on its own as a re-feedable plain line. The header is
-    written once, when the file is first created."""
+    written once, when the file is first created. A tagged line (`kind`, request-kind-tag R2.3, R3) says which kind
+    was asked for, lists what the other kind found (the candidates marked `other`) apart, and is written back with
+    its tag."""
     path = DIVERT_FILE if path is None else path
-    listed = " | ".join(
-        f"{c.get('name') or name} ({c.get('year') or '?'}, {c.get('source')} {c.get('id')})" for c in candidates
-    ) or "nothing found"
-    block = f"# {reason}: {listed}\n"
-    if any(c.get("sibling") for c in candidates):
+
+    def described(cands):
+        return " | ".join(f"{c.get('name') or name} ({c.get('year') or '?'}, {c.get('source')} {c.get('id')})"
+                          for c in cands)
+
+    own = [c for c in candidates if not c.get("other")]
+    other = [c for c in candidates if c.get("other")]
+    said = f"{reason} as {kind_words(kind)}" if kind else reason
+    block = f"# {said}: {described(own) or 'nothing found'}"
+    if other:
+        block += f" (found as {kind_words('film' if kind == 'show' else 'show')}: {described(other)})"
+    block += "\n"
+    if any(c.get("sibling") for c in own):
         # A franchise (franchise-matching R1.5): the fixes, as lines to copy into the request list instead of this one
-        block += "".join(f"#   try: {fix}\n" for fix in fixes(name, candidates))
-    block += f"{name}\n"
+        block += "".join(f"#   try: {tagged(fix, kind)}\n" for fix in fixes(name, own))
+    block += f"{tagged(name, kind)}\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     header = "" if path.exists() else DIVERT_HEADER + "\n"
     with path.open("a", encoding="utf-8") as f:
@@ -183,6 +211,27 @@ def write_autopick(name, picked, passed, path=None):
     block = (f"# auto-picked {picked.get('name')} ({picked.get('source')} {picked.get('id')}); "
              f"passed over {len(passed)} same-name sibling{'' if len(passed) == 1 else 's'}: {listed}\n{name}\n")
     append_confirm(block, path)
+
+
+def write_kind_passed(name, kind, title, passed, path=None):
+    """Append a tagged line's passed-over kind to requests_resolved_check.txt (request-kind-tag R4.1): what the tag
+    picked, the other kind's exact match it passed over, and the line that would request that one too."""
+    other = "film" if kind == "show" else "show"
+    year = f" ({passed['year']})" if passed.get("year") else ""
+    block = (f"# picked {title['name']} ({title.get('year') or '?'}, {title['key']}) by {tag_of(kind)}; passed over "
+             f"{other} {passed.get('name')} ({passed.get('year') or '?'}, "
+             f"{passed.get('source')} {passed.get('id')})\n{tagged(name + year, other)}\n")
+    append_confirm(block, CONFIRM_FILE if path is None else path)
+
+
+def write_kept_other(name, kind, kept, path=None):
+    """Append a note for each earlier title of the other kind a tagged line left in place (request-kind-tag R5.2):
+    a tagged line retires only its own kind, so a wrong-kind title made by an untagged line is named for the owner
+    to remove by hand."""
+    block = "".join(f"# {tagged(name, kind)} left an earlier {'film' if kind == 'show' else 'show'} of this name in "
+                    f"place: {k['name']} ({k['key']}), {k['copies']} copies; remove it by hand if it's wrong\n"
+                    for k in kept)
+    append_confirm(block, CONFIRM_FILE if path is None else path)
 
 
 def append_confirm(block, path):
@@ -421,10 +470,11 @@ def retire_mistaken(line, title, entry, retire_in_own_transaction, other_line_ke
     """Retire the earlier titles this resolved line makes mistaken (R5), saying each and logging the block. When
     `retire_in_own_transaction` (the title was already held, so save_title isn't called), the deletions run here in
     one transaction; otherwise the keys are returned for save_title to delete in the same transaction as the save
-    (D13). Returns the list of keys to retire (empty when it ran them itself)."""
-    retired = mistaken_titles(title, entry, other_line_keys)
+    (D13). Returns (the keys to retire (empty when it ran them itself), the other kind's titles a tagged line left in
+    place, for the caller to note once the title is committed: request-kind-tag R5.2)."""
+    retired, kept = mistaken_titles(title, entry, other_line_keys)
     if not retired:
-        return []
+        return [], kept
     if retire_in_own_transaction:
         with connect.transaction():
             for r in retired:
@@ -432,7 +482,7 @@ def retire_mistaken(line, title, entry, retire_in_own_transaction, other_line_ke
     write_retired(line, title, retired)
     for r in retired:
         say(f"  retired {r['name']} ({r['copies']} copies) -> {RETIRED_FILE}")
-    return [r["key"] for r in retired]
+    return ([] if retire_in_own_transaction else [r["key"] for r in retired]), kept
 
 
 def handle_human(entry, hand, refresh=False, n=None, times=None, other_line_keys=frozenset()):
@@ -450,20 +500,22 @@ def handle_human(entry, hand, refresh=False, n=None, times=None, other_line_keys
     `other_line_keys` are the name keys of the run's other lines (so one line doesn't retire another's title)."""
     tag_ = f" {n}" if n else ""
     times = {} if times is None else times
-    with step(f"Getting metadata{tag_} {entry['name']}", quiet=not n) as s:
+    asked = entry.get("kind")   # a [TV]/[FILM] tag's kind, or None (request-kind-tag)
+    with step(f"Getting metadata{tag_} {tagged(entry['name'], asked)}", quiet=not n) as s:
         row, seasons, episodes, kind, divert, confirm = resolve(entry, hand.get(name_key(entry["name"])), refresh)
     times["metadata"] = s.seconds
     if divert:   # a divert retires nothing (owner decision 1): the earlier title stays until the line settles
         reason, candidates = divert
-        write_divert(entry["name"], reason, candidates)
+        write_divert(entry["name"], reason, candidates, kind=asked)
         if n:
             say(f"Mismatch ({reason}), diverting record{tag_}")
         return reason, None
     title = to_title(row, episodes, entry["name"], RESOLVE_VERSION)
     if held(title):
-        retire_mistaken(entry["name"], title, entry, True, other_line_keys)   # (its own transaction: D13)
+        _, kept = retire_mistaken(entry["name"], title, entry, True, other_line_keys)   # (its own transaction: D13)
         if confirm:   # the picked title is held, so the passed-over note stands (R2b.5, R1.6)
             write_passed_over(entry["name"], confirm)
+        write_kind_notes(entry, title, row, kept)
         if n:
             say(f"Already held, no need to look for tapes{tag_}")
         return "held", title["key"]
@@ -478,11 +530,26 @@ def handle_human(entry, hand, refresh=False, n=None, times=None, other_line_keys
     times["copies"] = len(states)
     stamp = now_iso()
     title.update(origin="requested", requested_at=stamp, links_checked_at=stamp)
-    retire_keys = retire_mistaken(entry["name"], title, entry, False, other_line_keys)   # saved with the title (D13)
+    retire_keys, kept = retire_mistaken(entry["name"], title, entry, False, other_line_keys)   # saved with it (D13)
     save_title(title, found, states, hand, True, stamp, fam, retire_keys)
     if confirm:   # written only now the title is committed: the confirm file logs committed picks, not resolves
         write_passed_over(entry["name"], confirm)
+    write_kind_notes(entry, title, row, kept)
     return status_of(states), title["key"]
+
+
+def write_kind_notes(entry, title, row, kept):
+    """A committed tagged line's notes (request-kind-tag R4.1, R5.2): the other kind's exact match the tag passed
+    over, and any earlier title of the other kind it left in place. Nothing for an untagged line."""
+    kind = entry.get("kind")
+    if not kind:
+        return
+    if row.get("passed_kind"):
+        write_kind_passed(entry["name"], kind, title, row["passed_kind"])
+    if kept:
+        write_kept_other(entry["name"], kind, kept)
+        for k in kept:
+            say(f"  left {k['name']} ({k['key']}) in place -> {CONFIRM_FILE}")
 
 
 def write_passed_over(name, confirm):
