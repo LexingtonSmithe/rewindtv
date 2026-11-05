@@ -19,7 +19,6 @@ from ..config import FUNCTION_REPORTS
 from ..library import corrections, profiles
 from ..library.corrections import hand_corrections
 from ..library.films import film_reference
-from ..library.programme_match import load_programmes
 from ..library.progress import done, say, step
 from ..library.request_list import read_list
 from ..library.steps import link_check, place, retire, tag
@@ -363,13 +362,13 @@ def retrieve(title, s=None, family=None, aliases=()):
 
 # ---------- the database work for one title, in one transaction ----------
 
-def save_title(title, found, states, programmes, hand, retag, stamp, family=None, retire_keys=()):
+def save_title(title, found, states, hand, retag, stamp, family=None, retire_keys=()):
     """Save everything retrieved for one title as one unit: the uploads and their files, the link states, the title,
     its copies (with checks), the loudness flags, (when `retag`) its labels and renown, and — in the same
     transaction, so there is never a moment with neither (D13) — the earlier titles this line now makes mistaken
     (`retire_keys`, from mistaken_titles: title-matching R5). Returns the number of copies added or replaced."""
     prepared = [(stored(identifier, entries), entries) for identifier, entries in found.items()]
-    gathered = tag.gather(title, programmes) if retag else None   # (network, cached: before the transaction)
+    gathered = tag.gather(title) if retag else None   # (network, cached: before the transaction)
     with connect.transaction():
         for key in retire_keys:   # R5.3: title, episodes, labels and copies go; files and archive items stay
             titles.delete(key, force=True)
@@ -401,7 +400,7 @@ def save_title(title, found, states, programmes, hand, retag, stamp, family=None
         for key in sorted(changed):
             archive.set_loudness_check(key, False)   # loudness is measured by its own command, not here
         if retag:
-            tag.tag_stored(title["key"], gathered, programmes, hand)
+            tag.tag_stored(title["key"], gathered, hand)
     when = now_iso()   # (the logs are outside the transaction: files, not the database)
     log_rows(SCREENED_FILE, SCREENED_COLUMNS,
              [{"when": when, "title": title["key"], "name": title["name"], "identifier": e["id"],
@@ -436,7 +435,7 @@ def retire_mistaken(line, title, entry, retire_in_own_transaction, other_line_ke
     return [r["key"] for r in retired]
 
 
-def handle_human(entry, hand, programmes, refresh=False, n=None, times=None, other_line_keys=frozenset()):
+def handle_human(entry, hand, refresh=False, n=None, times=None, other_line_keys=frozenset()):
     """`--source human`: resolve the name, find and place its copies, tag and score it, mark it requested (R1.3, R1.5).
     A name that resolves but has no copy is still saved and marked requested — a protected wishlist entry (R1.5).
     A name that doesn't resolve cleanly is diverted and skipped entirely — nothing written, no archive search (R2b).
@@ -480,7 +479,7 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None, oth
     stamp = now_iso()
     title.update(origin="requested", requested_at=stamp, links_checked_at=stamp)
     retire_keys = retire_mistaken(entry["name"], title, entry, False, other_line_keys)   # saved with the title (D13)
-    save_title(title, found, states, programmes, hand, True, stamp, fam, retire_keys)
+    save_title(title, found, states, hand, True, stamp, fam, retire_keys)
     if confirm:   # written only now the title is committed: the confirm file logs committed picks, not resolves
         write_passed_over(entry["name"], confirm)
     return status_of(states), title["key"]
@@ -518,7 +517,7 @@ def handle_recheck(entry, index, n=None, times=None):
     times["copies"] = len(states)
     stamp = now_iso()
     title["links_checked_at"] = stamp   # origin is left alone — a recheck is not a deliberate request (R1.4)
-    save_title(title, found, states, None, None, False, stamp)
+    save_title(title, found, states, None, False, stamp)
     return ("found" if states and status_of(states) == "found" else "checked"), key
 
 
@@ -544,14 +543,13 @@ def run(list_path, source, refresh=False):
         fresh_reports()   # each run's reports reflect that run alone: these files are rewritten, not appended across runs
         timings = Timings(source, TIMINGS_FILE)
         if source == "human":
-            programmes = {name_key(p["name"]): p for p in load_programmes()}
             all_keys = {name_key(e["name"]) for e in entries} | {
                 name_key(a) for e in entries for a in e.get("aliases", [])}   # every line's name keys (R5.4)
             for i, entry in enumerate(entries, 1):
                 own = retire.line_keys_of(entry["name"], entry.get("aliases", []))
                 others = all_keys - own   # the other lines' keys: this line must not retire their titles (R5.4)
                 with timings.timed(entry["name"]) as times:
-                    status, _ = handle_human(entry, hand, programmes, refresh, f"{i}/{len(entries)}", times, others)
+                    status, _ = handle_human(entry, hand, refresh, f"{i}/{len(entries)}", times, others)
                     times["status"] = status
                 counts[status] = counts.get(status, 0) + 1
                 if status in ("ambiguous", "versions", "unresolved"):   # diverted, not committed (R2b)

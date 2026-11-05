@@ -11,7 +11,7 @@ import sys
 from collections import Counter
 
 from ...store import archive, copies, lookups, titles
-from .. import lists
+from .. import listed, lists
 from ..corrections import film_hand, hand_corrections
 from ..films import archive_subjects, old_genres
 from ..sources.fetch import Unavailable
@@ -412,8 +412,8 @@ def language(tvmaze_language=None):
 
 def show_labels(*, genres, tvmaze=None, details=None, programme=None, episodes=None, runtime=None, rating=None):
     """The other labels of a show (design 4.2): `tvmaze` its stored TVmaze fields (network, country, language,
-    type, genres, summary), `details` TMDB's, `programme` its entry in today's lists (programmes.json and the
-    news, soap and hand lists), `episodes` how many regular episodes it has."""
+    type, genres, summary), `details` TMDB's, `programme` what the lists say of it (listed.entry_of: its
+    Wikipedia-list entry and the news, soap and hand lists), `episodes` how many regular episodes it has."""
     tvmaze, details, programme = tvmaze or {}, details or {}, programme or {}
     summaries = [programme.get("summary"), tvmaze.get("summary"), details.get("overview")]
     leads = " ".join(lead(s) for s in summaries if s)
@@ -666,11 +666,11 @@ RENOWN_VERSION = "1"    # ...and with its renown
 LABEL_SOURCE = {"channel": "listings"}   # a genre source the lookup doesn't name: the one it comes from
 
 
-def gather(title, programmes=None):
-    """What tagging reads from outside the database, for one title: TMDB's details, TVmaze's show (its genres and
-    country) and Classic's entry in the popular-programme list. All cached for good; what isn't cached yet is asked
-    for politely, and a service that can't be asked just now leaves its part empty (tagged without it, and again
-    next time)."""
+def gather(title):
+    """What tagging reads for one title: TMDB's details and TVmaze's show (its genres and country), from outside the
+    database, and what the programme lists say of it (`listed.entry_of`: its Wikipedia-list entry and the hand
+    lists). All cached for good; what isn't cached yet is asked for politely, and a service that can't be asked
+    just now leaves its part empty (tagged without it, and again next time)."""
     d, tv = {}, {}
     if title.get("tmdb_id") and title["kind"] in ("show", "film"):
         try:
@@ -682,7 +682,7 @@ def gather(title, programmes=None):
             tv = tvmaze_show(title["tvmaze_id"]) or {}
         except Unavailable:
             tv = {}
-    return {"details": d, "tvmaze": tv, "programme": (programmes or {}).get(name_key(title["name"]), {})}
+    return {"details": d, "tvmaze": tv, "programme": listed.entry_of(title)}
 
 
 def known_countries(codes):
@@ -852,7 +852,7 @@ def tape_of(found):
             "chapters": f.get("chapters") or [], "nsfw": f.get("nsfw")}
 
 
-def tag_stored(key, gathered=None, programmes=None, hand_map=None):
+def tag_stored(key, gathered=None, hand_map=None):
     """Tag one stored title and save its labels and renown through the store's owners (one `titles.save`): the labels
     worked out by the rules, the renown ranked among the stored titles' sources, both stamped with their rules
     versions. `gathered` is gather()'s answer if the caller already asked outside (so the network work can be done
@@ -860,7 +860,7 @@ def tag_stored(key, gathered=None, programmes=None, hand_map=None):
     title = titles.title(key)
     found = copies.of_title(key)
     hand_map = hand_corrections() if hand_map is None else hand_map
-    gathered = gathered or gather(title, programmes)
+    gathered = gathered or gather(title)
     shows = tape = None
     if title["kind"] == "segment":
         if not found:   # its genres come from the tape: with no tape placed on it there is nothing to work them from

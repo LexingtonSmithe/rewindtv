@@ -3,7 +3,8 @@ import pytest
 
 from rewind.library.steps import tag as tag_step
 from rewind.services import tag as service
-from rewind.store import archive, copies, lock, titles
+from rewind.store import archive, copies, lock, titles, wikipedia
+from rewind.store.connect import transaction
 
 TMDB = {326: {"genres": ["Comedy", "Sci-Fi & Fantasy"], "ratings": {"GB": "12"}, "vote_count": 468,
               "networks": ["BBC Two"], "origin_country": ["GB"], "keywords": ["sitcom"], "overview": "A sitcom."},
@@ -34,7 +35,9 @@ def catalogue(f2, monkeypatch, tmp_path):
     f2.show("tvmaze:83", "The Simpsons", episodes=((1, 1),))
     monkeypatch.setattr(tag_step, "details", lambda t: TMDB.get(t.get("tmdb")))
     monkeypatch.setattr(tag_step, "tvmaze_show", lambda i: {"genres": ["Comedy", "Science-Fiction"], "country": "GB"})
-    monkeypatch.setattr(service, "load_programmes", lambda: [{"name": "Red Dwarf", "channel": "BBC Two", "views": 9000}])
+    with transaction() as conn:   # its entry in Wikipedia's popular-programme list (retire-programmes-json)
+        rd = conn.execute("SELECT id FROM titles WHERE key = 'tvmaze:368'").fetchone()[0]
+        wikipedia.put(conn, rd, {"channel": "BBC Two", "views": 9000}, "then")
     monkeypatch.setattr(service, "hand_corrections", lambda: HAND)
     HAND.clear()
     HAND["red dwarf"] = {"special": {"1x3": True}, "seasons": {"1": {"rating": "15"}}}

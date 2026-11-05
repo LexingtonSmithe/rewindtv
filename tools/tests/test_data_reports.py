@@ -14,7 +14,6 @@ DETAILS = {"genres": ["Comedy"], "ratings": {"GB": "12"}, "vote_count": 400, "ke
 @pytest.fixture
 def catalogue(f2, monkeypatch):
     """Red Dwarf (two of three episodes held), a show with nothing found, and an unmatched one."""
-    monkeypatch.setattr(site, "load_programmes", lambda: [])
     f2.show("tvmaze:1", "Red Dwarf", episodes=((1, 1), (1, 2), (1, 3)), tmdb_id=326, tvmaze_name="Red Dwarf")
     f2.show("tvmaze:2", "Blake's 7", episodes=((1, 1), (1, 2)))
     f2.show("name:lost-show", "Lost Show", episodes=(), tvmaze_id=None, tvmaze_name=None, matched="none")
@@ -23,7 +22,7 @@ def catalogue(f2, monkeypatch):
     f2.place("name:lost-show", f2.file("lost", "a.mp4"), how="none")
     for key in ("tvmaze:1", "tvmaze:2", "name:lost-show"):
         tag_step.tag_stored(key, {"details": DETAILS, "tvmaze": {"genres": ["Comedy"], "country": "GB"},
-                                  "programme": {}}, {}, {})
+                                  "programme": {}}, {})
     return f2
 
 

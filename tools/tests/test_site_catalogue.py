@@ -48,11 +48,11 @@ def test_the_index_and_a_page(tmp_path):
             "rating": "PG", "rating_source": "tmdb:GB"}
     wanted = {"key": "name:bodger and badger", "kind": "show", "name": "Bodger & Badger", "genres": ["Sitcom"],
               "copies": 0, "episodes_listed": None, "rating": "U", "rating_source": "guess", "episodes": []}
-    progs = {"red dwarf": {"summary": "Red Dwarf is a British sitcom.", "link": "https://en.wikipedia.org/wiki/RD"}}
+    stored = {"tvmaze:368": {"summary": "Red Dwarf is a British sitcom.", "link": "https://en.wikipedia.org/wiki/RD"}}
     stale = tmp_path / "titles" / "gone.json"
     stale.parent.mkdir(parents=True)
     stale.write_text("{}")
-    n = site_catalogue.write([RED_DWARF, film, wanted], {"tvmaze:368": FOUND}, progs, tmp_path)
+    n = site_catalogue.write([RED_DWARF, film, wanted], {"tvmaze:368": FOUND}, tmp_path, stored, {})
     assert n == 3 and not stale.exists()
     index = {e["name"]: e for e in json.loads((tmp_path / "catalogue.json").read_text(encoding="utf-8"))["titles"]}
     assert index["Red Dwarf"]["tags"] == ["Comedy › Sitcom", "Sci-Fi & Fantasy › Science Fiction"]

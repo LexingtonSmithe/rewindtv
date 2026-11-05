@@ -104,8 +104,7 @@ def world(f2, monkeypatch):
     monkeypatch.setattr(resolver, "choose_tmdb_film", lambda *a, **k: (None, "none"))
     monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: [])
     monkeypatch.setattr(request, "hand_corrections", lambda: {})
-    monkeypatch.setattr(request, "load_programmes", lambda: [])
-    monkeypatch.setattr(request.tag, "gather", lambda title, programmes=None: {
+    monkeypatch.setattr(request.tag, "gather", lambda title: {
         "details": DETAILS, "tvmaze": {"genres": ["Comedy", "Science-Fiction"], "country": "GB"}, "programme": {}})
     return World(monkeypatch)
 

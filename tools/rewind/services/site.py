@@ -5,9 +5,7 @@ import sys
 
 from ..library import site_catalogue
 from ..library.copies import copies
-from ..library.programme_match import load_programmes
 from ..library.steps.tag import completeness
-from ..library.text import name_key
 from ..store import bridge
 
 
@@ -16,7 +14,6 @@ def run(out=None):
     items = {t.get("key", t["id"]): t for t in bridge.legacy_items()}
     found = copies(bridge.legacy_matches(), items)
     titles = bridge.legacy_titles(completeness=completeness)
-    programmes = {name_key(p["name"]): p for p in load_programmes()}
-    n = site_catalogue.write(titles, found, programmes, out)
+    n = site_catalogue.write(titles, found, out)
     print(f"Catalogue page: {n} titles -> {out or site_catalogue.OUT}", file=sys.stderr)
     return n

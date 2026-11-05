@@ -9,6 +9,8 @@ import json
 import re
 
 from ..config import ROOT
+from ..store import wikipedia
+from . import listed
 from .copies import pick, usable
 from .tags import ESTIMATE_NOTE, PARENT, shown_rating
 from .text import name_key, strip_html
@@ -164,16 +166,20 @@ def title_page(t, found, programme):
     return page
 
 
-def write(titles, found, programmes, out=None):
-    """Write the index and every title's page; titles no longer here lose theirs. Returns how many."""
+def write(titles, found, out=None, stored=None, hand=None):
+    """Write the index and every title's page; titles no longer here lose theirs. Returns how many. What the
+    programme lists say of each title comes from listed.entry_of, from its Wikipedia-list entries read all at once
+    (`stored`, {key: entry}, read here if None) and the hand lists (`hand`, likewise)."""
     out = out or OUT
+    stored = wikipedia.entries() if stored is None else stored
+    hand = listed.hand_entries() if hand is None else hand
     pages = out / "titles"
     pages.mkdir(parents=True, exist_ok=True)
     keep = set()
     index = []
     for t in titles:
         index.append(index_entry(t, found.get(t["key"], {})))
-        page = title_page(t, found.get(t["key"], {}), programmes.get(name_key(t["name"]), {}))
+        page = title_page(t, found.get(t["key"], {}), listed.entry_of(t, stored.get(t["key"], {}), hand))
         path = pages / f"{page['slug']}.json"
         path.write_text(json.dumps(page, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         keep.add(path.name)

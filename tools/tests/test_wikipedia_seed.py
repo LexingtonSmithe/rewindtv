@@ -41,7 +41,8 @@ def test_an_entry_goes_onto_the_one_show_of_its_name(f2, listed):
     assert seed() == (1, 1)
     got = wikipedia.entry("tvmaze:1")
     assert got == {"channel": "BBC One", "kids": True, "views": 50000, "page": "Grange Hill",
-                   "summary": "Grange Hill is a British television programme.", "start_year": 1978, "end_year": 2008}
+                   "summary": "Grange Hill is a British television programme.", "start_year": 1978, "end_year": 2008,
+                   "link": "https://en.wikipedia.org/wiki/Grange Hill"}
     assert titles.title("tvmaze:1")["wikipedia_link"] == "https://en.wikipedia.org/wiki/Grange Hill"
 
 
@@ -132,3 +133,31 @@ def test_an_entry_goes_with_its_title(f2, listed):
     seed()
     titles.delete("tvmaze:1", force=True)
     assert connect.connection().execute("SELECT COUNT(*) FROM wikipedia_entries").fetchone() == (0,)
+
+
+# ---------- stage 2: what the lists say of a title (listed.entry_of, R3, R4) ----------
+
+def test_a_seeded_show_reads_its_entry_with_the_hand_lists_flags(f2, listed):
+    from rewind.library import listed as lists_say
+    f2.show("tvmaze:1", "Newsround", network="BBC One")
+    listed(entry("Newsround", channel="CBBC", kids=True, views=7))
+    seed()
+    got = lists_say.entry_of(titles.title("tvmaze:1"))
+    assert got["channel"] == "CBBC" and got["kids"] and got["views"] == 7 and got["news"]   # Newsround: a news list too
+
+
+def test_a_title_with_no_entry_takes_its_hand_list_entry(f2, listed):
+    from rewind.library import listed as lists_say
+    f2.show("tvmaze:1", "Red Dwarf")
+    f2.show("tvmaze:2", "EastEnders", network="BBC One")
+    listed()
+    assert lists_say.entry_of(titles.title("tvmaze:1"))["channel"] == "BBC Two"      # the hand programmes list
+    assert lists_say.entry_of(titles.title("tvmaze:2"))["soap"]                       # the soaps list
+
+
+def test_a_title_no_list_names_has_nothing(f2, listed):
+    from rewind.library import listed as lists_say
+    f2.film("tmdb-film:6548", "Driving School")
+    listed(entry("Driving School"))
+    seed()
+    assert lists_say.entry_of(titles.title("tmdb-film:6548")) == {}   # a film never takes a programme's entry

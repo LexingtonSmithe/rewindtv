@@ -7,8 +7,9 @@ migration 11. It is a *source*, like TVmaze's and TMDB's answers: tag works a sh
 """
 from .connect import chunks, connection
 
-FIELDS = ("channel", "kids", "views", "page", "summary", "start_year", "end_year")
-_SELECT = ("SELECT t.key, w.channel, w.kids, w.views, w.page, w.summary, w.start_year, w.end_year "
+FIELDS = ("channel", "kids", "views", "page", "summary", "start_year", "end_year", "link")
+# (`link` is the title's own wikipedia_link, read with it: the entry's link went there, by migrations 7 and 11)
+_SELECT = ("SELECT t.key, w.channel, w.kids, w.views, w.page, w.summary, w.start_year, w.end_year, t.wikipedia_link "
            "FROM wikipedia_entries w JOIN titles t ON t.id = w.title_id")
 
 
@@ -19,7 +20,7 @@ def _row(r):
 
 
 def entry(key):
-    """A title's entry ({channel, kids, views, page, summary, start_year, end_year}), or None if it has none."""
+    """A title's entry ({channel, kids, views, page, summary, start_year, end_year, link}), or None if none."""
     r = connection().execute(f"{_SELECT} WHERE t.key = ?", (key,)).fetchone()
     return _row(r) if r else None
 

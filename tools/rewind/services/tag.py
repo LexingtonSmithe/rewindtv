@@ -14,11 +14,9 @@ needs it comes with a proposal naming the titles (a `data-reports` list), and is
 import sys
 
 from ..library.corrections import hand_corrections
-from ..library.programme_match import load_programmes
 from ..library.progress import say, step
 from ..library.request_list import keys_for, read_list
 from ..library.steps import tag
-from ..library.text import name_key
 from ..store import titles
 from ._run import writing
 
@@ -52,11 +50,10 @@ def run(list_path=None, keys=None, everything=False, confirmed=None):
         sys.exit("Fix catalogue/corrections/titles.json, then tag again")
     changed = []
     with writing("tag"):
-        programmes = {name_key(p["name"]): p for p in load_programmes()}
         for i, key in enumerate(wanted, 1):
             before = titles.title(key)
             with step(f"Tagging {i}/{len(wanted)} {names[key]}", quiet=len(wanted) == 1):
-                tag.tag_stored(key, None, programmes, hand)
+                tag.tag_stored(key, None, hand)
             after = titles.title(key)
             if any(before.get(k) != after.get(k) for k in ("labels", "renown", "episodes", "language")):
                 changed.append(key)
