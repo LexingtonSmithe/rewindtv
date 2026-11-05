@@ -351,6 +351,51 @@ a.lbl:hover {
   color: var(--tt-green);
   font-size: 18px;
 }
+/* What P301 says too, on lines of their own: facts, the note on a guessed rating, links, and when it's on again */
+.detail .kind {
+  font-size: 20px;
+  color: #000;
+  background: var(--tt-yellow);
+  padding: 0 6px;
+  vertical-align: middle;
+}
+.detail .kind[hidden] {
+  display: none;
+}
+.detail .facts,
+.detail .links,
+.detail .also {
+  font-size: 20px;
+  margin-top: 6px;
+}
+.detail .facts {
+  color: var(--tt-green);
+}
+.detail .facts:empty {
+  display: none;
+}
+.detail .note {
+  color: #aaa;
+  font-size: 18px;
+  margin-top: 4px;
+}
+.detail .note[hidden],
+.detail .also[hidden] {
+  display: none;
+}
+.detail .links,
+.detail .links a {
+  color: var(--tt-cyan);
+}
+.detail .also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--tt-yellow);
+}
+.detail .also a {
+  color: var(--tt-yellow);
+}
 .watch {
   display: inline-block;
   margin-top: 12px;

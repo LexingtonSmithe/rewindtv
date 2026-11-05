@@ -131,6 +131,65 @@ test.describe('the full TV guide', () => {
     await expect(now(page).channel).toHaveText('Channel 1');
   });
 
+  test("a box's second line and hover title come from its details", async ({ page }) => {
+    await page.goto('/guide.html');
+    const bergerac = page.locator('#grid .col').nth(0).locator('.prog', { hasText: 'Bergerac' });
+    await expect(bergerac.locator('.e')).toHaveText('S09 E02 · Fires in the Fall');
+    await expect(bergerac).toHaveAttribute('title', '20:02 Bergerac · S09 E02 · Fires in the Fall · PG');
+    const film = page.locator('#grid .col').nth(0).locator('.prog', { hasText: 'Brassed Off' });
+    await expect(film.locator('.e')).toHaveText('Film · 1996 · 15');
+    const ads = page.locator('#grid .col').nth(2).locator('.prog.brk').first();
+    await expect(ads.locator('.e')).toHaveText('');
+  });
+
+  test('the details box says what P301 says, on lines of its own', async ({ page }) => {
+    await page.goto('/guide.html');
+    await page.locator('#grid .col').nth(0).locator('.prog', { hasText: 'Bergerac' }).click();
+    await expect(page.locator('#dTitle')).toHaveText('Bergerac');
+    await expect(page.locator('#dKind')).toBeHidden();
+    await expect(page.locator('#dEp')).toHaveText('S09 E02 · Fires in the Fall');
+    await expect(page.locator('#dSum')).toHaveText('Bergerac, a fixture for the end-to-end tests.');
+    await expect(page.locator('#dFacts')).toHaveText('First aired 05-01-1991 · Rated PG · Crime · Drama');
+    await expect(page.locator('#dNote')).toBeHidden();
+    await expect(page.locator('#dLinks a', { hasText: 'Archive.org' })).toHaveAttribute(
+      'href',
+      'https://archive.org/details/e2e-bergerac-9x02',
+    );
+  });
+
+  test('an estimated rating brings its note; a film its badge', async ({ page }) => {
+    await page.goto('/guide.html');
+    await page.locator('#grid .col').nth(1).locator('.prog', { hasText: 'Have I Got News' }).click();
+    await expect(page.locator('#dFacts')).toContainText('Rated 12*');
+    await expect(page.locator('#dNote')).toContainText('rating estimated');
+    await page.locator('#grid .col').nth(1).locator('.prog', { hasText: 'Withnail' }).click();
+    await expect(page.locator('#dTitle')).toHaveText('Withnail and I');
+    await expect(page.locator('#dKind')).toBeVisible();
+    await expect(page.locator('#dFacts')).toHaveText('1987 · Rated 15 · Comedy');
+  });
+
+  test('"Also on" lists the next airings, and opens one', async ({ page }) => {
+    await page.goto('/guide.html');
+    await page.locator('#grid .col').nth(1).locator('.prog', { hasText: 'Red Dwarf' }).last().click();
+    await expect(page.locator('#dMeta')).toHaveText('Channel 2 · Thursday 22:38–23:08 · 30m');
+    const also = page.locator('#dAlso a');
+    await expect(also).toHaveText(['Fri 19:00 on 2', 'Fri 19:32 on 2']);
+    await also.first().click();
+    await expect(page.locator('#tabs button').nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#dTag')).toHaveText('LATER');
+    await expect(page.locator('#dMeta')).toHaveText('Channel 2 · Friday 19:00–19:30 · 30m');
+    await expect(page.locator('#dEp')).toHaveText('S03 E01 · Backwards');
+  });
+
+  test('a programme from an off-air tape keeps its label and summary', async ({ page }) => {
+    await page.goto('/guide.html');
+    await page.locator('#earlier').click();
+    await page.locator('#grid .col').nth(0).locator('.prog', { hasText: 'Neighbours' }).click();
+    await expect(page.locator('#dSum')).toHaveText('From: BBC One Daytime (12 March 1996)');
+    await expect(page.locator('#dFacts')).toBeEmpty();
+    await expect(page.locator('#dLinks')).toHaveText('About this tape: Archive.org');
+  });
+
   test('the next day shows day two of a two-day loop', async ({ page }) => {
     await page.goto('/guide.html');
     await expect(page.locator('#grid')).toBeVisible(); // the listings are in (the page opens on today once they are)

@@ -2,8 +2,9 @@
 import '../styles/base.css';
 import '../styles/guide.css';
 import { type Block, programmeBlocks } from '../lib/blocks';
-import { byId, el, headerMenu, setSummary, starButton, startClock } from '../lib/dom';
-import { episodeOf, fmtDur, fmtTime } from '../lib/format';
+import { byId, el, headerMenu, starButton, startClock } from '../lib/dom';
+import { fmtDay, fmtDur, fmtTime } from '../lib/format';
+import { type Details, boxLine, descriptionNode, programmeDetails } from '../lib/programmeDetails';
 import { currentProfile, fetchBuildStamp } from '../lib/profile';
 import { CHANNELS, EPOCH, type Schedule, loadSchedule, nowSec } from '../lib/schedule';
 import { type FavTarget, chapterEpKey, ensureFreshFavs, isFav, onFavChange, titleKeyOf } from '../lib/stars';
@@ -172,7 +173,7 @@ function render(): void {
       if (b.end <= top) continue;
       const a = Math.max(b.start, top);
       const e = Math.min(b.end, until);
-      const key = `${n}:${b.start}`;
+      const key = airingKey(n, b);
       const prog = el(
         'div',
         ['prog', b.off && 'off', b.brk && 'brk', b.film && 'film', b.end <= now && 'past', key === picked && 'sel']
@@ -185,10 +186,12 @@ function render(): void {
       // What fits: the start time and title, then the episode, then a star. Anything cut off shows on hover.
       prog.classList.add(sizeClass(height));
       const est = b.approx ? '≈' : '';
-      prog.title = `${est}${fmtTime(b.start)} ${b.title}`;
+      // A programme's second line and hover title say more from its details (R3); a break or closedown, nothing.
+      const d = b.off ? null : programmeDetails(b);
+      prog.title = [`${est}${fmtTime(b.start)} ${b.title}`, d?.episode, d?.rating].filter(Boolean).join(' · ');
       const t = el('div', 't');
       t.append(el('span', 's', `${est}${fmtTime(b.start)}`), ` ${b.title}`);
-      prog.append(t, el('div', 'e', episodeOf(b.title, b.chapter.episode)));
+      prog.append(t, el('div', 'e', d ? boxLine(d) : ''));
       if (!b.off && isFav(presetId, titleKeyOf(b), chapterEpKey(b.chapter))) prog.classList.add('starred');
       if (!b.off && b.end > now) {
         prog.classList.add('has-star');
@@ -231,14 +234,84 @@ function showDetail(n: number, b: Block): void {
   const est = b.approx ? '≈' : '';
   byId('dMeta').textContent =
     `Channel ${n} · ${day} ${est}${fmtTime(b.start)}–${fmtTime(b.end)} · ${fmtDur(b.end - b.start)}`;
-  byId('dTitle').textContent = b.title;
-  byId('dEp').textContent = episodeOf(b.title, b.chapter.episode);
-  setSummary(byId('dSum'), b.chapter, b.slot && !b.film ? `From: ${b.slot.title}` : '');
+  const d = programmeDetails(b);
+  byId('dTitle').textContent = d.name;
+  byId('dKind').hidden = !d.isFilm;
+  byId('dEp').textContent = d.episode;
+  byId('dSum').replaceChildren(...descriptionNode(d).childNodes);
+  byId('dFacts').textContent = [d.aired, d.rating && `Rated ${d.rating}`, ...d.tags].filter(Boolean).join(' · ');
+  byId('dNote').textContent = d.estimateNote;
+  byId('dNote').hidden = !d.estimateNote;
+  byId('dLinks').replaceChildren(...links(d));
+  showAlsoOn(n, b);
   const watch = byId<HTMLAnchorElement>('dWatch');
   watch.href = `index.html?ch=${n}`;
   watch.textContent = live ? `Watch now on ${n}` : `Go to channel ${n}`;
   byId('dStar').replaceChildren(...(past ? [] : [starButton(favTarget(b))]));
   shown = [n, b];
+}
+
+/** "About this tape: Archive.org · About this show: Wikipedia", as P301 words them. */
+function links(d: Details): Node[] {
+  const out: Node[] = [];
+  const add = (label: string, text: string, href: string) => {
+    if (!href) return;
+    if (out.length) out.push(document.createTextNode(' · '));
+    const a = el('a', '', text);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    out.push(document.createTextNode(`${label}: `), a);
+  };
+  add('About this tape', 'Archive.org', d.tapeLink);
+  add('About this show', 'Wikipedia', d.showLink);
+  return out;
+}
+
+/**
+ * An airing as "channel:start", the start to the second: worked out from different moments (the day's midnight, or
+ * now), the same airing's start can differ by a rounding error.
+ */
+const airingKey = (n: number, b: Block) => `${n}:${Math.round(b.start)}`;
+
+const ALSO_ON = 2;
+const WEEK = 7 * 86400;
+
+/**
+ * "Also on": the next airings of the same show or film on any channel over the coming week (R4.2), each opening
+ * that day in the guide with its details.
+ */
+function showAlsoOn(n: number, b: Block): void {
+  const box = byId('dAlso');
+  const key = titleKeyOf(b);
+  const now = nowSec();
+  const next: [number, Block][] = [];
+  for (const c of CHANNELS) {
+    const schedule = schedules.get(c);
+    if (!schedule) continue;
+    for (const x of programmeBlocks(schedule, now, now + WEEK))
+      if (!x.off && x.start > now && airingKey(c, x) !== airingKey(n, b) && titleKeyOf(x) === key) next.push([c, x]);
+  }
+  next.sort((x, y) => x[1].start - y[1].start);
+  const shown = next.slice(0, ALSO_ON);
+  box.hidden = !shown.length;
+  box.replaceChildren(
+    ...(shown.length ? [el('span', 'lbl', 'Also on:')] : []),
+    ...shown.map(([c, x]) => {
+      const when = new Date(EPOCH + x.start * 1000);
+      const a = el('a', '', `${fmtDay(when).slice(0, 3)} ${fmtTime(x.start)} on ${c}`);
+      a.href = '#';
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const day = new Date(when);
+        day.setHours(0, 0, 0, 0);
+        picked = airingKey(c, x);
+        showDay(day.getTime());
+        showDetail(c, x);
+      });
+      return a;
+    }),
+  );
 }
 
 byId('dClose').addEventListener('click', (e) => {
