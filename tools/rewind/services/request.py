@@ -38,7 +38,8 @@ DIVERT_FILE = FUNCTION_REPORTS / "requests_unresolved.txt"
 DIVERT_HEADER = (
     "# Names the requestor could not resolve cleanly. Each is a re-feedable plain line, with a comment above\n"
     "# listing the candidates it found (name, year, source and id). Disambiguate by editing the line — add a\n"
-    "# year, pick a version, or split it into specific titles — then run `request --source human` on it again.\n"
+    "# year, a [TV] or [FILM] tag, pick a version, or split it into specific titles — then run `request --source\n"
+    "# human` on it again.\n"
 )
 
 # How long each requested name took, a row per name per run (reports/ is gitignored).
@@ -563,11 +564,14 @@ def write_passed_over(name, confirm):
 
 def handle_recheck(entry, index, n=None, times=None):
     """`--source recheck`: the title already exists, resolved and tagged, so search archive.org only — no re-resolve,
-    no re-tag — and stamp links_checked_at, leaving origin alone (R1.4). Returns (status, title key)."""
-    key = index.get(name_key(entry["name"]))
+    no re-tag — and stamp links_checked_at, leaving origin alone (R1.4). Returns (status, title key).
+
+    `index` is {(name key, kind): title key}, with kind None for any kind (the last key, as before); a `[TV]` or
+    `[FILM]` line takes the title of its kind (request-kind-tag R6.1)."""
+    key = index.get((name_key(entry["name"]), entry.get("kind")))
     if not key:
         if n:
-            say(f"Not in the catalogue, skipping {n}: {entry['name']}")
+            say(f"Not in the catalogue, skipping {n}: {tagged(entry['name'], entry.get('kind'))}")
         return "unknown", None
     title = titles.title(key)
     if held(title):
@@ -586,6 +590,16 @@ def handle_recheck(entry, index, n=None, times=None):
     title["links_checked_at"] = stamp   # origin is left alone — a recheck is not a deliberate request (R1.4)
     save_title(title, found, states, None, False, stamp)
     return ("found" if states and status_of(states) == "found" else "checked"), key
+
+
+def recheck_index(names, kinds):
+    """{(name key, kind): title key} for handle_recheck: each name under its own kind, and under None for an untagged
+    line (the last key of that name, as the plain name index always took)."""
+    index = {}
+    for key, name in names.items():
+        index[(name_key(name), None)] = key
+        index[(name_key(name), kinds.get(key))] = key
+    return index
 
 
 # ---------- the command ----------
@@ -624,7 +638,7 @@ def run(list_path, source, refresh=False):
             if diverted:   # point at the file so the strict human list can be corrected and fed back (R2b.3)
                 say(f"Diverted ({len(diverted)}) to {DIVERT_FILE}: " + ", ".join(diverted))
         else:
-            index = {name_key(name): key for key, name in titles.names().items()}
+            index = recheck_index(titles.names(), titles.kinds())
             for i, entry in enumerate(entries, 1):
                 with timings.timed(entry["name"]) as times:
                     status, _ = handle_recheck(entry, index, f"{i}/{len(entries)}", times)

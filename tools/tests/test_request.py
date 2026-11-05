@@ -343,6 +343,36 @@ def test_recheck_of_a_held_title_looks_for_nothing(world, f2, tmp_path):
     assert world.searched == []
 
 
+def test_a_tagged_recheck_takes_the_title_of_its_kind(world, f2, tmp_path):
+    """request-kind-tag R6.1: a show and a film share a name; the tag says which is searched again."""
+    f2.show("tvmaze:368", "Red Dwarf", episodes=((1, 1), (1, 2)))
+    f2.film("tmdb-film:61225", "Red Dwarf")
+    assert request.run(write_list(tmp_path, "Red Dwarf [FILM]\n"), "recheck") == {"checked": 1}
+    assert world.film_searched == ["Red Dwarf"]
+    assert titles.title("tmdb-film:61225")["links_checked_at"] and not titles.title("tvmaze:368")["links_checked_at"]
+    world.film_searched.clear()
+    request.run(write_list(tmp_path, "Red Dwarf [TV]\n"), "recheck")
+    assert world.film_searched == [] and titles.title("tvmaze:368")["links_checked_at"]
+
+
+def test_a_tagged_recheck_with_no_title_of_its_kind_is_unknown(world, f2, tmp_path):
+    f2.show("tvmaze:368", "Red Dwarf", episodes=((1, 1), (1, 2)))
+    assert request.run(write_list(tmp_path, "Red Dwarf [FILM]\n"), "recheck") == {"unknown": 1}
+    assert world.searched == []
+
+
+def test_keys_for_takes_a_tagged_lines_kind_only(f2, tmp_path):
+    """request-kind-tag R6.2: what tag, enrich, link-check and loudness read a list with."""
+    from rewind.library.request_list import keys_for, read_list
+    f2.show("tvmaze:368", "Red Dwarf", episodes=((1, 1),))
+    f2.film("tmdb-film:61225", "Red Dwarf")
+    f2.film("tmdb-film:2", "Hook")
+    path = write_list(tmp_path, "Red Dwarf [FILM]\nHook [TV]\n")
+    assert keys_for(read_list(path), titles.names()) == (["tmdb-film:61225"], ["Hook"])
+    path = write_list(tmp_path, "Red Dwarf\n")
+    assert keys_for(read_list(path), titles.names()) == (["tmdb-film:61225", "tvmaze:368"], [])
+
+
 # ---------- resolve cleanly or divert (R2b) ----------
 
 STAR_TREK = [

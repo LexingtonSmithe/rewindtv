@@ -91,14 +91,21 @@ def read_list(path):
     return out
 
 
-def keys_for(entries, names):
-    """(title keys, names not found): the titles whose name or alias is a name on the list."""
+def keys_for(entries, names, kinds=None):
+    """(title keys, names not found): the titles whose name or alias is a name on the list. A `[TV]` or `[FILM]`
+    line names only titles of its kind (request-kind-tag R6.2): `kinds` is {title key: kind}, read from the store
+    when not given and a line is tagged."""
     index = {}
     for key, name in names.items():
         index.setdefault(name_key(name), []).append(key)
+    if kinds is None and any(e.get("kind") for e in entries):
+        # (read only when a line is tagged; the store owns the kinds)
+        from ..store import titles
+        kinds = titles.kinds()
     keys, missing = [], []
     for entry in entries:
-        found = [k for n in [entry["name"], *entry.get("aliases", [])] for k in index.get(name_key(n), [])]
+        found = [k for n in [entry["name"], *entry.get("aliases", [])] for k in index.get(name_key(n), [])
+                 if not entry.get("kind") or kinds.get(k) == entry["kind"]]
         if found:
             keys += [k for k in dict.fromkeys(found) if k not in keys]
         else:

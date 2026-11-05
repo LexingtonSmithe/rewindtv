@@ -250,6 +250,12 @@ def names():
     return dict(connection().execute("SELECT key, name FROM titles ORDER BY key"))
 
 
+def kinds():
+    """{title key: kind} for every title (to tell a list's `[TV]` line from its `[FILM]` one: request-kind-tag R6)."""
+    return dict(connection().execute(
+        "SELECT t.key, k.name FROM titles t JOIN title_kinds k ON k.id = t.kind_id ORDER BY t.key"))
+
+
 def show_genres():
     """{show name: [genre names]} for every tagged show (what an off-air tape's genres are worked out from)."""
     out = {}
