@@ -8,13 +8,14 @@ plan(conn))}.
 import sys
 
 from ..config import DATABASE
-from ..library.steps import backfill, consolidate
+from ..library.steps import backfill, consolidate, wikipedia_seed
 from ..store import migrations
 
 HOOKS = {
     5: (backfill.apply_language, backfill.plan_language),
     6: (backfill.apply_checks, backfill.plan_checks),
     8: (consolidate.apply_consolidate, consolidate.plan_consolidate),
+    11: (wikipedia_seed.apply_seed, wikipedia_seed.plan_seed),
 }
 
 

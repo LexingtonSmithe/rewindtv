@@ -448,6 +448,25 @@ def save_labels(key, labels, version=TAG_VERSION):
                     raise KeyError(f"{key}: no episode {e['season_number']}x{e['episode_number']} to rate")
 
 
+def seed_candidates(conn):
+    """Every show and film, for the Wikipedia-list seed (retire-programmes-json R2), on the caller's connection:
+    `[{id, key, kind, name, first_year, last_year, network, wikipedia_link}]` (a film's years and network None)."""
+    link = "t.wikipedia_link" if _has_column(conn, "titles", "wikipedia_link") else "NULL"   # before migration 4
+    rows = conn.execute(
+        f"SELECT t.id, t.key, k.name, t.name, s.first_year, s.last_year, s.network, {link}, t.year "
+        "FROM titles t JOIN title_kinds k ON k.id = t.kind_id LEFT JOIN shows s ON s.title_id = t.id "
+        "WHERE k.name IN ('show', 'film') ORDER BY t.id")
+    return [{"id": r[0], "key": r[1], "kind": r[2], "name": r[3], "first_year": r[4] or r[8], "last_year": r[5],
+             "network": r[6], "wikipedia_link": r[7]} for r in rows]
+
+
+def fill_wikipedia_link(conn, title_id, link):
+    """Set a title's Wikipedia link only where it has none, on the caller's connection (the seed migration's).
+    Returns whether it was set."""
+    return conn.execute("UPDATE titles SET wikipedia_link = ? WHERE id = ? AND wikipedia_link IS NULL",
+                        (link, title_id)).rowcount == 1
+
+
 def save_enrichment(key, field, value, replace=False):
     """Fill one title column that `enrich` finds (`summary` or `wikipedia_link`) with `value`. Returns
     `("saved", None)`, or `("held", stored)` when the title already has a value and `replace` is false: nothing is

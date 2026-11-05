@@ -43,6 +43,7 @@ F2_OWNERS = {
     "copies.py": {"copies", "copy_checks"},
     "caches.py": {"web_cache"},
     "viewer_reports.py": {"viewer_reports"},
+    "wikipedia.py": {"wikipedia_entries"},
 }
 # schema.py builds (and seeds) a new file; import_legacy.py fills a new file once, until the legacy store is retired.
 F2_BUILDERS = {"schema.py", "import_legacy.py", "migrations.py"}
@@ -77,6 +78,10 @@ def test_the_f2_owners_between_them_own_every_table_a_service_may_write():
     memory = sqlite3.connect(":memory:")
     memory.execute("CREATE TABLE schema_migrations (number INTEGER)")
     schema.create(memory)
+    from rewind.store import migrations
+    for m in migrations.MIGRATIONS[1:]:   # the tables later migrations add (wikipedia_entries, 10)
+        if not m.changes_data:
+            m.apply(memory)
     tables = {n for (n,) in memory.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     seeded = set(schema.LOOKUPS) | {"genres", "genre_words", "schema_migrations"}
     assert tables - seeded - set(owned) == set(), "tables nobody owns"

@@ -79,6 +79,23 @@ def _wrong_column(conn):
     conn.execute("ALTER TABLE copies ADD COLUMN wrong_reason TEXT")
 
 
+def _wikipedia_table(conn):
+    """Wikipedia's popular-programme list as a source, a row per show it describes (retire-programmes-json R1.1): the
+    channel and years it gives, whether it was on a children's list, its page views, the page and its summary. Owned
+    by store.wikipedia. A row goes with its title (ON DELETE CASCADE), so deleting a title needs no SQL here."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS wikipedia_entries (
+        title_id   INTEGER PRIMARY KEY REFERENCES titles (id) ON DELETE CASCADE,
+        channel    TEXT,
+        kids       INTEGER NOT NULL DEFAULT 0 CHECK (kids IN (0, 1)),
+        views      INTEGER,
+        page       TEXT,
+        summary    TEXT,
+        start_year INTEGER,
+        end_year   INTEGER,
+        seeded_at  TEXT NOT NULL
+    ) STRICT""")
+
+
 # ---------- migration 7: seed wikipedia_link from programmes.json (enrichment-display R5.3) ----------
 # A one-off, confirmed correction, and the ONLY reader of the legacy file for this. It fills titles.wikipedia_link
 # (the column added by migration 4) where it is NULL, matching a title's name to an entry's by name_key. It runs
@@ -162,7 +179,13 @@ MIGRATIONS = [
     # row, like 3/4. It must land before migration 8 is applied to the live catalogue (R6.1): consolidation is safe
     # only when a keeper later found wrong can revive its displaced siblings.
     Migration(9, "copies: wrong_reason (a copy marked wrong for its title)", _wrong_column),
-    # Migration(10, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    # 10 and 11 move Wikipedia's popular-programme list (catalogue/programmes.json) into the database
+    # (retire-programmes-json R1, R2). 10 is the table, additive and empty. 11 fills it, one entry per show, choosing
+    # between same-name shows by years and network: that needs library.text.name_key and the network folding in
+    # library.steps.tag, so its apply/plan live in the library (library.steps.wikipedia_seed), supplied as a hook.
+    Migration(10, "wikipedia_entries: Wikipedia's popular-programme list, a row per show", _wikipedia_table),
+    Migration(11, "seed wikipedia_entries from programmes.json, one entry per show", changes_data=True),
+    # Migration(12, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

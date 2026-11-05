@@ -118,7 +118,7 @@ def test_a_database_at_migration_1_migrates_to_what_a_new_one_is(built, tmp_path
     # nothing to fill. The schema shape (tables, views, lookups) is the same as a fresh database all the same, as
     # 5 and 6 add none.
     hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing"),
-             8: (lambda conn: None, lambda conn: "nothing")}
+             8: (lambda conn: None, lambda conn: "nothing"), 11: (lambda conn: None, lambda conn: "nothing")}
     assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
 
     def shape(path):
@@ -142,7 +142,7 @@ def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path, 
     # 5 and 6 change stored data from stored data alone; on this empty database their hooks have nothing to fill.
     # 7 seeds wikipedia_link from programmes.json: mock the file empty, so A Show matches nothing.
     hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing"),
-             8: (lambda conn: None, lambda conn: "nothing")}
+             8: (lambda conn: None, lambda conn: "nothing"), 11: (lambda conn: None, lambda conn: "nothing")}
     monkeypatch.setattr(migrations, "_programme_links", lambda: {})
     assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
     with sqlite3.connect(old) as conn:
@@ -174,12 +174,12 @@ def test_a_database_at_migration_8_gains_the_wrong_reason_column(tmp_path):
     raw.execute(migrations.RECORD + " STRICT")
     raw.execute("BEGIN")
     schema.create(raw)
-    for n in range(1, 9):
+    for n in [*range(1, 9), 11]:   # (11, the Wikipedia seed, changes data: recorded so it doesn't wait for --yes)
         raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
     raw.execute("COMMIT")
     assert "wrong_reason" not in columns(raw, "copies")
     raw.close()
-    assert migrations.migrate_schema(old, out=io.StringIO()) == [9]   # only 9 is pending, and it changes no data
+    assert migrations.migrate_schema(old, out=io.StringIO()) == [9, 10]   # 9 and 10 pending, neither changes data
     with sqlite3.connect(old) as conn:
         assert "wrong_reason" in columns(conn, "copies")
         assert 9 in migrations.applied(conn)

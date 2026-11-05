@@ -23,7 +23,7 @@ def db_with_titles(tmp_path, monkeypatch):
     # Everything but the seed (migration 7): 2, 3, 4 add columns; 5, 6 change data only. Migrations 8 (consolidate)
     # and 9 (copies.wrong_reason) are recorded too, so only 7 is left pending — this fixture tests the seed in
     # isolation, with no copies to consolidate.
-    for n in [1, 2, 3, 4, 5, 6, 8, 9]:
+    for n in [1, 2, 3, 4, 5, 6, 8, 9, 10, 11]:   # (10, 11: the Wikipedia entries, tested in test_wikipedia_seed)
         raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
     raw.execute("ALTER TABLE media_files ADD COLUMN language TEXT")           # migration 3
     raw.execute("ALTER TABLE media_files ADD COLUMN language_mismatch TEXT")  # migration 3
