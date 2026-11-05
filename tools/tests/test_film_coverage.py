@@ -405,3 +405,30 @@ def test_genre_words_alone_never_agree():
                                               "subjects": ["Comedy", "Horror", "Musical"], "year": 1986},
                                              reference(LITTLE_SHOP_ID), "Little Shop of Horrors")
     assert verdict == "inconclusive"
+
+
+# ---------- R6: a feature film attached to a show ----------
+
+RUNNING_SCARED_SHOW = {"key": "tvmaze:36113", "kind": "show", "name": "Running Scared", "runtime": 25,
+                       "first_year": 1986, "last_year": 1986}
+
+
+@pytest.mark.parametrize("title, minutes, how, clash", [
+    (RUNNING_SCARED_SHOW, 122, "none", True),     # R6.3: the stored Running Scared file, on the 25-minute BBC show
+    (RUNNING_SCARED_SHOW, 122, "date", False),    # placed on an episode or special: never a clash
+    (RUNNING_SCARED_SHOW, 50, "none", False),     # unplaced, but not feature length
+    ({**RUNNING_SCARED_SHOW, "runtime": 45}, 90, "none", False),   # a 90-minute special of a 45-minute show: 2x
+    ({**RUNNING_SCARED_SHOW, "runtime": None}, 122, "none", False),   # no slot known: can't say
+    ({"key": "tmdb-film:15698", "kind": "film", "runtime": 106}, 122, "none", False),   # a film is a film
+])
+def test_kind_clash(title, minutes, how, clash):
+    from rewind.library.steps import place
+    assert place.kind_clash(title, {"duration": minutes * 60.0}, how) is clash
+
+
+def test_a_kind_clash_is_split_off_and_the_rest_kept():
+    from rewind.library.steps import place
+    film_file, episode = {"id": "rs", "duration": 7323.58}, {"id": "ep", "duration": 1500.0}
+    kept, clashes = place.without_kind_clashes(RUNNING_SCARED_SHOW, [(film_file, None, None, "none"),
+                                                                      (episode, 1, 1, "numbers")])
+    assert kept == [(episode, 1, 1, "numbers")] and clashes == [(film_file, None, None, "none")]

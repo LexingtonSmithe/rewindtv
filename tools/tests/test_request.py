@@ -915,3 +915,13 @@ def test_a_films_turned_away_uploads_are_logged_with_why(world, monkeypatch, tmp
     assert [r.split("\t")[3:] for r in rows[1:]] == [
         ["wrong", "The Italian Job", "corroboration: disagrees (trusted): year 2003, the film is 1969"]]
     assert {c["file_key"][0] for c in copies.of_title("tmdb-film:10536")} == {"ij1"}
+
+
+def test_a_feature_film_attached_to_a_show_is_no_copy_and_is_logged(world, tmp_path):
+    """film-collection-coverage R6.3: a two-hour upload that fits no episode of Red Dwarf is turned away; the
+    episode beside it is kept."""
+    world.uploads("Red Dwarf", entry("rd1"), entry("film", "Red Dwarf", duration=7323.58, chapters=[]))
+    request.run(write_list(tmp_path, "Red Dwarf" + chr(10)), "human")
+    assert {c["file_key"][0] for c in copies.of_title("tvmaze:368")} == {"rd1"}
+    rows = [r.split("\t") for r in request.SCREENED_FILE.read_text(encoding="utf-8").splitlines()[1:]]
+    assert [r[3:] for r in rows] == [["film", "Red Dwarf", "kind clash: feature-length upload, fits no episode"]]

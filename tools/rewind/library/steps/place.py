@@ -428,6 +428,31 @@ def usable(copy):
     return f.get("broken") is None and f.get("playable") is not False
 
 
+FEATURE_LENGTH_S = 60 * 60   # an upload this long is feature length...
+CLASH_MULTIPLE = 3           # ...and this many times a show's slot is no recording of one of its episodes
+KIND_CLASH = "kind clash: feature-length upload, fits no episode"
+
+
+def kind_clash(title, entry, how):
+    """Whether an upload placed on a show is a feature film, not the show (film-collection-coverage R6.1): it fits no
+    episode (`how` none), it's feature length, and it runs more than CLASH_MULTIPLE times the show's slot. A long
+    special that places on its episode or special, or a show with no known slot, is never one (decision 6)."""
+    if title["kind"] != "show" or how != "none":
+        return False
+    slot, seconds = run_of(title)["runtime"], entry.get("duration") or 0
+    return bool(slot) and seconds >= FEATURE_LENGTH_S and seconds > CLASH_MULTIPLE * slot * 60
+
+
+def without_kind_clashes(title, placed):
+    """placements()'s answer split into (kept, clashes): the uploads that are a feature film attached to a show are
+    turned away before any copy is planned (R6.2). It changes no placement and no check, only which unplaced uploads
+    become copies."""
+    kept, clashes = [], []
+    for p in placed:
+        (clashes if kind_clash(title, p[0], p[3]) else kept).append(p)
+    return kept, clashes
+
+
 def plan_copies(title, placed, held, playable, placed_at, family=None, scores=None, strengths=None, names=()):
     """What to do about each placement given the title's copies already held (R3.5), in this order: skip one already
     there; skip an episode that already has a settled usable copy (kept, no backups); replace a copy of the same file

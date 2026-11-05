@@ -385,7 +385,8 @@ def save_title(title, found, states, programmes, hand, retag, stamp, family=None
         titles.save(title)
         names = match_names(title, family)
         entries = [e for _, es in found.items() for e in es]
-        placed = place.placements(title, entries, names, family)
+        # (a feature film attached to a show is no copy of it: film-collection-coverage R6)
+        placed, clashes = place.without_kind_clashes(title, place.placements(title, entries, names, family))
         in_hand = copies.of_title(title["key"])
         adds, replaces = place.plan_copies(title, placed, in_hand, {k: s["playable"] for k, s in states.items()}, stamp,
                                            family, copies.scores([c["id"] for c in in_hand]), copies.strengths(), names)
@@ -401,7 +402,11 @@ def save_title(title, found, states, programmes, hand, retag, stamp, family=None
             archive.set_loudness_check(key, False)   # loudness is measured by its own command, not here
         if retag:
             tag.tag_stored(title["key"], gathered, programmes, hand)
-    if note:   # (outside the transaction: a file, not the database)
+    when = now_iso()   # (the logs are outside the transaction: files, not the database)
+    log_rows(SCREENED_FILE, SCREENED_COLUMNS,
+             [{"when": when, "title": title["key"], "name": title["name"], "identifier": e["id"],
+               "upload": e.get("title"), "why": place.KIND_CLASH} for e, *_ in clashes])
+    if note:
         write_run_note(title, note, family)
         say(f"  {note['text']} -> {CONFIRM_FILE}")
     return len(adds) + len(replaces)
