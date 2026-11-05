@@ -67,6 +67,10 @@ def main(argv=None):
     il = sub.add_parser("import-legacy", help="build a new-schema database from today's (read-only on today's)")
     il.add_argument("--target", type=Path, help="the new database file, which must not exist or be empty "
                                                 "(default: rewind-f2.db beside the current one)")
+    mw = sub.add_parser("mark-wrong", help="mark one copy wrong for its title (the wrong episode, mislabelled, "
+                                           "wrong language) and re-open its spot for a better copy or a recheck")
+    mw.add_argument("copy_id", type=int, help="the copy id (from data-reports low-confidence, or the catalogue)")
+    mw.add_argument("--reason", help="why it is wrong (kept with the mark, for the audit log)")
     ap.epilog = f"Data is kept in {DATABASE.path} (set REWIND_DATABASE to move it)."
     args = ap.parse_args(argv)
     print(f"Database: {DATABASE.path}", file=sys.stderr)
@@ -106,6 +110,9 @@ def run_command(args):
     elif args.cmd == "viewer-reports":
         from .services import viewer_reports
         viewer_reports.process_reports(not args.no_pull, path_arg(args.out) if args.out else None)
+    elif args.cmd == "mark-wrong":
+        from .services import viewer_reports
+        viewer_reports.mark_wrong(args.copy_id, args.reason)
     elif args.cmd == "site":
         from .services import site
         site.run()

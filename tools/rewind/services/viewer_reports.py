@@ -34,7 +34,7 @@ from datetime import datetime, timezone
 from ..config import ROOT, UA
 from ..library.sources.archive import video_url
 from ..library.steps.loudness import METHOD_VERSION, measure_loudness
-from ..store import archive, loudness
+from ..store import archive, connect, copies, loudness
 from ..store import viewer_reports as kept_reports
 from ._run import writing
 
@@ -44,7 +44,7 @@ REPORTS_DIR = ROOT / "reports"
 PULL_AT_ONCE = 5000
 SHORT = 0.9          # a file under 90% of its listed length (and a minute or more short) is broken
 LOUDER_BY = 1.0      # dB louder than the level on file before it's turned down
-AUTOMATIC = {"broken", "nsfw", "loudness"}   # what's acted on by itself (see action)...
+AUTOMATIC = {"broken", "nsfw", "loudness", "wrong"}   # what's acted on by itself (see action)...
 AUTO_AFTER = 10      # ...once more than this many different viewers have made them (one per sender per day)
 # What viewers can report, as web/src/lib/reports.ts has it: a reason, then what exactly, sent as "reason:detail"
 REASONS = {
@@ -60,14 +60,19 @@ KINDS = {f"{r}:{d}": f"{label}: {dl}" for r, (label, details) in REASONS.items()
 
 
 def action(kind):
-    """What a report sets going: "broken" (the file is checked), "nsfw" (tagged), "loudness" (measured again), or
-    "check" (for you to look at). Every Broken detail is checked (a file that loads and is as long as listed is for
-    you, as one that freezes or has no sound will be); every NSFW detail is tagged; Quality: Sound is measured (the
-    player only ever turns a video down, so other sound complaints come to no harm)."""
+    """What a report sets going: "broken" (the file is checked), "nsfw" (tagged), "loudness" (measured again),
+    "wrong" (the copy is marked wrong for its title and its spot re-opened, once enough viewers agree), or "check"
+    (for you to look at). Every Broken detail is checked (a file that loads and is as long as listed is for you, as
+    one that freezes or has no sound will be); every NSFW detail is tagged; Quality: Sound is measured (the player
+    only ever turns a video down, so other sound complaints come to no harm); every Incorrect data detail is a
+    "wrong" signal (the copy is the wrong episode / mislabelled / wrong-language-that-passed). Quality: Image and
+    Data stay human-judgement "check"."""
     if kind == "quality:sound":
         return "loudness"
     reason = kind.split(":", 1)[0]
-    return reason if reason in ("broken", "nsfw") else "check"
+    if reason in ("broken", "nsfw"):
+        return reason
+    return "wrong" if reason == "incorrect_data" else "check"
 FIELDS = ("n", "id", "file", "profile", "channel", "report", "video_timestamp", "report_timestamp", "reporter")
 
 
@@ -170,6 +175,74 @@ def mark_nsfw(identifier, file):
     archive.mark_nsfw((identifier, file))
 
 
+REVIVED_COLUMNS = ("when", "copy_id", "why", "spot", "revived")
+
+
+def revived_file():
+    """Where revives are logged (read fresh from REPORTS_DIR, which conftest monkeypatches, so tests never write the
+    real reports/). One row per mark-wrong: when, the copy marked wrong, why, the spot, the revived copy ids."""
+    return REPORTS_DIR / "function_reports" / "copy_revives.tsv"
+
+
+def log_revive(copy_id, why, spot, revived):
+    """Append a row to copy_revives.tsv so a revive is auditable and reversible by id (R1.4). A nicety that never
+    stops the run (the mark+revive itself already committed); the log is a file written after commit."""
+    path = revived_file()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        new = not path.exists()
+        with path.open("a", encoding="utf-8") as f:
+            if new:
+                f.write("\t".join(REVIVED_COLUMNS) + "\n")
+            f.write("\t".join([now_iso(), str(copy_id), why or "", f"{spot[0]} {spot[1]}",
+                               ",".join(str(i) for i in revived)]) + "\n")
+    except OSError:
+        pass
+
+
+def now_iso():
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _spot_text(spot):
+    kind, spot_id = spot
+    return f"episode {spot_id}" if kind == "episode" else f"film {spot_id}"
+
+
+def mark_copy_wrong(copy_id, why):
+    """Mark one copy wrong for its title and, in the SAME transaction, revive its spot's displaced siblings minus it
+    (wrong-copy-fallback R4.1), through the copies owner only (no service->service import, principle 7). The normal
+    machinery then recovers: the usable_copies view recomputes, the pick re-chooses the best remaining usable copy,
+    and if none remains usable the spot is "open" so recheck re-fetches. Returns (spot, revived_ids): `spot` is
+    ("episode", id) or ("film", title_id), `revived_ids` the copies brought back. The report log is the caller's
+    (so revive_spot stays a pure store write)."""
+    with connect.transaction() as conn:
+        episode_id, title_id = copies.spot_of(conn, copy_id)
+        copies._set_wrong(conn, copy_id, why)
+        if episode_id is not None:
+            spot, revived = ("episode", episode_id), copies.revive_spot(conn, episode_id=episode_id,
+                                                                        exclude_ids={copy_id})
+        else:
+            spot, revived = ("film", title_id), copies.revive_spot(conn, title_id=title_id, exclude_ids={copy_id})
+    return spot, revived
+
+
+def mark_wrong(copy_id, reason, out=sys.stderr):
+    """The hand `mark-wrong COPY_ID --reason TEXT` path (R4.3): mark a copy wrong for its title and revive its spot's
+    siblings in one transaction, a DB mark through a service (never a catalogue/ file, principle 6). Calls the copies
+    owner only. Returns (spot, revived_ids)."""
+    why = f"hand: {reason}" if reason else "hand: wrong copy"
+    try:
+        spot, revived = mark_copy_wrong(copy_id, why)
+    except KeyError:
+        sys.exit(f"No copy {copy_id} to mark wrong.")
+    log_revive(copy_id, why, spot, revived)
+    print(f"Marked copy {copy_id} wrong ({_spot_text(spot)}); revived {len(revived)} displaced "
+          f"{'copy' if len(revived) == 1 else 'copies'}: {revived or 'none'}.", file=out)
+    print("Run `python -I tools/catalogue.py schedule` (then deploy) for the change to go out.", file=out)
+    return spot, revived
+
+
 # ---------- going through them ----------
 
 def channel_name(profile, number):
@@ -235,6 +308,20 @@ def act(reports, kept=None):
                 entry.update(section="done", outcome=f"level now {new:.1f} LUFS (was {was}): the player turns it down")
             else:
                 entry.update(section="check", outcome=f"measures {new:.1f} LUFS, about its level on file ({old:.1f})")
+        elif kind == "wrong":
+            live = copies.live_copies_of_file((identifier, file))
+            if len(live) == 1:
+                copy_id = live[0][0]
+                why = "viewers: incorrect data"
+                spot, revived = mark_copy_wrong(copy_id, why)
+                log_revive(copy_id, why, spot, revived)
+                entry.update(section="done", outcome=f"marked wrong for its title ({_spot_text(spot)}); "
+                             f"{len(revived)} displaced {'copy' if len(revived) == 1 else 'copies'} revived, "
+                             "the spot re-opens for a better copy or a recheck")
+            else:
+                many = "none" if not live else f"{len(live)} titles"
+                entry.update(section="check", outcome=f"couldn't pin one copy: the file has {many} to mark "
+                             "(say which with `mark-wrong`)")
         else:
             entry.update(section="check", outcome="for you to look at")
         if entry["section"] != "later":

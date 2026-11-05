@@ -2,11 +2,13 @@ import json
 
 import pytest
 
+from rewind.library import copies as library_copies
 from rewind.library.steps.classify import apply_override
 from rewind.services import schedule
 from rewind.services import viewer_reports as reports
 from rewind.services.schedule import DAY, daypart
-from rewind.store import archive, loudness
+from rewind.store import archive, availability, connect, loudness
+from rewind.store import copies as store_copies
 from rewind.store import viewer_reports as kept
 
 
@@ -81,7 +83,8 @@ def test_act_on_each_kind(f2, overrides, monkeypatch):
     assert got[("rude", "nsfw")][0] == "done"
     assert got[("loud", "loudness")][0] == "done"
     assert got[("quiet", "loudness")][0] == "check"   # no louder than on file: nothing to turn down
-    assert got[("wrong", "check")][0] == "check"
+    assert got[("wrong", "wrong")][0] == "check"      # incorrect_data, but one viewer only: for your judgement
+    assert "for your judgement" in got[("wrong", "wrong")][1]
     assert got[("missing", "broken")][0] == "check"   # not in the catalogue
 
     # The marks are on the files in the database; the hand corrections file is left as it was
@@ -140,7 +143,7 @@ def test_what_each_reason_sets_going():
     assert {k: reports.action(k) for k in ("broken:freezes", "broken:no_sound", "nsfw:horror", "quality:sound",
                                            "quality:image", "incorrect_data:rating", "site:profiles")} == {
         "broken:freezes": "broken", "broken:no_sound": "broken", "nsfw:horror": "nsfw", "quality:sound": "loudness",
-        "quality:image": "check", "incorrect_data:rating": "check", "site:profiles": "check"}
+        "quality:image": "check", "incorrect_data:rating": "wrong", "site:profiles": "check"}
     assert len(reports.KINDS) == 20 and reports.KINDS["site:player"] == "Site: Player"
 
 
@@ -193,6 +196,128 @@ def test_the_whole_run_marks_the_database_writes_its_page_and_leaves_the_correct
     assert archive.file("gone", "a.mp4")["broken"] and archive.file("rude", "a.mp4")["nsfw"] is True
     assert (reports.REPORTS_DIR / "function_reports" / "reports.html").exists()
     assert json.loads(overrides.read_text()) == HAND
+
+
+# ---------- the wrong-copy trigger (wrong-copy-fallback R4.2) and the hand path (R4.3) ----------
+
+
+def _pick(key):
+    """library.copies.pick over the live copies of `key` (the schedule/site choice)."""
+    from rewind.store import bridge
+    items = {e.get("key", e["id"]): e for e in bridge.legacy_items()}
+    found = library_copies.copies(bridge.legacy_matches(), items).get(key, {})
+    return {spot: library_copies.pick(cs) for spot, cs in found.items()}
+
+
+def _displace(keeper_id, extra_ids):
+    with connect.transaction() as conn:
+        store_copies.displace_extras(conn, keeper_id, extra_ids)
+
+
+STRONG = [{"check": c, "result": "agrees", "detail": None} for c in ("placing", "number", "runtime", "link")]
+WEAK = [{"check": "placing", "result": "agrees", "detail": None}]
+
+
+def test_incorrect_data_below_threshold_stays_a_flag(f2, overrides, monkeypatch):
+    """One viewer's incorrect_data report sets nothing going: no wrong mark, no revive (R4.2)."""
+    f2.show("tvmaze:1", "Red Dwarf", episodes=[(1, 1)])
+    key = f2.file("rd", "a.mp4")
+    f2.place("tvmaze:1", key, 1, 1, checks=STRONG)
+    kept.save_reports([report(1, "rd", "incorrect_data:title")])
+    [entry] = reports.act(kept.pending_reports())
+    assert entry["kind"] == "wrong" and entry["section"] == "check" and "for your judgement" in entry["outcome"]
+    assert store_copies.of_title("tvmaze:1")[0]["wrong_reason"] is None   # nothing marked
+    assert not reports.revived_file().exists()
+
+
+def test_incorrect_data_past_threshold_marks_wrong_and_revives_the_spot(f2, overrides, monkeypatch):
+    """Enough viewers' incorrect_data marks the single live copy wrong and revives its spot's displaced siblings
+    (R4.1, R4.2), logging the revive; the pick moves to the revived sibling, so the episode is not dark."""
+    f2.show("tvmaze:1", "Red Dwarf", episodes=[(1, 1)])
+    key = f2.file("rd", "a.mp4", playable=True)
+    keeper = f2.place("tvmaze:1", key, 1, 1, checks=STRONG)
+    sibling = f2.place("tvmaze:1", f2.file("rd2", "a.mp4", playable=True), 1, 1, checks=WEAK)
+    _displace(keeper, [sibling])                                     # the sibling is displaced (post-consolidation)
+    assert _pick("tvmaze:1")[(1, 1)]["item"] == "rd/a.mp4"           # the keeper is the pick today
+    kept.save_reports(crowd(100, "rd", "incorrect_data:title"))
+    [entry] = reports.act(kept.pending_reports())
+    assert entry["kind"] == "wrong" and entry["section"] == "done" and "1 displaced" in entry["outcome"]
+    assert store_copies.of_title("tvmaze:1")[0] is not None
+    wrong = next(c for c in _all_copies("tvmaze:1") if c["id"] == keeper)
+    assert wrong["wrong_reason"] == "viewers: incorrect data"
+    assert sibling in [c["id"] for c in store_copies.of_title("tvmaze:1")]   # revived
+    assert _pick("tvmaze:1")[(1, 1)]["item"] == "rd2/a.mp4"          # the pick moved to the sibling: not dark
+    assert availability.of_titles(["tvmaze:1"])["tvmaze:1"]["available"] is True
+    log = reports.revived_file().read_text(encoding="utf-8").splitlines()
+    assert log[0].startswith("when\t") and str(sibling) in log[1]
+
+
+def test_incorrect_data_cannot_pin_a_copy_when_the_file_plays_for_several_titles(f2, overrides):
+    """The same file on two titles: the automatic path can't tell which the report meant, so it stays a check and
+    changes nothing (R2.1 is per-copy; the hand mark-wrong path takes an explicit id instead)."""
+    f2.show("tvmaze:1", "Show One", episodes=[(1, 1)])
+    f2.show("tvmaze:2", "Show Two", episodes=[(1, 1)])
+    key = f2.file("shared", "a.mp4")
+    f2.place("tvmaze:1", key, 1, 1, checks=STRONG)
+    f2.place("tvmaze:2", key, 1, 1, checks=STRONG)
+    kept.save_reports(crowd(100, "shared", "incorrect_data:title"))
+    [entry] = reports.act(kept.pending_reports())
+    assert entry["section"] == "check" and "couldn't pin one copy" in entry["outcome"]
+    assert all(c["wrong_reason"] is None for c in store_copies.of_title("tvmaze:1"))
+    assert all(c["wrong_reason"] is None for c in store_copies.of_title("tvmaze:2"))
+
+
+def test_the_hand_mark_wrong_command_marks_and_revives(f2, capsys):
+    """mark-wrong COPY_ID --reason: a DB mark through the service (R4.3), never a catalogue/ file."""
+    f2.show("tvmaze:1", "Red Dwarf", episodes=[(1, 1)])
+    keeper = f2.place("tvmaze:1", f2.file("a", "a.mp4", playable=True), 1, 1, checks=STRONG)
+    sibling = f2.place("tvmaze:1", f2.file("b", "b.mp4", playable=True), 1, 1, checks=WEAK)
+    _displace(keeper, [sibling])
+    spot, revived = reports.mark_wrong(keeper, "the wrong episode")
+    assert spot == ("episode", store_copies.spot_of(connect.connection(), sibling)[0])
+    assert revived == [sibling]
+    marked = next(c for c in _all_copies("tvmaze:1") if c["id"] == keeper)
+    assert marked["wrong_reason"] == "hand: the wrong episode"
+    assert _pick("tvmaze:1")[(1, 1)]["item"] == "b/b.mp4"
+    assert str(sibling) in reports.revived_file().read_text(encoding="utf-8")
+
+
+def test_the_case_3_end_to_end_a_wrong_keeper_falls_back_to_the_sibling(f2):
+    """Case 3 acceptance (R5.2): a settled keeper is marked wrong -> its displaced sibling is revived ->
+    library.copies.pick returns the sibling -> the episode is NOT dark; with no usable sibling, the spot is open so
+    recheck would re-fetch."""
+    f2.show("tvmaze:1", "Red Dwarf", episodes=[(1, 1)])
+    keeper = f2.place("tvmaze:1", f2.file("good", "a.mp4", playable=True), 1, 1, checks=STRONG)
+    sibling = f2.place("tvmaze:1", f2.file("sib", "a.mp4", playable=True), 1, 1, checks=WEAK)
+    _displace(keeper, [sibling])
+    assert [c["id"] for c in store_copies.of_title("tvmaze:1")] == [keeper]   # consolidated to one
+    reports.mark_copy_wrong(keeper, "wrong episode")
+    # The sibling is back and is now the pick; the episode is available (not dark).
+    assert sibling in [c["id"] for c in store_copies.of_title("tvmaze:1")]
+    assert _pick("tvmaze:1")[(1, 1)]["item"] == "sib/a.mp4"
+    assert availability.of_titles(["tvmaze:1"])["tvmaze:1"]["available"] is True
+
+    # No usable sibling: the spot is open (request.held is False), so recheck re-fetches.
+    f2.show("tvmaze:2", "No Fallback", episodes=[(1, 1)])
+    only = f2.place("tvmaze:2", f2.file("only", "a.mp4", playable=True), 1, 1, checks=STRONG)
+    reports.mark_copy_wrong(only, "wrong episode")
+    assert availability.of_titles(["tvmaze:2"])["tvmaze:2"]["available"] is False
+    from rewind.services import request
+    from rewind.store import titles as store_titles
+    title = store_titles.title("tvmaze:2")
+    assert request.held(title) is False   # the spot is open, so recheck would re-fetch (R4.1)
+
+
+def _all_copies(key):
+    """Every copy of a title, displaced ones too, read raw (so a wrong-marked keeper is seen even if it were
+    displaced)."""
+    import sqlite3
+
+    from rewind.config import DATABASE
+    with sqlite3.connect(DATABASE.path) as conn:
+        rows = conn.execute("SELECT c.id, c.wrong_reason FROM copies c JOIN titles t ON t.id = c.title_id "
+                            "WHERE t.key = ?", (key,)).fetchall()
+    return [{"id": cid, "wrong_reason": why} for cid, why in rows]
 
 
 # ---------- NSFW in the schedules (now a version 2 select-route channel, task 34) ----------

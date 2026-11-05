@@ -154,3 +154,32 @@ def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path, 
 def test_a_new_database_has_the_enrichment_columns(built):
     with sqlite3.connect(built) as conn:
         assert "summary" in columns(conn, "episodes") and "wikipedia_link" in columns(conn, "titles")
+
+
+def test_a_new_database_has_the_wrong_reason_column_and_reaches_the_latest(built):
+    """Migration 9 (wrong-copy-fallback R2): a fresh DB built by open_new runs bring_new_up_to_date, which records
+    every migration up to LATEST and adds copies.wrong_reason (NULL on every row)."""
+    with sqlite3.connect(built) as conn:
+        assert "wrong_reason" in columns(conn, "copies")
+        assert migrations.applied(conn) == set(range(1, migrations.LATEST + 1))
+        assert 9 in migrations.applied(conn)
+    assert migrations.migrate_schema(built, out=io.StringIO()) == []   # nothing left to run
+
+
+def test_a_database_at_migration_8_gains_the_wrong_reason_column(tmp_path):
+    """A DB recorded up to migration 8 but not 9 gains copies.wrong_reason when migrated (an additive ADD COLUMN,
+    like migrations 3/4): migrate-schema reaches it, and it is NULL on every existing copy."""
+    old = tmp_path / "old.db"
+    raw = sqlite3.connect(old, isolation_level=None)
+    raw.execute(migrations.RECORD + " STRICT")
+    raw.execute("BEGIN")
+    schema.create(raw)
+    for n in range(1, 9):
+        raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
+    raw.execute("COMMIT")
+    assert "wrong_reason" not in columns(raw, "copies")
+    raw.close()
+    assert migrations.migrate_schema(old, out=io.StringIO()) == [9]   # only 9 is pending, and it changes no data
+    with sqlite3.connect(old) as conn:
+        assert "wrong_reason" in columns(conn, "copies")
+        assert 9 in migrations.applied(conn)
