@@ -24,7 +24,7 @@ test.describe('starring', () => {
     await bergerac.locator('button.star').click();
     await expect(bergerac.locator('button.star')).toHaveAttribute('aria-pressed', 'true');
     await expect(bergerac).toHaveClass(/\bstarred\b/);
-    expect(await readFavs(page, 'preset_0')).toEqual([{ key: 'bergerac', ep: 'bergerac 9x02' }]);
+    expect(await readFavs(page, 'preset_0')).toEqual([{ key: 'bergerac', ep: '9x2' }]);
 
     await page.locator('#profileMenu summary').click();
     await page.getByRole('button', { name: 'Preset 2' }).click();
@@ -75,9 +75,6 @@ test.describe('starring', () => {
   });
 
   test('an episode starred on its title page is starred in the guides', async ({ page }) => {
-    // Known bug: the title page keys an episode favourite by its listed title ("polymorph"), the guides by the
-    // upload's episode label ("red dwarf 3x03"), so they never meet. Remove this line once they share a key.
-    test.fail();
     await page.goto('/title.html?t=tvmaze-e2e-red-dwarf');
     await page.locator('#title details.group summary').first().click();
     await page.getByRole('button', { name: 'Favourite Polymorph' }).click();
@@ -113,9 +110,6 @@ test.describe('following stars', () => {
   });
 
   test('the caption names the favourite it moved to', async ({ page }) => {
-    // Known bug: the caption reads the slot's own title, which most episodes don't have ("title": null), so it
-    // says "★ Channel 1". Remove this line once it names the programme.
-    test.fail();
     await seedFavs(page, 'preset_0', [{ key: 'bergerac' }]);
     await openTv(page);
     await expect(page.locator('#caption')).toHaveText('★ Bergerac');
@@ -132,8 +126,7 @@ test.describe('following stars while watching', () => {
     await expect(now(page).channel).toHaveText('Channel 3');
     await page.clock.fastForward('04:30'); // Brassed Off starts on 1 at 21:02
     await expect(now(page).channel).toHaveText('Channel 1');
-    await expect(page.locator('#caption')).toContainText('★');
-    await expect(page.locator('#caption')).toContainText('Brassed Off');
+    await expect(page.locator('#caption')).toHaveText('★ Brassed Off (1996)');
   });
 
   test('leaves a favourite you are watching alone', async ({ page }) => {

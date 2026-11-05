@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  chapterEpKey,
   epKey,
   favsFor,
   isFav,
@@ -24,6 +25,19 @@ describe('epKey', () => {
     expect(epKey('   ')).toBeUndefined();
     expect(epKey(undefined)).toBeUndefined();
     expect(epKey(null)).toBeUndefined();
+  });
+});
+
+describe('chapterEpKey', () => {
+  it("keys an airing by the catalogue's season and episode, as the title page does", () => {
+    const info = { show: 'Red Dwarf', archive: { id: 'x' }, season: 3, episode: 3 };
+    expect(chapterEpKey({ at: 0, title: 'Red Dwarf', episode: 'Red Dwarf 3x03', info })).toBe('3x3');
+    expect(chapterEpKey({ at: 0, title: 'Smeg Ups', info: { ...info, season: 0, episode: 1 } })).toBe('0x1');
+  });
+
+  it('falls back to the episode label, then to the whole show', () => {
+    expect(chapterEpKey({ at: 0, title: 'X', episode: 'The Pilot' })).toBe('the pilot');
+    expect(chapterEpKey({ at: 0, title: 'Zulu (1964)', info: { show: 'Zulu', archive: { id: 'z' } } })).toBe(undefined);
   });
 });
 

@@ -36,22 +36,23 @@
    "description": "From: 1999 Channel 4 adverts"
   },
   {
-   "id": "e2e-brookside-2101",
+   "id": "e2e-brookside-1999x21",
    "title": null,
-   "file": "Brookside 2101.mp4",
+   "file": "Brookside 1999x21.mp4",
    "timing": "exact",
    "chapters": [
     {
      "at": 0,
      "title": "Brookside",
-     "episode": "Brookside 2101",
+     "episode": "Brookside 1999x21",
      "info": {
       "show": "Brookside",
       "archive": {
-       "id": "e2e-brookside-2101"
+       "id": "e2e-brookside-1999x21"
       },
       "kind": "show",
-      "episode": 2101,
+      "season": 1999,
+      "episode": 21,
       "showSummary": "Brookside, a fixture for the end-to-end tests.",
       "aired": "1999-02-01",
       "year": 1999,
@@ -160,22 +161,23 @@
    "chapters": []
   },
   {
-   "id": "e2e-brookside-2102",
+   "id": "e2e-brookside-1999x22",
    "title": null,
-   "file": "Brookside 2102.mp4",
+   "file": "Brookside 1999x22.mp4",
    "timing": "exact",
    "chapters": [
     {
      "at": 0,
      "title": "Brookside",
-     "episode": "Brookside 2102",
+     "episode": "Brookside 1999x22",
      "info": {
       "show": "Brookside",
       "archive": {
-       "id": "e2e-brookside-2102"
+       "id": "e2e-brookside-1999x22"
       },
       "kind": "show",
-      "episode": 2102,
+      "season": 1999,
+      "episode": 22,
       "showSummary": "Brookside, a fixture for the end-to-end tests.",
       "aired": "1999-02-01",
       "year": 1999,

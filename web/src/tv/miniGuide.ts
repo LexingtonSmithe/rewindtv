@@ -3,7 +3,7 @@ import { byId, el, setSummary, starButton } from '../lib/dom';
 import { approx, episodeOf, fmtDur, fmtTime } from '../lib/format';
 import { currentProfile } from '../lib/profile';
 import { CHANNELS, EPOCH, type ChannelNumber, type Schedule, nowSec } from '../lib/schedule';
-import { type FavTarget, epKey, isFav, onFavChange, titleKeyOf } from '../lib/stars';
+import { type FavTarget, chapterEpKey, isFav, onFavChange, titleKeyOf } from '../lib/stars';
 
 const presetId = currentProfile().id;
 
@@ -11,7 +11,7 @@ const presetId = currentProfile().id;
 const favTarget = (b: Block): FavTarget => ({
   presetId,
   key: titleKeyOf(b),
-  ep: epKey(b.chapter.episode),
+  ep: chapterEpKey(b.chapter),
   label: b.title,
 });
 
@@ -85,7 +85,7 @@ export class MiniGuide {
         const key = `${n}:${b.start}`;
         const prog = el('div', `prog${b.off ? ' short' : ''}${key === this.picked ? ' sel' : ''}`);
         prog.dataset.pick = key;
-        if (!b.off && isFav(presetId, titleKeyOf(b), epKey(b.chapter.episode))) prog.classList.add('starred');
+        if (!b.off && isFav(presetId, titleKeyOf(b), chapterEpKey(b.chapter))) prog.classList.add('starred');
         if (!b.off && px(pct(e) - pct(a)) > 30) {
           prog.classList.add('has-star');
           prog.append(starButton(favTarget(b)));

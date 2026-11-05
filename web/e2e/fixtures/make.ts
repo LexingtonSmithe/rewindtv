@@ -57,7 +57,8 @@ function tape(id: string, title: string, chapters: Chapter[] = [], extra: Partia
 
 interface EpisodeOf {
   show: string;
-  season?: number;
+  /** Always given: every real show chapter carries the catalogue's season (a soap's is its year). */
+  season: number;
   episode: number;
   episodeTitle?: string;
   aired: string;
@@ -79,13 +80,13 @@ const slug = (s: string) =>
 
 /** An episode of a show, with the P301 info the scheduler stamps on its chapter. */
 function episode(e: EpisodeOf): Media {
-  const code = e.season === undefined ? `${e.episode}` : `${e.season}x${pad(e.episode)}`;
+  const code = `${e.season}x${pad(e.episode)}`;
   const id = `e2e-${slug(e.show)}-${slug(code)}`;
   const info: PanelInfo = {
     show: e.show,
     archive: { id },
     kind: 'show',
-    ...(e.season === undefined ? {} : { season: e.season }),
+    season: e.season,
     episode: e.episode,
     ...(e.episodeTitle ? { episodeTitle: e.episodeTitle } : {}),
     ...(e.summary ? { episodeSummary: e.summary } : {}),
@@ -279,12 +280,16 @@ function classic(): void {
   const ch1 = channel(1, [
     [closedown, 21600],
     [daytime, 43200],
-    [episode({ show: 'EastEnders', episode: 1290, aired: '1996-03-12', rating: 'PG', tags: ['Soap'] }), 1800],
+    [
+      episode({ show: 'EastEnders', season: 1996, episode: 31, aired: '1996-03-12', rating: 'PG', tags: ['Soap'] }),
+      1800,
+    ],
     [bbc1Junction, 120],
     [
       episode({
         show: 'BBC Nine O’Clock News',
-        episode: 1,
+        season: 1997,
+        episode: 51,
         episodeTitle: '12 March 1997',
         aired: '1997-03-12',
         tags: ['News'],
@@ -357,7 +362,8 @@ function classic(): void {
       episode({
         show: 'Coronation Street',
         uploadTitle: 'Coronation Street - Episode 3901 (2 October 1995)',
-        episode: 3901,
+        season: 1995,
+        episode: 1,
         aired: '1995-10-02',
         rating: 'PG',
         tags: ['Soap'],
@@ -402,14 +408,14 @@ function classic(): void {
       tags: ['Comedy', 'Sitcom'],
     });
   const brookside = (n: number) =>
-    episode({ show: 'Brookside', episode: n, aired: '1999-02-01', rating: '12', tags: ['Soap'] });
+    episode({ show: 'Brookside', season: 1999, episode: n, aired: '1999-02-01', rating: '12', tags: ['Soap'] });
   const shallowGrave = film('Shallow Grave', 1994, '18', ['Thriller']);
   const ch4 = channel(4, [
     // day one
     [closedown, 21600],
     [tape('e2e-c4-daytime-1999', 'Channel 4 Daytime 1999'), 46800],
     [c4Ads, 180],
-    [brookside(2101), 1620],
+    [brookside(21), 1620],
     [c4Ads, 180, 180],
     [ted(1, 'Hell'), 1620],
     [c4Ads, 180, 360],
@@ -423,7 +429,7 @@ function classic(): void {
     [closedown, 21600],
     [tape('e2e-c4-daytime-2001', 'Channel 4 Daytime 2001'), 46800],
     [c4Ads, 180, 900],
-    [brookside(2102), 1620],
+    [brookside(22), 1620],
     [c4Ads, 180, 1080],
     [ted(3, 'Tentacles of Doom'), 1620],
     [c4Ads, 180, 1260],

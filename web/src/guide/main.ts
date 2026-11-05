@@ -6,7 +6,7 @@ import { byId, el, headerMenu, setSummary, starButton, startClock } from '../lib
 import { episodeOf, fmtDur, fmtTime } from '../lib/format';
 import { currentProfile, fetchBuildStamp } from '../lib/profile';
 import { CHANNELS, EPOCH, type Schedule, loadSchedule, nowSec } from '../lib/schedule';
-import { type FavTarget, ensureFreshFavs, epKey, isFav, onFavChange, titleKeyOf } from '../lib/stars';
+import { type FavTarget, chapterEpKey, ensureFreshFavs, isFav, onFavChange, titleKeyOf } from '../lib/stars';
 
 const presetId = currentProfile().id;
 
@@ -14,7 +14,7 @@ const presetId = currentProfile().id;
 const favTarget = (b: Block): FavTarget => ({
   presetId,
   key: titleKeyOf(b),
-  ep: epKey(b.chapter.episode),
+  ep: chapterEpKey(b.chapter),
   label: b.title,
 });
 
@@ -189,7 +189,7 @@ function render(): void {
       const t = el('div', 't');
       t.append(el('span', 's', `${est}${fmtTime(b.start)}`), ` ${b.title}`);
       prog.append(t, el('div', 'e', episodeOf(b.title, b.chapter.episode)));
-      if (!b.off && isFav(presetId, titleKeyOf(b), epKey(b.chapter.episode))) prog.classList.add('starred');
+      if (!b.off && isFav(presetId, titleKeyOf(b), chapterEpKey(b.chapter))) prog.classList.add('starred');
       if (!b.off && b.end > now) {
         prog.classList.add('has-star');
         prog.append(starButton(favTarget(b)));

@@ -25,22 +25,23 @@
    "lufs": -24
   },
   {
-   "id": "e2e-coronation-street-3901",
+   "id": "e2e-coronation-street-1995x01",
    "title": "Coronation Street - Episode 3901 (2 October 1995)",
-   "file": "Coronation Street 3901.mp4",
+   "file": "Coronation Street 1995x01.mp4",
    "timing": "exact",
    "chapters": [
     {
      "at": 0,
      "title": "Coronation Street",
-     "episode": "Coronation Street 3901",
+     "episode": "Coronation Street 1995x01",
      "info": {
       "show": "Coronation Street",
       "archive": {
-       "id": "e2e-coronation-street-3901"
+       "id": "e2e-coronation-street-1995x01"
       },
       "kind": "show",
-      "episode": 3901,
+      "season": 1995,
+      "episode": 1,
       "showSummary": "Coronation Street, a fixture for the end-to-end tests.",
       "aired": "1995-10-02",
       "year": 1995,

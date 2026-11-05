@@ -6,6 +6,7 @@
  * preset's favourites are wiped (R6).
  */
 
+import type { Chapter } from './schedule';
 import { nameKey } from './titles';
 
 /** A favourite: a show (key only, matches every episode) or an episode (key + ep). */
@@ -62,6 +63,20 @@ function write(presetId: string, store: Store): void {
 export function epKey(label: string | undefined | null): string | undefined {
   const k = (label ?? '').trim().toLowerCase();
   return k || undefined;
+}
+
+/** An episode's key by the catalogue's numbers, the same on every page: "3x3" (season 0 for a special). */
+export function episodeNumberKey(season: number | null | undefined, episode: number): string {
+  return `${season ?? 0}x${episode}`;
+}
+
+/**
+ * The episode key for a guide airing: by the catalogue's season and episode numbers (stamped on its chapter's
+ * info), so it matches a star made on the title page; an airing without them goes by its episode label.
+ */
+export function chapterEpKey(c: Chapter): string | undefined {
+  const n = c.info?.episode;
+  return n === undefined ? epKey(c.episode) : episodeNumberKey(c.info?.season, n);
 }
 
 /**

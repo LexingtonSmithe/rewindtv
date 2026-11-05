@@ -7,13 +7,13 @@ import '../styles/catalogue.css';
 import '../styles/title.css';
 import { byId, el, headerMenu, starButton, startClock } from '../lib/dom';
 import { currentProfile, fetchBuildStamp } from '../lib/profile';
-import { ensureFreshFavs, epKey, isFav, onFavChange, setShowFav } from '../lib/stars';
+import { ensureFreshFavs, episodeNumberKey, isFav, onFavChange, setShowFav } from '../lib/stars';
 import { TYPE_NAMES, type Episode, type EpisodeGroup, type Title, nameKey, titlesUrl } from '../lib/titles';
 
 const presetId = currentProfile().id;
 
-/** The episode discriminator for a title's episode: its title, else "<season>x<number>". */
-const episodeEp = (e: Episode): string => epKey(e.title ?? `${e.season}x${e.number}`) ?? `${e.season}x${e.number}`;
+/** The episode discriminator for a title's episode: its numbers, as the guides key the same episode on air. */
+const episodeEp = (e: Episode): string => episodeNumberKey(e.season, e.number);
 
 /** "15 Feb 1988" */
 function fmtDate(iso: string | null): string {

@@ -5,7 +5,7 @@ import { programmeBlocks } from '../lib/blocks';
 import { byId, headerMenu, settings, startClock } from '../lib/dom';
 import { currentProfile, fetchBuildStamp } from '../lib/profile';
 import { CHANNELS, type ChannelNumber, type Schedule, isChannel, loadSchedule, nowSec } from '../lib/schedule';
-import { ensureFreshFavs, epKey, isFav, titleKeyOf } from '../lib/stars';
+import { chapterEpKey, ensureFreshFavs, isFav, titleKeyOf } from '../lib/stars';
 import { type Airing, favouriteOnAir, followWhileWatching } from './follow';
 import { MiniGuide } from './miniGuide';
 import { Captions, NowPanel } from './now';
@@ -107,24 +107,27 @@ function stepChannel(by: 1 | -1): void {
 // it; a favourite you're already watching is left alone (R3.1). On profile change / startup, if a favourite is on
 // air now, move to it (R3.2). Only the current preset's favourites drive the TV (R3.3).
 
+/** The programme on air on a loaded channel at `now`, as the guides show it (breaks and closedowns aren't one). */
+function programmeOnAir(n: number, now: number) {
+  const schedule = schedules.get(n);
+  if (!schedule) return undefined;
+  return programmeBlocks(schedule, now, now + 1).find((x) => !x.off && x.start <= now && now < x.end);
+}
+
 /** Each loaded channel's programme on air at `now`, with whether it's a favourite of the current preset. */
 function airingsNow(now: number): Airing[] {
   const out: Airing[] = [];
   for (const n of CHANNELS) {
-    const schedule = schedules.get(n);
-    if (!schedule) continue;
-    const b = programmeBlocks(schedule, now, now + 1).find((x) => !x.off && x.start <= now && now < x.end);
+    const b = programmeOnAir(n, now);
     if (!b) continue;
-    out.push({ channel: n, start: b.start, fav: isFav(presetId, titleKeyOf(b), epKey(b.chapter.episode)) });
+    out.push({ channel: n, start: b.start, fav: isFav(presetId, titleKeyOf(b), chapterEpKey(b.chapter)) });
   }
   return out;
 }
 
-/** The on-air programme's title on a channel, for the caption. */
+/** The on-air programme's name on a channel, for the caption: "Bergerac", "Brassed Off (1996)". */
 function onAirTitle(n: number, now: number): string {
-  const schedule = schedules.get(n);
-  const b = schedule?.locate(now).slot;
-  return b?.title ?? `Channel ${n}`;
+  return programmeOnAir(n, now)?.title ?? `Channel ${n}`;
 }
 
 let lastFollowTick = nowSec();
@@ -188,7 +191,8 @@ document.addEventListener('keydown', (e) => {
 
 startClock();
 headerMenu();
-void ensureFreshFavs(presetId, fetchBuildStamp);
+// Stale favourites (from before the loop was rebuilt) are wiped first, so they never move the TV.
+const favsChecked = ensureFreshFavs(presetId, fetchBuildStamp);
 setInterval(() => {
   followFavourites();
   if (!player.current) return;
@@ -198,11 +202,12 @@ setInterval(() => {
 }, 1000);
 setChannel(channel);
 // Every channel's schedule, for the guide (and so switching is instant). Once they're all in, a one-shot
-// move to a favourite on air now (R3.2): the page reloads on profile change, so this runs then too.
+// move to a favourite on air now (R3.2), once stale favourites are gone: the page reloads on profile change, so
+// this runs then too.
 let loadedChannels = 0;
 for (const n of CHANNELS)
   void loadSchedule(n).then((s) => {
     schedules.set(n, s);
     guide.render();
-    if (++loadedChannels === CHANNELS.length) moveToOnAirFavourite();
+    if (++loadedChannels === CHANNELS.length) void favsChecked.then(moveToOnAirFavourite);
   });

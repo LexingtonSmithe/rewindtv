@@ -39,22 +39,23 @@
    ]
   },
   {
-   "id": "e2e-eastenders-1290",
+   "id": "e2e-eastenders-1996x31",
    "title": null,
-   "file": "EastEnders 1290.mp4",
+   "file": "EastEnders 1996x31.mp4",
    "timing": "exact",
    "chapters": [
     {
      "at": 0,
      "title": "EastEnders",
-     "episode": "EastEnders 1290",
+     "episode": "EastEnders 1996x31",
      "info": {
       "show": "EastEnders",
       "archive": {
-       "id": "e2e-eastenders-1290"
+       "id": "e2e-eastenders-1996x31"
       },
       "kind": "show",
-      "episode": 1290,
+      "season": 1996,
+      "episode": 31,
       "showSummary": "EastEnders, a fixture for the end-to-end tests.",
       "aired": "1996-03-12",
       "year": 1996,
@@ -81,22 +82,23 @@
    "description": "From: BBC One junctions 1996"
   },
   {
-   "id": "e2e-bbc-nine-o-clock-news-1",
+   "id": "e2e-bbc-nine-o-clock-news-1997x51",
    "title": null,
-   "file": "BBC Nine O’Clock News 1.mp4",
+   "file": "BBC Nine O’Clock News 1997x51.mp4",
    "timing": "exact",
    "chapters": [
     {
      "at": 0,
      "title": "BBC Nine O’Clock News",
-     "episode": "BBC Nine O’Clock News 1",
+     "episode": "BBC Nine O’Clock News 1997x51",
      "info": {
       "show": "BBC Nine O’Clock News",
       "archive": {
-       "id": "e2e-bbc-nine-o-clock-news-1"
+       "id": "e2e-bbc-nine-o-clock-news-1997x51"
       },
       "kind": "show",
-      "episode": 1,
+      "season": 1997,
+      "episode": 51,
       "episodeTitle": "12 March 1997",
       "showSummary": "BBC Nine O’Clock News, a fixture for the end-to-end tests.",
       "aired": "1997-03-12",
