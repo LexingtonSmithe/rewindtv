@@ -174,7 +174,7 @@ def test_a_database_at_migration_8_gains_the_wrong_reason_column(tmp_path):
     raw.execute(migrations.RECORD + " STRICT")
     raw.execute("BEGIN")
     schema.create(raw)
-    for n in [*range(1, 9), 11]:   # (11, the Wikipedia seed, changes data: recorded so it doesn't wait for --yes)
+    for n in [*range(1, 9), 11, 12]:   # (11, 12 change data: recorded so they don't wait for --yes)
         raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
     raw.execute("COMMIT")
     assert "wrong_reason" not in columns(raw, "copies")

@@ -165,6 +165,71 @@ def _seed_links_plan(conn):
     return "\n".join(lines)
 
 
+# ---------- migration 12: three shows given the wrong programme's list entry (retire-programmes-json proposal A) ----------
+# The retired list named Trust, Finders Keepers and Space Cadets twice each. Readers always took a name's later entry,
+# so migration 11 did too, but for these three that entry is a different programme from the show. This puts the
+# fitting entry on each, its values copied from the retired file (`git show d70da58:catalogue/programmes.json`).
+# Targeted: a row changes only if the show holds exactly the wrong entry (by its years), so it is idempotent and
+# never touches a row anyone has changed since. Confirmed by the owner, 5 Nov 2026.
+
+_FITTING_ENTRIES = {
+    # title key: (the wrong entry's start year, the fitting entry)
+    "tvmaze:19741": (1999, {
+        "channel": "BBC One", "kids": 0, "views": 1646, "page": "Trust (British TV series)", "start": 2003, "end": 2003,
+        "summary": "Trust is a British television legal drama, produced, written and created by Simon Block, and "
+                   "broadcast on BBC One from 9 January until 13 February 2003. The series starred Robson Green, with "
+                   "Sarah Parish, Neil Stuke, Chiwetel Ejiofor, Eva Birthistle and Ian McShane. Only one series was "
+                   "made before the programme was decommissioned by the BBC…"}),
+    "tvmaze:23773": (1981, {
+        "channel": "ITV", "kids": 1, "views": 1787, "page": "Finders Keepers (1991 game show)", "start": 1991,
+        "end": 1996,
+        "summary": "Finders Keepers is a British children's game show based on the original American format of the same "
+                   "name. It was originally broadcast on ITV between 12 April 1991 and 6 August 1996, hosted by Neil "
+                   "Buchanan. It was then revived from 6 January to 14 April 2006, hosted by Jeff Brazier."}),
+    "tvmaze:24945": (1997, {
+        "channel": "Channel 4", "kids": 0, "views": 2485, "page": "Space Cadets (TV series)", "start": 2005,
+        "end": 2005,
+        "summary": "Space Cadets is a British television programme made by Zeppotron (a division of Endemol UK) for "
+                   "Channel 4. Presented by Johnny Vaughan, it was aired across ten consecutive nights from 7 to 16 "
+                   "December 2005…"}),
+}
+
+
+def _wrong_entries(conn):
+    """The shows of _FITTING_ENTRIES that still hold the wrong entry: [(title_id, key, name, held, fitting)]. None
+    where there is no wikipedia_entries table (a file recorded past migration 10 without it: nothing to correct)."""
+    out = []
+    if "wikipedia_entries" not in tables(conn):
+        return out
+    for key, (wrong_start, fitting) in _FITTING_ENTRIES.items():
+        row = conn.execute("SELECT w.title_id, t.name, w.channel, w.start_year, w.end_year, w.views FROM "
+                           "wikipedia_entries w JOIN titles t ON t.id = w.title_id WHERE t.key = ? AND w.start_year = ?",
+                           (key, wrong_start)).fetchone()
+        if row:
+            out.append((row[0], key, row[1], row[2:], fitting))
+    return out
+
+
+def _fit_entries(conn):
+    stamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    for tid, _key, _name, _held, e in _wrong_entries(conn):
+        conn.execute("UPDATE wikipedia_entries SET channel = ?, kids = ?, views = ?, page = ?, summary = ?, "
+                     "start_year = ?, end_year = ?, seeded_at = ? WHERE title_id = ?",
+                     (e["channel"], e["kids"], e["views"], e["page"], e["summary"], e["start"], e["end"], stamp, tid))
+
+
+def _fit_entries_plan(conn):
+    if "wikipedia_entries" not in tables(conn):
+        return "After migration 10 adds wikipedia_entries and 11 fills it, this corrects up to 3 shows' entries."
+    found = _wrong_entries(conn)
+    lines = [f"{len(found)} of 3 shows hold another programme's list entry and would get the fitting one (only the "
+             "wikipedia_entries row changes; retag them afterwards to carry it into their labels):"]
+    for _tid, key, name, (channel, start, end, views), e in found:
+        lines.append(f"  {name} ({key}): {channel} {start}-{end}, {views} views  ->  {e['channel']} "
+                     f"{e['start']}-{e['end']}, {e['views']} views")
+    return "\n".join(lines)
+
+
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     # The additive schema-column migrations (2, 3, 4) run first, before any back-fill that reads those columns: for
@@ -195,7 +260,9 @@ MIGRATIONS = [
     # library.steps.tag, so its apply/plan live in the library (library.steps.wikipedia_seed), supplied as a hook.
     Migration(10, "wikipedia_entries: Wikipedia's popular-programme list, a row per show", _wikipedia_table),
     Migration(11, "seed wikipedia_entries from programmes.json, one entry per show", changes_data=True),
-    # Migration(12, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(12, "the fitting list entry for Trust, Finders Keepers and Space Cadets", _fit_entries,
+              changes_data=True, plan=_fit_entries_plan),
+    # Migration(13, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

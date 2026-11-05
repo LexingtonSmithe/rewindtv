@@ -161,3 +161,23 @@ def test_a_title_no_list_names_has_nothing(f2, listed):
     listed(entry("Driving School"))
     seed()
     assert lists_say.entry_of(titles.title("tmdb-film:6548")) == {}   # a film never takes a programme's entry
+
+
+# ---------- migration 12: the fitting entry for three shows given another programme's ----------
+
+def test_migration_12_puts_the_fitting_entry_on_a_show_holding_the_wrong_one_and_nothing_else(f2, listed):
+    from rewind.store import migrations
+    f2.show("tvmaze:19741", "Trust", first_year=2003, last_year=2003, network="BBC One")
+    f2.show("tvmaze:24945", "Space Cadets", first_year=2005, last_year=2005, network="Channel 4")
+    listed(entry("Trust", channel="ITV", start=1999, end=1999),           # the wrong programme's entry
+           entry("Space Cadets", channel="Channel 4", start=2005, end=2005, views=9))   # already the fitting one
+    seed()
+    conn = connect.connection()
+    assert "1 of 3 shows" in migrations._fit_entries_plan(conn)
+    with transaction() as c:
+        migrations._fit_entries(c)
+    trust, cadets = wikipedia.entry("tvmaze:19741"), wikipedia.entry("tvmaze:24945")
+    assert (trust["channel"], trust["start_year"], trust["views"]) == ("BBC One", 2003, 1646)
+    assert "Simon Block" in trust["summary"]
+    assert cadets["views"] == 9                                   # held the fitting entry already: untouched
+    assert "0 of 3 shows" in migrations._fit_entries_plan(conn)   # idempotent
