@@ -7,6 +7,8 @@ import { episodeOf } from './format';
 import { panelView } from './panel';
 
 export interface Details {
+  /** The programme's name as P301 gives it ("Zulu", its year beside it); a no-info one keeps the guide's title */
+  name: string;
   isFilm: boolean;
   /** "S03 E02 · Marooned", or the upload's episode label for a programme with no info */
   episode: string;
@@ -33,6 +35,7 @@ export function programmeDetails(b: Block): Details {
   if (info) {
     const v = panelView(info);
     return {
+      name: v.show,
       isFilm: v.isFilm,
       episode: [v.number, v.episodeTitle].filter(Boolean).join(' · '),
       description: v.description,
@@ -48,6 +51,7 @@ export function programmeDetails(b: Block): Details {
   }
   const c = b.chapter;
   return {
+    name: b.title,
     isFilm: !!b.film,
     episode: episodeOf(b.title, c.episode),
     description: c.summary || (b.slot && !b.film && b.slot.title ? `From: ${b.slot.title}` : ''),

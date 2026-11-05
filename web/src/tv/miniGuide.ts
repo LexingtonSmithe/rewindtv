@@ -1,6 +1,7 @@
 import { type Block, programmeBlocks } from '../lib/blocks';
-import { byId, el, setSummary, starButton } from '../lib/dom';
-import { approx, episodeOf, fmtDur, fmtTime } from '../lib/format';
+import { byId, el, starButton } from '../lib/dom';
+import { approx, fmtDur, fmtTime } from '../lib/format';
+import { descriptionNode, panelFacts, programmeDetails } from '../lib/programmeDetails';
 import { currentProfile } from '../lib/profile';
 import { CHANNELS, EPOCH, type ChannelNumber, type Schedule, nowSec } from '../lib/schedule';
 import { type FavTarget, chapterEpKey, isFav, onFavChange, titleKeyOf } from '../lib/stars';
@@ -136,8 +137,12 @@ export class MiniGuide {
       e.preventDefault();
       this.onWatch(channel);
     };
-    byId('pickTitle').textContent = b.title;
-    byId('pickEp').textContent = episodeOf(b.title, b.chapter.episode);
-    setSummary(byId('pickSum'), b.chapter, b.slot && !b.film ? `From: ${b.slot.title}` : '');
+    // The same as P301 shows for it (lib/programmeDetails.ts); a break or closedown just its title.
+    const d = b.off ? null : programmeDetails(b);
+    byId('pickTitle').textContent = d?.name ?? b.title;
+    byId('pickKind').hidden = !d?.isFilm;
+    byId('pickEp').textContent = d?.episode ?? '';
+    byId('pickSum').replaceChildren(...(d ? descriptionNode(d).childNodes : []));
+    byId('pickMore').replaceChildren(...(d ? panelFacts(d) : []));
   }
 }

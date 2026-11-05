@@ -62,7 +62,7 @@ describe('programmeDetails', () => {
       tags: ['War'],
     };
     const d = programmeDetails(block({ title: 'Zulu (1964)', film: true, chapter: { at: 0, title: 'Zulu', info } }));
-    expect(d).toMatchObject({ isFilm: true, episode: '', aired: '1964', rating: '15*', year: '1964' });
+    expect(d).toMatchObject({ name: 'Zulu', isFilm: true, episode: '', aired: '1964', rating: '15*', year: '1964' });
     expect(d.estimateNote).toContain('estimated');
     expect(boxLine(d)).toBe('Film · 1964 · 15*');
   });

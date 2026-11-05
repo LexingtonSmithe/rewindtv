@@ -69,6 +69,7 @@ interface EpisodeOf {
   /** The upload's own title. Most episodes have none: the scheduler writes `"title": null` and the site names them
    * from their chapter, so only a few fixtures carry one. */
   uploadTitle?: string;
+  wikipediaLink?: string;
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -96,6 +97,7 @@ function episode(e: EpisodeOf): Media {
     ...(e.rating ? { rating: e.rating } : {}),
     ...(e.ratingEstimated ? { ratingEstimated: true } : {}),
     tags: e.tags,
+    ...(e.wikipediaLink ? { wikipediaLink: e.wikipediaLink } : {}),
   };
   return {
     id,
@@ -326,6 +328,7 @@ function classic(): void {
       aired: `1989-11-${pad(13 + e)}`,
       rating: 'PG',
       tags: ['Comedy', 'Sitcom', 'Science Fiction'],
+      wikipediaLink: 'https://en.wikipedia.org/wiki/Red_Dwarf',
     });
   const ch2 = channel(2, [
     [closedown, 25200],
@@ -376,6 +379,7 @@ function classic(): void {
         ...episode({
           show: 'The Bill',
           uploadTitle: 'The Bill: The Bill 10x05',
+          wikipediaLink: 'https://en.wikipedia.org/wiki/The_Bill',
           season: 10,
           episode: 5,
           episodeTitle: 'Night Shift',

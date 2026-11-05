@@ -25,7 +25,7 @@ test.describe('P302, the mini guide', () => {
     await expect(page.locator('#pick')).toBeVisible();
     await expect(page.locator('#pickTag')).toHaveText('NOW');
     await expect(page.locator('#pickTitle')).toHaveText('Have I Got News for You');
-    await expect(page.locator('#pickEp')).toHaveText('5x03');
+    await expect(page.locator('#pickEp')).toHaveText('S05 E03');
     await expect(page.locator('#pickMeta')).toHaveText('Channel 2 · 20:04–20:34 · 30m');
     await page.locator('#pickWatch').click();
     await expect(now(page).channel).toHaveText('Channel 2');
@@ -36,10 +36,47 @@ test.describe('P302, the mini guide', () => {
     await openTv(page);
     await laneProg(page, 1, 'Brassed Off').click();
     await expect(page.locator('#pickTag')).toHaveText('LATER');
-    await expect(page.locator('#pickTitle')).toHaveText('Brassed Off (1996)');
+    await expect(page.locator('#pickTitle')).toHaveText('Brassed Off');
+    await expect(page.locator('#pickKind')).toBeVisible();
+    await expect(page.locator('#pickMore .facts')).toHaveText('1996Rated 15');
     await expect(page.locator('#pickWatch')).toHaveText('go to 1');
     await page.locator('#pickClose').click();
     await expect(page.locator('#pick')).toBeHidden();
+  });
+
+  test('picking what is on shows what P301 shows for it', async ({ page }) => {
+    await openTv(page);
+    await expect(now(page).title).toHaveText('The Bill');
+    await laneProg(page, 3, 'The Bill').click();
+    const pick = page.locator('#pick');
+    await expect(page.locator('#pickTitle')).toHaveText(await page.locator('#nowTitle').innerText());
+    await expect(page.locator('#pickEp')).toHaveText(await page.locator('#nowEp').innerText());
+    await expect(page.locator('#pickSum')).toHaveText(await page.locator('#nowSum').innerText());
+    await expect(pick.locator('.facts')).toHaveText('First aired 11-01-1994Rated 12*');
+    await expect(page.locator('#nowAired')).toHaveText('First aired 11-01-1994');
+    await expect(page.locator('#nowRating')).toHaveText('Rated 12*');
+    await expect(pick.locator('.tags')).toHaveText(await page.locator('#nowTags').innerText());
+    await expect(pick.locator('.estimate-note')).toHaveText(await page.locator('#nowEstimateNote').innerText());
+    await expect(pick.locator('.about-tape a')).toHaveAttribute(
+      'href',
+      'https://archive.org/details/e2e-the-bill-10x05',
+    );
+    await expect(pick.locator('.about-show a')).toHaveAttribute('href', 'https://en.wikipedia.org/wiki/The_Bill');
+    await expect(page.locator('#showLink')).toHaveAttribute('href', 'https://en.wikipedia.org/wiki/The_Bill');
+    await expect(page.locator('#pickKind')).toBeHidden();
+  });
+
+  test('a programme from an off-air tape keeps its label and summary', async ({ page }) => {
+    await page.clock.setFixedTime(new Date(Date.UTC(2026, 0, 1, 9)));
+    await openTv(page, { channel: 1 });
+    await laneProg(page, 1, 'Going for a Song').click();
+    await expect(page.locator('#pickEp')).toHaveText('');
+    await expect(page.locator('#pickSum')).toHaveText('From: BBC One Daytime (12 March 1996)');
+    await expect(page.locator('#pickMore .facts')).toHaveText('');
+    await expect(page.locator('#pickMore .about-tape a')).toHaveAttribute(
+      'href',
+      'https://archive.org/details/e2e-bbc1-daytime-1996',
+    );
   });
 
   test('a channel on its own channel hides the watch link', async ({ page }) => {
