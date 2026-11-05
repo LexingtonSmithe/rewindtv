@@ -70,9 +70,6 @@ test.describe('sending', () => {
   });
 
   test("passes the report function's own checks", async ({ page }) => {
-    // Known bug: parseReport only takes profiles of [a-z0-9-], but every profile is preset_N now, so the live
-    // function turns every report away ("bad profile") and the viewer sees "Couldn't send". Remove once fixed.
-    test.fail();
     const sent = await mockReports(page);
     await openTv(page);
     await report(page, 'Quality', 'Sound');

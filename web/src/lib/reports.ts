@@ -83,7 +83,7 @@ export interface ReportBody {
   id: string;
   /** the video file within the upload */
   file: string;
-  /** the profile watched (classic, alex…): channel numbers mean different channels in each */
+  /** the profile watched (preset_0…preset_5): channel numbers mean different channels in each */
   profile: string;
   channel: number;
   report: Reason;
@@ -92,7 +92,8 @@ export interface ReportBody {
 }
 
 const ID = /^[A-Za-z0-9._-]{1,128}$/;
-const PROFILE = /^[a-z0-9-]{1,32}$/;
+// A profile id as lib/profile.ts names them: preset_0…preset_5 (and the legacy "classic" in old reports)
+const PROFILE = /^[a-z0-9_-]{1,32}$/;
 // A file path within an upload: printable, no way out of the upload's folder
 // eslint-disable-next-line no-control-regex
 const BAD_FILE = /[\u0000-\u001f\u007f\\]|(^|\/)\.\.(\/|$)/;

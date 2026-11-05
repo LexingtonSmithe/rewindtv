@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { type Deps, LIMITS, type Store, type StoredReport, handleReport } from '../functions/api/report';
+import { PROFILES } from '../src/lib/profile';
 import { parseReport } from '../src/lib/reports';
 
 const SITE = 'https://rewindtv.pages.dev';
 const good = {
   id: 'robot-wars-s01',
   file: 'Robot Wars S01E06.mp4',
-  profile: 'classic',
+  profile: 'preset_0',
   channel: 3,
   report: 'quality:sound',
   video_timestamp: 123.45,
@@ -45,6 +46,10 @@ describe('parseReport', () => {
     expect(parseReport({ ...good, token: 'x' })).toEqual({ ...good, video_timestamp: 123.5 });
   });
 
+  it.each(PROFILES.map((p) => p.id))('accepts the profile the site sends: %s', (profile) => {
+    expect(parseReport({ ...good, profile })).toMatchObject({ profile });
+  });
+
   it.each([
     [{ ...good, report: 'spam' }, 'bad report'],
     [{ ...good, report: 'broken' }, 'bad report'], // a reason needs its detail now
@@ -58,6 +63,7 @@ describe('parseReport', () => {
     [{ ...good, video_timestamp: -1 }, 'bad video_timestamp'],
     [{ ...good, video_timestamp: Number.NaN }, 'bad video_timestamp'],
     [{ ...good, profile: 'Classic!' }, 'bad profile'],
+    [{ ...good, profile: 'preset 0' }, 'bad profile'],
     [{ ...good, extra: 1 }, 'unexpected field'],
     [[good], 'not a report'],
   ])('turns away %o', (body, why) => {
