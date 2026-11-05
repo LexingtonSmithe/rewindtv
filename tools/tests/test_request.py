@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rewind.library.request_list import parse_line
+from rewind.library.request_list import BadLine, parse_line, tag_of
 from rewind.library.steps import resolve as resolver
 from rewind.services import data_reports, request
 from rewind.store import archive, availability, connect, copies, lock, titles
@@ -129,6 +129,59 @@ def only_title():
 def test_reads_a_flat_list_with_aliases_comments_and_blanks(tmp_path):
     path = write_list(tmp_path, "# a comment\n\nRed Dwarf\nThe Simpsons | Simpsons\nRed Dwarf\n")
     assert [e["name"] for e in request.read_list(path)] == ["Red Dwarf", "The Simpsons"]
+
+
+# ---------- a line's kind tag (request-kind-tag R1) ----------
+
+def test_an_untagged_line_reads_as_before_with_no_kind():
+    assert parse_line("The Simpsons | Simpsons (1989-1995)") == {
+        "name": "The Simpsons", "aliases": ["The Simpsons", "Simpsons"], "years": (1989, 1995), "kind": None}
+
+
+@pytest.mark.parametrize("line, kind", [
+    ("Zulu [FILM]", "film"), ("The Bill [TV]", "show"), ("Zulu [film]", "film"), ("The Bill [Tv]", "show"),
+    ("Zulu [ FILM ]", "film"), ("[TV] The Bill", "show"),
+])
+def test_a_tag_gives_the_kind_and_is_no_part_of_the_name(line, kind):
+    entry = parse_line(line)
+    assert entry["kind"] == kind
+    assert entry["name"] in ("Zulu", "The Bill")
+    assert not any("[" in a for a in entry["aliases"])
+
+
+def test_a_tag_sits_before_or_after_the_years_and_covers_every_name():
+    after = parse_line("Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh! (2000-2006) [TV]")
+    before = parse_line("Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh! [TV] (2000-2006)")
+    assert after == before
+    assert after["kind"] == "show" and after["years"] == (2000, 2006)
+    assert after["aliases"][:2] == ["Yu-Gi-Oh! Duel Monsters", "Yu-Gi-Oh!"]
+
+
+def test_other_bracketed_text_is_no_tag():
+    entry = parse_line("Red Dwarf [HD]")
+    assert entry["kind"] is None and entry["name"] == "Red Dwarf [HD]"
+
+
+@pytest.mark.parametrize("line", ["Fargo [TV] [FILM]", "Fargo [TV] [tv]"])
+def test_two_tags_on_a_line_are_refused(line):
+    with pytest.raises(BadLine, match="Fargo"):
+        parse_line(line)
+
+
+def test_a_list_skips_and_names_a_twice_tagged_line(tmp_path, capsys):
+    path = write_list(tmp_path, "Fargo [TV] [FILM]\nZulu [FILM]\n")
+    assert [(e["name"], e["kind"]) for e in request.read_list(path)] == [("Zulu", "film")]
+    assert "Fargo" in capsys.readouterr().err   # (progress lines go to stderr)
+
+
+def test_a_list_keeps_one_name_once_per_kind(tmp_path):
+    path = write_list(tmp_path, "Fargo [TV]\nFargo [FILM]\nFargo\nfargo [tv]\nFargo\n")
+    assert [(e["name"], e["kind"]) for e in request.read_list(path)] == [
+        ("Fargo", "show"), ("Fargo", "film"), ("Fargo", None)]
+
+
+def test_tag_of_gives_the_tag_for_a_kind():
+    assert (tag_of("show"), tag_of("film"), tag_of(None)) == ("[TV]", "[FILM]", "")
 
 
 # ---------- a title is finished when it is saved ----------
