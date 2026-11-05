@@ -24,7 +24,7 @@ from ..library.request_list import read_list
 from ..library.steps import link_check, place, retire, tag
 from ..library.steps.classify import classify_found, stored
 from ..library.steps.find import find, request_prog
-from ..library.steps.resolve import RESOLVE_VERSION, resolve, to_title
+from ..library.steps.resolve import RESOLVE_VERSION, AutoPick, resolve, to_title
 from ..library.steps.screen import screen
 from ..library.text import name_key
 from ..library.timings import Timings
@@ -65,7 +65,8 @@ CONFIRM_HEADER = (
     "# comment saying what was picked over what. If the pick was wrong, feed the line back to `request --source\n"
     "# human` to request the other one as well — these are different titles, both may legitimately exist.\n"
     "# A note that most of a title's unspecified uploads look like a sibling (title-matching R3.4) is written here\n"
-    "# too, with the line that would request that sibling instead (the title already committed is kept).\n"
+    "# too, with the line that would request that sibling instead (the title already committed is kept). Franchise\n"
+    "# auto-picks (R1.6) are logged here as well: the exact show picked and the same-name siblings it passed over.\n"
 )
 
 
@@ -169,6 +170,19 @@ def write_confirm(picked, passed_over, path=None):
         return f"{c.get('name')} ({c.get('year') or '?'}, {c.get('source')} {c.get('id')})"
 
     append_confirm(f"# picked {describe(picked)} over {describe(passed_over)}\n{passed_over.get('name')}\n", path)
+
+
+def write_autopick(name, picked, passed, path=None):
+    """Append a franchise auto-pick to requests_resolved_check.txt (franchise-matching R1.6): a comment naming the
+    picked show and listing, by name and count, the same-name siblings passed over, then the requested name as a
+    re-feedable plain line. The pick is already committed; this is a visibility note — `is_sibling` is only a literal
+    "name starts with the stem" test and does not verify the spin-off is related, so the owner can see what was
+    passed over and request a sibling too if the pick was wrong (feed the edited line back)."""
+    path = CONFIRM_FILE if path is None else path
+    listed = ", ".join(passed)
+    block = (f"# auto-picked {picked.get('name')} ({picked.get('source')} {picked.get('id')}); "
+             f"passed over {len(passed)} same-name sibling{'' if len(passed) == 1 else 's'}: {listed}\n{name}\n")
+    append_confirm(block, path)
 
 
 def append_confirm(block, path):
@@ -413,8 +427,9 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None, oth
     """`--source human`: resolve the name, find and place its copies, tag and score it, mark it requested (R1.3, R1.5).
     A name that resolves but has no copy is still saved and marked requested — a protected wishlist entry (R1.5).
     A name that doesn't resolve cleanly is diverted and skipped entirely — nothing written, no archive search (R2b).
-    When the resolve picked a stronger show or film over a plausible weaker cross-kind candidate, the passed-over one
-    is logged to the confirm file once the title is committed (R2b.5): the confirm file is a log of committed picks,
+    When the resolve picked a stronger show or film over a plausible weaker cross-kind candidate (R2b.5), or
+    auto-picked an exact show over its same-name franchise siblings (R1.6), the passed-over candidate(s) are logged to
+    the confirm file once the title is committed: the confirm file is a log of committed picks,
     not resolves, so a name that resolves but fails to save writes no confirm. When the line now resolves to a different
     title than an earlier request made, the earlier one is retired (title-matching R5); a divert retires nothing.
     Returns (status, title key) where status is "resolved", "found", "held", or a divert reason
@@ -435,8 +450,8 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None, oth
     title = to_title(row, episodes, entry["name"], RESOLVE_VERSION)
     if held(title):
         retire_mistaken(entry["name"], title, entry, True, other_line_keys)   # (its own transaction: D13)
-        if confirm:   # the picked title is held, so the passed-over note stands (R2b.5)
-            write_confirm(*confirm)
+        if confirm:   # the picked title is held, so the passed-over note stands (R2b.5, R1.6)
+            write_passed_over(entry["name"], confirm)
         if n:
             say(f"Already held, no need to look for tapes{tag_}")
         return "held", title["key"]
@@ -454,8 +469,17 @@ def handle_human(entry, hand, programmes, refresh=False, n=None, times=None, oth
     retire_keys = retire_mistaken(entry["name"], title, entry, False, other_line_keys)   # saved with the title (D13)
     save_title(title, found, states, programmes, hand, True, stamp, fam, retire_keys)
     if confirm:   # written only now the title is committed: the confirm file logs committed picks, not resolves
-        write_confirm(*confirm)
+        write_passed_over(entry["name"], confirm)
     return status_of(states), title["key"]
+
+
+def write_passed_over(name, confirm):
+    """Write the confirm-file note for a committed resolve that passed over a candidate: a franchise auto-pick with
+    its siblings (R1.6, `AutoPick`), or a cross-kind pick over one weaker candidate (R2b.5)."""
+    if isinstance(confirm, AutoPick):
+        write_autopick(name, confirm.pick, confirm.passed)
+    else:
+        write_confirm(*confirm)
 
 
 def handle_recheck(entry, index, n=None, times=None):

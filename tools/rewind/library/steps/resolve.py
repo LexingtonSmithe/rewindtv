@@ -457,6 +457,28 @@ def build_film(name, window, cand, hand):
             "tmdb": tmdb, "matched": how}
 
 
+class AutoPick(tuple):
+    """What `_resolve` returns in the confirm slot when a franchise auto-pick fired (R1.6): the picked show
+    candidate and the names of the same-name siblings it passed over. A distinct type so the requestor can tell it
+    from the cross-kind `(picked, passed_over)` confirm and log it with the sibling list (write_autopick)."""
+    __slots__ = ()
+
+    def __new__(cls, pick, passed):
+        return super().__new__(cls, (pick, passed))
+
+    @property
+    def pick(self):
+        return self[0]
+
+    @property
+    def passed(self):
+        return self[1]
+
+
+def autopick(pick, passed):
+    return AutoPick(pick, passed)
+
+
 def resolve(entry, hand=None, refresh=False):
     """Resolve a requested name, or divert it: see `_resolve`. A resolved title's row also carries its `family`
     (title-matching R2.1): the shared name and the siblings found by the same searches, for find and screen."""
@@ -516,14 +538,24 @@ def _resolve(entry, hand, refresh, seen):
     its own API. Show and film are resolved **independently** (R2b.5): each kind yields exactly one confident match,
     several (intra-kind ambiguity → divert) or none. Returns (title, seasons, episodes, kind, divert, confirm):
     divert is None on a clean resolve, else a (reason, candidates) pair for the divert file; confirm is None unless
-    the winner beat a plausible weaker cross-kind candidate, when it is a (picked, passed_over) pair for the confirm
-    file (R2b.5) — the title is still committed.
+    the resolve passed over a plausible candidate, when it is either a (picked, passed_over) pair for a cross-kind
+    pass-over (R2b.5) or an `AutoPick(pick, passed)` for a franchise auto-pick (R1.6) — either way the title is
+    still committed, the confirm slot is only a note.
 
     A name is NOT diverted merely because both a show and a film match — those are different titles that can both
     exist. Instead the **strongest match wins across kinds**: an exact name match beats a loose/subtitle one. A
     genuine tie (both kinds match exactly, e.g. Fargo show and film) diverts `ambiguous` ("show or film?"). A name
     diverts when several in-era shows or films of one name sit in the same era (`ambiguous`), when distinct known
     regional versions of a show exist (`versions`), or when nothing matches at all (`unresolved`).
+
+    **Franchise auto-pick (R1.6):** one obvious exact *show* whose only other candidates are same-name franchise
+    siblings of it is the one meant, so it resolves instead of diverting — "Blackadder" over "Blackadder: The
+    Cavalier Years", "Knight Rider" over "Knight Rider 2000", "The Bill" over "The Bill Engvall Show". It fires only
+    when there is exactly one exact match, it is a show, and *every other* candidate is a sibling. The cross-kind-tie
+    carve-out stands: an exact show does NOT auto-pick over an exact same-name *film* — those still divert `ambiguous`
+    (Doctor Who show + film, The X-Files show + film), and a single exact film with sibling films (Shrek, Toy Story)
+    still diverts. The pick is confirm-logged with the siblings it passed over, because `is_sibling` only checks the
+    name starts with the stem and does not verify the spin-off is related.
 
     Films take the year-filter confidence directly (choose_tmdb_film + the window). Shows reuse choose_tvmaze's
     heuristics (exact vs subtitled name, year window, country) rather than a naive filter — TV is less certain, so
@@ -589,6 +621,26 @@ def _resolve(entry, hand, refresh, seen):
     # The owner settles it by the line: naming the sibling (then it's the exact match), or a year hint that one
     # sibling's run covers (R1.3).
     siblings = [c for c in all_cands if c.get("sibling")]
+
+    # Franchise auto-pick (franchise-matching R1.6): one obvious exact *show* surrounded only by same-name franchise
+    # siblings is the one meant — "Blackadder" over "Blackadder: The Cavalier Years", "The Bill" over "The Bill
+    # Engvall Show". Fire only when there is exactly one exact match, it is a show, and *every other* candidate is a
+    # sibling of it. The len(exact) == 1 guard keeps a genuine tie diverting: a cross-kind show+film clash (an exact
+    # show AND an exact same-name film: Doctor Who, The X-Files) still diverts, as does a multi-exact name clash; a
+    # single exact *film* with sibling films (Shrek, Toy Story) still diverts. A non-sibling near-name among the
+    # candidates (Minder's "Less Dead Than the Others", reached as a loose/clean candidate not a sibling) fails the
+    # all(... sibling ...) test, so the branch does not fire and the diverts below take over. The picked show is
+    # logged to the confirm file naming the passed-over siblings, because is_sibling is only a literal starts-with
+    # test and does not verify the spin-off is actually related — the owner sees what was passed over (R1.6).
+    if (siblings and len(exact) == 1 and exact[0]["source"] == "tvmaze"
+            and all(c.get("sibling") for c in all_cands if c is not exact[0])):
+        pick = exact[0]
+        title, seasons, episodes = build_show(name, window, hand, refresh)
+        if title:
+            passed = [c["name"] for c in all_cands if c is not pick]
+            return title, seasons, episodes, "show", None, autopick(pick, passed)
+        # build_show couldn't turn TVmaze into a title: fall through to the existing divert logic, don't crash
+
     if siblings and exact:
         return None, [], [], None, ("ambiguous", all_cands), None
     if siblings and window:
@@ -620,6 +672,10 @@ def _resolve(entry, hand, refresh, seen):
 
     if len(exact) > 1:
         # Several exact matches — a genuine tie (Fargo show + Fargo film, or two exact shows): the owner decides.
+        # TODO (deferred, architecture gap 15): a cross-kind show+film tie (Doctor Who, The X-Files) still diverts
+        # here by design — no silent show-over-film preference. The owner's chosen way to settle it by hand is a
+        # per-line `[TV]`/`[FILM]` tag, which needs its own design (parse_line syntax, interaction with the
+        # (year-year) window and | alias syntax, and a branch here that reads it). Not built yet.
         return None, [], [], None, ("ambiguous", all_cands), None
 
     # No exact match. A single loose candidate of one kind resolves quietly; anything more (several loose, or loose

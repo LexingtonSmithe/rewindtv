@@ -737,3 +737,107 @@ def test_the_low_confidence_list_is_what_a_recheck_fills(world, f2, tmp_path):
     world.uploads("Red Dwarf", entry("rd1", "Red Dwarf S01E01"), entry("rd2", "Red Dwarf S01E02"))
     assert request.run(listed, "recheck") == {"found": 1}
     assert {(c["episode_number"], c["file_key"][0]) for c in copies.of_title("tvmaze:368")} == {(1, "rd1"), (2, "keep2")}
+
+
+# ---------- franchise auto-pick: an exact show over its same-name siblings (franchise-matching R1.6) ----------
+
+def _show(identifier, name, premiered, ended=None, country="GB"):
+    """A bare TVmaze search row (what tvmaze_search returns)."""
+    return {"id": identifier, "name": name, "premiered": premiered, "ended": ended, "country": country}
+
+
+def _built(identifier, name, premiered, ended="2000-01-01", country="GB"):
+    """A full TVmaze show (what tvmaze_show returns), with one episode so build_show makes a title."""
+    return {"id": identifier, "name": name, "premiered": premiered, "ended": ended, "country": country,
+            "type": "Scripted", "episodes": [{"id": identifier * 10 + 1, "season": 1, "number": 1,
+                                              "name": "Episode 1", "airdate": premiered}]}
+
+
+def autopick_world(monkeypatch, search, built):
+    """TVmaze returns `search` (the candidate rows) and, for build_show, `built` keyed by id. No TMDB films."""
+    monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: search)
+    monkeypatch.setattr(resolver, "tvmaze_show", lambda i, refresh=False: built.get(i))
+
+
+BLACKADDER = [_show(900, "Blackadder", "1983-06-15", "1989-11-02"),
+              _show(901, "Blackadder: The Cavalier Years", "1988-02-05", "1988-02-05")]
+KNIGHT_RIDER = [_show(910, "Knight Rider", "1982-09-26", "1986-04-04"),
+                _show(911, "Knight Rider 2000", "1991-05-19", "1991-05-19")]
+
+
+def test_a_single_exact_show_with_subtitled_siblings_auto_picks_the_show(world, monkeypatch, tmp_path):
+    """R1.6: "Blackadder" over "Blackadder: The Cavalier Years" — the exact show is the one meant."""
+    autopick_world(monkeypatch, BLACKADDER, {900: _built(900, "Blackadder", "1983-06-15", "1989-11-02")})
+    world.uploads("Blackadder", entry("ba1", "Blackadder S01E01"))
+    counts = request.run(write_list(tmp_path, "Blackadder\n"), "human")
+    t = only_title()
+    assert t["kind"] == "show" and t["key"] == "tvmaze:900" and counts == {"found": 1}
+    assert not request.DIVERT_FILE.exists()
+
+
+def test_a_single_exact_show_with_space_or_number_siblings_auto_picks(world, monkeypatch, tmp_path):
+    """R1.6: a bare-stem (non-subtitled) sibling counts too — "Knight Rider" over "Knight Rider 2000"."""
+    autopick_world(monkeypatch, KNIGHT_RIDER, {910: _built(910, "Knight Rider", "1982-09-26", "1986-04-04")})
+    world.uploads("Knight Rider", entry("kr1", "Knight Rider S01E01"))
+    assert request.run(write_list(tmp_path, "Knight Rider\n"), "human") == {"found": 1}
+    assert only_title()["key"] == "tvmaze:910" and not request.DIVERT_FILE.exists()
+
+
+def test_the_auto_pick_logs_the_passed_over_siblings_by_name_and_count(world, monkeypatch, tmp_path):
+    """R1.6: the confirm file names the picked show and lists the siblings passed over, with a re-feedable line."""
+    autopick_world(monkeypatch, BLACKADDER, {900: _built(900, "Blackadder", "1983-06-15", "1989-11-02")})
+    world.uploads("Blackadder", entry("ba1", "Blackadder S01E01"))
+    request.run(write_list(tmp_path, "Blackadder\n"), "human")
+    note = request.CONFIRM_FILE.read_text(encoding="utf-8")
+    assert ("# auto-picked Blackadder (tvmaze 900); passed over 1 same-name sibling: "
+            "Blackadder: The Cavalier Years") in note
+    assert note.endswith("\nBlackadder\n")                              # the requested name, re-feedable
+
+
+def test_an_exact_show_and_an_exact_same_name_film_still_diverts(world, monkeypatch, tmp_path):
+    """R1.6 carve-out / R2b.5: a cross-kind tie (Doctor Who show + Doctor Who film) must keep diverting, not
+    auto-pick the show — the len(exact) == 1 guard holds, because the exact film is a second exact."""
+    who_show = [_show(920, "Doctor Who", "2005-03-26", None, "GB"),
+                _show(921, "Doctor Who Confidential", "2005-03-26", None, "GB")]
+    who_film = [{"id": 620, "title": "Doctor Who", "original_title": "Doctor Who", "release_date": "1996-05-12"}]
+    autopick_world(monkeypatch, who_show, {920: _built(920, "Doctor Who", "2005-03-26")})
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: who_film)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Doctor Who\n"), "human") == {"ambiguous": 1}
+    assert not request.CONFIRM_FILE.exists()
+
+
+def test_a_single_exact_film_with_sibling_films_still_diverts(world, monkeypatch, tmp_path):
+    """R1.6 carve-out: a single exact *film* with sibling films (Shrek) must keep diverting, not auto-pick — the
+    auto-pick only fires for an exact show."""
+    shrek = [{"id": 808, "title": "Shrek", "original_title": "Shrek", "release_date": "2001-04-22"},
+             {"id": 809, "title": "Shrek 2", "original_title": "Shrek 2", "release_date": "2004-05-19"}]
+    monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: [])
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: shrek)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Shrek\n"), "human") == {"ambiguous": 1}
+    assert not request.CONFIRM_FILE.exists()
+
+
+def test_two_exact_shows_from_different_countries_still_divert_versions(world, monkeypatch, tmp_path):
+    """Don't regress R2b.5 versions: two exact shows across known countries (The Office GB/US) still divert, never
+    auto-pick — they are two exacts, not one exact + siblings."""
+    monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: THE_OFFICE)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "The Office\n"), "human") == {"versions": 1}
+    assert not request.CONFIRM_FILE.exists()
+
+
+def test_a_non_sibling_near_name_stops_the_auto_pick_firing(world, monkeypatch, tmp_path):
+    """R1.6: a candidate that is neither the exact nor a sibling (reached as a loose/clean candidate, e.g. a
+    foreign-title film) prevents the branch firing, so the name diverts."""
+    minder_show = [_show(930, "Minder", "1979-10-29", "1994-03-10", "GB"),
+                   _show(931, "Minder on the Orient Express", "1985-01-01", "1985-01-01", "GB")]
+    # "The Minder" folds to the name with "The" dropped, so it's a candidate, but keeping "The" it is neither exact
+    # nor a sibling (is_sibling is literal) — a loose/clean candidate that must stop the auto-pick firing.
+    minder_film = [{"id": 640, "title": "The Minder", "original_title": "The Minder", "release_date": "1988-01-01"}]
+    autopick_world(monkeypatch, minder_show, {930: _built(930, "Minder", "1979-10-29")})
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: minder_film)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Minder\n"), "human") == {"ambiguous": 1}
+    assert not request.CONFIRM_FILE.exists()
