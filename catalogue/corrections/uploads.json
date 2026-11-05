@@ -6,6 +6,9 @@
   "\"chapters\": {\"3\": {\"summary\": null, \"link\": null, \"source\": null}} fixes chapter 3 (counting from 0); null removes a field.",
   "\"chapters\": [{\"at\": 0, \"title\": \"...\"}, ...] replaces the whole listing."
  ],
+ "vid-20220322-150351": {
+  "exclude": "Red Dwarf VI triple-bill VHS, kept as its own segment (Red Dwarf Triple Bill), not S06E03"
+ },
  "born-innocent": {
   "nudity": "light",
   "channels": [
