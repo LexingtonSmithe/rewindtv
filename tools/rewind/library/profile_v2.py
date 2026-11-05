@@ -121,6 +121,7 @@ SETTINGS = {
     "animated": (_bool, None),
     "audience": (lambda v, w: [_one_of(AUDIENCES)(x, w) for x in (v if isinstance(v, list) else [v])], None),
     "source": (lambda v, w: [_one_of(SOURCES)(x, w) for x in (v if isinstance(v, list) else [v])], None),
+    "min_rating": (_one_of(RATING_VALUES), None),
     "max_rating": (_one_of(RATING_VALUES), None),
     "watershed": (_bool, False),
     "nsfw": (_bool, True),      # show items viewers reported NSFW? default yes; false on a children's channel
@@ -202,6 +203,11 @@ def read_channel(ch, pid, settings=None):
             out[key] = check(ch[key], f"{where_base}, {key}")
         elif key in SETTINGS:
             out[key] = default
+    # The rating band [min, max] must not be inverted; min == max is valid (a single-rating channel). Ratings are
+    # ordered weakest to strongest in RATING_VALUES, so "below" is a lower index.
+    lo_r, hi_r = out["min_rating"], out["max_rating"]
+    if lo_r is not None and hi_r is not None and RATING_VALUES.index(lo_r) > RATING_VALUES.index(hi_r):
+        raise ProfileError(f"{where_base}: min_rating {lo_r} is above max_rating {hi_r}")
     # One range for select.py, from the two settings; its mode says nothing without one
     lo, hi = out.pop("year_from"), out.pop("year_to")
     if lo is not None and hi is not None and lo > hi:

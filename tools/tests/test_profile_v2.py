@@ -28,6 +28,17 @@ def test_a_v2_channel_reads_with_its_settings():
     assert c["max_rating"] == "15" and c["watershed"] is True and c["include"] == ["Red Dwarf"]
 
 
+def test_the_rating_band_min_and_max():
+    # min_rating defaults to null (opt-in), reads like max_rating, and min == max is valid (a single-rating channel).
+    assert ch()["min_rating"] is None
+    c = ch(min_rating="12", max_rating="15")
+    assert c["min_rating"] == "12" and c["max_rating"] == "15"
+    same = ch(min_rating="18", max_rating="18")
+    assert same["min_rating"] == "18" and same["max_rating"] == "18"
+    with pytest.raises(ProfileError, match="above max_rating"):
+        ch(min_rating="15", max_rating="12")
+
+
 def test_one_year_bound_is_enough_for_a_range():
     assert ch(year_from=1990)["years"] == [1990, None]
     assert ch(year_to=2005)["years"] == [None, 2005]
@@ -36,7 +47,7 @@ def test_one_year_bound_is_enough_for_a_range():
 def test_the_defaults_a_bare_channel_gets():
     c = ch()
     assert c["years"] is None and c["years_mode"] is None            # no range, no mode
-    assert c["genres"] == [] and c["countries"] is None and c["max_rating"] is None
+    assert c["genres"] == [] and c["countries"] is None and c["max_rating"] is None and c["min_rating"] is None
     assert c["watershed"] is False and c["films"] == "yes" and c["breaks"] is False
     assert c["advert_categories"] == [] and c["children_adverts"] is False
     assert c["hours"] == [0, 24] and c["segments"] is False
@@ -46,6 +57,8 @@ def test_the_defaults_a_bare_channel_gets():
     ({"genres": ["Sitcm"]}, "isn't in the genre table"),
     ({"exclude_genres": ["Sitcom: Sport"]}, "doesn't take a subject"),
     ({"max_rating": "PG-13"}, "isn't one of"),
+    ({"min_rating": "PG-13"}, "isn't one of"),
+    ({"min_rating": "15", "max_rating": "PG"}, "above max_rating"),
     ({"years_mode": "inclusive-middle"}, "isn't one of"),
     ({"year_from": 2005, "year_to": 1990}, "after year_to"),
     ({"year_from": "1990s"}, "a year like 1990"),

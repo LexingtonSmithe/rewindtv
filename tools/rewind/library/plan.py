@@ -130,10 +130,13 @@ def _select_plan(cat, ch, titles, copies, seed):
 
     # A channel's max_rating caps the film/segment pool the same way it caps a show's episodes (select.episodes_for
     # via _too_strong): a film/segment's effective rating is its own, so drop any whose rating is in RATINGS and
-    # above the cap. An unrated film/segment is kept, matching episodes_for's keep-unrated behaviour (an unrated
-    # episode has rating not in RATINGS, so _too_strong returns False) — the cap is about known over-cap ratings,
-    # not about treating "unknown" as too strong. The watershed (18/nsfw held to night) is separate from this cap.
+    # above the cap. min_rating is the mirror — a floor — dropping any whose rating is in RATINGS and below it;
+    # together they form a band [min, max], and when min_rating == max_rating only that exact rating passes. An
+    # unrated film/segment is kept by both, matching episodes_for's keep-unrated behaviour (an unrated episode has
+    # rating not in RATINGS, so _too_strong/_too_weak return False) — the band is about known ratings, not about
+    # treating "unknown" as too strong or too weak. The watershed (18/nsfw held to night) is separate from this.
     cap = select.RATINGS.index(ch["max_rating"]) if ch.get("max_rating") else None
+    rating_floor = select.RATINGS.index(ch["min_rating"]) if ch.get("min_rating") else None
 
     def pool(kind, role=None):
         out = []
@@ -143,6 +146,8 @@ def _select_plan(cat, ch, titles, copies, seed):
                 continue
             rating = t.get("rating")
             if cap is not None and rating in select.RATINGS and select.RATINGS.index(rating) > cap:
+                continue
+            if rating_floor is not None and rating in select.RATINGS and select.RATINGS.index(rating) < rating_floor:
                 continue
             media = _media_for((copies.get(t["key"]) or {}).get((None, None), []), items, floor)
             if media is not None:

@@ -157,6 +157,7 @@ def episodes_for(title, ch):
     soap = "Soap" in (title.get("genres") or [])
     keep = None if soap else seasons_in_range(title, ch["years"], ch["years_mode"])
     cap = RATINGS.index(ch["max_rating"]) if ch.get("max_rating") else None
+    floor = RATINGS.index(ch["min_rating"]) if ch.get("min_rating") else None
     out = []
     for e in title.get("episodes", []):
         if not e.get("available"):
@@ -169,6 +170,8 @@ def episodes_for(title, ch):
             if soap and ch["years"] and not in_years(year_of(e.get("aired")), ch["years"]):
                 continue
         if cap is not None and _too_strong(e, title, cap):
+            continue
+        if floor is not None and _too_weak(e, title, floor):
             continue
         out.append(e)
     return out
@@ -184,3 +187,11 @@ def _too_strong(episode, title, cap):
     """Whether an episode is rated above the channel's cap: its own rating, else its season's, else the show's."""
     rating = effective_rating(episode, title)
     return rating in RATINGS and RATINGS.index(rating) > cap
+
+
+def _too_weak(episode, title, floor):
+    """The mirror of _too_strong: whether an episode is rated below the channel's min_rating floor. An unrated
+    episode (effective rating not in RATINGS) is kept, matching _too_strong — the band is about known ratings, not
+    treating "unknown" as too weak."""
+    rating = effective_rating(episode, title)
+    return rating in RATINGS and RATINGS.index(rating) < floor

@@ -161,6 +161,38 @@ def test_max_rating_caps_the_film_pool(tmp_path, monkeypatch):
     assert {m["id"] for m in p2["films"]} == {"Mild", "Family", "Teen", "Adult", "Unrated"}   # all kept
 
 
+def test_min_rating_floors_the_film_pool(tmp_path, monkeypatch):
+    # The mirror of max_rating on the film pool: min_rating is a floor. A min_rating=12 channel drops U/PG films,
+    # keeps 12/15/18, and (matching max_rating's keep-unrated behaviour) keeps an unrated film. With no min_rating
+    # the floor is a no-op, so all are kept — the floor is opt-in.
+    titles = [film("Mild", rating="U"), film("Family", rating="PG"), film("Tween", rating="12"),
+              film("Teen", rating="15"), film("Adult", rating="18"), film("Unrated")]
+    copies = {t["name"]: film_copy(t["name"]) for t in titles}
+    items = [film_item(t["name"]) for t in titles]
+
+    floored = channel(genres=["War"], films="only", min_rating="12")
+    p = plan.build_plan({"items": items}, floored, 1997, titles=titles, copies=copies)
+    assert {m["id"] for m in p["films"]} == {"Tween", "Teen", "Adult", "Unrated"}   # 12/15/18 + unrated, U/PG dropped
+
+    unfloored = channel(genres=["War"], films="only")
+    assert unfloored["min_rating"] is None   # opt-in: no floor set
+    p2 = plan.build_plan({"items": items}, unfloored, 1997, titles=titles, copies=copies)
+    assert {m["id"] for m in p2["films"]} == {"Mild", "Family", "Tween", "Teen", "Adult", "Unrated"}   # all kept
+
+
+def test_min_equals_max_rating_is_a_single_rating_channel(tmp_path, monkeypatch):
+    # The owner's rule: when min_rating == max_rating only that exact rating passes. An 18-only channel schedules
+    # just the 18-rated films and drops U/PG/12/15. Unrated is still kept (the band is about known ratings).
+    titles = [film("Mild", rating="U"), film("Family", rating="PG"), film("Tween", rating="12"),
+              film("Teen", rating="15"), film("Adult", rating="18"), film("Unrated")]
+    copies = {t["name"]: film_copy(t["name"]) for t in titles}
+    items = [film_item(t["name"]) for t in titles]
+
+    only18 = channel(genres=["War"], films="only", min_rating="18", max_rating="18")
+    p = plan.build_plan({"items": items}, only18, 1997, titles=titles, copies=copies)
+    assert {m["id"] for m in p["films"]} == {"Adult", "Unrated"}   # only the 18, plus unrated
+
+
 # ---------- dayparts ----------
 
 def test_an_all_one_daypart_channel_is_not_starved(tmp_path, monkeypatch):

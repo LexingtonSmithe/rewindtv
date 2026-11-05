@@ -62,6 +62,25 @@ def test_specials_and_max_rating_drop_episodes():
     assert [e["season"] for e in select.episodes_for(strong, channel(max_rating="15"))] == [1]
 
 
+def test_min_rating_drops_weak_episodes():
+    # min_rating is a floor, the mirror of max_rating's cap: a show below the floor is dropped whole, an episode
+    # at or above the floor is kept. An unrated show is kept (the band is about known ratings). min == max keeps
+    # only that exact rating.
+    weak = tng()
+    weak["rating"] = "U"
+    assert select.episodes_for(weak, channel(min_rating="12")) == []   # whole show below the floor
+    weak["episodes"][0]["rating"] = "15"               # one episode at/above the floor
+    assert [e["season"] for e in select.episodes_for(weak, channel(min_rating="12"))] == [1]
+    unrated = tng()
+    assert len(select.episodes_for(unrated, channel(min_rating="12"))) == 7   # unrated kept under a floor
+    # min == max: only that exact rating passes
+    band = tng()
+    for e in band["episodes"]:
+        e["rating"] = {1: "PG", 2: "15", 3: "15"}.get(e["season"], "18")
+    kept = {e["season"] for e in select.episodes_for(band, channel(min_rating="15", max_rating="15"))}
+    assert kept == {2, 3}   # only the 15-rated seasons, PG below and 18 above both dropped
+
+
 def test_only_available_episodes_come():
     show = tng()
     for e in show["episodes"]:
