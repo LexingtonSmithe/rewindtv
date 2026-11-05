@@ -1,9 +1,12 @@
 // The TV page: five channels playing from the Internet Archive, in step with the clock.
 import '../styles/base.css';
 import '../styles/tv.css';
+import { programmeBlocks } from '../lib/blocks';
 import { byId, headerMenu, settings, startClock } from '../lib/dom';
+import { currentProfile, fetchBuildStamp } from '../lib/profile';
 import { CHANNELS, type ChannelNumber, type Schedule, isChannel, loadSchedule, nowSec } from '../lib/schedule';
-import { allStars, followed, keyOf, pruneStars, starOnNow } from '../lib/stars';
+import { ensureFreshFavs, epKey, isFav, titleKeyOf } from '../lib/stars';
+import { type Airing, favouriteOnAir, followWhileWatching } from './follow';
 import { MiniGuide } from './miniGuide';
 import { Captions, NowPanel } from './now';
 import { Player } from './player';
@@ -20,6 +23,7 @@ const nowPanel = new NowPanel();
 const captions = new Captions(screen);
 const report = new ReportButton();
 const schedules = new Map<number, Schedule>();
+const presetId = currentProfile().id;
 
 // The full guide links here with ?ch=N; otherwise the channel watched last time.
 const asked = Number(new URLSearchParams(location.search).get('ch'));
@@ -98,20 +102,52 @@ function stepChannel(by: 1 | -1): void {
   setChannel(CHANNELS[(i + by + CHANNELS.length) % CHANNELS.length]!);
 }
 
-// ---------- stars ----------
-// As a starred programme starts, change to its channel. When stars overlap, stay with the one that started first
-// until it ends. The viewer can change away at any time; the TV won't pull them back to the same star.
+// ---------- favourites ----------
+// While watching, if the current programme isn't a favourite and a favourite begins on another channel, change to
+// it; a favourite you're already watching is left alone (R3.1). On profile change / startup, if a favourite is on
+// air now, move to it (R3.2). Only the current preset's favourites drive the TV (R3.3).
 
-function followStars(): void {
+/** Each loaded channel's programme on air at `now`, with whether it's a favourite of the current preset. */
+function airingsNow(now: number): Airing[] {
+  const out: Airing[] = [];
+  for (const n of CHANNELS) {
+    const schedule = schedules.get(n);
+    if (!schedule) continue;
+    const b = programmeBlocks(schedule, now, now + 1).find((x) => !x.off && x.start <= now && now < x.end);
+    if (!b) continue;
+    out.push({ channel: n, start: b.start, fav: isFav(presetId, titleKeyOf(b), epKey(b.chapter.episode)) });
+  }
+  return out;
+}
+
+/** The on-air programme's title on a channel, for the caption. */
+function onAirTitle(n: number, now: number): string {
+  const schedule = schedules.get(n);
+  const b = schedule?.locate(now).slot;
+  return b?.title ?? `Channel ${n}`;
+}
+
+let lastFollowTick = nowSec();
+
+function followFavourites(): void {
   const now = nowSec();
-  pruneStars(now);
-  const star = starOnNow(allStars(), now);
-  const key = star ? keyOf(star) : null;
-  if (key === followed.get()) return;
-  followed.set(key);
-  if (!star || !isChannel(star.channel)) return;
-  if (star.channel !== channel) setChannel(star.channel);
-  screen.caption(`★ ${star.title}`);
+  const prevTick = lastFollowTick;
+  lastFollowTick = now;
+  const to = followWhileWatching(channel, airingsNow(now), now, prevTick);
+  if (to !== null && isChannel(to) && to !== channel) {
+    setChannel(to);
+    screen.caption(`★ ${onAirTitle(to, now)}`);
+  }
+}
+
+/** On startup / profile change: if a favourite is on air now, move to it (R3.2). */
+function moveToOnAirFavourite(): void {
+  const now = nowSec();
+  const to = favouriteOnAir(airingsNow(now));
+  if (to !== null && isChannel(to) && to !== channel) {
+    setChannel(to);
+    screen.caption(`★ ${onAirTitle(to, now)}`);
+  }
 }
 
 // ---------- controls and keys ----------
@@ -152,17 +188,21 @@ document.addEventListener('keydown', (e) => {
 
 startClock();
 headerMenu();
+void ensureFreshFavs(presetId, fetchBuildStamp);
 setInterval(() => {
-  followStars();
+  followFavourites();
   if (!player.current) return;
   nowPanel.update(player.current); // moves on to the next chapter as it starts
   report.update(player.current);
   captions.tick(player.current);
 }, 1000);
 setChannel(channel);
-// Every channel's schedule, for the guide (and so switching is instant).
+// Every channel's schedule, for the guide (and so switching is instant). Once they're all in, a one-shot
+// move to a favourite on air now (R3.2): the page reloads on profile change, so this runs then too.
+let loadedChannels = 0;
 for (const n of CHANNELS)
   void loadSchedule(n).then((s) => {
     schedules.set(n, s);
     guide.render();
+    if (++loadedChannels === CHANNELS.length) moveToOnAirFavourite();
   });

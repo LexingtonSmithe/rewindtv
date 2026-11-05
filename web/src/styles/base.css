@@ -140,12 +140,17 @@ header {
   color: rgba(255, 255, 255, 0.4);
   cursor: pointer;
 }
-.star:hover {
+.star:hover:not(:disabled) {
   color: #ff6060;
 }
 .star[aria-pressed='true'] {
   color: var(--tt-red);
   text-shadow: 0 0 6px rgba(255, 60, 60, 0.6);
+}
+/* A title the current preset doesn't carry: the star shows but can't be toggled. */
+.star:disabled {
+  color: rgba(255, 255, 255, 0.15);
+  cursor: not-allowed;
 }
 .prog .star {
   position: absolute;

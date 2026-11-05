@@ -1,6 +1,6 @@
 import { PROFILES, chooseProfile, currentProfile } from './profile';
 import type { Chapter } from './schedule';
-import { type Star, isStarred, toggleStar } from './stars';
+import { type FavTarget, isFav, toggleEpisodeFav, toggleTitleFav } from './stars';
 
 /** An element that must be in the page. */
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -62,21 +62,37 @@ export function startClock(): void {
   setInterval(tick, 1000);
 }
 
-/** A star button for a programme: starred, the TV changes to it as it starts. */
-export function starButton(star: Star): HTMLButtonElement {
+/**
+ * A favourite (star) button for a title or one of its episodes: favouriting makes the TV change to it as it starts.
+ * A target with `ep` favourites that episode; without, the whole show. A disabled target shows the star but can't be
+ * toggled (a catalogue title the current preset doesn't carry).
+ */
+export function starButton(target: FavTarget): HTMLButtonElement {
   const b = el('button', 'star', '★');
+  const toggle = () =>
+    target.onToggle
+      ? target.onToggle()
+      : target.ep === undefined
+        ? toggleTitleFav(target.presetId, target.key)
+        : toggleEpisodeFav(target.presetId, target.key, target.ep);
   const show = (on: boolean) => {
     b.setAttribute('aria-pressed', String(on));
     b.title = on
-      ? 'Starred: the TV will change to this as it starts. Click to unstar'
-      : 'Star: change to this as it starts';
-    b.setAttribute('aria-label', on ? `Unstar ${star.title}` : `Star ${star.title}`);
+      ? 'Favourited: the TV will change to this as it starts. Click to remove'
+      : 'Favourite: change to this as it starts';
+    b.setAttribute('aria-label', on ? `Remove favourite ${target.label}` : `Favourite ${target.label}`);
   };
-  show(isStarred(star.channel, star.start));
-  b.addEventListener('click', (e) => {
-    e.stopPropagation(); // not a click on the programme behind it
-    show(toggleStar(star));
-  });
+  show(isFav(target.presetId, target.key, target.ep));
+  if (target.disabled) {
+    b.disabled = true;
+    b.title = 'Not in this schedule: favourite it where it’s shown';
+    b.setAttribute('aria-label', `${target.label} is not in this schedule`);
+  } else {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation(); // not a click on the programme behind it
+      show(toggle());
+    });
+  }
   return b;
 }
 

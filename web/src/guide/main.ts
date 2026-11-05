@@ -4,8 +4,19 @@ import '../styles/guide.css';
 import { type Block, programmeBlocks } from '../lib/blocks';
 import { byId, el, headerMenu, setSummary, starButton, startClock } from '../lib/dom';
 import { episodeOf, fmtDur, fmtTime } from '../lib/format';
+import { currentProfile, fetchBuildStamp } from '../lib/profile';
 import { CHANNELS, EPOCH, type Schedule, loadSchedule, nowSec } from '../lib/schedule';
-import { isStarred, onStarsChange, starFor } from '../lib/stars';
+import { type FavTarget, ensureFreshFavs, epKey, isFav, onFavChange, titleKeyOf } from '../lib/stars';
+
+const presetId = currentProfile().id;
+
+/** The favourite target for a guide airing: its episode when it has an episode label, otherwise the whole show. */
+const favTarget = (b: Block): FavTarget => ({
+  presetId,
+  key: titleKeyOf(b),
+  ep: epKey(b.chapter.episode),
+  label: b.title,
+});
 
 const DAY_MS = 86_400_000;
 const MAX_OVERRUN = 6 * 3600; // how far past midnight the listings can run, for the last programmes
@@ -16,9 +27,9 @@ let shown: [number, Block] | null = null; // the programme in the details box
 let showEarlier = false; // today's programmes that have finished are folded away unless asked for
 let viewTop: number | null = null; // the time of day at the top of the listings (seconds after midnight)
 
-onStarsChange(() => {
+onFavChange(() => {
   render();
-  if (shown) byId('dStar').replaceChildren(starButton(starFor(shown[0], shown[1])));
+  if (shown) byId('dStar').replaceChildren(starButton(favTarget(shown[1])));
 });
 
 const hourPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hour'));
@@ -171,10 +182,10 @@ function render(): void {
       const t = el('div', 't');
       t.append(el('span', 's', `${est}${fmtTime(b.start)}`), ` ${b.title}`);
       prog.append(t, el('div', 'e', episodeOf(b.title, b.chapter.episode)));
-      if (!b.off && isStarred(n, b.start)) prog.classList.add('starred');
+      if (!b.off && isFav(presetId, titleKeyOf(b), epKey(b.chapter.episode))) prog.classList.add('starred');
       if (!b.off && b.end > now) {
         prog.classList.add('has-star');
-        prog.append(starButton(starFor(n, b)));
+        prog.append(starButton(favTarget(b)));
       }
       if (!b.off) {
         prog.tabIndex = 0;
@@ -219,7 +230,7 @@ function showDetail(n: number, b: Block): void {
   const watch = byId<HTMLAnchorElement>('dWatch');
   watch.href = `index.html?ch=${n}`;
   watch.textContent = live ? `Watch now on ${n}` : `Go to channel ${n}`;
-  byId('dStar').replaceChildren(...(past ? [] : [starButton(starFor(n, b))]));
+  byId('dStar').replaceChildren(...(past ? [] : [starButton(favTarget(b))]));
   shown = [n, b];
 }
 
@@ -244,6 +255,7 @@ if (header)
   ).observe(header);
 
 startClock();
+void ensureFreshFavs(presetId, fetchBuildStamp);
 const today = buildTabs();
 buildChannels();
 void Promise.all(CHANNELS.map((n) => loadSchedule(n).then((s) => schedules.set(n, s)))).then(() => {

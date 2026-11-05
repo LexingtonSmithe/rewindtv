@@ -6,6 +6,7 @@ import random
 import re
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 
 from ..config import DATABASE, ROOT, SCHEDULES, load_json
 from ..library import lists, plan
@@ -150,6 +151,10 @@ def schedule_all(seed=1997, only=None, profile=None):
     levels = sorted(v for v in loudness.values() if v is not None)
     # What the player levels each video to
     loudness_target = round(levels[len(levels) // 2] - LOUDNESS_HEADROOM, 1) if levels else None
+    # When this run rebuilt the loops, so the web client can tell a reseed from a mere catalogue refresh (R6): every
+    # profile in one run shares the stamp, and a later run always produces a newer one. Distinct from `updated`
+    # (the catalogue timestamp), which wouldn't change on a rebuild of the same catalogue.
+    built = datetime.now(timezone.utc).isoformat()
     for pid in [profile] if profile else all_profile_ids():
         p = read_profile(pid)
         channels = [(ch["number"], ch) for ch in p["channels"]]
@@ -157,7 +162,7 @@ def schedule_all(seed=1997, only=None, profile=None):
         listed = len({line.strip().lower() for ch in p["channels"] for line in ch.get("include") or [] if line.strip()})
         print(f"Profile {pid}:", file=sys.stderr)
         schedule_profile(cat, profile_folder(pid), channels, seed, only, loudness, loudness_target, listed,
-                         cat["items"], titles, copies, p["settings"])
+                         cat["items"], titles, copies, p["settings"], built)
 
 
 def last_updated(items, titles):
@@ -169,13 +174,17 @@ def last_updated(items, titles):
 
 
 def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_target, listed, items, titles, copies,
-                     settings):
-    """One profile's <id>_schedule_N.json, <id>_listings.json and <id>_stats.json, in `folder` (named for the id)."""
+                     settings, built=None):
+    """One profile's <id>_schedule_N.json, <id>_listings.json and <id>_stats.json, in `folder` (named for the id).
+    `built` is this run's build stamp (R6): it changes on every rebuild so the client can wipe a preset's stale
+    favourites. None (no stamp passed) keeps the file's existing `built`, so a single-channel rebuild doesn't drop
+    the stamp of the loop it isn't touching."""
     folder.mkdir(parents=True, exist_ok=True)
     pid = folder.name
     stats_path = folder / f"{pid}_stats.json"
     stats = load_json(stats_path, {})
     channels = {c["number"]: c for c in stats.get("channels", [])}
+    built = built if built is not None else stats.get("built")
     listings_path = folder / f"{pid}_listings.json"
     by_channel = {int(n): entries for n, entries in load_json(listings_path, {}).get("channels", {}).items()}
     for number, ch in channel_list:
@@ -189,6 +198,8 @@ def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_t
     every_copy = [c for by_episode in copies.values() for cs in by_episode.values() for c in cs]
     stats_path.write_text(json.dumps({
         "updated": cat.get("updated"),
+        # When this run rebuilt the loop (R6): the web client wipes a preset's favourites when this changes.
+        "built": built,
         # What the catalogue holds (R7.2): its titles, their copies, and the copies confirmed playable
         "titles": len(titles),
         "copies": len(every_copy),

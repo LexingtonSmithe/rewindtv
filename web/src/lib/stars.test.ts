@@ -1,33 +1,110 @@
-import { describe, expect, it } from 'vitest';
-import { type Star, sameProgramme, starOnNow } from './stars';
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  epKey,
+  favsFor,
+  isFav,
+  reconcileStamp,
+  setShowFav,
+  setStamp,
+  storedStamp,
+  toggleEpisodeFav,
+  toggleTitleFav,
+} from './stars';
 
-const star = (channel: number, start: number, end: number): Star => ({ channel, start, end, title: `${channel}` });
+const A = 'preset_0';
+const B = 'preset_1';
 
-describe('starOnNow', () => {
-  it('is nothing before or after a star', () => {
-    const s = [star(2, 100, 200)];
-    expect(starOnNow(s, 99)).toBeNull();
-    expect(starOnNow(s, 200)).toBeNull();
-    expect(starOnNow(s, 100)).toBe(s[0]);
-  });
-  it('stays with the earlier star while they overlap, then moves on', () => {
-    const early = star(1, 100, 300);
-    const late = star(4, 200, 400);
-    expect(starOnNow([late, early], 250)).toBe(early);
-    expect(starOnNow([late, early], 300)).toBe(late);
-  });
-  it('picks the lower channel when two start together', () => {
-    const a = star(3, 100, 200);
-    const b = star(1, 100, 200);
-    expect(starOnNow([a, b], 150)).toBe(b);
+beforeEach(() => localStorage.clear());
+
+describe('epKey', () => {
+  it('normalises labels and treats empty as show-level', () => {
+    expect(epKey('  The Pilot  ')).toBe('the pilot');
+    expect(epKey('')).toBeUndefined();
+    expect(epKey('   ')).toBeUndefined();
+    expect(epKey(undefined)).toBeUndefined();
+    expect(epKey(null)).toBeUndefined();
   });
 });
 
-describe('sameProgramme', () => {
-  it('matches start times that differ by rounding', () => {
-    const s = star(3, 1000.0000001, 2000);
-    expect(sameProgramme(s, 3, 999.9999998)).toBe(true);
-    expect(sameProgramme(s, 2, 1000)).toBe(false);
-    expect(sameProgramme(s, 3, 1030)).toBe(false);
+describe('show and episode favourites', () => {
+  it('favouriting a show ticks all its episodes', () => {
+    setShowFav(A, 'sharpe', true, ['sharpes eagle', 'sharpes company']);
+    expect(isFav(A, 'sharpe')).toBe(true); // the show itself
+    expect(isFav(A, 'sharpe', 'sharpes eagle')).toBe(true);
+    expect(isFav(A, 'sharpe', 'sharpes company')).toBe(true);
+    // A show favourite matches any episode, listed or not (present and future)
+    expect(isFav(A, 'sharpe', 'some later episode')).toBe(true);
+  });
+
+  it('unfavouriting the show clears every episode of it', () => {
+    setShowFav(A, 'sharpe', true, ['sharpes eagle']);
+    setShowFav(A, 'sharpe', false);
+    expect(isFav(A, 'sharpe')).toBe(false);
+    expect(isFav(A, 'sharpe', 'sharpes eagle')).toBe(false);
+    expect(favsFor(A)).toHaveLength(0);
+  });
+
+  it('an episode favourite does not favourite the show', () => {
+    toggleEpisodeFav(A, 'bread', 'episode 7');
+    expect(isFav(A, 'bread', 'episode 7')).toBe(true);
+    expect(isFav(A, 'bread')).toBe(false); // the show (no ep) isn't favourited
+    expect(isFav(A, 'bread', 'episode 8')).toBe(false); // another episode isn't
+  });
+
+  it('toggles return the new state', () => {
+    expect(toggleTitleFav(A, 'countdown')).toBe(true);
+    expect(toggleTitleFav(A, 'countdown')).toBe(false);
+    expect(toggleEpisodeFav(A, 'countdown', 'x')).toBe(true);
+    expect(toggleEpisodeFav(A, 'countdown', 'x')).toBe(false);
+  });
+});
+
+describe('per-preset siloing', () => {
+  it('a preset only sees its own favourites and restores on switching back', () => {
+    toggleTitleFav(A, 'only-fools');
+    expect(isFav(A, 'only-fools')).toBe(true);
+    // Preset B sees nothing of A's
+    expect(isFav(B, 'only-fools')).toBe(false);
+    toggleTitleFav(B, 'blackadder');
+    // Switching back to A, its favourite is still there and B's isn't leaked in
+    expect(isFav(A, 'only-fools')).toBe(true);
+    expect(isFav(A, 'blackadder')).toBe(false);
+    expect(isFav(B, 'blackadder')).toBe(true);
+  });
+});
+
+describe('build-stamp reconcile (R6)', () => {
+  it('wipes a preset’s favourites when the stamp changes', () => {
+    toggleTitleFav(A, 'sharpe');
+    setStamp(A, '2026-01-01T00:00:00Z');
+    const wiped = reconcileStamp(A, '2026-02-01T00:00:00Z');
+    expect(wiped).toBe(true);
+    expect(isFav(A, 'sharpe')).toBe(false);
+    expect(storedStamp(A)).toBe('2026-02-01T00:00:00Z');
+  });
+
+  it('keeps favourites when the stamp matches', () => {
+    toggleTitleFav(A, 'sharpe');
+    setStamp(A, 'same-stamp');
+    expect(reconcileStamp(A, 'same-stamp')).toBe(false);
+    expect(isFav(A, 'sharpe')).toBe(true);
+  });
+
+  it('adopts the stamp for favourites made before one existed, keeping them', () => {
+    toggleTitleFav(A, 'sharpe'); // made with stamp null
+    expect(storedStamp(A)).toBeNull();
+    expect(reconcileStamp(A, 'first-stamp')).toBe(false);
+    expect(isFav(A, 'sharpe')).toBe(true);
+    expect(storedStamp(A)).toBe('first-stamp');
+    // A later rebuild now wipes them
+    expect(reconcileStamp(A, 'second-stamp')).toBe(true);
+    expect(isFav(A, 'sharpe')).toBe(false);
+  });
+
+  it('does nothing when the schedule carries no stamp', () => {
+    toggleTitleFav(A, 'sharpe');
+    expect(reconcileStamp(A, null)).toBe(false);
+    expect(isFav(A, 'sharpe')).toBe(true);
   });
 });

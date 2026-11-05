@@ -42,12 +42,30 @@ export function dataUrl(file: string, profile: Profile = currentProfile()): stri
   return `schedules/${profile.id}/${profile.id}_${file}`;
 }
 
-/** Change profile: stars belong to the old schedule's times, so they go, and the page starts again. */
+/**
+ * The current profile's schedule build stamp (the `built` field the scheduler writes into its stats.json), for
+ * telling whether its 5-channel loop was rebuilt since a preset's favourites were made (R6). Null when the file
+ * can't be read or carries no stamp.
+ */
+export async function fetchBuildStamp(profile: Profile = currentProfile()): Promise<string | null> {
+  try {
+    const r = await fetch(dataUrl('stats.json', profile));
+    if (!r.ok) return null;
+    const stats = (await r.json()) as { built?: string | null };
+    return stats.built ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Change profile and start the page again. Favourites are persistent and siloed per preset, so they are not
+ * touched: the new preset simply loads its own, and the TV follows them afresh (the follow state is transient,
+ * held in memory for the page, so the reload clears it).
+ */
 export function chooseProfile(id: string): void {
   try {
     localStorage.setItem(KEY, profileById(id).id);
-    sessionStorage.removeItem('stars');
-    sessionStorage.removeItem('followedStar');
   } catch {
     /* nothing kept, nothing to clear */
   }

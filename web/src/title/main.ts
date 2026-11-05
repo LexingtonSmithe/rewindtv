@@ -5,8 +5,15 @@
 import '../styles/base.css';
 import '../styles/catalogue.css';
 import '../styles/title.css';
-import { byId, el, headerMenu, startClock } from '../lib/dom';
-import { TYPE_NAMES, type Episode, type EpisodeGroup, type Title, titlesUrl } from '../lib/titles';
+import { byId, el, headerMenu, starButton, startClock } from '../lib/dom';
+import { currentProfile, fetchBuildStamp } from '../lib/profile';
+import { ensureFreshFavs, epKey, isFav, onFavChange, setShowFav } from '../lib/stars';
+import { TYPE_NAMES, type Episode, type EpisodeGroup, type Title, nameKey, titlesUrl } from '../lib/titles';
+
+const presetId = currentProfile().id;
+
+/** The episode discriminator for a title's episode: its title, else "<season>x<number>". */
+const episodeEp = (e: Episode): string => epKey(e.title ?? `${e.season}x${e.number}`) ?? `${e.season}x${e.number}`;
 
 /** "15 Feb 1988" */
 function fmtDate(iso: string | null): string {
@@ -26,9 +33,11 @@ function fact(dl: HTMLElement, label: string, value: string | Node | null | unde
   dl.append(dd);
 }
 
-function episodeRow(e: Episode, yearly: boolean): HTMLTableRowElement {
+function episodeRow(e: Episode, yearly: boolean, key: string): HTMLTableRowElement {
   const tr = el('tr');
   if (!e.available) tr.className = 'missing';
+  const star = el('td', 'tick fav');
+  star.append(starButton({ presetId, key, ep: episodeEp(e), label: e.title ?? `Episode ${e.number}` }));
   const tick = el('td', 'tick');
   if (e.available && e.watch) {
     const a = el('a', '', '✓');
@@ -45,6 +54,7 @@ function episodeRow(e: Episode, yearly: boolean): HTMLTableRowElement {
   const title = el('td', '', e.title ?? '');
   for (const s of e.seasonal) title.append(el('span', 'seasonal', s));
   tr.append(
+    star,
     tick,
     // In a soap's year the series number says nothing: its episode number within the year's list does
     el('td', 'n', yearly ? String(e.number) : `${e.season > 0 ? `${e.season}x` : ''}${e.number}`),
@@ -54,7 +64,7 @@ function episodeRow(e: Episode, yearly: boolean): HTMLTableRowElement {
   return tr;
 }
 
-function group(g: EpisodeGroup, yearly: boolean): HTMLDetailsElement {
+function group(g: EpisodeGroup, yearly: boolean, key: string): HTMLDetailsElement {
   const d = el('details', 'group');
   const summary = el('summary');
   summary.append(
@@ -68,18 +78,33 @@ function group(g: EpisodeGroup, yearly: boolean): HTMLDetailsElement {
   bar.append(fill);
   summary.append(bar);
   d.append(summary);
-  // The episodes are only drawn when the group is first opened: a soap can list thousands
-  d.addEventListener('toggle', () => {
-    if (!d.open || d.querySelector('table')) return;
+  // The episodes are only drawn when the group is first opened: a soap can list thousands. A show-level favourite
+  // change (from the heading toggle) re-ticks the rows, so an open group redraws to follow it.
+  const draw = () => {
     const table = el('table', 'episodes');
     const head = el('tr');
-    head.append(el('th', '', ''), el('th', 'n', '#'), el('th', '', 'Title'), el('th', 'n', 'First shown'));
+    head.append(
+      el('th', '', 'Favourite'),
+      el('th', '', ''),
+      el('th', 'n', '#'),
+      el('th', '', 'Title'),
+      el('th', 'n', 'First shown'),
+    );
     const thead = el('thead');
     thead.append(head);
     const body = el('tbody');
-    body.append(...g.episodes.map((e) => episodeRow(e, yearly)));
+    body.append(...g.episodes.map((e) => episodeRow(e, yearly, key)));
     table.append(thead, body);
-    d.append(table);
+    const old = d.querySelector('table');
+    if (old) old.replaceWith(table);
+    else d.append(table);
+  };
+  d.addEventListener('toggle', () => {
+    if (!d.open || d.querySelector('table')) return;
+    draw();
+  });
+  onFavChange(() => {
+    if (d.open) draw();
   });
   return d;
 }
@@ -88,11 +113,26 @@ function render(t: Title): void {
   document.title = `${t.name} · Rewind TV Catalogue`;
   byId('svc').textContent = TYPE_NAMES[t.type];
   const root = byId('title');
+  const key = nameKey(t.name);
+  const allEps = (t.groups ?? []).flatMap((g) => g.episodes.map(episodeEp));
   const head = el('div', 'head');
   const h = el('h2', '', t.name);
   if (t.years)
     h.append(el('span', 'years', t.years[0] === t.years[1] ? ` (${t.years[0]})` : ` (${t.years[0]}–${t.years[1]})`));
-  head.append(h);
+  // Favourite the whole show/film: ticks every listed episode; removing it clears them.
+  const favBtn = starButton({
+    presetId,
+    key,
+    label: t.name,
+    onToggle: () => {
+      const on = !isFav(presetId, key);
+      setShowFav(presetId, key, on, allEps);
+      return on;
+    },
+  });
+  favBtn.classList.add('title-fav');
+  onFavChange(() => favBtn.setAttribute('aria-pressed', String(isFav(presetId, key))));
+  head.append(favBtn, h);
   const tags = el('p', 'tags');
   tags.append(...t.genres.map((g) => el('span', 'tag', g)));
   for (const s of t.subjects) tags.append(el('span', 'tag subject', `about ${s}`));
@@ -143,7 +183,7 @@ function render(t: Title): void {
     const yearly = t.groups.some((g) => /^\d{4}$/.test(g.label));
     parts.push(el('h3', '', yearly ? 'Episodes by year' : 'Episodes'));
     if (!t.groups.length) parts.push(el('p', 'note', 'No episode list for this one: it isn’t on TVmaze.'));
-    parts.push(...t.groups.map((g) => group(g, yearly)));
+    parts.push(...t.groups.map((g) => group(g, yearly, key)));
     if (t.unplaced) {
       parts.push(
         el('p', 'note', `And ${t.unplaced} cop${t.unplaced === 1 ? 'y' : 'ies'} we couldn’t put to an episode.`),
@@ -179,5 +219,7 @@ async function load(): Promise<void> {
 }
 
 startClock();
-load().catch(() => byId('title').replaceChildren(el('p', 'count', "That title couldn't be found in the catalogue.")));
+ensureFreshFavs(presetId, fetchBuildStamp)
+  .then(() => load())
+  .catch(() => byId('title').replaceChildren(el('p', 'count', "That title couldn't be found in the catalogue.")));
 headerMenu();

@@ -46,6 +46,10 @@
         <div class="filters">
           <input type="search" id="search" placeholder="Search…" aria-label="Search the catalogue" autocomplete="off" />
           <div class="chips" id="kinds" role="group" aria-label="What to show"></div>
+          <div class="chips" id="toggles" role="group" aria-label="Filter the list">
+            <button id="inPreset" type="button" aria-pressed="false">In this preset</button>
+            <button id="favsOnly" type="button" aria-pressed="false">Favourites only</button>
+          </div>
           <label class="least">Exclude below <select id="least" aria-label="Exclude anything less complete than"></select> completeness</label>
         </div>
         <div class="letters" id="letters" role="tablist" aria-label="First letter" hidden></div>
@@ -60,7 +64,7 @@
                 <th data-sort="tags"><button>Tags</button></th>
                 <th data-sort="year" class="n"><button>Year</button></th>
                 <th data-sort="completeness" class="n"><button>Completeness</button></th>
-                <th data-sort="channel" class="n"><button>Channel</button></th>
+                <th data-sort="favourite" class="n"><button>Favourite</button></th>
                 <th data-sort="next"><button>Next airing</button></th>
               </tr>
             </thead>

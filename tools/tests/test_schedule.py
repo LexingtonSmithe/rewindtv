@@ -136,6 +136,41 @@ def test_a_catalogue_with_displaced_copies_builds_its_stats_without_a_keyerror(f
     assert stats["episodes"] == 1 and stats["programmes"] == 1   # only the live copy's file is an item
 
 
+def test_schedule_writes_a_build_stamp_that_changes_on_a_rebuild(f2, tmp_path, monkeypatch):
+    """The stats file carries a `built` stamp (R6), distinct from `updated`; rebuilding writes a newer one, which
+    the web client reads to wipe a preset's stale favourites."""
+    import json
+
+    from rewind.library.steps.tag import completeness
+    from rewind.services import schedule
+    from rewind.store import bridge
+
+    f2.show(episodes=[(1, 1)])
+    f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=())
+
+    monkeypatch.setattr(schedule, "SCHEDULES", tmp_path / "schedules")
+    items = bridge.legacy_items()
+    titles = bridge.legacy_titles(completeness=completeness)
+    cat = {"items": items, "updated": "2026-01-01"}
+    copies = build_copies(bridge.legacy_matches(), {t.get("key", t["id"]): t for t in items})
+    settings = {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3, "min_film_gap": 6, "max_loop_days": 365}
+    folder = schedule.profile_folder("preset_0")
+    stats_path = folder / "preset_0_stats.json"
+
+    schedule.schedule_profile(cat, folder, [], 1997, None, {}, None, 0, items, titles, copies, settings, "stamp-1")
+    first = json.loads(stats_path.read_text(encoding="utf-8"))
+    assert first["built"] == "stamp-1"
+    assert first["built"] != first["updated"]   # not the catalogue timestamp
+
+    # A rebuild with a new run stamp changes `built` even though the catalogue hasn't changed
+    schedule.schedule_profile(cat, folder, [], 1997, None, {}, None, 0, items, titles, copies, settings, "stamp-2")
+    assert json.loads(stats_path.read_text(encoding="utf-8"))["built"] == "stamp-2"
+
+    # A single-channel rebuild (built=None) keeps the existing stamp rather than dropping it
+    schedule.schedule_profile(cat, folder, [], 1997, None, {}, None, 0, items, titles, copies, settings)
+    assert json.loads(stats_path.read_text(encoding="utf-8"))["built"] == "stamp-2"
+
+
 def test_listings_merge_the_same_film_across_channels(tmp_path):
     import json
 

@@ -1,12 +1,14 @@
-// The catalogue: every show, film, event and segment on the site, wanted or found, searchable, filterable by type and
-// sortable, with its type, first genres, how complete it is, and (when the chosen profile shows it) its channel and
-// when it's next on. The list is catalogue.json, from tools/catalogue.py tag; the channels and times come from the
-// profile's listings.json and schedules. Each name opens the title's own page.
+// The catalogue: every show, film, event and segment on the site, wanted or found, searchable, filterable by type,
+// by "in this preset" and "favourites only", and sortable, with its type, first genres, how complete it is, a
+// favourite toggle, and (when the chosen profile shows it) when it's next on. The list is catalogue.json, from
+// tools/catalogue.py tag; the channels and times come from the profile's listings.json and schedules. Each name
+// opens the title's own page.
 import '../styles/base.css';
 import '../styles/catalogue.css';
-import { byId, el, headerMenu, startClock } from '../lib/dom';
-import { dataUrl } from '../lib/profile';
+import { byId, el, headerMenu, starButton, startClock } from '../lib/dom';
+import { currentProfile, dataUrl, fetchBuildStamp } from '../lib/profile';
 import { CHANNELS, EPOCH, loadSchedule, nextAirings, nowSec } from '../lib/schedule';
+import { ensureFreshFavs, isFav, onFavChange } from '../lib/stars';
 import {
   TYPE_NAMES,
   type TitleSummary,
@@ -16,6 +18,7 @@ import {
   nameKey,
   titlesUrl,
 } from '../lib/titles';
+import { type Entry, type Filter, favKeyOf, passesFilters } from './filters';
 
 /** One line of a profile's listings.json: what its channels show (its own kinds: show, news, film, tape, reel) */
 interface ListingEntry {
@@ -24,17 +27,7 @@ interface ListingEntry {
   kind: string;
   channels: number[];
 }
-interface Entry extends TitleSummary {
-  /** The channels the chosen profile shows it on (none: not on this profile's schedule) */
-  channels: number[];
-  /** What the schedules call it, to find when it's next on */
-  keys: string[];
-  /** When it's next on (seconds since EPOCH), on whichever of its channels comes first */
-  next?: number;
-  nextChannel?: number;
-}
-type Filter = TitleType | 'all';
-type SortKey = 'name' | 'type' | 'tags' | 'year' | 'completeness' | 'channel' | 'next';
+type SortKey = 'name' | 'type' | 'tags' | 'year' | 'completeness' | 'favourite' | 'next';
 
 const FILTERS: [Filter, string][] = [
   ['all', 'All'],
@@ -58,7 +51,12 @@ const state = {
   letter: 'A',
   sort: 'name' as SortKey,
   desc: false,
+  /** Show only titles this preset schedules (has channels) */
+  inPreset: false,
+  /** Show only favourited titles */
+  favsOnly: false,
 };
+const presetId = currentProfile().id;
 let entries: Entry[] = [];
 
 /** Sorting ignores a leading "The" and punctuation: "The Bill" is under B. */
@@ -96,7 +94,7 @@ function compare(a: Entry, b: Entry): number {
     tags: (e) => e.tags[0] ?? '~',
     year: (e) => e.year ?? 9999,
     completeness: (e) => e.completeness,
-    channel: (e) => e.channels[0] ?? 9,
+    favourite: (e) => (isFav(presetId, favKeyOf(e)) ? 0 : 1),
     next: (e) => e.next ?? Infinity,
   };
   const x = by[state.sort](a);
@@ -111,15 +109,9 @@ const missing = (e: Entry) => !e.playable;
 const showType = () => state.type === 'all';
 
 function render(): void {
-  const q = state.search.trim().toLowerCase();
-  const matches = entries.filter(
-    (e) =>
-      (state.type === 'all' || e.type === state.type) &&
-      e.completeness >= state.least &&
-      (!q || e.name.toLowerCase().includes(q) || e.tags.some((t) => t.toLowerCase().includes(q))),
-  );
+  const matches = entries.filter((e) => passesFilters(e, state, (key) => isFav(presetId, key)));
   // A long list (and no search) gets a tab per letter
-  const tabbed = !q && matches.length > PER_PAGE;
+  const tabbed = !state.search.trim() && matches.length > PER_PAGE;
   const letters = byId('letters');
   letters.hidden = !tabbed;
   let shown = matches;
@@ -170,15 +162,12 @@ function row(e: Entry): HTMLTableRowElement {
   const complete = el('td', 'n', completenessText(e));
   const why = completenessWhy(e);
   if (why) complete.title = why;
+  // Favourite the whole title; a title this preset doesn't carry (no channels) shows the star but disabled.
+  const fav = el('td', 'n fav');
+  fav.append(starButton({ presetId, key: favKeyOf(e), label: e.name, disabled: e.channels.length === 0 }));
   const cells = [name];
   if (showType()) cells.push(el('td', 'type', TYPE_NAMES[e.type]));
-  cells.push(
-    el('td', 'tags', e.tags.join(', ')),
-    el('td', 'n', e.year ? String(e.year) : ''),
-    complete,
-    el('td', 'n', e.channels.join(', ')),
-    next,
-  );
+  cells.push(el('td', 'tags', e.tags.join(', ')), el('td', 'n', e.year ? String(e.year) : ''), complete, fav, next);
   tr.append(...cells);
   return tr;
 }
@@ -216,6 +205,16 @@ function controls(): void {
     state.search = (ev.target as HTMLInputElement).value;
     render();
   });
+  const toggle = (id: 'inPreset' | 'favsOnly') => {
+    const b = byId<HTMLButtonElement>(id);
+    b.addEventListener('click', () => {
+      state[id] = !state[id];
+      b.setAttribute('aria-pressed', String(state[id]));
+      render();
+    });
+  };
+  toggle('inPreset');
+  toggle('favsOnly');
   document.querySelectorAll<HTMLElement>('th[data-sort]').forEach((th) =>
     th.addEventListener('click', () => {
       const key = th.dataset.sort as SortKey;
@@ -277,5 +276,8 @@ async function load(): Promise<void> {
 
 startClock();
 controls();
-load().catch(() => (byId('count').textContent = "The catalogue couldn't be loaded."));
+onFavChange(render);
+ensureFreshFavs(presetId, fetchBuildStamp)
+  .then(() => load())
+  .catch(() => (byId('count').textContent = "The catalogue couldn't be loaded."));
 headerMenu();

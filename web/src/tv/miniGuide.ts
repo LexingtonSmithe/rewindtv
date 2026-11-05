@@ -1,8 +1,19 @@
 import { type Block, programmeBlocks } from '../lib/blocks';
 import { byId, el, setSummary, starButton } from '../lib/dom';
 import { approx, episodeOf, fmtDur, fmtTime } from '../lib/format';
+import { currentProfile } from '../lib/profile';
 import { CHANNELS, EPOCH, type ChannelNumber, type Schedule, nowSec } from '../lib/schedule';
-import { isStarred, onStarsChange, starFor } from '../lib/stars';
+import { type FavTarget, epKey, isFav, onFavChange, titleKeyOf } from '../lib/stars';
+
+const presetId = currentProfile().id;
+
+/** The favourite target for a guide airing: its episode when it has an episode label, otherwise the whole show. */
+const favTarget = (b: Block): FavTarget => ({
+  presetId,
+  key: titleKeyOf(b),
+  ep: epKey(b.chapter.episode),
+  label: b.title,
+});
 
 const WINDOW = 3 * 3600;
 
@@ -17,10 +28,10 @@ export class MiniGuide {
     private readonly schedules: Map<number, Schedule>,
     private readonly current: () => ChannelNumber,
   ) {
-    onStarsChange(() => {
+    onFavChange(() => {
       this.render();
       const p = this.pickedBlock;
-      if (p) byId('pickStar').replaceChildren(starButton(starFor(p[0], p[1])));
+      if (p) byId('pickStar').replaceChildren(starButton(favTarget(p[1])));
     });
     byId('pickClose').addEventListener('click', (e) => {
       e.preventDefault();
@@ -74,10 +85,10 @@ export class MiniGuide {
         const key = `${n}:${b.start}`;
         const prog = el('div', `prog${b.off ? ' short' : ''}${key === this.picked ? ' sel' : ''}`);
         prog.dataset.pick = key;
-        if (!b.off && isStarred(n, b.start)) prog.classList.add('starred');
+        if (!b.off && isFav(presetId, titleKeyOf(b), epKey(b.chapter.episode))) prog.classList.add('starred');
         if (!b.off && px(pct(e) - pct(a)) > 30) {
           prog.classList.add('has-star');
-          prog.append(starButton(starFor(n, b)));
+          prog.append(starButton(favTarget(b)));
         }
         prog.style.left = `${pct(a)}%`;
         prog.style.width = `${pct(e) - pct(a)}%`;
@@ -105,7 +116,7 @@ export class MiniGuide {
     this.picked = b && channel ? `${channel}:${b.start}` : null;
     this.pickedBlock = b && channel ? [channel, b] : null;
     byId('pick').hidden = !b;
-    byId('pickStar').replaceChildren(...(b && channel && !b.off ? [starButton(starFor(channel, b))] : []));
+    byId('pickStar').replaceChildren(...(b && channel && !b.off ? [starButton(favTarget(b))] : []));
     document
       .querySelectorAll<HTMLElement>('#lanes .prog')
       .forEach((e) => e.classList.toggle('sel', e.dataset.pick === this.picked));
