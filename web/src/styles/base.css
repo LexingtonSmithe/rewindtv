@@ -32,10 +32,30 @@
   --menu-hover-bg: var(--tt-blue);
   --menu-hover-text: var(--tt-yellow);
 
+  /* Type sizes: a theme sets these with its font (20px of VT323 reads smaller than 20px of most fonts). Display
+     sizes (the logo, Games' COMING SOON, the stat tiles, the TV's captions) stay their own. */
+  --fs-tiny: 15px; /* badges and labels */
+  --fs-small: 18px; /* notes, small print, detail */
+  --fs-body: 20px; /* body text, tables, listings, teletext bars */
+  --fs-lead: 22px; /* prose, card titles, controls */
+  --fs-head: 26px; /* section headings, channel numbers */
+  --fs-title: 34px; /* a page's main heading */
+
   /* The frame: every page is this wide, inside its margins, so moving between pages doesn't jump */
   --frame: min(1440px, calc(100vw - 32px));
   --frame-gap: 14px;
   --panel-inset: 14px;
+}
+/* Narrow screens: every size one notch down */
+@media (max-width: 600px) {
+  :root {
+    --fs-tiny: 13px;
+    --fs-small: 16px;
+    --fs-body: 18px;
+    --fs-lead: 20px;
+    --fs-head: 22px;
+    --fs-title: 28px;
+  }
 }
 * {
   box-sizing: border-box;
@@ -170,7 +190,7 @@ header {
   display: flex;
   gap: 1ch;
   padding: 4px 14px;
-  font-size: 20px;
+  font-size: var(--fs-body);
   color: var(--text);
   background: var(--panel-bg);
   border-bottom: 2px solid var(--panel-rule);
@@ -195,7 +215,7 @@ header {
 /* A section heading inside a panel: a blue band, like a teletext page's sub-heading (About, Stats) */
 .panel > h2 {
   font-weight: normal;
-  font-size: 26px;
+  font-size: var(--fs-head);
   color: var(--accent);
   background: var(--header-bg);
   padding: 2px 10px;
@@ -206,7 +226,7 @@ header {
 .panel table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 20px;
+  font-size: var(--fs-body);
 }
 .panel th {
   text-align: left;
@@ -232,11 +252,6 @@ header {
 /* A wide table scrolls sideways inside its panel, not the page */
 .scroll {
   overflow-x: auto;
-}
-@media (max-width: 600px) {
-  .panel table {
-    font-size: 18px;
-  }
 }
 
 /* Star a programme and the TV changes to it as it starts. In a guide it sits at the right of the card, centred. */
@@ -276,11 +291,11 @@ header {
 
 footer {
   color: var(--text-muted);
-  font: 18px/1.4 var(--font-body);
+  font: var(--fs-small)/1.4 var(--font-body);
   text-align: center;
 }
 kbd {
-  font: 18px var(--font-body);
+  font: var(--fs-small) var(--font-body);
   color: var(--accent);
   background: var(--header-bg);
   padding: 0 6px;

@@ -12,9 +12,7 @@
   padding: 10px 14px 0;
 }
 .tabs button {
-  font:
-    22px/1.1 VT323,
-    monospace;
+  font: var(--fs-lead)/1.1 var(--font-display);
   color: #fff;
   background: var(--tt-blue-dark);
   border: none;
@@ -25,7 +23,7 @@
   align-items: center;
 }
 .tabs button small {
-  font-size: 17px;
+  font-size: var(--fs-small);
   color: var(--tt-cyan);
 }
 .tabs button:hover {
@@ -40,7 +38,7 @@
 }
 .tabs button.today::after {
   content: 'TODAY';
-  font-size: 15px;
+  font-size: var(--fs-tiny);
   color: #fff;
   background: var(--tt-red);
   padding: 0 4px;
@@ -71,9 +69,7 @@
   display: block;
   width: calc(100% - 28px);
   margin: 0 14px 4px;
-  font:
-    20px/1.2 VT323,
-    monospace;
+  font: var(--fs-body)/1.2 var(--font-display);
   color: var(--tt-cyan);
   background: #111;
   border: 1px dashed #335;
@@ -99,7 +95,7 @@
   align-items: center;
   justify-content: center;
   height: 36px;
-  font-size: 30px;
+  font-size: var(--fs-head);
   background: var(--tt-blue-dark);
   color: #fff;
   text-decoration: none;
@@ -119,7 +115,7 @@ a.lbl:hover {
   position: absolute;
   left: 0;
   right: 0;
-  font-size: 20px;
+  font-size: var(--fs-body);
   color: var(--tt-cyan);
   border-top: 2px solid #333;
   padding-top: 2px;
@@ -143,7 +139,7 @@ a.lbl:hover {
   padding: 4px 8px;
   overflow: hidden;
   cursor: pointer;
-  font-size: 20px;
+  font-size: var(--fs-body);
   line-height: 1.1;
 }
 .prog:nth-child(even) {
@@ -194,7 +190,7 @@ a.lbl:hover {
 .prog.short {
   padding-top: 2px;
   padding-bottom: 0;
-  font-size: 18px;
+  font-size: var(--fs-small);
 }
 .prog.short .e,
 .prog.tiny .t,
@@ -227,7 +223,7 @@ a.lbl:hover {
   height: auto;
   min-height: var(--h);
   padding: 4px 8px;
-  font-size: 20px;
+  font-size: var(--fs-body);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7);
 }
 .prog.cut.has-star:hover,
@@ -263,9 +259,7 @@ a.lbl:hover {
   top: -10px;
   width: var(--label);
   text-align: center;
-  font:
-    17px VT323,
-    monospace;
+  font: var(--fs-small) var(--font-display);
   background: var(--tt-red);
   color: #fff;
 }
@@ -298,7 +292,7 @@ a.lbl:hover {
   display: flex;
   gap: 10px;
   align-items: center;
-  font-size: 20px;
+  font-size: var(--fs-body);
   color: var(--tt-cyan);
   margin-top: 10px;
   flex-wrap: wrap;
@@ -317,28 +311,28 @@ a.lbl:hover {
   color: #aaa;
 }
 .detail h2 {
-  font-size: 34px;
+  font-size: var(--fs-title);
   font-weight: normal;
   margin: 8px 0 2px;
 }
 .detail .ep {
   color: var(--tt-yellow);
-  font-size: 22px;
+  font-size: var(--fs-lead);
 }
 .detail p {
   color: var(--tt-cyan);
-  font-size: 21px;
+  font-size: var(--fs-body);
   line-height: 1.15;
   max-width: 75ch;
   margin: 8px 0 0;
 }
 .detail p small {
   color: var(--tt-green);
-  font-size: 18px;
+  font-size: var(--fs-small);
 }
 /* What P301 says too, on lines of their own: facts, the note on a guessed rating, links, and when it's on again */
 .detail .kind {
-  font-size: 20px;
+  font-size: var(--fs-body);
   color: #000;
   background: var(--tt-yellow);
   padding: 0 6px;
@@ -350,7 +344,7 @@ a.lbl:hover {
 .detail .facts,
 .detail .links,
 .detail .also {
-  font-size: 20px;
+  font-size: var(--fs-body);
   margin-top: 6px;
 }
 .detail .facts {
@@ -361,7 +355,7 @@ a.lbl:hover {
 }
 .detail .note {
   color: #aaa;
-  font-size: 18px;
+  font-size: var(--fs-small);
   margin-top: 4px;
 }
 .detail .note[hidden],
@@ -384,7 +378,7 @@ a.lbl:hover {
 .watch {
   display: inline-block;
   margin-top: 12px;
-  font-size: 24px;
+  font-size: var(--fs-lead);
   color: #000;
   background: var(--tt-green);
   padding: 2px 14px;
@@ -393,7 +387,7 @@ a.lbl:hover {
 .loading {
   padding: 20px 14px;
   color: var(--tt-cyan);
-  font-size: 22px;
+  font-size: var(--fs-lead);
 }
 
 @media (max-width: 600px) {
@@ -411,13 +405,13 @@ a.lbl:hover {
   }
   .prog {
     padding: 3px 4px;
-    font-size: 16px;
+    font-size: var(--fs-small);
   }
   .prog .e {
     white-space: normal;
   }
   .ruler span {
-    font-size: 16px;
+    font-size: var(--fs-small);
   }
   /* narrow columns: the star sits in the bottom corner rather than taking a strip down the side */
   .prog.has-star {
@@ -433,12 +427,12 @@ a.lbl:hover {
     padding: 8px 8px 0;
   }
   .tabs button {
-    font-size: 18px;
+    font-size: var(--fs-body);
   }
   .tabs button small {
-    font-size: 14px;
+    font-size: var(--fs-tiny);
   }
   .tabs button.today::after {
-    font-size: 12px;
+    font-size: var(--fs-tiny);
   }
 }

@@ -17,18 +17,18 @@
   font-weight: normal;
 }
 .tile span {
-  font-size: 19px;
+  font-size: var(--fs-small);
   color: #fff;
 }
 .scroll {
   margin: 8px 0;
 }
 .panel td.ch {
-  font-size: 28px;
+  font-size: var(--fs-head);
   color: var(--tt-yellow);
 }
 .note {
-  font-size: 18px;
+  font-size: var(--fs-small);
   color: #888;
 }
 

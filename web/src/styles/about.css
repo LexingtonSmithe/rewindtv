@@ -2,7 +2,7 @@
    scoped to .prose, so they style only this page's text. */
 .prose p,
 .prose li {
-  font-size: 22px;
+  font-size: var(--fs-lead);
   line-height: 1.2;
   color: var(--tt-cyan);
 }
@@ -40,7 +40,7 @@
 }
 .button {
   display: inline-block;
-  font-size: 26px;
+  font-size: var(--fs-head);
   color: #000;
   background: var(--tt-yellow);
   padding: 4px 16px;
@@ -52,7 +52,7 @@
 }
 
 .note {
-  font-size: 18px;
+  font-size: var(--fs-small);
   color: #888;
 }
 .parts {
@@ -65,19 +65,12 @@
   background: #111;
   border-left: 4px solid var(--tt-cyan);
   padding: 6px 10px;
-  font-size: 19px;
+  font-size: var(--fs-small);
   color: #ddd;
 }
 .parts div b {
   display: block;
   color: var(--tt-yellow);
   font-weight: normal;
-  font-size: 22px;
-}
-
-@media (max-width: 600px) {
-  .prose p,
-  .prose li {
-    font-size: 20px;
-  }
+  font-size: var(--fs-lead);
 }

@@ -8,9 +8,7 @@
 }
 .filters input,
 .filters select {
-  font:
-    22px VT323,
-    monospace;
+  font: var(--fs-lead) var(--font-display);
   color: #fff;
   background: #000;
   border: 2px solid var(--tt-blue);
@@ -20,7 +18,7 @@
   flex: 1 1 220px;
 }
 .least {
-  font-size: 20px;
+  font-size: var(--fs-body);
   color: var(--tt-cyan);
   white-space: nowrap;
 }
@@ -35,9 +33,7 @@
 }
 .chips button,
 .letters button {
-  font:
-    20px VT323,
-    monospace;
+  font: var(--fs-body) var(--font-display);
   color: #fff;
   background: var(--tt-blue-dark);
   border: none;
@@ -74,7 +70,7 @@
 }
 .count {
   margin-top: 10px;
-  font-size: 19px;
+  font-size: var(--fs-small);
   color: var(--tt-green);
 }
 
@@ -86,7 +82,7 @@
   padding: 0;
 }
 #table th button {
-  font: 20px var(--font-display);
+  font: var(--fs-body) var(--font-display);
   color: var(--accent);
   background: none;
   border: none;
@@ -123,7 +119,7 @@ tr.missing td a.title {
   color: #888;
 }
 td.tags {
-  font-size: 17px;
+  font-size: var(--fs-small);
   color: var(--tt-cyan);
 }
 td.type {
@@ -132,7 +128,7 @@ td.type {
 }
 p.estimate {
   margin-top: 10px;
-  font-size: 17px;
+  font-size: var(--fs-small);
   color: #aaa;
 }
 #table th[hidden] {
