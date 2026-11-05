@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rewind TV stats</title>
+    <meta name="description" content="The numbers behind the Rewind TV schedule: hours, episodes, programmes, films and the biggest shows on each channel." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#0000d0" />
+    <meta property="og:title" content="Rewind TV stats" />
+    <meta property="og:description" content="The numbers behind the Rewind TV schedule: hours, episodes, programmes, films and the biggest shows on each channel." />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/stats/main.ts"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <a class="logo" href="index.html"><span class="mosaic" aria-hidden="true"><i></i><i></i><i></i><i></i></span>REWIND TV</a>
+        <nav class="nav">
+          <a href="index.html">TV</a>
+          <details class="menu">
+            <summary>Teletext</summary>
+            <div class="menu-items">
+              <a href="guide.html">TV Guide</a>
+              <a href="catalogue.html">Catalogue</a>
+              <a href="games.html">Games</a>
+              <a href="stats.html">Stats</a>
+            </div>
+          </details>
+          <details class="menu" id="profileMenu">
+            <summary>Classic</summary>
+            <div class="menu-items"></div>
+          </details>
+          <a href="about.html">About</a>
+        </nav>
+      </header>
+
+      <section class="panel">
+        <div class="ttbar">
+          <span>P200</span>
+          <span class="svc">By the numbers</span>
+          <span class="spacer"></span>
+          <span class="note" id="updated"></span>
+        </div>
+        <div class="tiles" id="tiles">
+          <div class="tile">
+            <b>…</b>
+            <span>loading</span>
+          </div>
+        </div>
+        <h2>Each channel</h2>
+        <div class="scroll"><table id="channels"></table></div>
+        <h2>The biggest shows on each channel</h2>
+        <div class="scroll"><table id="biggest"></table></div>
+      </section>
+    </div>
+  </body>
+</html>

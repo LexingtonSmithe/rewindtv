@@ -14,6 +14,7 @@ export default defineConfig({
         catalogue: resolve(import.meta.dirname, 'catalogue.html'),
         title: resolve(import.meta.dirname, 'title.html'),
         games: resolve(import.meta.dirname, 'games.html'),
+        stats: resolve(import.meta.dirname, 'stats.html'),
       },
     },
   },
