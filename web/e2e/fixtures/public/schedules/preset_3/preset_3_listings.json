@@ -1,0 +1,122 @@
+{
+ "channels": {
+  "1": [
+   {
+    "key": "e2e-advert-reel-1991",
+    "name": "1991 ITV Advert Compilation",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "e2e-advert-reel-1994",
+    "name": "1994 ITV Advert Compilation",
+    "kind": "reel",
+    "year": null,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "e2e-advert-reel-1994",
+    "name": "1994 ITV Advert Compilation",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "e2e-advert-reel-1998",
+    "name": "1998 ITV Advert Compilation",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "e2e-advert-reel-2003",
+    "name": "2003 ITV Advert Compilation",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [1]
+   }
+  ],
+  "2": [
+   {
+    "key": "e2e-bbc-continuity-1990",
+    "name": "BBC One Continuity 1990",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [2]
+   },
+   {
+    "key": "e2e-bbc-continuity-1995",
+    "name": "BBC One Continuity 1995",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [2]
+   }
+  ]
+ },
+ "entries": [
+  {
+   "key": "e2e-advert-reel-1991",
+   "name": "1991 ITV Advert Compilation",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "e2e-advert-reel-1994",
+   "name": "1994 ITV Advert Compilation",
+   "kind": "reel",
+   "year": null,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "e2e-advert-reel-1994",
+   "name": "1994 ITV Advert Compilation",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "e2e-advert-reel-1998",
+   "name": "1998 ITV Advert Compilation",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "e2e-advert-reel-2003",
+   "name": "2003 ITV Advert Compilation",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "e2e-bbc-continuity-1990",
+   "name": "BBC One Continuity 1990",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [2]
+  },
+  {
+   "key": "e2e-bbc-continuity-1995",
+   "name": "BBC One Continuity 1995",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [2]
+  }
+ ]
+}

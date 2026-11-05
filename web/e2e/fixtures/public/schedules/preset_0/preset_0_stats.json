@@ -1,0 +1,123 @@
+{
+ "updated": "2026-01-01",
+ "built": "2026-01-01T00:00:00+00:00",
+ "hours": 1234,
+ "episodes": 18,
+ "programmes": 12,
+ "films": 5,
+ "tapes": 7,
+ "rules": {
+  "max_share": 0.06,
+  "max_per_day": 4,
+  "repeat_gap_hours": 3,
+  "film_gap_hours": 16,
+  "max_loop_days": 365
+ },
+ "channels": [
+  {
+   "number": 1,
+   "loop_days": 1,
+   "programmes": 3,
+   "episodes": 3,
+   "episode_hours": 0,
+   "tapes": 1,
+   "tape_hours": 0,
+   "films": 1,
+   "hours": [0,24],
+   "biggest": [
+    {
+     "name": "EastEnders",
+     "episodes": 1
+    },
+    {
+     "name": "Casualty",
+     "episodes": 1
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "loop_days": 1,
+   "programmes": 2,
+   "episodes": 4,
+   "episode_hours": 0,
+   "tapes": 1,
+   "tape_hours": 0,
+   "films": 1,
+   "hours": [0,24],
+   "biggest": [
+    {
+     "name": "Red Dwarf",
+     "episodes": 3
+    },
+    {
+     "name": "Have I Got News for You",
+     "episodes": 1
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "loop_days": 1,
+   "programmes": 2,
+   "episodes": 2,
+   "episode_hours": 0,
+   "tapes": 2,
+   "tape_hours": 0,
+   "films": 1,
+   "hours": [0,24],
+   "biggest": [
+    {
+     "name": "Coronation Street",
+     "episodes": 1
+    },
+    {
+     "name": "The Bill",
+     "episodes": 1
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "loop_days": 2,
+   "programmes": 3,
+   "episodes": 6,
+   "episode_hours": 0,
+   "tapes": 2,
+   "tape_hours": 0,
+   "films": 1,
+   "hours": [0,24],
+   "biggest": [
+    {
+     "name": "Brookside",
+     "episodes": 2
+    },
+    {
+     "name": "Father Ted",
+     "episodes": 3
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "loop_days": 1,
+   "programmes": 2,
+   "episodes": 3,
+   "episode_hours": 0,
+   "tapes": 1,
+   "tape_hours": 0,
+   "films": 1,
+   "hours": [7,19],
+   "biggest": [
+    {
+     "name": "The Queen’s Nose",
+     "episodes": 1
+    },
+    {
+     "name": "Byker Grove",
+     "episodes": 2
+    }
+   ]
+  }
+ ]
+}

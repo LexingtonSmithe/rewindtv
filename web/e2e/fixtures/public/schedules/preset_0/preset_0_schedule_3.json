@@ -1,0 +1,151 @@
+{
+ "channel": "Channel 3",
+ "number": 3,
+ "loudness_target": -29,
+ "version": 2,
+ "media": [
+  {
+   "id": "closedown",
+   "closedown": true,
+   "title": "Closedown",
+   "file": "",
+   "chapters": [],
+   "timing": "exact",
+   "description": "This channel has closed down. Transmission resumes shortly."
+  },
+  {
+   "id": "e2e-itv-morning-1994",
+   "title": "ITV Morning 1994",
+   "file": "e2e-itv-morning-1994.mp4",
+   "description": "ITV Morning 1994, recorded off air.",
+   "timing": "none",
+   "chapters": [],
+   "date": "1994-03-14",
+   "region": "Central",
+   "lufs": -24
+  },
+  {
+   "id": "e2e-coronation-street-3901",
+   "title": "Coronation Street - Episode 3901 (2 October 1995)",
+   "file": "Coronation Street 3901.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Coronation Street",
+     "episode": "Coronation Street 3901",
+     "info": {
+      "show": "Coronation Street",
+      "archive": {
+       "id": "e2e-coronation-street-3901"
+      },
+      "kind": "show",
+      "episode": 3901,
+      "showSummary": "Coronation Street, a fixture for the end-to-end tests.",
+      "aired": "1995-10-02",
+      "year": 1995,
+      "rating": "PG",
+      "tags": [
+       "Soap"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-adverts-1994",
+   "file": "e2e-adverts-1994.mp4",
+   "break": true,
+   "title": "Advertisements",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Adverts"
+    }
+   ],
+   "description": "From: 1994 adverts"
+  },
+  {
+   "id": "e2e-the-bill-10x05",
+   "title": "The Bill: The Bill 10x05",
+   "file": "The Bill 10x05.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "The Bill",
+     "episode": "The Bill 10x05",
+     "info": {
+      "show": "The Bill",
+      "archive": {
+       "id": "e2e-the-bill-10x05"
+      },
+      "kind": "show",
+      "season": 10,
+      "episode": 5,
+      "episodeTitle": "Night Shift",
+      "episodeSummary": "A quiet night at Sun Hill turns out to be anything but.",
+      "showSummary": "The Bill, a fixture for the end-to-end tests.",
+      "aired": "1994-01-11",
+      "year": 1994,
+      "rating": "12",
+      "ratingEstimated": true,
+      "tags": [
+       "Drama",
+       "Police"
+      ]
+     }
+    }
+   ],
+   "lufs": -27.5
+  },
+  {
+   "id": "e2e-zulu-1964",
+   "title": "Film: Zulu (1964)",
+   "file": "e2e-zulu-1964.mp4",
+   "description": "Zulu, a film for the end-to-end tests.",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Zulu (1964)",
+     "info": {
+      "show": "Zulu",
+      "archive": {
+       "id": "e2e-zulu-1964"
+      },
+      "kind": "film",
+      "year": 1964,
+      "rating": "PG",
+      "showSummary": "Zulu, a film for the end-to-end tests.",
+      "tags": [
+       "War",
+       "Action"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-itv-late-1997",
+   "title": "ITV Late Night 1997",
+   "file": "e2e-itv-late-1997.mp4",
+   "description": "ITV Late Night 1997, recorded off air.",
+   "timing": "none",
+   "chapters": []
+  }
+ ],
+ "slots": [
+  [0,21600],
+  [1,48600],
+  [2,1800],
+  [3,180],
+  [4,1620],
+  [3,180,180],
+  [5,3420],
+  [3,180,360],
+  [5,5220,3420],
+  [6,3600]
+ ]
+}

@@ -1,0 +1,172 @@
+{
+ "channel": "Channel 2",
+ "number": 2,
+ "loudness_target": -29,
+ "version": 2,
+ "media": [
+  {
+   "id": "e2e-drop-the-dead-donkey-3x01",
+   "title": null,
+   "file": "Drop the Dead Donkey 3x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Drop the Dead Donkey",
+     "episode": "Drop the Dead Donkey 3x01",
+     "info": {
+      "show": "Drop the Dead Donkey",
+      "archive": {
+       "id": "e2e-drop-the-dead-donkey-3x01"
+      },
+      "kind": "show",
+      "season": 3,
+      "episode": 1,
+      "showSummary": "Drop the Dead Donkey, a fixture for the end-to-end tests.",
+      "aired": "1993-09-01",
+      "year": 1993,
+      "rating": "15",
+      "tags": [
+       "Sitcom"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-absolutely-4x01",
+   "title": null,
+   "file": "Absolutely 4x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Absolutely",
+     "episode": "Absolutely 4x01",
+     "info": {
+      "show": "Absolutely",
+      "archive": {
+       "id": "e2e-absolutely-4x01"
+      },
+      "kind": "show",
+      "season": 4,
+      "episode": 1,
+      "showSummary": "Absolutely, a fixture for the end-to-end tests.",
+      "aired": "1993-04-01",
+      "year": 1993,
+      "tags": [
+       "Sketch Show"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-drop-the-dead-donkey-3x02",
+   "title": null,
+   "file": "Drop the Dead Donkey 3x02.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Drop the Dead Donkey",
+     "episode": "Drop the Dead Donkey 3x02",
+     "info": {
+      "show": "Drop the Dead Donkey",
+      "archive": {
+       "id": "e2e-drop-the-dead-donkey-3x02"
+      },
+      "kind": "show",
+      "season": 3,
+      "episode": 2,
+      "showSummary": "Drop the Dead Donkey, a fixture for the end-to-end tests.",
+      "aired": "1993-09-01",
+      "year": 1993,
+      "rating": "15",
+      "tags": [
+       "Sitcom"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-absolutely-4x02",
+   "title": null,
+   "file": "Absolutely 4x02.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Absolutely",
+     "episode": "Absolutely 4x02",
+     "info": {
+      "show": "Absolutely",
+      "archive": {
+       "id": "e2e-absolutely-4x02"
+      },
+      "kind": "show",
+      "season": 4,
+      "episode": 2,
+      "showSummary": "Absolutely, a fixture for the end-to-end tests.",
+      "aired": "1993-04-01",
+      "year": 1993,
+      "tags": [
+       "Sketch Show"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "slots": [
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [3,1800]
+ ]
+}

@@ -1,0 +1,213 @@
+{
+ "channel": "Channel 1",
+ "number": 1,
+ "loudness_target": -29,
+ "version": 2,
+ "media": [
+  {
+   "id": "closedown",
+   "closedown": true,
+   "title": "Closedown",
+   "file": "",
+   "chapters": [],
+   "timing": "exact",
+   "description": "This channel has closed down. Transmission resumes shortly."
+  },
+  {
+   "id": "e2e-bbc1-daytime-1996",
+   "title": "BBC One Daytime (12 March 1996)",
+   "file": "e2e-bbc1-daytime-1996.mp4",
+   "description": "BBC One Daytime (12 March 1996), recorded off air.",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Breakfast News"
+    },
+    {
+     "at": 10800,
+     "title": "Continuity"
+    },
+    {
+     "at": 10920,
+     "title": "Going for a Song (12 March 1996)"
+    },
+    {
+     "at": 12720,
+     "title": "Neighbours"
+    }
+   ]
+  },
+  {
+   "id": "e2e-eastenders-1290",
+   "title": null,
+   "file": "EastEnders 1290.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "EastEnders",
+     "episode": "EastEnders 1290",
+     "info": {
+      "show": "EastEnders",
+      "archive": {
+       "id": "e2e-eastenders-1290"
+      },
+      "kind": "show",
+      "episode": 1290,
+      "showSummary": "EastEnders, a fixture for the end-to-end tests.",
+      "aired": "1996-03-12",
+      "year": 1996,
+      "rating": "PG",
+      "tags": [
+       "Soap"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-bbc1-junctions-1996",
+   "file": "e2e-bbc1-junctions-1996.mp4",
+   "break": true,
+   "title": "Continuity",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Continuity"
+    }
+   ],
+   "description": "From: BBC One junctions 1996"
+  },
+  {
+   "id": "e2e-bbc-nine-o-clock-news-1",
+   "title": null,
+   "file": "BBC Nine O’Clock News 1.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "BBC Nine O’Clock News",
+     "episode": "BBC Nine O’Clock News 1",
+     "info": {
+      "show": "BBC Nine O’Clock News",
+      "archive": {
+       "id": "e2e-bbc-nine-o-clock-news-1"
+      },
+      "kind": "show",
+      "episode": 1,
+      "episodeTitle": "12 March 1997",
+      "showSummary": "BBC Nine O’Clock News, a fixture for the end-to-end tests.",
+      "aired": "1997-03-12",
+      "year": 1997,
+      "tags": [
+       "News"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-casualty-11x05",
+   "title": null,
+   "file": "Casualty 11x05.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Casualty",
+     "episode": "Casualty 11x05",
+     "info": {
+      "show": "Casualty",
+      "archive": {
+       "id": "e2e-casualty-11x05"
+      },
+      "kind": "show",
+      "season": 11,
+      "episode": 5,
+      "showSummary": "Casualty, a fixture for the end-to-end tests.",
+      "aired": "1996-10-05",
+      "year": 1996,
+      "rating": "12",
+      "tags": [
+       "Drama"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-bergerac-9x02",
+   "title": null,
+   "file": "Bergerac 9x02.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Bergerac",
+     "episode": "Bergerac 9x02",
+     "info": {
+      "show": "Bergerac",
+      "archive": {
+       "id": "e2e-bergerac-9x02"
+      },
+      "kind": "show",
+      "season": 9,
+      "episode": 2,
+      "episodeTitle": "Fires in the Fall",
+      "showSummary": "Bergerac, a fixture for the end-to-end tests.",
+      "aired": "1991-01-05",
+      "year": 1991,
+      "rating": "PG",
+      "tags": [
+       "Crime",
+       "Drama"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-brassed-off-1996",
+   "title": "Film: Brassed Off (1996)",
+   "file": "e2e-brassed-off-1996.mp4",
+   "description": "Brassed Off, a film for the end-to-end tests.",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Brassed Off (1996)",
+     "info": {
+      "show": "Brassed Off",
+      "archive": {
+       "id": "e2e-brassed-off-1996"
+      },
+      "kind": "film",
+      "year": 1996,
+      "rating": "15",
+      "showSummary": "Brassed Off, a film for the end-to-end tests.",
+      "tags": [
+       "Comedy",
+       "Drama"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "slots": [
+  [0,21600],
+  [1,43200],
+  [2,1800],
+  [3,120],
+  [4,1680],
+  [3,120,120],
+  [5,3480],
+  [3,120,240],
+  [6,3480],
+  [3,120,360],
+  [7,7080],
+  [0,3600]
+ ]
+}

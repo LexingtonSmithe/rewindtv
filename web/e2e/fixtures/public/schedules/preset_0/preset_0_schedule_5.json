@@ -1,0 +1,166 @@
+{
+ "channel": "Channel 5",
+ "number": 5,
+ "loudness_target": -29,
+ "version": 2,
+ "media": [
+  {
+   "id": "closedown",
+   "closedown": true,
+   "title": "Closedown",
+   "file": "",
+   "chapters": [],
+   "timing": "exact",
+   "description": "This channel has closed down. Transmission resumes shortly."
+  },
+  {
+   "id": "e2e-the-queen-s-nose-1x01",
+   "title": null,
+   "file": "The Queen’s Nose 1x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "The Queen’s Nose",
+     "episode": "The Queen’s Nose 1x01",
+     "info": {
+      "show": "The Queen’s Nose",
+      "archive": {
+       "id": "e2e-the-queen-s-nose-1x01"
+      },
+      "kind": "show",
+      "season": 1,
+      "episode": 1,
+      "showSummary": "The Queen’s Nose, a fixture for the end-to-end tests.",
+      "aired": "1995-11-14",
+      "year": 1995,
+      "rating": "U",
+      "tags": [
+       "Children's",
+       "Fantasy"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-cbbc-links-1995",
+   "file": "e2e-cbbc-links-1995.mp4",
+   "break": true,
+   "title": "Continuity",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Continuity"
+    }
+   ],
+   "description": "From: CBBC links 1995"
+  },
+  {
+   "id": "e2e-byker-grove-5x01",
+   "title": null,
+   "file": "Byker Grove 5x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Byker Grove",
+     "episode": "Byker Grove 5x01",
+     "info": {
+      "show": "Byker Grove",
+      "archive": {
+       "id": "e2e-byker-grove-5x01"
+      },
+      "kind": "show",
+      "season": 5,
+      "episode": 1,
+      "showSummary": "Byker Grove, a fixture for the end-to-end tests.",
+      "aired": "1993-01-04",
+      "year": 1993,
+      "rating": "PG",
+      "tags": [
+       "Children's",
+       "Drama"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-cbbc-1995",
+   "title": "CBBC 1995",
+   "file": "e2e-cbbc-1995.mp4",
+   "description": "CBBC 1995, recorded off air.",
+   "timing": "none",
+   "chapters": []
+  },
+  {
+   "id": "e2e-byker-grove-5x02",
+   "title": null,
+   "file": "Byker Grove 5x02.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Byker Grove",
+     "episode": "Byker Grove 5x02",
+     "info": {
+      "show": "Byker Grove",
+      "archive": {
+       "id": "e2e-byker-grove-5x02"
+      },
+      "kind": "show",
+      "season": 5,
+      "episode": 2,
+      "showSummary": "Byker Grove, a fixture for the end-to-end tests.",
+      "aired": "1993-01-11",
+      "year": 1993,
+      "rating": "PG",
+      "tags": [
+       "Children's",
+       "Drama"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-the-iron-giant-1999",
+   "title": "Film: The Iron Giant (1999)",
+   "file": "e2e-the-iron-giant-1999.mp4",
+   "description": "The Iron Giant, a film for the end-to-end tests.",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "The Iron Giant (1999)",
+     "info": {
+      "show": "The Iron Giant",
+      "archive": {
+       "id": "e2e-the-iron-giant-1999"
+      },
+      "kind": "film",
+      "year": 1999,
+      "rating": "U",
+      "showSummary": "The Iron Giant, a film for the end-to-end tests.",
+      "tags": [
+       "Children's",
+       "Animation"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "slots": [
+  [0,25200],
+  [1,1800],
+  [2,60],
+  [3,1740],
+  [4,32400],
+  [5,1800],
+  [6,5400],
+  [0,18000]
+ ]
+}

@@ -1,0 +1,58 @@
+{
+ "channels": {
+  "1": [
+   {
+    "key": "Desmond’s",
+    "name": "Desmond’s",
+    "kind": "show",
+    "year": 1993,
+    "episodes": 3,
+    "channels": [1]
+   }
+  ],
+  "2": [
+   {
+    "key": "Drop the Dead Donkey",
+    "name": "Drop the Dead Donkey",
+    "kind": "show",
+    "year": 1993,
+    "episodes": 2,
+    "channels": [2]
+   },
+   {
+    "key": "Absolutely",
+    "name": "Absolutely",
+    "kind": "show",
+    "year": 1993,
+    "episodes": 2,
+    "channels": [2]
+   }
+  ]
+ },
+ "entries": [
+  {
+   "key": "Absolutely",
+   "name": "Absolutely",
+   "kind": "show",
+   "year": 1993,
+   "episodes": 2,
+   "channels": [2]
+  },
+  {
+   "key": "Desmond’s",
+   "name": "Desmond’s",
+   "kind": "show",
+   "year": 1993,
+   "episodes": 3,
+   "channels": [1]
+  },
+  {
+   "key": "Drop the Dead Donkey",
+   "name": "Drop the Dead Donkey",
+   "kind": "show",
+   "year": 1993,
+   "episodes": 2,
+   "channels": [2]
+  }
+ ]
+}

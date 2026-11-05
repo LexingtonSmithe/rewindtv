@@ -1,0 +1,42 @@
+{
+ "updated": "2026-01-01",
+ "built": "2026-01-01T03:00:00+00:00",
+ "hours": 1234,
+ "episodes": 0,
+ "programmes": 0,
+ "films": 0,
+ "tapes": 6,
+ "rules": {
+  "max_share": 0.06,
+  "max_per_day": 4,
+  "repeat_gap_hours": 3,
+  "film_gap_hours": 16,
+  "max_loop_days": 365
+ },
+ "channels": [
+  {
+   "number": 1,
+   "loop_days": 1,
+   "programmes": 0,
+   "episodes": 0,
+   "episode_hours": 0,
+   "tapes": 4,
+   "tape_hours": 0,
+   "films": 0,
+   "hours": [0,24],
+   "biggest": []
+  },
+  {
+   "number": 2,
+   "loop_days": 1,
+   "programmes": 0,
+   "episodes": 0,
+   "episode_hours": 0,
+   "tapes": 2,
+   "tape_hours": 0,
+   "films": 0,
+   "hours": [0,24],
+   "biggest": []
+  }
+ ]
+}

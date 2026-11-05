@@ -11,6 +11,9 @@ web/dist/
 web/.wrangler/
 # Local secrets for `wrangler pages dev` (TURNSTILE_SECRET...)
 web/.dev.vars
+# Playwright's reports and traces from `npm run e2e`
+web/playwright-report/
+web/test-results/
 
 # What the tools write: reports/function_reports/ (what a service wrote after it acted: the viewer reports page,
 # request timings, unresolved and resolved-check names, the import report) and reports/user_reports/ (what the

@@ -1,0 +1,205 @@
+{
+ "channel": "Channel 2",
+ "number": 2,
+ "loudness_target": -29,
+ "version": 2,
+ "media": [
+  {
+   "id": "closedown",
+   "closedown": true,
+   "title": "Closedown",
+   "file": "",
+   "chapters": [],
+   "timing": "exact",
+   "description": "This channel has closed down. Transmission resumes shortly."
+  },
+  {
+   "id": "e2e-bbc2-daytime-1992",
+   "title": "BBC Two Daytime 1992 (PAL VHS)",
+   "file": "e2e-bbc2-daytime-1992.mp4",
+   "description": "BBC Two Daytime 1992 (PAL VHS), recorded off air.",
+   "timing": "none",
+   "chapters": []
+  },
+  {
+   "id": "e2e-red-dwarf-3x01",
+   "title": null,
+   "file": "Red Dwarf 3x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Red Dwarf",
+     "episode": "Red Dwarf 3x01",
+     "info": {
+      "show": "Red Dwarf",
+      "archive": {
+       "id": "e2e-red-dwarf-3x01"
+      },
+      "kind": "show",
+      "season": 3,
+      "episode": 1,
+      "episodeTitle": "Backwards",
+      "showSummary": "Red Dwarf, a fixture for the end-to-end tests.",
+      "aired": "1989-11-14",
+      "year": 1989,
+      "rating": "PG",
+      "tags": [
+       "Comedy",
+       "Sitcom",
+       "Science Fiction"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-bbc2-junctions-1992",
+   "file": "e2e-bbc2-junctions-1992.mp4",
+   "break": true,
+   "title": "Continuity",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Continuity"
+    }
+   ],
+   "description": "From: BBC Two junctions 1992"
+  },
+  {
+   "id": "e2e-red-dwarf-3x02",
+   "title": null,
+   "file": "Red Dwarf 3x02.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Red Dwarf",
+     "episode": "Red Dwarf 3x02",
+     "info": {
+      "show": "Red Dwarf",
+      "archive": {
+       "id": "e2e-red-dwarf-3x02"
+      },
+      "kind": "show",
+      "season": 3,
+      "episode": 2,
+      "episodeTitle": "Marooned",
+      "showSummary": "Red Dwarf, a fixture for the end-to-end tests.",
+      "aired": "1989-11-15",
+      "year": 1989,
+      "rating": "PG",
+      "tags": [
+       "Comedy",
+       "Sitcom",
+       "Science Fiction"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-have-i-got-news-for-you-5x03",
+   "title": null,
+   "file": "Have I Got News for You 5x03.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Have I Got News for You",
+     "episode": "Have I Got News for You 5x03",
+     "info": {
+      "show": "Have I Got News for You",
+      "archive": {
+       "id": "e2e-have-i-got-news-for-you-5x03"
+      },
+      "kind": "show",
+      "season": 5,
+      "episode": 3,
+      "showSummary": "Have I Got News for You, a fixture for the end-to-end tests.",
+      "aired": "1993-05-14",
+      "year": 1993,
+      "rating": "12",
+      "ratingEstimated": true,
+      "tags": [
+       "Panel Show"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-withnail-and-i-1987",
+   "title": "Film: Withnail and I (1987)",
+   "file": "e2e-withnail-and-i-1987.mp4",
+   "description": "Withnail and I, a film for the end-to-end tests.",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Withnail and I (1987)",
+     "info": {
+      "show": "Withnail and I",
+      "archive": {
+       "id": "e2e-withnail-and-i-1987"
+      },
+      "kind": "film",
+      "year": 1987,
+      "rating": "15",
+      "showSummary": "Withnail and I, a film for the end-to-end tests.",
+      "tags": [
+       "Comedy"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-red-dwarf-3x03",
+   "title": null,
+   "file": "Red Dwarf 3x03.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Red Dwarf",
+     "episode": "Red Dwarf 3x03",
+     "info": {
+      "show": "Red Dwarf",
+      "archive": {
+       "id": "e2e-red-dwarf-3x03"
+      },
+      "kind": "show",
+      "season": 3,
+      "episode": 3,
+      "episodeTitle": "Polymorph",
+      "showSummary": "Red Dwarf, a fixture for the end-to-end tests.",
+      "aired": "1989-11-16",
+      "year": 1989,
+      "rating": "PG",
+      "tags": [
+       "Comedy",
+       "Sitcom",
+       "Science Fiction"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "slots": [
+  [0,25200],
+  [1,43200],
+  [2,1800],
+  [3,120],
+  [4,1800],
+  [3,120,120],
+  [5,1800],
+  [3,120,240],
+  [6,7200],
+  [3,120,360],
+  [7,1800],
+  [0,3120]
+ ]
+}

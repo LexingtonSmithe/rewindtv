@@ -1,0 +1,496 @@
+{
+ "channels": {
+  "1": [
+   {
+    "key": "e2e-bbc1-daytime-1996",
+    "name": "BBC One Daytime (12 March 1996)",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "EastEnders",
+    "name": "EastEnders",
+    "kind": "show",
+    "year": 1996,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "e2e-bbc1-junctions-1996",
+    "name": "BBC One junctions 1996",
+    "kind": "reel",
+    "year": null,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "BBC Nine O’Clock News",
+    "name": "BBC Nine O’Clock News",
+    "kind": "news",
+    "year": 1997,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "Casualty",
+    "name": "Casualty",
+    "kind": "show",
+    "year": 1996,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "Bergerac",
+    "name": "Bergerac",
+    "kind": "show",
+    "year": 1991,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "Film: Brassed Off (1996)",
+    "name": "Brassed Off",
+    "kind": "film",
+    "year": 1996,
+    "episodes": 1,
+    "channels": [1]
+   }
+  ],
+  "2": [
+   {
+    "key": "e2e-bbc2-daytime-1992",
+    "name": "BBC Two Daytime 1992 (PAL VHS)",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [2]
+   },
+   {
+    "key": "Red Dwarf",
+    "name": "Red Dwarf",
+    "kind": "show",
+    "year": 1989,
+    "episodes": 3,
+    "channels": [2]
+   },
+   {
+    "key": "e2e-bbc2-junctions-1992",
+    "name": "BBC Two junctions 1992",
+    "kind": "reel",
+    "year": null,
+    "episodes": 1,
+    "channels": [2]
+   },
+   {
+    "key": "Have I Got News for You",
+    "name": "Have I Got News for You",
+    "kind": "show",
+    "year": 1993,
+    "episodes": 1,
+    "channels": [2]
+   },
+   {
+    "key": "Film: Withnail and I (1987)",
+    "name": "Withnail and I",
+    "kind": "film",
+    "year": 1987,
+    "episodes": 1,
+    "channels": [2]
+   }
+  ],
+  "3": [
+   {
+    "key": "e2e-itv-morning-1994",
+    "name": "ITV Morning 1994",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [3]
+   },
+   {
+    "key": "Coronation Street",
+    "name": "Coronation Street",
+    "kind": "show",
+    "year": 1995,
+    "episodes": 1,
+    "channels": [3]
+   },
+   {
+    "key": "e2e-adverts-1994",
+    "name": "1994 adverts",
+    "kind": "reel",
+    "year": null,
+    "episodes": 1,
+    "channels": [3]
+   },
+   {
+    "key": "The Bill",
+    "name": "The Bill",
+    "kind": "show",
+    "year": 1994,
+    "episodes": 1,
+    "channels": [3]
+   },
+   {
+    "key": "Film: Zulu (1964)",
+    "name": "Zulu",
+    "kind": "film",
+    "year": 1964,
+    "episodes": 1,
+    "channels": [3]
+   },
+   {
+    "key": "e2e-itv-late-1997",
+    "name": "ITV Late Night 1997",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [3]
+   }
+  ],
+  "4": [
+   {
+    "key": "e2e-c4-daytime-1999",
+    "name": "Channel 4 Daytime 1999",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [4]
+   },
+   {
+    "key": "e2e-c4-adverts-1999",
+    "name": "1999 Channel 4 adverts",
+    "kind": "reel",
+    "year": null,
+    "episodes": 1,
+    "channels": [4]
+   },
+   {
+    "key": "Brookside",
+    "name": "Brookside",
+    "kind": "show",
+    "year": 1999,
+    "episodes": 2,
+    "channels": [4]
+   },
+   {
+    "key": "Father Ted",
+    "name": "Father Ted",
+    "kind": "show",
+    "year": 1996,
+    "episodes": 3,
+    "channels": [4]
+   },
+   {
+    "key": "Film: Shallow Grave (1994)",
+    "name": "Shallow Grave",
+    "kind": "film",
+    "year": 1994,
+    "episodes": 1,
+    "channels": [4]
+   },
+   {
+    "key": "e2e-c4-daytime-2001",
+    "name": "Channel 4 Daytime 2001",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [4]
+   },
+   {
+    "key": "Spaced",
+    "name": "Spaced",
+    "kind": "show",
+    "year": 1999,
+    "episodes": 1,
+    "channels": [4]
+   }
+  ],
+  "5": [
+   {
+    "key": "The Queen’s Nose",
+    "name": "The Queen’s Nose",
+    "kind": "show",
+    "year": 1995,
+    "episodes": 1,
+    "channels": [5]
+   },
+   {
+    "key": "e2e-cbbc-links-1995",
+    "name": "CBBC links 1995",
+    "kind": "reel",
+    "year": null,
+    "episodes": 1,
+    "channels": [5]
+   },
+   {
+    "key": "Byker Grove",
+    "name": "Byker Grove",
+    "kind": "show",
+    "year": 1993,
+    "episodes": 2,
+    "channels": [5]
+   },
+   {
+    "key": "e2e-cbbc-1995",
+    "name": "CBBC 1995",
+    "kind": "tape",
+    "year": null,
+    "episodes": 1,
+    "channels": [5]
+   },
+   {
+    "key": "Film: The Iron Giant (1999)",
+    "name": "The Iron Giant",
+    "kind": "film",
+    "year": 1999,
+    "episodes": 1,
+    "channels": [5]
+   }
+  ]
+ },
+ "entries": [
+  {
+   "key": "e2e-adverts-1994",
+   "name": "1994 adverts",
+   "kind": "reel",
+   "year": null,
+   "episodes": 1,
+   "channels": [3]
+  },
+  {
+   "key": "e2e-c4-adverts-1999",
+   "name": "1999 Channel 4 adverts",
+   "kind": "reel",
+   "year": null,
+   "episodes": 1,
+   "channels": [4]
+  },
+  {
+   "key": "BBC Nine O’Clock News",
+   "name": "BBC Nine O’Clock News",
+   "kind": "news",
+   "year": 1997,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "e2e-bbc1-daytime-1996",
+   "name": "BBC One Daytime (12 March 1996)",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "e2e-bbc1-junctions-1996",
+   "name": "BBC One junctions 1996",
+   "kind": "reel",
+   "year": null,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "e2e-bbc2-daytime-1992",
+   "name": "BBC Two Daytime 1992 (PAL VHS)",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [2]
+  },
+  {
+   "key": "e2e-bbc2-junctions-1992",
+   "name": "BBC Two junctions 1992",
+   "kind": "reel",
+   "year": null,
+   "episodes": 1,
+   "channels": [2]
+  },
+  {
+   "key": "Bergerac",
+   "name": "Bergerac",
+   "kind": "show",
+   "year": 1991,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "Film: Brassed Off (1996)",
+   "name": "Brassed Off",
+   "kind": "film",
+   "year": 1996,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "Brookside",
+   "name": "Brookside",
+   "kind": "show",
+   "year": 1999,
+   "episodes": 2,
+   "channels": [4]
+  },
+  {
+   "key": "Byker Grove",
+   "name": "Byker Grove",
+   "kind": "show",
+   "year": 1993,
+   "episodes": 2,
+   "channels": [5]
+  },
+  {
+   "key": "Casualty",
+   "name": "Casualty",
+   "kind": "show",
+   "year": 1996,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "e2e-cbbc-1995",
+   "name": "CBBC 1995",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [5]
+  },
+  {
+   "key": "e2e-cbbc-links-1995",
+   "name": "CBBC links 1995",
+   "kind": "reel",
+   "year": null,
+   "episodes": 1,
+   "channels": [5]
+  },
+  {
+   "key": "e2e-c4-daytime-1999",
+   "name": "Channel 4 Daytime 1999",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [4]
+  },
+  {
+   "key": "e2e-c4-daytime-2001",
+   "name": "Channel 4 Daytime 2001",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [4]
+  },
+  {
+   "key": "Coronation Street",
+   "name": "Coronation Street",
+   "kind": "show",
+   "year": 1995,
+   "episodes": 1,
+   "channels": [3]
+  },
+  {
+   "key": "EastEnders",
+   "name": "EastEnders",
+   "kind": "show",
+   "year": 1996,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "Father Ted",
+   "name": "Father Ted",
+   "kind": "show",
+   "year": 1996,
+   "episodes": 3,
+   "channels": [4]
+  },
+  {
+   "key": "Have I Got News for You",
+   "name": "Have I Got News for You",
+   "kind": "show",
+   "year": 1993,
+   "episodes": 1,
+   "channels": [2]
+  },
+  {
+   "key": "e2e-itv-late-1997",
+   "name": "ITV Late Night 1997",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [3]
+  },
+  {
+   "key": "e2e-itv-morning-1994",
+   "name": "ITV Morning 1994",
+   "kind": "tape",
+   "year": null,
+   "episodes": 1,
+   "channels": [3]
+  },
+  {
+   "key": "Red Dwarf",
+   "name": "Red Dwarf",
+   "kind": "show",
+   "year": 1989,
+   "episodes": 3,
+   "channels": [2]
+  },
+  {
+   "key": "Film: Shallow Grave (1994)",
+   "name": "Shallow Grave",
+   "kind": "film",
+   "year": 1994,
+   "episodes": 1,
+   "channels": [4]
+  },
+  {
+   "key": "Spaced",
+   "name": "Spaced",
+   "kind": "show",
+   "year": 1999,
+   "episodes": 1,
+   "channels": [4]
+  },
+  {
+   "key": "The Bill",
+   "name": "The Bill",
+   "kind": "show",
+   "year": 1994,
+   "episodes": 1,
+   "channels": [3]
+  },
+  {
+   "key": "Film: The Iron Giant (1999)",
+   "name": "The Iron Giant",
+   "kind": "film",
+   "year": 1999,
+   "episodes": 1,
+   "channels": [5]
+  },
+  {
+   "key": "The Queen’s Nose",
+   "name": "The Queen’s Nose",
+   "kind": "show",
+   "year": 1995,
+   "episodes": 1,
+   "channels": [5]
+  },
+  {
+   "key": "Film: Withnail and I (1987)",
+   "name": "Withnail and I",
+   "kind": "film",
+   "year": 1987,
+   "episodes": 1,
+   "channels": [2]
+  },
+  {
+   "key": "Film: Zulu (1964)",
+   "name": "Zulu",
+   "kind": "film",
+   "year": 1964,
+   "episodes": 1,
+   "channels": [3]
+  }
+ ]
+}

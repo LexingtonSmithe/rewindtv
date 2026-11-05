@@ -1,0 +1,612 @@
+// Writes the e2e fixtures in public/: each preset's schedules, listings and stats, laid out the way
+// tools/rewind/services/schedule.py lays out the profile shape it imagines (see README.md). Run it from web/ after
+// changing it, and commit what it writes:
+//
+//   node e2e/fixtures/make.ts
+//
+// Every loop must add up to whole days; the script stops if one doesn't.
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { PanelInfo } from '../../src/lib/panel.ts';
+import type { Chapter, Media, ScheduleFile } from '../../src/lib/schedule.ts';
+
+const DAY = 86400;
+const OUT = join(import.meta.dirname, 'public', 'schedules');
+
+// ---------- what goes on air ----------
+
+const CLOSED = 'This channel has closed down. Transmission resumes shortly.';
+
+const closedown: Media = {
+  id: 'closedown',
+  closedown: true,
+  title: 'Closedown',
+  file: '',
+  chapters: [],
+  timing: 'exact',
+  description: CLOSED,
+};
+
+/** A break piece cut from a reel: adverts on ITV and Channel 4, continuity on the BBC. */
+function reel(id: string, title: string, adverts = true): Media {
+  return {
+    id,
+    file: `${id}.mp4`,
+    break: true,
+    title: adverts ? 'Advertisements' : 'Continuity',
+    timing: 'exact',
+    chapters: [{ at: 0, title: adverts ? 'Adverts' : 'Continuity' }],
+    description: `From: ${title}`,
+  };
+}
+
+/** An off-air tape played whole, optionally with the programmes on it as chapters. */
+function tape(id: string, title: string, chapters: Chapter[] = [], extra: Partial<Media> = {}): Media {
+  return {
+    id,
+    title,
+    file: `${id}.mp4`,
+    description: `${title}, recorded off air.`,
+    timing: chapters.length ? 'exact' : 'none',
+    chapters,
+    ...extra,
+  };
+}
+
+interface EpisodeOf {
+  show: string;
+  season?: number;
+  episode: number;
+  episodeTitle?: string;
+  aired: string;
+  rating?: string;
+  ratingEstimated?: boolean;
+  tags: string[];
+  summary?: string;
+  /** The upload's own title. Most episodes have none: the scheduler writes `"title": null` and the site names them
+   * from their chapter, so only a few fixtures carry one. */
+  uploadTitle?: string;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/** An episode of a show, with the P301 info the scheduler stamps on its chapter. */
+function episode(e: EpisodeOf): Media {
+  const code = e.season === undefined ? `${e.episode}` : `${e.season}x${pad(e.episode)}`;
+  const id = `e2e-${slug(e.show)}-${slug(code)}`;
+  const info: PanelInfo = {
+    show: e.show,
+    archive: { id },
+    kind: 'show',
+    ...(e.season === undefined ? {} : { season: e.season }),
+    episode: e.episode,
+    ...(e.episodeTitle ? { episodeTitle: e.episodeTitle } : {}),
+    ...(e.summary ? { episodeSummary: e.summary } : {}),
+    showSummary: `${e.show}, a fixture for the end-to-end tests.`,
+    aired: e.aired,
+    year: Number(e.aired.slice(0, 4)),
+    ...(e.rating ? { rating: e.rating } : {}),
+    ...(e.ratingEstimated ? { ratingEstimated: true } : {}),
+    tags: e.tags,
+  };
+  return {
+    id,
+    title: e.uploadTitle ?? null,
+    file: `${e.show} ${code}.mp4`,
+    timing: 'exact',
+    chapters: [{ at: 0, title: e.show, episode: `${e.show} ${code}`, info }],
+  };
+}
+
+/** A film; on a commercial channel it's shown in parts (the same media, from different start points). */
+function film(name: string, year: number, rating: string, tags: string[], ratingEstimated = false): Media {
+  const id = `e2e-${slug(name)}-${year}`;
+  return {
+    id,
+    title: `Film: ${name} (${year})`,
+    file: `${id}.mp4`,
+    description: `${name}, a film for the end-to-end tests.`,
+    timing: 'exact',
+    chapters: [
+      {
+        at: 0,
+        title: `${name} (${year})`,
+        info: {
+          show: name,
+          archive: { id },
+          kind: 'film',
+          year,
+          rating,
+          ...(ratingEstimated ? { ratingEstimated: true } : {}),
+          showSummary: `${name}, a film for the end-to-end tests.`,
+          tags,
+        },
+      },
+    ],
+  };
+}
+
+// ---------- laying a channel out ----------
+
+/** [what, how long, from where in the file] */
+type Run = [Media, number, number?];
+
+function channel(number: number, runs: Run[], loudnessTarget: number | null = -29): ScheduleFile {
+  const total = runs.reduce((t, [, d]) => t + d, 0);
+  if (total % DAY) throw new Error(`channel ${number}: the loop is ${total}s, not whole days`);
+  const media: Media[] = [];
+  const index = new Map<Media, number>();
+  const slots: [number, number, number?][] = runs.map(([m, d, start]) => {
+    let i = index.get(m);
+    if (i === undefined) {
+      i = media.push(m) - 1;
+      index.set(m, i);
+    }
+    return start ? [i, d, start] : [i, d];
+  });
+  return { channel: `Channel ${number}`, number, loudness_target: loudnessTarget, version: 2, media, slots };
+}
+
+/** The same runs over and over, to fill `seconds`. */
+function repeat(runs: Run[], times: number): Run[] {
+  return Array.from({ length: times }, () => runs).flat();
+}
+
+// ---------- listings and stats ----------
+
+interface Listing {
+  key: string;
+  name: string;
+  kind: 'show' | 'news' | 'tape' | 'film' | 'reel';
+  year: number | null;
+  episodes: number;
+}
+
+/** What a channel shows, keyed the way the scheduler keys listings.json. */
+function listingsOf(file: ScheduleFile): Listing[] {
+  const seen = new Map<string, Listing>();
+  const eps = new Map<string, Set<string>>();
+  for (const m of file.media ?? []) {
+    if (m.closedown) continue;
+    const info = m.chapters?.[0]?.info;
+    const title = m.title ?? '';
+    let l: Listing;
+    if (m.break) l = { key: m.id, name: m.description!.replace(/^From: /, ''), kind: 'reel', year: null, episodes: 1 };
+    else if (title.startsWith('Film: '))
+      l = { key: title, name: info!.show, kind: 'film', year: info!.year ?? null, episodes: 1 };
+    else if (info) {
+      const kind = info.tags?.includes('News') ? 'news' : 'show';
+      l = { key: info.show, name: info.show, kind, year: info.year ?? null, episodes: 0 };
+      const set = eps.get(info.show) ?? new Set<string>();
+      set.add(m.id);
+      eps.set(info.show, set);
+    } else l = { key: m.id, name: title, kind: 'tape', year: null, episodes: 1 };
+    if (!seen.has(`${l.kind}/${l.key}`)) seen.set(`${l.kind}/${l.key}`, l);
+  }
+  return [...seen.values()].map((l) => (l.episodes ? l : { ...l, episodes: eps.get(l.key)?.size ?? 0 }));
+}
+
+function listingsFile(files: ScheduleFile[]): unknown {
+  const channels: Record<string, (Listing & { channels: number[] })[]> = {};
+  const merged = new Map<string, Listing & { channels: number[] }>();
+  for (const f of files) {
+    channels[String(f.number)] = listingsOf(f).map((l) => ({ ...l, channels: [f.number] }));
+    for (const l of listingsOf(f)) {
+      const m = merged.get(`${l.kind}/${l.key}`) ?? { ...l, channels: [] };
+      m.channels = [...new Set([...m.channels, f.number])].sort();
+      merged.set(`${l.kind}/${l.key}`, m);
+    }
+  }
+  const entries = [...merged.values()].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  return { channels, entries };
+}
+
+function statsFile(files: ScheduleFile[], built: string, hours: Record<number, [number, number]> = {}): unknown {
+  const chans = files.map((f) => {
+    const l = listingsOf(f);
+    const total = (f.slots ?? []).reduce((t, [, d]) => t + d, 0);
+    const shows = l.filter((x) => x.kind === 'show');
+    return {
+      number: f.number,
+      loop_days: total / DAY,
+      programmes: shows.length,
+      episodes: shows.reduce((t, x) => t + x.episodes, 0),
+      episode_hours: 0,
+      tapes: l.filter((x) => x.kind === 'tape').length,
+      tape_hours: 0,
+      films: l.filter((x) => x.kind === 'film').length,
+      hours: hours[f.number] ?? [0, 24],
+      biggest: shows.slice(0, 2).map((x) => ({ name: x.name, episodes: x.episodes })),
+    };
+  });
+  const sum = (k: 'programmes' | 'episodes' | 'films' | 'tapes') => chans.reduce((t, c) => t + c[k], 0);
+  return {
+    updated: built.slice(0, 10),
+    built,
+    hours: 1234,
+    episodes: sum('episodes'),
+    programmes: sum('programmes'),
+    films: sum('films'),
+    tapes: sum('tapes'),
+    rules: { max_share: 0.06, max_per_day: 4, repeat_gap_hours: 3, film_gap_hours: 16, max_loop_days: 365 },
+    channels: chans,
+  };
+}
+
+/** JSON a person can read in a diff: indented, but each slot (or other short array of numbers) on one line. */
+function write(path: string, data: unknown): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const text = JSON.stringify(data, null, 1).replace(
+    /\[\s*(-?[\d.]+(?:,\s*-?[\d.]+)*)\s*\]/g,
+    (_, nums: string) => `[${nums.replace(/\s+/g, '')}]`,
+  );
+  writeFileSync(path, `${text}\n`);
+}
+
+function preset(id: string, files: ScheduleFile[], built: string, hours?: Record<number, [number, number]>): void {
+  for (const f of files) write(join(OUT, id, `${id}_schedule_${f.number}.json`), f);
+  write(join(OUT, id, `${id}_listings.json`), listingsFile(files));
+  write(join(OUT, id, `${id}_stats.json`), statsFile(files, built, hours));
+}
+
+// ---------- preset_0: Classic-like, five full channels ----------
+
+function classic(): void {
+  const bbc1Junction = reel('e2e-bbc1-junctions-1996', 'BBC One junctions 1996', false);
+  const bbc2Junction = reel('e2e-bbc2-junctions-1992', 'BBC Two junctions 1992', false);
+  const itvAds = reel('e2e-adverts-1994', '1994 adverts');
+  const c4Ads = reel('e2e-c4-adverts-1999', '1999 Channel 4 adverts');
+  const cbbcJunction = reel('e2e-cbbc-links-1995', 'CBBC links 1995', false);
+
+  // BBC One: a daytime tape split into programmes (with a filler chapter), soap, news, drama, a film straight through.
+  const daytime = tape('e2e-bbc1-daytime-1996', 'BBC One Daytime (12 March 1996)', [
+    { at: 0, title: 'Breakfast News' },
+    { at: 10800, title: 'Continuity' },
+    { at: 10920, title: 'Going for a Song (12 March 1996)' },
+    { at: 12720, title: 'Neighbours' },
+  ]);
+  const ch1 = channel(1, [
+    [closedown, 21600],
+    [daytime, 43200],
+    [episode({ show: 'EastEnders', episode: 1290, aired: '1996-03-12', rating: 'PG', tags: ['Soap'] }), 1800],
+    [bbc1Junction, 120],
+    [
+      episode({
+        show: 'BBC Nine O’Clock News',
+        episode: 1,
+        episodeTitle: '12 March 1997',
+        aired: '1997-03-12',
+        tags: ['News'],
+      }),
+      1680,
+    ],
+    [bbc1Junction, 120, 120],
+    [episode({ show: 'Casualty', season: 11, episode: 5, aired: '1996-10-05', rating: '12', tags: ['Drama'] }), 3480],
+    [bbc1Junction, 120, 240],
+    [
+      episode({
+        show: 'Bergerac',
+        season: 9,
+        episode: 2,
+        episodeTitle: 'Fires in the Fall',
+        aired: '1991-01-05',
+        rating: 'PG',
+        tags: ['Crime', 'Drama'],
+      }),
+      3480,
+    ],
+    [bbc1Junction, 120, 360],
+    [film('Brassed Off', 1996, '15', ['Comedy', 'Drama']), 7080],
+    [closedown, 3600],
+  ]);
+
+  // BBC Two: Red Dwarf (the owner's favourite) around a panel show and a film.
+  const rd = (e: number, t: string) =>
+    episode({
+      show: 'Red Dwarf',
+      season: 3,
+      episode: e,
+      episodeTitle: t,
+      aired: `1989-11-${pad(13 + e)}`,
+      rating: 'PG',
+      tags: ['Comedy', 'Sitcom', 'Science Fiction'],
+    });
+  const ch2 = channel(2, [
+    [closedown, 25200],
+    [tape('e2e-bbc2-daytime-1992', 'BBC Two Daytime 1992 (PAL VHS)'), 43200],
+    [rd(1, 'Backwards'), 1800],
+    [bbc2Junction, 120],
+    [rd(2, 'Marooned'), 1800],
+    [bbc2Junction, 120, 120],
+    [
+      episode({
+        show: 'Have I Got News for You',
+        season: 5,
+        episode: 3,
+        aired: '1993-05-14',
+        rating: '12',
+        ratingEstimated: true,
+        tags: ['Panel Show'],
+      }),
+      1800,
+    ],
+    [bbc2Junction, 120, 240],
+    [film('Withnail and I', 1987, '15', ['Comedy']), 7200],
+    [bbc2Junction, 120, 360],
+    [rd(3, 'Polymorph'), 1800],
+    [closedown, 3120],
+  ]);
+
+  // ITV: soap, adverts, a police drama with an estimated rating, a film in two parts.
+  const zulu = film('Zulu', 1964, 'PG', ['War', 'Action']);
+  const ch3 = channel(3, [
+    [closedown, 21600],
+    [tape('e2e-itv-morning-1994', 'ITV Morning 1994', [], { date: '1994-03-14', region: 'Central', lufs: -24 }), 48600],
+    [
+      episode({
+        show: 'Coronation Street',
+        uploadTitle: 'Coronation Street - Episode 3901 (2 October 1995)',
+        episode: 3901,
+        aired: '1995-10-02',
+        rating: 'PG',
+        tags: ['Soap'],
+      }),
+      1800,
+    ],
+    [itvAds, 180],
+    [
+      {
+        ...episode({
+          show: 'The Bill',
+          uploadTitle: 'The Bill: The Bill 10x05',
+          season: 10,
+          episode: 5,
+          episodeTitle: 'Night Shift',
+          summary: 'A quiet night at Sun Hill turns out to be anything but.',
+          aired: '1994-01-11',
+          rating: '12',
+          ratingEstimated: true,
+          tags: ['Drama', 'Police'],
+        }),
+        lufs: -27.5,
+      },
+      1620,
+    ],
+    [itvAds, 180, 180],
+    [zulu, 3420],
+    [itvAds, 180, 360],
+    [zulu, 5220, 3420],
+    [tape('e2e-itv-late-1997', 'ITV Late Night 1997'), 3600],
+  ]);
+
+  // Channel 4: a two-day loop, so day two differs from day one.
+  const ted = (e: number, t: string) =>
+    episode({
+      show: 'Father Ted',
+      season: 2,
+      episode: e,
+      episodeTitle: t,
+      aired: `1996-03-${pad(7 + e)}`,
+      rating: '12',
+      tags: ['Comedy', 'Sitcom'],
+    });
+  const brookside = (n: number) =>
+    episode({ show: 'Brookside', episode: n, aired: '1999-02-01', rating: '12', tags: ['Soap'] });
+  const shallowGrave = film('Shallow Grave', 1994, '18', ['Thriller']);
+  const ch4 = channel(4, [
+    // day one
+    [closedown, 21600],
+    [tape('e2e-c4-daytime-1999', 'Channel 4 Daytime 1999'), 46800],
+    [c4Ads, 180],
+    [brookside(2101), 1620],
+    [c4Ads, 180, 180],
+    [ted(1, 'Hell'), 1620],
+    [c4Ads, 180, 360],
+    [ted(2, 'Think Fast, Father Ted'), 1620],
+    [c4Ads, 180, 540],
+    [shallowGrave, 3420],
+    [c4Ads, 180, 720],
+    [shallowGrave, 3420, 3420],
+    [closedown, 5400],
+    // day two
+    [closedown, 21600],
+    [tape('e2e-c4-daytime-2001', 'Channel 4 Daytime 2001'), 46800],
+    [c4Ads, 180, 900],
+    [brookside(2102), 1620],
+    [c4Ads, 180, 1080],
+    [ted(3, 'Tentacles of Doom'), 1620],
+    [c4Ads, 180, 1260],
+    [
+      episode({
+        show: 'Spaced',
+        season: 1,
+        episode: 1,
+        episodeTitle: 'Beginnings',
+        aired: '1999-09-24',
+        rating: '15',
+        tags: ['Comedy', 'Sitcom'],
+      }),
+      1620,
+    ],
+    [closedown, 12600],
+  ]);
+
+  // CBBC: open 07:00–19:00 only, animated film included; closed at 20:10.
+  const ch5 = channel(5, [
+    [closedown, 25200],
+    [
+      episode({
+        show: 'The Queen’s Nose',
+        season: 1,
+        episode: 1,
+        aired: '1995-11-14',
+        rating: 'U',
+        tags: ["Children's", 'Fantasy'],
+      }),
+      1800,
+    ],
+    [cbbcJunction, 60],
+    [
+      episode({
+        show: 'Byker Grove',
+        season: 5,
+        episode: 1,
+        aired: '1993-01-04',
+        rating: 'PG',
+        tags: ["Children's", 'Drama'],
+      }),
+      1740,
+    ],
+    [tape('e2e-cbbc-1995', 'CBBC 1995'), 32400],
+    [
+      episode({
+        show: 'Byker Grove',
+        season: 5,
+        episode: 2,
+        aired: '1993-01-11',
+        rating: 'PG',
+        tags: ["Children's", 'Drama'],
+      }),
+      1800,
+    ],
+    [film('The Iron Giant', 1999, 'U', ["Children's", 'Animation']), 5400],
+    [closedown, 18000],
+  ]);
+
+  preset('preset_0', [ch1, ch2, ch3, ch4, ch5], '2026-01-01T00:00:00+00:00', { 5: [7, 19] });
+}
+
+// ---------- preset_1: one film, includes only, every genre excluded ----------
+
+function oneFilm(): void {
+  // Films only, one film included: it plays back-to-back (a break before it and between its parts), nine times,
+  // then the scheduler fills the rest of the day with half-hour closedowns.
+  const zulu = film('Zulu', 1964, 'PG', ['War', 'Action']);
+  const ads = reel('e2e-adverts-1994', '1994 adverts');
+  const showing: Run[] = [
+    [ads, 180],
+    [zulu, 3420],
+    [ads, 180, 180],
+    [zulu, 5220, 3420],
+  ];
+  const ch1 = channel(1, [...repeat(showing, 9), [closedown, 1800], [closedown, 1800], [closedown, 1800]]);
+  // Channels 2–4 select nothing: a whole loop of closedown. Channel 5 is never written.
+  const empty = (n: number) => channel(n, [[closedown, DAY]], null);
+  preset('preset_1', [ch1, empty(2), empty(3), empty(4)], '2026-01-01T01:00:00+00:00');
+}
+
+// ---------- preset_2: a short year range ----------
+
+function shortYears(): void {
+  // One show of three episodes, all from 1993: nothing else qualifies, so it plays back-to-back all day (the
+  // max_per_day and repeat_gap rules only rank what's available, they never leave the channel empty).
+  const desmonds = [1, 2, 3].map((e) =>
+    episode({
+      show: 'Desmond’s',
+      season: 4,
+      episode: e,
+      aired: `1993-01-${pad(e * 7)}`,
+      rating: 'PG',
+      tags: ['Sitcom'],
+    }),
+  );
+  const ch1 = channel(
+    1,
+    Array.from({ length: 48 }, (_, i): Run => [desmonds[i % 3]!, 1800]),
+  );
+  // Two short shows, two episodes each, taking turns.
+  const a = [1, 2].map((e) =>
+    episode({
+      show: 'Drop the Dead Donkey',
+      season: 3,
+      episode: e,
+      aired: '1993-09-01',
+      rating: '15',
+      tags: ['Sitcom'],
+    }),
+  );
+  const b = [1, 2].map((e) =>
+    episode({ show: 'Absolutely', season: 4, episode: e, aired: '1993-04-01', tags: ['Sketch Show'] }),
+  );
+  const order = [a[0]!, b[0]!, a[1]!, b[1]!];
+  const ch2 = channel(
+    2,
+    Array.from({ length: 48 }, (_, i): Run => [order[i % 4]!, 1800]),
+  );
+  // Channels 3–5 are never written.
+  preset('preset_2', [ch1, ch2], '2026-01-01T02:00:00+00:00');
+}
+
+// ---------- preset_3: nothing but ads ----------
+
+function onlyAds(): void {
+  // Includes only reels of adverts (segments): each reel plays whole as a tape, and a commercial channel still puts
+  // a break (cut from the same reels) between them.
+  const reels = [1991, 1994, 1998, 2003].map((y) =>
+    tape(`e2e-advert-reel-${y}`, `${y} ITV Advert Compilation`, [{ at: 0, title: 'Adverts' }]),
+  );
+  const piece = reel('e2e-advert-reel-1994', '1994 ITV Advert Compilation');
+  const ch1 = channel(
+    1,
+    Array.from({ length: 144 }, (_, i): Run[] => [
+      [reels[i % 4]!, 480],
+      [piece, 120, (i % 4) * 120],
+    ]).flat(),
+  );
+  // A non-commercial channel of continuity reels only: no breaks, just the reels back to back.
+  const links = [1990, 1995].map((y) => tape(`e2e-bbc-continuity-${y}`, `BBC One Continuity ${y}`));
+  const ch2 = channel(
+    2,
+    Array.from({ length: 96 }, (_, i): Run => [links[i % 2]!, 900]),
+  );
+  preset('preset_3', [ch1, ch2], '2026-01-01T03:00:00+00:00');
+}
+
+// ---------- preset_4: limited hours and the watershed ----------
+
+function lateNight(): void {
+  // Open 18:00–02:00; an 18-rated film only after 21:00; adverts before everything.
+  const ads = reel('e2e-adverts-1993', '1993 adverts');
+  const word = (e: number) =>
+    episode({ show: 'The Word', season: 3, episode: e, aired: '1993-10-01', rating: '15', tags: ['Entertainment'] });
+  const gladiators = (e: number) =>
+    episode({ show: 'Gladiators', season: 2, episode: e, aired: '1993-09-04', rating: 'PG', tags: ['Game Show'] });
+  const hellraiser = film('Hellraiser', 1987, '18', ['Horror']);
+  const ch1 = channel(1, [
+    [word(1), 3600],
+    [ads, 180],
+    [
+      episode({ show: 'Eurotrash', season: 1, episode: 1, aired: '1993-09-24', rating: '18', tags: ['Entertainment'] }),
+      3420,
+    ],
+    [closedown, 57600],
+    [ads, 180, 180],
+    [gladiators(1), 3420],
+    [ads, 180, 360],
+    [gladiators(2), 3420],
+    [ads, 180, 540],
+    [gladiators(3), 3420],
+    [ads, 180, 720],
+    [hellraiser, 3420],
+    [ads, 180, 900],
+    [hellraiser, 3420, 3420],
+    [ads, 180, 1080],
+    [word(2), 3420],
+  ]);
+  preset('preset_4', [ch1], '2026-01-01T04:00:00+00:00', { 1: [18, 2] });
+}
+
+// preset_5 is never built: no folder at all.
+
+rmSync(OUT, { recursive: true, force: true });
+classic();
+oneFilm();
+shortYears();
+onlyAds();
+lateNight();
+console.log(`Fixtures written to ${OUT}`);

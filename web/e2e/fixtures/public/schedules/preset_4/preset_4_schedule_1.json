@@ -1,0 +1,249 @@
+{
+ "channel": "Channel 1",
+ "number": 1,
+ "loudness_target": -29,
+ "version": 2,
+ "media": [
+  {
+   "id": "e2e-the-word-3x01",
+   "title": null,
+   "file": "The Word 3x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "The Word",
+     "episode": "The Word 3x01",
+     "info": {
+      "show": "The Word",
+      "archive": {
+       "id": "e2e-the-word-3x01"
+      },
+      "kind": "show",
+      "season": 3,
+      "episode": 1,
+      "showSummary": "The Word, a fixture for the end-to-end tests.",
+      "aired": "1993-10-01",
+      "year": 1993,
+      "rating": "15",
+      "tags": [
+       "Entertainment"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-adverts-1993",
+   "file": "e2e-adverts-1993.mp4",
+   "break": true,
+   "title": "Advertisements",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Adverts"
+    }
+   ],
+   "description": "From: 1993 adverts"
+  },
+  {
+   "id": "e2e-eurotrash-1x01",
+   "title": null,
+   "file": "Eurotrash 1x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Eurotrash",
+     "episode": "Eurotrash 1x01",
+     "info": {
+      "show": "Eurotrash",
+      "archive": {
+       "id": "e2e-eurotrash-1x01"
+      },
+      "kind": "show",
+      "season": 1,
+      "episode": 1,
+      "showSummary": "Eurotrash, a fixture for the end-to-end tests.",
+      "aired": "1993-09-24",
+      "year": 1993,
+      "rating": "18",
+      "tags": [
+       "Entertainment"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "closedown",
+   "closedown": true,
+   "title": "Closedown",
+   "file": "",
+   "chapters": [],
+   "timing": "exact",
+   "description": "This channel has closed down. Transmission resumes shortly."
+  },
+  {
+   "id": "e2e-gladiators-2x01",
+   "title": null,
+   "file": "Gladiators 2x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Gladiators",
+     "episode": "Gladiators 2x01",
+     "info": {
+      "show": "Gladiators",
+      "archive": {
+       "id": "e2e-gladiators-2x01"
+      },
+      "kind": "show",
+      "season": 2,
+      "episode": 1,
+      "showSummary": "Gladiators, a fixture for the end-to-end tests.",
+      "aired": "1993-09-04",
+      "year": 1993,
+      "rating": "PG",
+      "tags": [
+       "Game Show"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-gladiators-2x02",
+   "title": null,
+   "file": "Gladiators 2x02.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Gladiators",
+     "episode": "Gladiators 2x02",
+     "info": {
+      "show": "Gladiators",
+      "archive": {
+       "id": "e2e-gladiators-2x02"
+      },
+      "kind": "show",
+      "season": 2,
+      "episode": 2,
+      "showSummary": "Gladiators, a fixture for the end-to-end tests.",
+      "aired": "1993-09-04",
+      "year": 1993,
+      "rating": "PG",
+      "tags": [
+       "Game Show"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-gladiators-2x03",
+   "title": null,
+   "file": "Gladiators 2x03.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Gladiators",
+     "episode": "Gladiators 2x03",
+     "info": {
+      "show": "Gladiators",
+      "archive": {
+       "id": "e2e-gladiators-2x03"
+      },
+      "kind": "show",
+      "season": 2,
+      "episode": 3,
+      "showSummary": "Gladiators, a fixture for the end-to-end tests.",
+      "aired": "1993-09-04",
+      "year": 1993,
+      "rating": "PG",
+      "tags": [
+       "Game Show"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-hellraiser-1987",
+   "title": "Film: Hellraiser (1987)",
+   "file": "e2e-hellraiser-1987.mp4",
+   "description": "Hellraiser, a film for the end-to-end tests.",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Hellraiser (1987)",
+     "info": {
+      "show": "Hellraiser",
+      "archive": {
+       "id": "e2e-hellraiser-1987"
+      },
+      "kind": "film",
+      "year": 1987,
+      "rating": "18",
+      "showSummary": "Hellraiser, a film for the end-to-end tests.",
+      "tags": [
+       "Horror"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-the-word-3x02",
+   "title": null,
+   "file": "The Word 3x02.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "The Word",
+     "episode": "The Word 3x02",
+     "info": {
+      "show": "The Word",
+      "archive": {
+       "id": "e2e-the-word-3x02"
+      },
+      "kind": "show",
+      "season": 3,
+      "episode": 2,
+      "showSummary": "The Word, a fixture for the end-to-end tests.",
+      "aired": "1993-10-01",
+      "year": 1993,
+      "rating": "15",
+      "tags": [
+       "Entertainment"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "slots": [
+  [0,3600],
+  [1,180],
+  [2,3420],
+  [3,57600],
+  [1,180,180],
+  [4,3420],
+  [1,180,360],
+  [5,3420],
+  [1,180,540],
+  [6,3420],
+  [1,180,720],
+  [7,3420],
+  [1,180,900],
+  [7,3420,3420],
+  [1,180,1080],
+  [8,3420]
+ ]
+}

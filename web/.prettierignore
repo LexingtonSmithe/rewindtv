@@ -4,3 +4,5 @@ node_modules
 .wrangler
 package-lock.json
 *.html
+playwright-report
+test-results

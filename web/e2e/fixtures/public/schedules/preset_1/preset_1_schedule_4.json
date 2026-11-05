@@ -1,0 +1,20 @@
+{
+ "channel": "Channel 4",
+ "number": 4,
+ "loudness_target": null,
+ "version": 2,
+ "media": [
+  {
+   "id": "closedown",
+   "closedown": true,
+   "title": "Closedown",
+   "file": "",
+   "chapters": [],
+   "timing": "exact",
+   "description": "This channel has closed down. Transmission resumes shortly."
+  }
+ ],
+ "slots": [
+  [0,86400]
+ ]
+}

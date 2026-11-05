@@ -1,0 +1,43 @@
+{
+ "channels": {
+  "1": [
+   {
+    "key": "e2e-adverts-1994",
+    "name": "1994 adverts",
+    "kind": "reel",
+    "year": null,
+    "episodes": 1,
+    "channels": [1]
+   },
+   {
+    "key": "Film: Zulu (1964)",
+    "name": "Zulu",
+    "kind": "film",
+    "year": 1964,
+    "episodes": 1,
+    "channels": [1]
+   }
+  ],
+  "2": [],
+  "3": [],
+  "4": []
+ },
+ "entries": [
+  {
+   "key": "e2e-adverts-1994",
+   "name": "1994 adverts",
+   "kind": "reel",
+   "year": null,
+   "episodes": 1,
+   "channels": [1]
+  },
+  {
+   "key": "Film: Zulu (1964)",
+   "name": "Zulu",
+   "kind": "film",
+   "year": 1964,
+   "episodes": 1,
+   "channels": [1]
+  }
+ ]
+}

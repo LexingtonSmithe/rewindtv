@@ -1,0 +1,145 @@
+{
+ "channel": "Channel 1",
+ "number": 1,
+ "loudness_target": -29,
+ "version": 2,
+ "media": [
+  {
+   "id": "e2e-desmond-s-4x01",
+   "title": null,
+   "file": "Desmond’s 4x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Desmond’s",
+     "episode": "Desmond’s 4x01",
+     "info": {
+      "show": "Desmond’s",
+      "archive": {
+       "id": "e2e-desmond-s-4x01"
+      },
+      "kind": "show",
+      "season": 4,
+      "episode": 1,
+      "showSummary": "Desmond’s, a fixture for the end-to-end tests.",
+      "aired": "1993-01-07",
+      "year": 1993,
+      "rating": "PG",
+      "tags": [
+       "Sitcom"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-desmond-s-4x02",
+   "title": null,
+   "file": "Desmond’s 4x02.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Desmond’s",
+     "episode": "Desmond’s 4x02",
+     "info": {
+      "show": "Desmond’s",
+      "archive": {
+       "id": "e2e-desmond-s-4x02"
+      },
+      "kind": "show",
+      "season": 4,
+      "episode": 2,
+      "showSummary": "Desmond’s, a fixture for the end-to-end tests.",
+      "aired": "1993-01-14",
+      "year": 1993,
+      "rating": "PG",
+      "tags": [
+       "Sitcom"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-desmond-s-4x03",
+   "title": null,
+   "file": "Desmond’s 4x03.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Desmond’s",
+     "episode": "Desmond’s 4x03",
+     "info": {
+      "show": "Desmond’s",
+      "archive": {
+       "id": "e2e-desmond-s-4x03"
+      },
+      "kind": "show",
+      "season": 4,
+      "episode": 3,
+      "showSummary": "Desmond’s, a fixture for the end-to-end tests.",
+      "aired": "1993-01-21",
+      "year": 1993,
+      "rating": "PG",
+      "tags": [
+       "Sitcom"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "slots": [
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800],
+  [0,1800],
+  [1,1800],
+  [2,1800]
+ ]
+}

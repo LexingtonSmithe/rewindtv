@@ -1,0 +1,277 @@
+{
+ "channel": "Channel 4",
+ "number": 4,
+ "loudness_target": -29,
+ "version": 2,
+ "media": [
+  {
+   "id": "closedown",
+   "closedown": true,
+   "title": "Closedown",
+   "file": "",
+   "chapters": [],
+   "timing": "exact",
+   "description": "This channel has closed down. Transmission resumes shortly."
+  },
+  {
+   "id": "e2e-c4-daytime-1999",
+   "title": "Channel 4 Daytime 1999",
+   "file": "e2e-c4-daytime-1999.mp4",
+   "description": "Channel 4 Daytime 1999, recorded off air.",
+   "timing": "none",
+   "chapters": []
+  },
+  {
+   "id": "e2e-c4-adverts-1999",
+   "file": "e2e-c4-adverts-1999.mp4",
+   "break": true,
+   "title": "Advertisements",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Adverts"
+    }
+   ],
+   "description": "From: 1999 Channel 4 adverts"
+  },
+  {
+   "id": "e2e-brookside-2101",
+   "title": null,
+   "file": "Brookside 2101.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Brookside",
+     "episode": "Brookside 2101",
+     "info": {
+      "show": "Brookside",
+      "archive": {
+       "id": "e2e-brookside-2101"
+      },
+      "kind": "show",
+      "episode": 2101,
+      "showSummary": "Brookside, a fixture for the end-to-end tests.",
+      "aired": "1999-02-01",
+      "year": 1999,
+      "rating": "12",
+      "tags": [
+       "Soap"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-father-ted-2x01",
+   "title": null,
+   "file": "Father Ted 2x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Father Ted",
+     "episode": "Father Ted 2x01",
+     "info": {
+      "show": "Father Ted",
+      "archive": {
+       "id": "e2e-father-ted-2x01"
+      },
+      "kind": "show",
+      "season": 2,
+      "episode": 1,
+      "episodeTitle": "Hell",
+      "showSummary": "Father Ted, a fixture for the end-to-end tests.",
+      "aired": "1996-03-08",
+      "year": 1996,
+      "rating": "12",
+      "tags": [
+       "Comedy",
+       "Sitcom"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-father-ted-2x02",
+   "title": null,
+   "file": "Father Ted 2x02.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Father Ted",
+     "episode": "Father Ted 2x02",
+     "info": {
+      "show": "Father Ted",
+      "archive": {
+       "id": "e2e-father-ted-2x02"
+      },
+      "kind": "show",
+      "season": 2,
+      "episode": 2,
+      "episodeTitle": "Think Fast, Father Ted",
+      "showSummary": "Father Ted, a fixture for the end-to-end tests.",
+      "aired": "1996-03-09",
+      "year": 1996,
+      "rating": "12",
+      "tags": [
+       "Comedy",
+       "Sitcom"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-shallow-grave-1994",
+   "title": "Film: Shallow Grave (1994)",
+   "file": "e2e-shallow-grave-1994.mp4",
+   "description": "Shallow Grave, a film for the end-to-end tests.",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Shallow Grave (1994)",
+     "info": {
+      "show": "Shallow Grave",
+      "archive": {
+       "id": "e2e-shallow-grave-1994"
+      },
+      "kind": "film",
+      "year": 1994,
+      "rating": "18",
+      "showSummary": "Shallow Grave, a film for the end-to-end tests.",
+      "tags": [
+       "Thriller"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-c4-daytime-2001",
+   "title": "Channel 4 Daytime 2001",
+   "file": "e2e-c4-daytime-2001.mp4",
+   "description": "Channel 4 Daytime 2001, recorded off air.",
+   "timing": "none",
+   "chapters": []
+  },
+  {
+   "id": "e2e-brookside-2102",
+   "title": null,
+   "file": "Brookside 2102.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Brookside",
+     "episode": "Brookside 2102",
+     "info": {
+      "show": "Brookside",
+      "archive": {
+       "id": "e2e-brookside-2102"
+      },
+      "kind": "show",
+      "episode": 2102,
+      "showSummary": "Brookside, a fixture for the end-to-end tests.",
+      "aired": "1999-02-01",
+      "year": 1999,
+      "rating": "12",
+      "tags": [
+       "Soap"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-father-ted-2x03",
+   "title": null,
+   "file": "Father Ted 2x03.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Father Ted",
+     "episode": "Father Ted 2x03",
+     "info": {
+      "show": "Father Ted",
+      "archive": {
+       "id": "e2e-father-ted-2x03"
+      },
+      "kind": "show",
+      "season": 2,
+      "episode": 3,
+      "episodeTitle": "Tentacles of Doom",
+      "showSummary": "Father Ted, a fixture for the end-to-end tests.",
+      "aired": "1996-03-10",
+      "year": 1996,
+      "rating": "12",
+      "tags": [
+       "Comedy",
+       "Sitcom"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "e2e-spaced-1x01",
+   "title": null,
+   "file": "Spaced 1x01.mp4",
+   "timing": "exact",
+   "chapters": [
+    {
+     "at": 0,
+     "title": "Spaced",
+     "episode": "Spaced 1x01",
+     "info": {
+      "show": "Spaced",
+      "archive": {
+       "id": "e2e-spaced-1x01"
+      },
+      "kind": "show",
+      "season": 1,
+      "episode": 1,
+      "episodeTitle": "Beginnings",
+      "showSummary": "Spaced, a fixture for the end-to-end tests.",
+      "aired": "1999-09-24",
+      "year": 1999,
+      "rating": "15",
+      "tags": [
+       "Comedy",
+       "Sitcom"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "slots": [
+  [0,21600],
+  [1,46800],
+  [2,180],
+  [3,1620],
+  [2,180,180],
+  [4,1620],
+  [2,180,360],
+  [5,1620],
+  [2,180,540],
+  [6,3420],
+  [2,180,720],
+  [6,3420,3420],
+  [0,5400],
+  [0,21600],
+  [7,46800],
+  [2,180,900],
+  [8,1620],
+  [2,180,1080],
+  [9,1620],
+  [2,180,1260],
+  [10,1620],
+  [0,12600]
+ ]
+}

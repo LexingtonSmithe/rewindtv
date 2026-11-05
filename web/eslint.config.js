@@ -4,7 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'public', 'node_modules', '.wrangler'] },
+  { ignores: ['dist', 'public', 'node_modules', '.wrangler', 'playwright-report', 'test-results'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   prettier,
@@ -14,5 +14,10 @@ export default tseslint.config(
       // tsconfig has noUncheckedIndexedAccess on, so `list[i]!` after a bounds check is the normal idiom.
       '@typescript-eslint/no-non-null-assertion': 'off',
     },
+  },
+  // The end-to-end tests and their configs run in Node (Playwright), with page code passed to the browser.
+  {
+    files: ['e2e/**', 'playwright.config.ts', 'vite.e2e.config.ts'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 );
