@@ -1,18 +1,43 @@
-"""Film collection coverage, stage 1 (film-collection-coverage R1, R2): a requested film is searched for in every
-collection and classified as a film by its kind, whatever its collection; a show's uploads go the way they always
-have. Saved archive.org metadata, no network."""
+"""Film collection coverage (film-collection-coverage R1-R5): a requested film is searched for in every collection,
+classified as a film by its kind whatever its collection, held to the film checks, and corroborated against what
+TMDB says of it; a show's uploads go the way they always have. Saved archive.org and TMDB answers, no network."""
 import json
 from pathlib import Path
 
 import pytest
 
-from rewind.library import films, programme_match
+from rewind.library import corroboration, films, programme_match
+from rewind.library.sources.tmdb import _trim_credits, _trim_movie
 from rewind.library.steps import classify, find
 from rewind.library.steps.find import request_prog
 
 DATA = Path(__file__).parent / "data"
 SAVED = json.loads((DATA / "archive_films.json").read_text(encoding="utf-8"))
+TMDB = json.loads((DATA / "tmdb_film_details.json").read_text(encoding="utf-8"))   # /movie and /movie/credits
 LITTLE_SHOP = "little-shop-of-horrors-1986-vhs-rip"
+RUNNING_SCARED_2006 = "running-scared_202610"   # Paul Walker's, in opensource_movies: no year anywhere on it
+LITTLE_SHOP_ID, RUNNING_SCARED_1986_ID = 10776, 15698   # TMDB: Little Shop of Horrors (1986); Billy Crystal's
+
+
+def reference(movie_id):
+    """films.film_reference's answer for a saved TMDB film."""
+    d = _trim_movie(TMDB["movies"][str(movie_id)])
+    return {"overview": d["overview"], "keywords": d["keywords"], "genres": d["genres"],
+            "year": int(d["release_date"][:4]), "title": d["title"], "tmdb": movie_id}
+
+
+@pytest.fixture(autouse=True)
+def cast_and_crew(monkeypatch):
+    """films.film_people from the saved credits (None for a film not saved); records each film asked about."""
+    asked = []
+
+    def people(tmdb_id):
+        asked.append(tmdb_id)
+        saved = TMDB["credits"].get(str(tmdb_id))
+        return _trim_credits(saved) if saved else None
+
+    monkeypatch.setattr(classify, "film_people", people)
+    return asked
 
 # A made-up off-air episode in a TV bucket, and the same shape of upload in other homes.
 EPISODE = {"metadata": {"title": "Red Dwarf S01E01 BBC2 1988", "collection": ["television"], "date": "1988",
@@ -99,10 +124,11 @@ def test_little_shop_used_to_get_through_as_an_episode_without_the_film_checks(u
 
 
 def test_little_shop_requested_as_a_film_goes_through_the_film_checks(uploads):
-    found = classify.classify_found(LITTLE_SHOP, request_prog("Little Shop of Horrors"), kind="film")
+    found = classify.classify_found(LITTLE_SHOP, request_prog("Little Shop of Horrors"), kind="film",
+                                    reference=reference(LITTLE_SHOP_ID))
     assert len(found) == 1
     e = found[0]
-    assert e["kind"] == "film" and e["tier"] == "untrusted" and e["year"] == 1986
+    assert e["kind"] == "film" and e["tier"] == "untrusted" and e["year"] == 1986 and e["corroboration"] == "agrees"
     assert e["file"] == "LITTLE SHOP OF HORRORS 1986 VHS RIP.ia.mp4" and e["duration"] == 6404.77
     assert e["language"] is None   # archive.org gives it no language: not known, so not turned away for it
 
@@ -122,12 +148,12 @@ def test_the_same_upload_requested_as_a_film_is_held_to_the_film_checks(uploads)
     assert reason == "film: not feature length in one file"
 
 
-@pytest.mark.parametrize("collection, tier", [(["feature_films"], "trusted"), (["opensource_movies"], "trusted"),
-                                               (["community"], "untrusted")])
-def test_a_requested_films_copy_carries_its_tier(uploads, collection, tier):
+@pytest.mark.parametrize("collection", [["feature_films"], ["opensource_movies"]])
+def test_a_trusted_copy_carries_its_tier(uploads, collection):
+    """With nothing known of the film, a trusted copy is kept on trust (inconclusive)."""
     uploads["ij"] = film_upload(collection)
     found = classify.classify_found("ij", request_prog("The Italian Job"), kind="film")
-    assert [(e["kind"], e["tier"]) for e in found] == [("film", tier)]
+    assert [(e["kind"], e["tier"], e["corroboration"]) for e in found] == [("film", "trusted", "inconclusive")]
 
 
 def test_a_refused_collection_is_turned_away_before_the_film_checks(uploads):
@@ -172,7 +198,7 @@ def test_a_modern_disc_rip_is_turned_away_wherever_it_says_so(uploads, collectio
 
 def test_a_vhs_rip_is_not_a_disc_rip(uploads):
     """Little Shop's subjects say "VHS rip": an off-tape copy, which is what's wanted."""
-    assert classify.classify_requested_film(LITTLE_SHOP, {})[0]["status"] == "ok"
+    assert classify.classify_requested_film(LITTLE_SHOP, {}, reference(LITTLE_SHOP_ID))[0]["status"] == "ok"
 
 
 def no_year(collection):
@@ -215,7 +241,7 @@ def test_the_reference_is_tmdbs_overview_keywords_genres_and_year(fake_web):
     answers["/movie/10776"] = LITTLE_SHOP_TMDB
     assert films.film_reference(LITTLE_SHOP_FILM) == {
         "overview": LITTLE_SHOP_TMDB["overview"], "keywords": ["musical", "dark comedy", "carnivorous plant"],
-        "genres": ["Comedy", "Horror", "Music"], "year": 1986}
+        "genres": ["Comedy", "Horror", "Music"], "year": 1986, "title": "Little Shop of Horrors", "tmdb": 10776}
 
 
 def test_tag_reads_the_same_details_from_the_cache(fake_web):
@@ -249,3 +275,133 @@ def test_a_film_not_on_tmdb_asks_nothing(fake_web):
     asked, answers = fake_web
     assert films.film_reference({**LITTLE_SHOP_FILM, "tmdb_id": None}) is None
     assert asked == []
+
+
+# ---------- R3: corroboration, and the matrix ----------
+
+def film(identifier, **fields):
+    """classify_found for a requested film, against a saved film's reference (or `ref`), naming it `name`."""
+    ref = fields.pop("ref", None)
+    name = fields.pop("name", "Little Shop of Horrors")
+    rejected = {}
+    found = classify.classify_found(identifier, request_prog(name), kind="film", reference=ref, rejected=rejected)
+    return found, rejected.get(identifier)
+
+
+def upload(collection, title, description="", year="1986", subjects=None):
+    md = {"title": title, "collection": collection, "description": description, "mediatype": "movies",
+          **({"year": year} if year else {}), **({"subject": subjects} if subjects else {})}
+    return {"metadata": md, "files": [{"name": "film.mp4", "format": "h.264", "length": "5400.0",
+                                       "source": "original"}]}
+
+
+def test_little_shop_agrees_and_is_kept_though_untrusted(uploads, cast_and_crew):
+    """R3.6: vhsvault, but it names Seymour and carries the film's keywords."""
+    found, why = film(LITTLE_SHOP, ref=reference(LITTLE_SHOP_ID))
+    assert [(e["tier"], e["corroboration"]) for e in found] == [("untrusted", "agrees")] and why is None
+    assert cast_and_crew == []   # agreeing needs no cast list: it's only asked for before a "disagrees"
+
+
+def test_the_wrong_running_scared_is_turned_away_though_trusted(uploads, cast_and_crew):
+    """R3.6: Paul Walker's 2006 film, offered as Billy Crystal's 1986 one. opensource_movies is trusted, and the
+    upload has no year to give it away, but it names Joey Gazelle, Oleg, Rydell and its cast, none of them the 1986
+    film's people or places, nor its cast or crew."""
+    found, why = film(RUNNING_SCARED_2006, ref=reference(RUNNING_SCARED_1986_ID), name="Running Scared")
+    assert found == []
+    assert why.startswith("corroboration: disagrees (trusted): names ")
+    assert cast_and_crew == [RUNNING_SCARED_1986_ID]
+
+
+def test_a_sparse_trusted_copy_is_kept_on_trust(uploads):
+    uploads["sparse"] = upload(["feature_films"], "Little Shop of Horrors")
+    found, why = film("sparse", ref=reference(LITTLE_SHOP_ID))
+    assert [(e["tier"], e["corroboration"]) for e in found] == [("trusted", "inconclusive")]
+
+
+def test_a_sparse_untrusted_copy_is_turned_away(uploads):
+    uploads["sparse"] = upload(["vhsvault"], "Little Shop of Horrors")
+    found, why = film("sparse", ref=reference(LITTLE_SHOP_ID))
+    assert found == [] and why == "corroboration: inconclusive (untrusted): too little to judge by"
+
+
+def test_a_generic_untrusted_upload_is_turned_away(uploads):
+    uploads["generic"] = upload(["community"], "Little Shop of Horrors - Classic Movie Collection Vol 3",
+                                "Great films from the golden age of cinema, restored for you to enjoy.")
+    found, why = film("generic", ref=reference(LITTLE_SHOP_ID))
+    assert found == [] and why.startswith("corroboration: inconclusive (untrusted)")
+
+
+def test_an_untrusted_copy_of_a_film_tmdb_knows_nothing_of_is_turned_away(uploads):
+    found, why = film(LITTLE_SHOP, ref=None)
+    assert found == [] and why == "corroboration: inconclusive (untrusted): nothing known of the film"
+
+
+CAST_LIST = ("Starring Rick Moranis, Ellen Greene, Vincent Gardenia and Steve Martin, with Bill Murray and John "
+             "Candy. Directed by Frank Oz from the off-Broadway hit by Howard Ashman and Alan Menken, with songs "
+             "and a giant puppet built by Lyle Conway.")
+
+
+def test_a_cast_list_is_judged_by_the_films_cast_not_its_characters(uploads, cast_and_crew):
+    """A trusted upload describing the film by its cast and crew names nobody TMDB's overview does (that names
+    characters), so the cast and crew are asked for, and they agree: kept, not a false "disagrees"."""
+    uploads["cast"] = upload(["feature_films"], "Little Shop of Horrors", CAST_LIST)
+    found, why = film("cast", ref=reference(LITTLE_SHOP_ID))
+    assert [e["corroboration"] for e in found] == ["agrees"] and cast_and_crew == [LITTLE_SHOP_ID]
+
+
+def test_with_no_cast_and_crew_to_ask_a_trusted_copy_is_kept(uploads, cast_and_crew):
+    """R4.2: TMDB's credits can't be had, so the mismatch of names proves nothing: inconclusive, kept on trust."""
+    uploads["cast"] = upload(["feature_films"], "Little Shop of Horrors", CAST_LIST)
+    found, why = film("cast", ref={**reference(LITTLE_SHOP_ID), "tmdb": 1})   # (no credits saved for 1)
+    assert [e["corroboration"] for e in found] == ["inconclusive"] and cast_and_crew == [1]
+
+
+def test_a_year_well_away_from_the_films_is_a_different_film(uploads):
+    uploads["remake"] = upload(["feature_films"], "Running Scared (2006)", year=None)
+    found, why = film("remake", ref=reference(RUNNING_SCARED_1986_ID), name="Running Scared")
+    assert found == [] and why == "corroboration: disagrees (trusted): year 2006, the film is 1986"
+
+
+def test_a_later_year_on_an_off_air_recording_is_when_it_was_shown(uploads):
+    uploads["bbc"] = upload(["feature_films"], "Running Scared - BBC One, 2004", year=None)
+    found, why = film("bbc", ref=reference(RUNNING_SCARED_1986_ID), name="Running Scared")
+    assert [e["corroboration"] for e in found] == ["inconclusive"]
+
+
+# ---------- the scorer itself ----------
+
+@pytest.mark.parametrize("year, title, description, expected", [
+    (1986, "Little Shop", "", 1986),
+    (1986, "Running Scared (2006)", "", 2006),            # the title's year comes first
+    (None, "Running Scared", "Made in 2006.", 2006),
+    (None, "Little Shop", "From 1986, after the 1960 film.", None),   # two years: it isn't saying
+    (2024, "Little Shop", "", None),                      # an upload's date, not the film's
+])
+def test_the_uploads_year(year, title, description, expected):
+    assert corroboration.upload_year(year, title, description) == expected
+
+
+def test_a_year_in_the_films_own_name_is_not_its_year():
+    assert corroboration.upload_year(None, "2001 A Space Odyssey", "", ("2001: A Space Odyssey",)) is None
+    assert corroboration.upload_year(None, "2001 A Space Odyssey (1968)", "", ("2001: A Space Odyssey",)) == 1968
+
+
+def test_names_are_capitalised_words_but_not_a_sentences_first():
+    text = "Mafia flunky Joey Gazelle hides the gun. Oleg finds it. He gives it to Mr. Rydell's men. VHS TAPE"
+    assert corroboration.names(text) == {"joey", "gazelle", "rydell"}
+
+
+def test_a_thin_description_never_disagrees():
+    """Three names of its own, none the film's, but too short to be prose: inconclusive, not disagrees."""
+    verdict, why = corroboration.corroborate({"title": "Running Scared", "description": "Joey Gazelle, Oleg, Rydell.",
+                                              "subjects": [], "year": None},
+                                             reference(RUNNING_SCARED_1986_ID), "Running Scared",
+                                             lambda: pytest.fail("cast asked for a thin description"))
+    assert verdict == "inconclusive"
+
+
+def test_genre_words_alone_never_agree():
+    verdict, why = corroboration.corroborate({"title": "Little Shop", "description": "A musical horror comedy.",
+                                              "subjects": ["Comedy", "Horror", "Musical"], "year": 1986},
+                                             reference(LITTLE_SHOP_ID), "Little Shop of Horrors")
+    assert verdict == "inconclusive"

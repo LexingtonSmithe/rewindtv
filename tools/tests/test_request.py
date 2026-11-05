@@ -46,6 +46,7 @@ class World:
         self.reference = None     # what film_reference says of a film (TMDB's details: never asked in a test)
         self.referenced = []      # the titles film_reference was asked about
         self.references = []      # (identifier, the reference it was classified against)
+        self.rejects = {}         # identifier -> why classify turns it away (it gives no entries)
         monkeypatch.setattr(request, "classify_found", self.classify)
         monkeypatch.setattr(request, "film_reference", self.film_reference)
         monkeypatch.setattr(request.link_check, "check", self.check)
@@ -77,10 +78,14 @@ class World:
         self.referenced.append(title["key"])
         return self.reference
 
-    def classify(self, identifier, prog, override=None, kind="show", reference=None):
+    def classify(self, identifier, prog, override=None, kind="show", reference=None, rejected=None):
         self.classified.append((identifier, prog["name"]))
         self.kinds.append((identifier, kind))
         self.references.append((identifier, reference))
+        if identifier in self.rejects:
+            if rejected is not None:
+                rejected[identifier] = self.rejects[identifier]
+            return []
         return next(by_id[identifier] for by_id in self.found.values() if identifier in by_id)
 
     def check(self, f, checked_at, probe=None):
@@ -896,3 +901,17 @@ def test_a_show_has_no_reference(world, tmp_path):
     world.uploads("Red Dwarf", entry("rd1"))
     request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
     assert world.referenced == [] and world.references == [("rd1", None)]
+
+
+def test_a_films_turned_away_uploads_are_logged_with_why(world, monkeypatch, tmp_path):
+    """film-collection-coverage R3.5: the corroboration's rejects go in the screened log, the reason naming the
+    verdict and the tier; the copy that agreed is kept."""
+    film_world(world, monkeypatch)
+    world.uploads("The Italian Job", film_entry("ij1"), film_entry("wrong"))
+    world.rejects["wrong"] = "corroboration: disagrees (trusted): year 2003, the film is 1969"
+    request.run(write_list(tmp_path, "The Italian Job (1969-1970)\n"), "human")
+    rows = request.SCREENED_FILE.read_text(encoding="utf-8").splitlines()
+    assert rows[0].split("\t") == list(request.SCREENED_COLUMNS)
+    assert [r.split("\t")[3:] for r in rows[1:]] == [
+        ["wrong", "The Italian Job", "corroboration: disagrees (trusted): year 2003, the film is 1969"]]
+    assert {c["file_key"][0] for c in copies.of_title("tmdb-film:10536")} == {"ij1"}

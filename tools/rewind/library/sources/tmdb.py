@@ -77,6 +77,21 @@ def tmdb_movie(movie_id):
     return get("tmdb", f"/movie/{movie_id}", {"append_to_response": "release_dates,keywords"}, _trim_movie)
 
 
+CAST = 20   # the top-billed cast kept per film
+CREW_JOBS = frozenset({"Director", "Producer", "Executive Producer", "Screenplay", "Writer", "Novel", "Story",
+                       "Original Music Composer", "Director of Photography"})
+
+
+def _trim_credits(r):
+    return r and {"cast": [c["name"] for c in r.get("cast", []) if c.get("name")][:CAST],
+                  "crew": sorted({c["name"] for c in r.get("crew", []) if c.get("job") in CREW_JOBS and c.get("name")})}
+
+
+def tmdb_credits(movie_id):
+    """A TMDB film's top-billed cast and its principal crew (director, producers, writers, composer), by name."""
+    return get("tmdb", f"/movie/{movie_id}/credits", None, _trim_credits)
+
+
 def details(title):
     """A matched show's or film's TMDB details (genres, keywords, vote count, ratings…), cached; None if not on
     TMDB. Raises Unavailable if TMDB can't be asked now."""

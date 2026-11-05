@@ -303,13 +303,16 @@ def retrieve(title, s=None, family=None, aliases=()):
     if s:
         s.uploads = len(identifiers)
         s.count(len(identifiers), "uploads")
-    found = {}
+    found, turned_away = {}, ({} if film else None)   # (a film's rejects are logged with why: R3.5)
     for identifier in identifiers:   # one at a time: archive.org is a free service, metadata is cached
-        entries = classify_found(identifier, base, overrides.get(identifier), title["kind"], reference)
+        entries = classify_found(identifier, base, overrides.get(identifier), title["kind"], reference, turned_away)
         if entries:
             found[identifier] = entries
         if s:
             s.tick()
+    log_rows(SCREENED_FILE, SCREENED_COLUMNS,
+             [{"when": when, "title": title["key"], "name": title["name"], "identifier": i, "upload": hits.get(i),
+               "why": why} for i, why in (turned_away or {}).items()])
     names = match_names(title, family)
     if title["kind"] == "show" and is_thin(title, found, names, family):
         first = " + ".join(dict.fromkeys([title["name"], shared] if shared else [title["name"]]))

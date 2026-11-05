@@ -3,6 +3,7 @@ import re
 
 from .sources.fetch import Unavailable
 from .sources.tmdb import details as tmdb_details
+from .sources.tmdb import tmdb_credits
 from .sources.wikipedia import wikipedia
 from .text import as_list, seconds
 
@@ -42,8 +43,9 @@ ENGLISH_LEAD = re.compile(r"\b(American|British|English|Scottish|Welsh|Irish|Can
 
 def film_reference(title):
     """What we know of a requested film, for judging an upload's description against it (film-collection-coverage
-    R4): {"overview", "keywords", "genres", "year"} from TMDB's details, or None when there's nothing to judge by (no
-    TMDB id, nothing in the overview or keywords, or TMDB can't be asked now; R4.2: never a crash).
+    R4): {"overview", "keywords", "genres", "year", "title", "tmdb"} from TMDB's details, or None when there's
+    nothing to judge by (no TMDB id, nothing in the overview or keywords, or TMDB can't be asked now; R4.2: never a
+    crash).
 
     The details are asked through sources.tmdb.details, exactly as tag asks for them, so they're cached under one key:
     tag's later read of the same details costs no request (R4.1)."""
@@ -58,7 +60,18 @@ def film_reference(title):
     released = (d.get("release_date") or "")[:4]
     year = int(released) if released.isdigit() else title.get("release_year") or title.get("year")
     return {"overview": d.get("overview") or "", "keywords": list(d.get("keywords") or []),
-            "genres": list(d.get("genres") or []), "year": year}
+            "genres": list(d.get("genres") or []), "year": year, "title": d.get("title") or title.get("name"),
+            "tmdb": title["tmdb_id"]}
+
+
+def film_people(tmdb_id):
+    """A film's cast and crew by name ({"cast", "crew"}), cached; None if TMDB hasn't them or can't be asked now.
+    Asked for only when an upload's description names nobody the film's overview does (corroboration)."""
+    try:
+        people = tmdb_credits(tmdb_id)
+    except Unavailable:
+        return None
+    return people if people and (people.get("cast") or people.get("crew")) else None
 
 
 def collections(md):
