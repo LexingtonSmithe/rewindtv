@@ -310,10 +310,12 @@ def apply_override(t, override):
 COPY_KINDS = ("episode", "film")   # what a requested title's copies are (a tape is a segment: its own way in)
 
 
-def classify_requested_film(identifier, override):
+def classify_requested_film(identifier, override, reference=None):
     """One upload as a copy of a requested *film*, whatever its collection (film-collection-coverage R2.1): turned
     away if its collection is refused, else the film checks (films.classify_film), the accepted entry carrying its
-    collection's `tier` ("trusted" or "untrusted") for the corroboration that follows. [] if it couldn't be fetched."""
+    collection's `tier` ("trusted" or "untrusted") for the corroboration that follows. [] if it couldn't be fetched.
+    `reference` is what we know of the film (films.film_reference, read once per title before any upload is judged,
+    R4), or None: the corroboration judges the upload against it."""
     try:
         meta = item_metadata(identifier)
     except Exception:
@@ -337,10 +339,11 @@ def classify_requested_film(identifier, override):
     return [entry]
 
 
-def classify_found(identifier, prog, override=None, kind="show"):
+def classify_found(identifier, prog, override=None, kind="show", reference=None):
     """Classify one archive upload for a requested title: the episode(s) or film it holds, or [] if it's not a
     usable copy of the title. A requested film's uploads go to the film checks by the title's `kind`
-    (classify_requested_film), never by their collection; a show's go through classify unchanged.
+    (classify_requested_film, judged against the film's `reference`), never by their collection; a show's go through
+    classify unchanged.
 
     For a show, the requested prog is passed as `progs` so classify's unconditional match
     (`match_programme(title, progs)`) catches a clean, in-period copy, and as `profile_progs` so a copy that trips the
@@ -351,7 +354,7 @@ def classify_found(identifier, prog, override=None, kind="show"):
     `nsfw` marks; a file marked broken is dropped)."""
     override = override or {}
     if kind == "film":
-        entries = classify_requested_film(identifier, override)
+        entries = classify_requested_film(identifier, override, reference)
     else:
         entries = classify(identifier, override, [prog], [prog]) or []
     for e in entries:

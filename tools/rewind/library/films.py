@@ -1,6 +1,8 @@
 """Feature films on archive.org: where a copy is trusted from, names, cheap checks, and genres from Wikipedia."""
 import re
 
+from .sources.fetch import Unavailable
+from .sources.tmdb import details as tmdb_details
 from .sources.wikipedia import wikipedia
 from .text import as_list, seconds
 
@@ -36,6 +38,27 @@ HEAVY_NUDITY = re.compile(r"erotic|softcore|sexploitation|sex comedy|\bsex\b|adu
 LIGHT_NUDITY = re.compile(r"nudity|topless|exploitation|grindhouse|giallo|mondo\b", re.I)
 FOREIGN = re.compile(r"argentin|mexic|turk|espaÃ±ol|espanol|comedia|clasico|\bcine\b|bollywood|hindi|tamil|telugu|soviet|russian|german (cinema|film)|italian sex", re.I)  # noqa: E501
 ENGLISH_LEAD = re.compile(r"\b(American|British|English|Scottish|Welsh|Irish|Canadian|Australian|New Zealand|English-language)\b")
+
+
+def film_reference(title):
+    """What we know of a requested film, for judging an upload's description against it (film-collection-coverage
+    R4): {"overview", "keywords", "genres", "year"} from TMDB's details, or None when there's nothing to judge by (no
+    TMDB id, nothing in the overview or keywords, or TMDB can't be asked now; R4.2: never a crash).
+
+    The details are asked through sources.tmdb.details, exactly as tag asks for them, so they're cached under one key:
+    tag's later read of the same details costs no request (R4.1)."""
+    if not title.get("tmdb_id"):
+        return None
+    try:
+        d = tmdb_details({"tmdb": title["tmdb_id"], "kind": "film"})
+    except Unavailable:
+        return None
+    if not d or not (d.get("overview") or d.get("keywords")):
+        return None
+    released = (d.get("release_date") or "")[:4]
+    year = int(released) if released.isdigit() else title.get("release_year") or title.get("year")
+    return {"overview": d.get("overview") or "", "keywords": list(d.get("keywords") or []),
+            "genres": list(d.get("genres") or []), "year": year}
 
 
 def collections(md):

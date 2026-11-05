@@ -43,7 +43,11 @@ class World:
         monkeypatch.setattr(request, "find_film", self.find_film)
         self.classified = []  # (identifier, the name it was classified under)
         self.kinds = []       # (identifier, the requested title's kind it was classified as)
+        self.reference = None     # what film_reference says of a film (TMDB's details: never asked in a test)
+        self.referenced = []      # the titles film_reference was asked about
+        self.references = []      # (identifier, the reference it was classified against)
         monkeypatch.setattr(request, "classify_found", self.classify)
+        monkeypatch.setattr(request, "film_reference", self.film_reference)
         monkeypatch.setattr(request.link_check, "check", self.check)
 
     def uploads(self, name, *entries):
@@ -69,9 +73,14 @@ class World:
         self.film_searched.append(name)
         return self.find(name, also)
 
-    def classify(self, identifier, prog, override=None, kind="show"):
+    def film_reference(self, title):
+        self.referenced.append(title["key"])
+        return self.reference
+
+    def classify(self, identifier, prog, override=None, kind="show", reference=None):
         self.classified.append((identifier, prog["name"]))
         self.kinds.append((identifier, kind))
+        self.references.append((identifier, reference))
         return next(by_id[identifier] for by_id in self.found.values() if identifier in by_id)
 
     def check(self, f, checked_at, probe=None):
@@ -854,3 +863,36 @@ def test_a_non_sibling_near_name_stops_the_auto_pick_firing(world, monkeypatch, 
     nothing_saved(world, monkeypatch)
     assert request.run(write_list(tmp_path, "Minder\n"), "human") == {"ambiguous": 1}
     assert not request.CONFIRM_FILE.exists()
+
+
+# ---------- film-collection-coverage R4: a film's reference, read once before its uploads are judged ----------
+
+def film_world(world, monkeypatch):
+    films = json.loads((DATA / "tmdb_film_searches.json").read_text(encoding="utf-8"))
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: films.get(title, []))
+    world.reference = {"overview": "A heist.", "keywords": ["heist"], "genres": ["Crime"], "year": 1969}
+
+
+def film_entry(identifier):
+    return entry(identifier, "The Italian Job", kind="film", duration=5940.0, year=1969, chapters=[])
+
+
+def test_a_films_reference_is_read_once_and_every_upload_is_judged_against_it(world, monkeypatch, tmp_path):
+    film_world(world, monkeypatch)
+    world.uploads("The Italian Job", film_entry("ij1"), film_entry("ij2"))
+    request.run(write_list(tmp_path, "The Italian Job (1969-1970)\n"), "human")
+    assert world.referenced == ["tmdb-film:10536"]
+    assert world.references == [("ij1", world.reference), ("ij2", world.reference)]
+    assert world.kinds == [("ij1", "film"), ("ij2", "film")]
+
+
+def test_a_film_with_no_uploads_asks_tmdb_nothing_for_them(world, monkeypatch, tmp_path):
+    film_world(world, monkeypatch)
+    request.run(write_list(tmp_path, "The Italian Job (1969-1970)\n"), "human")
+    assert world.referenced == []
+
+
+def test_a_show_has_no_reference(world, tmp_path):
+    world.uploads("Red Dwarf", entry("rd1"))
+    request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
+    assert world.referenced == [] and world.references == [("rd1", None)]

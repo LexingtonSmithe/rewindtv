@@ -196,3 +196,56 @@ def test_an_untrusted_film_with_no_year_is_still_turned_away(uploads):
 def test_a_trusted_film_from_outside_the_years_is_still_turned_away(uploads):
     uploads["ij"] = film_upload(["feature_films"], year="1955")
     assert classify.classify_requested_film("ij", {})[0]["reason"] == "film: not from 1960-2005"
+
+
+# ---------- R4: what we know of the film, before any upload is judged ----------
+
+LITTLE_SHOP_TMDB = {  # TMDB's /movie answer, cut to what film_reference reads
+    "id": 10776, "title": "Little Shop of Horrors", "release_date": "1986-12-19",
+    "genres": [{"name": "Comedy"}, {"name": "Horror"}, {"name": "Music"}],
+    "overview": "Seymour, a meek floral assistant, discovers a mysterious plant with an appetite for human blood.",
+    "keywords": {"keywords": [{"name": "musical"}, {"name": "dark comedy"}, {"name": "carnivorous plant"}]},
+    "production_countries": [], "vote_count": 1500}
+LITTLE_SHOP_FILM = {"key": "tmdb-film:10776", "kind": "film", "name": "Little Shop of Horrors", "year": 1986,
+                    "tmdb_id": 10776, "release_year": 1986}
+
+
+def test_the_reference_is_tmdbs_overview_keywords_genres_and_year(fake_web):
+    asked, answers = fake_web
+    answers["/movie/10776"] = LITTLE_SHOP_TMDB
+    assert films.film_reference(LITTLE_SHOP_FILM) == {
+        "overview": LITTLE_SHOP_TMDB["overview"], "keywords": ["musical", "dark comedy", "carnivorous plant"],
+        "genres": ["Comedy", "Horror", "Music"], "year": 1986}
+
+
+def test_tag_reads_the_same_details_from_the_cache(fake_web):
+    """R4.1: the reference is asked for exactly as tag asks (sources.tmdb.details), so one request serves both."""
+    from rewind.library.sources.tmdb import details
+    asked, answers = fake_web
+    answers["/movie/10776"] = LITTLE_SHOP_TMDB
+    films.film_reference(LITTLE_SHOP_FILM)
+    details({"tmdb": LITTLE_SHOP_FILM["tmdb_id"], "kind": LITTLE_SHOP_FILM["kind"]})   # as tag.gather does
+    assert len(asked) == 1
+
+
+def test_without_a_release_date_the_titles_year_stands_in(fake_web):
+    asked, answers = fake_web
+    answers["/movie/10776"] = {**LITTLE_SHOP_TMDB, "release_date": ""}
+    assert films.film_reference(LITTLE_SHOP_FILM)["year"] == 1986
+
+
+@pytest.mark.parametrize("answer", [
+    500,                                                              # TMDB can't be asked now (R4.2)...
+    404,                                                              # ...or hasn't the film...
+    {**LITTLE_SHOP_TMDB, "overview": "", "keywords": {"keywords": []}},   # ...or says nothing to judge by
+])
+def test_nothing_to_judge_by_is_no_reference_not_a_crash(fake_web, answer):
+    asked, answers = fake_web
+    answers["/movie/10776"] = answer
+    assert films.film_reference(LITTLE_SHOP_FILM) is None
+
+
+def test_a_film_not_on_tmdb_asks_nothing(fake_web):
+    asked, answers = fake_web
+    assert films.film_reference({**LITTLE_SHOP_FILM, "tmdb_id": None}) is None
+    assert asked == []

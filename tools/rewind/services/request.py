@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from ..config import FUNCTION_REPORTS
 from ..library import corrections, profiles
 from ..library.corrections import hand_corrections
+from ..library.films import film_reference
 from ..library.programme_match import load_programmes
 from ..library.progress import done, say, step
 from ..library.request_list import read_list
@@ -293,6 +294,8 @@ def retrieve(title, s=None, family=None, aliases=()):
     hits = (find_film if film else find)(title["name"],
                                          [shared] if shared and name_key(shared) != name_key(title["name"]) else [])
     identifiers, away = screen(hits, overrides, family)
+    # what we know of a film, read once for all its uploads, before any is judged (R4; cached, shared with tag)
+    reference = film_reference(title) if film and identifiers else None
     when = now_iso()
     log_rows(SCREENED_FILE, SCREENED_COLUMNS,
              [{"when": when, "title": title["key"], "name": title["name"], "identifier": i, "upload": hits.get(i),
@@ -302,7 +305,7 @@ def retrieve(title, s=None, family=None, aliases=()):
         s.count(len(identifiers), "uploads")
     found = {}
     for identifier in identifiers:   # one at a time: archive.org is a free service, metadata is cached
-        entries = classify_found(identifier, base, overrides.get(identifier), title["kind"])
+        entries = classify_found(identifier, base, overrides.get(identifier), title["kind"], reference)
         if entries:
             found[identifier] = entries
         if s:
