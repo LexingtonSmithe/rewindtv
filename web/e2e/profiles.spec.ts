@@ -43,9 +43,6 @@ test.describe('the profile menu', () => {
 
 test.describe('preset_1: one film, includes only, every genre excluded', () => {
   test('channel 1 is the film, and P301 times this showing, not the whole day of repeats', async ({ page }) => {
-    // Known bug: blocks.filmSpan walks back through breaks and parts of the same film, so it joins every showing
-    // of a film shown back-to-back and P301 reads "00:03–22:30". Remove this line once it's fixed.
-    test.fail();
     await openTv(page, { preset: 'preset_1', channel: 1 });
     await expect(now(page).title).toHaveText('Zulu');
     // the ninth showing: a break at 20:00, the film 20:03–22:30 with a break inside it

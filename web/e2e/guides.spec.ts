@@ -49,9 +49,6 @@ test.describe('P302, the mini guide', () => {
   });
 
   test('a one-film channel shows this showing, not a day of repeats run together', async ({ page }) => {
-    // Known bug: blocks.programmeBlocks joins back-to-back showings of one film into a single block (see
-    // filmSpan in profiles.spec.ts). Remove this line once it's fixed.
-    test.fail();
     await openTv(page, { preset: 'preset_1', channel: 1 });
     await expect(laneProg(page, 1, 'Zulu')).toHaveAttribute('title', '20:03 · Zulu (1964) (2h 27m)');
   });
@@ -99,6 +96,7 @@ test.describe('the full TV guide', () => {
 
   test('the next day shows day two of a two-day loop', async ({ page }) => {
     await page.goto('/guide.html');
+    await expect(page.locator('#grid')).toBeVisible(); // the listings are in (the page opens on today once they are)
     await page.locator('#tabs button').nth(1).click();
     await expect(page.locator('#grid .col').nth(3).locator('.prog', { hasText: 'Spaced' })).toHaveCount(1);
     await expect(page.locator('#earlier')).toBeHidden();
@@ -116,8 +114,6 @@ test.describe('the full TV guide', () => {
     });
 
   test('a one-film channel lists each showing', async ({ page }) => {
-    // Known bug: programmeBlocks joins back-to-back showings of one film into one block. Remove once fixed.
-    test.fail();
     await page.addInitScript(() => localStorage.setItem('profile', 'preset_1'));
     await page.goto('/guide.html');
     await page.locator('#earlier').click();

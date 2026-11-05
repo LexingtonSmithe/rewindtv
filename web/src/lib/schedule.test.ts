@@ -77,6 +77,50 @@ describe('films in parts', () => {
   });
 });
 
+// A films-only channel with one film: each showing is a break, part one, a break, part two, then it starts again.
+const repeats = Schedule.fromFile({
+  channel: 'Channel 1',
+  number: 1,
+  version: 2,
+  media: [
+    { id: 'ads', file: 'ads.mp4', title: 'Advertisements', break: true },
+    { id: 'film', file: 'f.mp4', title: 'Film: Zulu (1964)' },
+  ],
+  slots: [
+    [0, 180],
+    [1, 1000],
+    [0, 180, 180],
+    [1, 1000, 1000],
+    [0, 180, 360],
+    [1, 1000],
+    [0, 180, 540],
+    [1, 1000, 1000],
+  ],
+});
+
+describe('a film shown back-to-back', () => {
+  it('times and numbers each showing on its own', () => {
+    expect(filmSpan(repeats.locate(2600))).toEqual([2540, 4720]); // second showing, part one
+    expect(filmSpan(repeats.locate(4000))).toEqual([2540, 4720]); // second showing, part two
+    expect(filmSpan(repeats.locate(500))).toEqual([180, 2360]);
+    expect(partNumber(repeats.locate(2600))).toBe(1);
+    expect(partNumber(repeats.locate(4000))).toBe(2);
+  });
+
+  it('lists each showing as its own programme, with the break between them', () => {
+    expect(programmeBlocks(repeats, 0, 4720).map((b) => [b.title, b.start, b.end])).toEqual([
+      ['Ads', 0, 180],
+      ['Zulu (1964)', 180, 2360],
+      ['Ads', 2360, 2540],
+      ['Zulu (1964)', 2540, 4720],
+    ]);
+  });
+
+  it('starts a showing under way at its own beginning, not the last showing’s', () => {
+    expect(programmeBlocks(repeats, 4000, 4100)[0]).toMatchObject({ title: 'Zulu (1964)', start: 2540 });
+  });
+});
+
 describe('programmeBlocks', () => {
   it('shows breaks between programmes, joins film parts (and the break between them) and keeps closedown', () => {
     const blocks = programmeBlocks(schedule, 0, 7200);

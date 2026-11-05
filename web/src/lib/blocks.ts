@@ -1,5 +1,5 @@
 import { progTitle } from './format';
-import { type At, type Chapter, type Media, type Schedule, isFilmPart } from './schedule';
+import { type At, type Chapter, type Media, type Schedule, type Slot, isFilmPart } from './schedule';
 
 /** One programme as the guides show it. */
 export interface Block {
@@ -14,6 +14,15 @@ export interface Block {
   /** A break between programmes: adverts, or continuity on the BBC. */
   brk?: boolean;
   approx?: boolean;
+}
+
+/**
+ * Whether film part `next` carries on the same showing as `prev`: the same film, from further into the file. A film
+ * shown again straight after itself (a films-only channel with one film) starts again from the beginning, so its
+ * parts don't run on from the last showing's.
+ */
+export function continuesFilm(prev: Slot, next: Slot): boolean {
+  return isFilmPart(prev) && isFilmPart(next) && prev.id === next.id && (next.start ?? 0) > (prev.start ?? 0);
 }
 
 // Chapters on a tape that are the bits between programmes rather than programmes
@@ -45,13 +54,20 @@ export function chapterEnd(s: Media & { duration: number }, i: number): number {
  */
 export function programmeBlocks(schedule: Schedule, t0: number, t1: number): Block[] {
   let at = schedule.locate(t0);
-  // Start from the beginning of a film already under way, so it appears whole.
+  // Start from the beginning of a film already under way, so it appears whole (this showing only, not the one
+  // before it on a channel that shows a film back-to-back).
+  let part = isFilmPart(at.slot) ? at.slot : null;
   while (isFilmPart(at.slot) || at.slot.break) {
     const prev = schedule.step(at, -1);
-    if (prev.index === at.index || !(isFilmPart(prev.slot) || prev.slot.break) || t0 - prev.startsAt > 6 * 3600) break;
+    if (prev.index === at.index || t0 - prev.startsAt > 6 * 3600) break;
+    if (isFilmPart(prev.slot)) {
+      if (part && !continuesFilm(prev.slot, part)) break;
+      part = prev.slot;
+    } else if (!prev.slot.break) break;
     at = prev;
   }
   const out: Block[] = [];
+  let lastPart: Slot | null = null; // the latest part of the film block being built
   const last = () => out[out.length - 1];
   const extend = (end: number) => {
     const b = last();
@@ -63,7 +79,7 @@ export function programmeBlocks(schedule: Schedule, t0: number, t1: number): Blo
     const prev = last();
     if (s.break) {
       const next = schedule.step(at, 1).slot;
-      if (prev?.film && isFilmPart(next) && next.id === prev.slot?.id)
+      if (prev?.film && lastPart && continuesFilm(lastPart, next))
         extend(end); // between a film's parts
       else if (prev?.brk)
         prev.end = end; // a break of several pieces of reel
@@ -74,8 +90,10 @@ export function programmeBlocks(schedule: Schedule, t0: number, t1: number): Blo
     } else if (s.closedown) {
       if (prev?.off && !prev.brk) prev.end = end;
       else out.push({ start: t, end, off: true, title: 'Closedown', chapter: { at: 0, title: 'Closedown' } });
-    } else if (isFilmPart(s) && prev?.film && prev.slot?.id === s.id) prev.end = end;
-    else if ((s.chapters?.length ?? 0) > 1) {
+    } else if (prev?.film && lastPart && continuesFilm(lastPart, s)) {
+      prev.end = end;
+      lastPart = s;
+    } else if ((s.chapters?.length ?? 0) > 1) {
       const ch = s.chapters!;
       ch.forEach((c, j) => {
         const cs = t + c.at;
@@ -86,6 +104,7 @@ export function programmeBlocks(schedule: Schedule, t0: number, t1: number): Blo
     } else {
       const c = s.chapters?.[0] ?? { at: 0, title: s.title ?? '' };
       const film = isFilmPart(s);
+      lastPart = film ? s : null;
       out.push({
         start: t,
         end,
@@ -99,36 +118,36 @@ export function programmeBlocks(schedule: Schedule, t0: number, t1: number): Blo
   return out.filter((b) => b.end > t0 && b.start < t1);
 }
 
-/** Start and end of the whole film a part belongs to, breaks included. */
-export function filmSpan(at: At): [number, number] {
-  const { schedule, slot } = at;
+/**
+ * The parts of the showing a film part belongs to, first and last (breaks between them are skipped over). Stops at
+ * the loop's end and at another showing of the same film.
+ */
+function showingOf(at: At): { first: At; last: At; part: number } {
+  const { schedule } = at;
   let first = at;
   let last = at;
-  for (
-    let p = schedule.step(first, -1);
-    p.slot.break || (isFilmPart(p.slot) && p.slot.id === slot.id);
-    p = schedule.step(p, -1)
-  ) {
-    if (!p.slot.break) first = p;
-    if (p.index === at.index) break;
+  let part = 1;
+  for (let p = schedule.step(at, -1); p.index !== at.index; p = schedule.step(p, -1)) {
+    if (p.slot.break) continue;
+    if (!continuesFilm(p.slot, first.slot)) break;
+    first = p;
+    part++;
   }
-  for (
-    let n = schedule.step(last, 1);
-    n.slot.break || (isFilmPart(n.slot) && n.slot.id === slot.id);
-    n = schedule.step(n, 1)
-  ) {
-    if (!n.slot.break) last = n;
-    if (n.index === at.index) break;
+  for (let n = schedule.step(at, 1); n.index !== at.index; n = schedule.step(n, 1)) {
+    if (n.slot.break) continue;
+    if (!continuesFilm(last.slot, n.slot)) break;
+    last = n;
   }
+  return { first, last, part };
+}
+
+/** Start and end of the whole showing of a film a part belongs to, the breaks between its parts included. */
+export function filmSpan(at: At): [number, number] {
+  const { first, last } = showingOf(at);
   return [first.startsAt, last.startsAt + last.slot.duration];
 }
 
-/** Which part of a film this slot is (1 for the first). */
+/** Which part of its showing of a film this slot is (1 for the first). */
 export function partNumber(at: At): number {
-  let n = 1;
-  for (let p = at.schedule.step(at, -1); p.slot.break || p.slot.id === at.slot.id; p = at.schedule.step(p, -1)) {
-    if (!p.slot.break) n++;
-    if (p.index === at.index) break;
-  }
-  return n;
+  return showingOf(at).part;
 }
