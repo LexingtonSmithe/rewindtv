@@ -79,28 +79,15 @@ def passes_filters(title, ch):
     return True
 
 
-def has_active_filter(ch):
-    """Whether a channel qualifies titles by any label or year filter at all. These are the positive filters
-    `passes_filters` applies to decide what a channel takes: genres, first_shown_on, countries, format, audience,
-    animated, min_completeness, min_renown, and a year window. A channel that sets none of them qualifies nothing by
-    filter — it is an includes-only channel, and `include` is its whole selection (the owner's rule: no genres set
-    means "nothing by genre", `include` is the override). `exclude_genres`/`exclude` only ever rule titles out, so
-    they never make a channel filter-driven on their own."""
-    return (bool(ch["genres"]) or bool(ch["first_shown_on"]) or bool(ch["countries"])
-            or bool(ch["format"]) or bool(ch["audience"]) or ch["animated"] is not None
-            or ch["min_completeness"] is not None or ch["min_renown"] is not None
-            or ch["years"] is not None)
-
-
 def select(ch, titles):
     """The titles a channel takes (design 6.2, 6.4): every title through the label filters, minus the named
     excludes, plus the named includes whatever the filters. A title with nothing to watch is kept only if it's an
-    include (so it can be listed as coming). A channel that sets no filter at all qualifies nothing by filter: it is
-    an includes-only channel (only its `include` titles), not the whole catalogue. Channels are built from the tags,
-    not from why a title was wanted. Years and episodes are task 31."""
+    include (so it can be listed as coming). An empty genres list is simply "no genre constraint"; a channel
+    declares itself includes-only by `exclude_genres: ["All"]`, which rules every title out by filter and leaves
+    only its named includes (the owner's rule: intent declared, not guessed). Channels are built from the tags, not
+    from why a title was wanted. Years and episodes are task 31."""
     excluded = [t for t in titles if named_by(t, ch["exclude"])]
-    kept = ([t for t in titles if t not in excluded and passes_filters(t, ch) and watchable(t)]
-            if has_active_filter(ch) else [])
+    kept = [t for t in titles if t not in excluded and passes_filters(t, ch) and watchable(t)]
     included = [t for t in titles if t not in excluded and named_by(t, ch["include"])]
     seen = {t["key"] for t in kept}
     return kept + [t for t in included if t["key"] not in seen]

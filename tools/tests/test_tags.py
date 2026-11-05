@@ -53,6 +53,20 @@ def test_check_entry():
         tags.check_entry("Quiz: Spoorts")
 
 
+def test_all_is_a_channel_filter_keyword_matching_every_title():
+    # "All" is a valid entry (check_entry tidies it) and matches every title, whatever its genres — the keyword a
+    # channel uses in exclude_genres to take nothing by filter (an explicit includes-only channel).
+    assert tags.check_entry("all") == "All" and tags.check_entry("All") == tags.ALL_GENRE
+    for t in (GRANDSTAND, BOXING, QUESTION_OF_SPORT, RED_DWARF, {"genres": []}, {}):
+        assert tags.matches(t, "All")
+    # exclude_genres=["All"] rules every title out; genres=["All"] takes every title
+    assert not tags.qualifies(GRANDSTAND, [], ["All"])
+    assert tags.qualifies(ONLY_FOOLS, ["All"])
+    # "All" is not a real genre: it's not in the table and never expands onto a title
+    assert "All" not in tags.ENTRIES
+    assert tags.expand(["All"]) == set()
+
+
 def test_choosing_a_genre_takes_everything_under_it():
     assert tags.matches(GRANDSTAND, "Sport") and tags.matches(BOXING, "Sport")
     assert tags.matches(MATCH_OF_THE_DAY, "Sport")

@@ -28,6 +28,12 @@ def test_a_v2_channel_reads_with_its_settings():
     assert c["max_rating"] == "15" and c["watershed"] is True and c["include"] == ["Red Dwarf"]
 
 
+def test_the_schema_accepts_all_in_genres_and_exclude_genres():
+    # "All" is a valid genre-filter keyword: the schema accepts it in both lists and tidies it to "All".
+    c = ch(exclude_genres=["all"], genres=["All"], include=["Red Dwarf"])
+    assert c["exclude_genres"] == ["All"] and c["genres"] == ["All"]
+
+
 def test_the_rating_band_min_and_max():
     # min_rating defaults to null (opt-in), reads like max_rating, and min == max is valid (a single-rating channel).
     assert ch()["min_rating"] is None

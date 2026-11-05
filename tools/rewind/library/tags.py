@@ -114,6 +114,12 @@ GENRES = {
 
 TAKES_SUBJECT = {"Quiz", "Panel Show"}   # sub-genres that may have a subject (R3.4)
 
+# A channel-filter keyword, not a real genre: "All" matches every title. It is for a channel's settings only
+# (`exclude_genres: ["All"]` to take nothing by filter — an explicit includes-only channel; `genres: ["All"]` would
+# take everything). It is valid wherever a genre is written (genres, exclude_genres) and is accepted by check_entry,
+# but it is NOT in GENRES, so tag.py never writes it onto a title and it has no parent or summary words.
+ALL_GENRE = "All"
+
 # The fixed sets a channel, a hand correction or a profile picks from (shared by tag.py and profile_v2.py).
 AUDIENCES = ("pre-school", "children", "teen", "family", "adult")
 FORMATS_OF = ("series", "serial", "one-off", "short")
@@ -187,6 +193,8 @@ def check_entry(entry):
     """An entry as a channel, exclude or request writes it, checked and written as the table does: "Sport",
     "Boxing", "Quiz: Sport". Raises ValueError for a name not in the table, or "X: Y" whose X doesn't take a
     subject."""
+    if key(entry) == key(ALL_GENRE):
+        return ALL_GENRE   # the "match everything" filter keyword, valid in genres/exclude_genres
     if ":" in entry:
         sub, subject = (part.strip() for part in entry.split(":", 1))
         sub_name, subject_name = name_of(sub), name_of(subject)
@@ -208,6 +216,8 @@ def matches(title, entry):
     with parents; subjects aren't looked at, so excluding Sport keeps A Question of Sport. "Quiz: Sport": Quiz in
     its genres and Sport in its subjects, with parents (a football quiz is a sport quiz)."""
     entry = check_entry(entry)
+    if entry == ALL_GENRE:
+        return True   # the "All" filter keyword matches every title (channel settings only)
     genres = expand(title.get("genres"))
     if ":" in entry:
         sub, subject = entry.split(": ", 1)
