@@ -22,7 +22,8 @@ LEVELS = {"settled": (4, 4), "placed": None}
 
 COPY_SELECT = (
     "SELECT c.id, t.key, a.identifier, f.file_name, COALESCE(e.season_number, c.season_number), e.episode_number, "
-    "c.start_s, c.end_s, m.name, c.placed_at, c.place_version, c.confidence_version, c.replaced_by, c.media_file_id "
+    "c.start_s, c.end_s, m.name, c.placed_at, c.place_version, c.confidence_version, c.replaced_by, c.media_file_id, "
+    "c.wrong_reason "
     "FROM copies c JOIN titles t ON t.id = c.title_id JOIN media_files f ON f.id = c.media_file_id "
     "JOIN archive_items a ON a.id = f.item_id JOIN match_methods m ON m.id = c.method_id "
     "LEFT JOIN episodes e ON e.id = c.episode_id")
@@ -40,9 +41,10 @@ def _copies(conn, where, args):
     found = archive.files_by_id([r[13] for r in rows])
     return [{"id": cid, "title_key": key, "file_key": (identifier, file_name), "season_number": season,
              "episode_number": number, "start_s": start, "end_s": end, "how": how, "placed_at": placed_at,
-             "stamps": {"place": place, "confidence": confidence}, "replaced_by": replaced_by, "file": found[fid]}
+             "stamps": {"place": place, "confidence": confidence}, "replaced_by": replaced_by,
+             "wrong_reason": wrong_reason, "file": found[fid]}
             for (cid, key, identifier, file_name, season, number, start, end, how, placed_at, place, confidence,
-                 replaced_by, fid) in rows]
+                 replaced_by, fid, wrong_reason) in rows]
 
 
 def of_title(key):
@@ -170,8 +172,10 @@ def checks_of(copy_ids):
             out[cid].append({"check": name, "result": result, "detail": detail})
     return out
 def _usable(copy):
-    """Whether a copy may play: its file isn't marked broken and wasn't found dead (never checked counts)."""
-    return copy["file"]["broken"] is None and copy["file"]["playable"] is not False
+    """Whether a copy may play: it isn't marked wrong for its title, its file isn't marked broken and wasn't found
+    dead (never checked counts)."""
+    return (copy.get("wrong_reason") is None and copy["file"]["broken"] is None
+            and copy["file"]["playable"] is not False)
 def review(keys=None):
     """What `data-reports low-confidence` and the per-title spread (R6.4) read, from one pass over the live copies of
     these titles (every title with a copy when `keys` is None):
@@ -324,6 +328,83 @@ def displace_extras(conn, keeper_id, extra_ids):
         done.extend(i for (i,) in conn.execute(
             f"SELECT id FROM copies WHERE replaced_by = ? AND id IN ({marks})", (keeper_id, *batch)))
     return done
+
+
+def spot_of(conn, copy_id):
+    """The spot a copy sits in, `(episode_id, title_id)`, on a given connection; raises KeyError if the copy is
+    gone. The trigger reads this to revive the right spot (an episode copy by `episode_id`, a film by `title_id`)."""
+    row = conn.execute("SELECT episode_id, title_id FROM copies WHERE id = ?", (copy_id,)).fetchone()
+    if row is None:
+        raise KeyError(f"no copy {copy_id}")
+    return (row[0], row[1])
+
+
+def revive_spot(conn, *, episode_id=None, title_id=None, exclude_ids=()):
+    """Bring a spot's displaced copies back live so the pick reconsiders them (R1.2): clear `replaced_by` on the
+    displaced copies of one spot — an episode (by `episode_id`) or a film (`title_id`, and no episode) — except the
+    ids in `exclude_ids` (the copy found wrong). Runs on the caller's connection/transaction, like `displace_extras`
+    (the caller — the wrongness trigger — owns the transaction and the report log, R1.4). The only new clearer of
+    `replaced_by` besides `_delete_title_copies`.
+
+    A revived copy must not clash on the `copies_once` UNIQUE index (R1.3): a candidate is skipped where a live copy
+    (`replaced_by IS NULL`) of the same `(media_file_id, title_id, episode_id, season_number, start_s)` already
+    exists, rather than erroring. Siblings are distinct files, so a consolidation-displaced sibling never clashes;
+    this is a guard, not an expected path. Returns the revived copy ids (sorted)."""
+    if (episode_id is None) == (title_id is None):
+        raise ValueError("revive_spot needs exactly one of episode_id or title_id")
+    if episode_id is not None:
+        where, args = "episode_id = ?", (episode_id,)
+    else:
+        where, args = "title_id = ? AND episode_id IS NULL", (title_id,)
+    exclude = set(exclude_ids)
+    candidates = [cid for (cid,) in conn.execute(
+        f"SELECT id FROM copies WHERE replaced_by IS NOT NULL AND {where} ORDER BY id", args)
+        if cid not in exclude]
+    revived = []
+    for cid in candidates:
+        clash = conn.execute(
+            "SELECT 1 FROM copies live JOIN copies c ON c.id = ? WHERE live.id != c.id AND live.replaced_by IS NULL "
+            "AND live.media_file_id = c.media_file_id AND live.title_id = c.title_id "
+            "AND IFNULL(live.episode_id, 0) = IFNULL(c.episode_id, 0) "
+            "AND IFNULL(live.season_number, -1) = IFNULL(c.season_number, -1) "
+            "AND IFNULL(live.start_s, -1) = IFNULL(c.start_s, -1)", (cid,)).fetchone()
+        if clash:
+            continue   # a live copy already holds this exact (file, spot): skip, don't clash the index (R1.3)
+        conn.execute("UPDATE copies SET replaced_by = NULL WHERE id = ?", (cid,))
+        revived.append(cid)
+    return sorted(revived)
+
+
+def live_copies_of_file(file_key):
+    """The live copies of a file: `[(copy_id, episode_id, title_id)]` in copy order, for the viewer-reports trigger
+    to find the copy a reported file is (a file plays for several titles, so there may be none, one, or several)."""
+    conn = connection()
+    return [(cid, eid, tid) for cid, eid, tid in conn.execute(
+        "SELECT c.id, c.episode_id, c.title_id FROM copies c JOIN media_files f ON f.id = c.media_file_id "
+        "JOIN archive_items a ON a.id = f.item_id "
+        "WHERE c.replaced_by IS NULL AND a.identifier = ? AND f.file_name = ? ORDER BY c.id", file_key)]
+
+
+def _set_wrong(conn, copy_id, why):
+    """Mark or clear a copy's `wrong_reason` on a given connection (so a caller can mark + revive in one
+    transaction). `why` None clears it. Raises KeyError if the copy is gone."""
+    if conn.execute("SELECT 1 FROM copies WHERE id = ?", (copy_id,)).fetchone() is None:
+        raise KeyError(f"no copy {copy_id}")
+    conn.execute("UPDATE copies SET wrong_reason = ? WHERE id = ?", (why, copy_id))
+
+
+def mark_wrong(copy_id, why):
+    """Mark a copy wrong for its title (R2.1): a copy-level state, distinct from the file-level `broken` (the same
+    file may be a correct copy of another title). Excluded from the pick, availability and `held` like an unusable
+    copy; the row, its checks and its file stay (reversible)."""
+    with transaction() as conn:
+        _set_wrong(conn, copy_id, why)
+
+
+def clear_wrong(copy_id):
+    """Undo `mark_wrong` (R2.3): the copy is usable again."""
+    with transaction() as conn:
+        _set_wrong(conn, copy_id, None)
 
 
 def set_checks(copy_id, checks, version=CONFIDENCE_VERSION):

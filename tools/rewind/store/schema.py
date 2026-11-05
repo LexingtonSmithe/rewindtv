@@ -275,7 +275,7 @@ BEGIN SELECT RAISE(ABORT, 'an episode needs a show'); END;
 VIEWS = """
 CREATE VIEW usable_copies AS
 SELECT c.* FROM copies c JOIN media_files f ON f.id = c.media_file_id
-WHERE c.replaced_by IS NULL AND f.broken IS NULL AND IFNULL(f.playable, 1) = 1;
+WHERE c.replaced_by IS NULL AND c.wrong_reason IS NULL AND f.broken IS NULL AND IFNULL(f.playable, 1) = 1;
 
 CREATE VIEW episode_availability AS
 SELECT e.id AS episode_id, e.show_id,

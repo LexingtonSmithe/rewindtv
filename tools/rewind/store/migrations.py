@@ -72,6 +72,13 @@ def _enrichment_columns(conn):
     conn.execute("ALTER TABLE titles ADD COLUMN wikipedia_link TEXT")
 
 
+def _wrong_column(conn):
+    """A copy marked wrong for its title (wrong-copy-fallback R2): a copy-level reason, distinct from file `broken`.
+    Additive, and NULL on every row; nothing is filled here. The `usable_copies` view (store.schema) already reads
+    it, so this closes the loop the base schema opens."""
+    conn.execute("ALTER TABLE copies ADD COLUMN wrong_reason TEXT")
+
+
 # ---------- migration 7: seed wikipedia_link from programmes.json (enrichment-display R5.3) ----------
 # A one-off, confirmed correction, and the ONLY reader of the legacy file for this. It fills titles.wikipedia_link
 # (the column added by migration 4) where it is NULL, matching a title's name to an entry's by name_key. It runs
@@ -151,7 +158,11 @@ MIGRATIONS = [
     # store can't compute (it needs library.copies.pick), so its apply/plan live in the library
     # (library.steps.consolidate), supplied as a hook by services.migrate_schema.
     Migration(8, "consolidate the backlog to one copy per episode and per film", changes_data=True),
-    # Migration(9, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    # 9 adds copies.wrong_reason (a copy marked wrong for its title, wrong-copy-fallback R2): additive, NULL on every
+    # row, like 3/4. It must land before migration 8 is applied to the live catalogue (R6.1): consolidation is safe
+    # only when a keeper later found wrong can revive its displaced siblings.
+    Migration(9, "copies: wrong_reason (a copy marked wrong for its title)", _wrong_column),
+    # Migration(10, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

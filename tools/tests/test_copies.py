@@ -23,7 +23,8 @@ def test_copies_by_title_and_episode():
     assert set(got) == {(1, 1), (1, 2), (1, 3), (None, None)}   # "e" is rejected: no copy
     a, b = got[(1, 1)]
     assert a == {"item": "a", "source": "archive.org", "link": "https://archive.org/details/a", "file": "a.mp4",
-                 "playable": True, "checked": "2026-10-01", "fails": 0, "nsfw": False}
+                 "playable": True, "checked": "2026-10-01", "fails": 0, "nsfw": False,
+                 "broken": None, "wrong_reason": None}
     assert b["playable"] is False and b["fails"] == 3
     assert got[(None, None)][0]["nsfw"]
 

@@ -37,7 +37,7 @@ def load_items(conn):
     for row in conn.execute(
             "SELECT f.id, f.key, f.file_name, f.title, f.year, k.name, f.duration, f.chapters, tm.name, n.name, "
             "f.playable, f.checked_at, f.fail_count, f.nsfw, a.identifier, a.description, a.date, a.region, "
-            "a.added_at, rc.name, ac.name, r.name, co.name "
+            "a.added_at, rc.name, ac.name, r.name, co.name, f.broken "
             "FROM media_files f JOIN archive_items a ON a.id = f.item_id JOIN media_kinds k ON k.id = f.kind_id "
             "LEFT JOIN timings tm ON tm.id = f.timing_id LEFT JOIN nudity_levels n ON n.id = f.nudity_id "
             "LEFT JOIN recording_channels rc ON rc.id = a.recorded_from_id "
@@ -45,7 +45,7 @@ def load_items(conn):
             "LEFT JOIN advert_categories ac ON ac.id = ad.category_id LEFT JOIN ratings r ON r.id = ad.age_rating_id "
             "LEFT JOIN countries co ON co.id = ad.country_id"):
         (fid, key, file_name, title, year, kind, duration, chapters, timing, nudity, playable, checked, fails, nsfw,
-         identifier, description, date, region, added, recorded, category, age, country) = row
+         identifier, description, date, region, added, recorded, category, age, country, broken) = row
         e = {"id": identifier}
         if key != identifier:
             e["key"] = key
@@ -63,6 +63,7 @@ def load_items(conn):
         if checked is not None or fails:
             e["checked"], e["fails"] = checked, fails
         _put(e, "playable", None if playable is None else bool(playable))
+        _put(e, "broken", broken)   # so the pick (library.copies.usable) drops a broken file, not only availability
         if nsfw:
             e["nsfw"] = True
         if kind == "tape":
@@ -97,11 +98,11 @@ def load_matches(conn):
     """{item key: {title, season, number, how, score}} from the copies not displaced. `score` is the copy's
     confidence parts (`agrees`, `disagrees`, `basis`, `total`, from the `copy_scores` view) for the readers that
     rank or filter by it (plan's `min_copy_confidence`); legacy readers ignore it."""
-    return {key: {"title": title, "season": season, "number": number, "how": how,
+    return {key: {"title": title, "season": season, "number": number, "how": how, "wrong_reason": wrong_reason,
                   "score": {"agrees": agrees, "disagrees": disagrees, "basis": basis, "total": total}}
-            for key, title, season, number, how, agrees, disagrees, basis, total in conn.execute(
+            for key, title, season, number, how, wrong_reason, agrees, disagrees, basis, total in conn.execute(
                 "SELECT f.key, t.key, COALESCE(e.season_number, c.season_number), e.episode_number, m.name, "
-                "s.agrees, s.disagrees, s.basis, s.total "
+                "c.wrong_reason, s.agrees, s.disagrees, s.basis, s.total "
                 "FROM copies c JOIN media_files f ON f.id = c.media_file_id JOIN titles t ON t.id = c.title_id "
                 "LEFT JOIN episodes e ON e.id = c.episode_id JOIN match_methods m ON m.id = c.method_id "
                 "JOIN copy_scores s ON s.copy_id = c.id WHERE c.replaced_by IS NULL")}

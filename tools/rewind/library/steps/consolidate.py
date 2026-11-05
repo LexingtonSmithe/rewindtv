@@ -28,13 +28,24 @@ def _usable(copy):
     return pick_copies.usable(copy) and copy["broken"] is None
 
 
+def _degraded(spot_copies):
+    """The best of a spot with no usable copy (broken-only or dead-only): the same ranking `library.copies.pick`
+    uses (copy confidence, then the crc32 coin flip), but over every copy, so the spot keeps the degraded copy the
+    schedule already shows. `pick` itself no longer returns a broken copy (it honours `broken` now, like the
+    `usable_copies` view), so this fallback is computed here, the one place that wants a degraded keeper."""
+    if not spot_copies:
+        return None
+    by_coin = sorted(spot_copies, key=pick_copies.coin)
+    return sorted(by_coin, key=lambda c: pick_copies.rank_copy(c["playable"], c.get("score")), reverse=True)[0]
+
+
 def keeper(spot_copies):
     """The one copy of a spot to keep: `library.copies.pick` over the copies usable for consolidation (so the keeper
-    is the schedule/site pick), falling back to `pick` over every copy when none is usable — a broken-only or
+    is the schedule/site pick), falling back to the best over every copy when none is usable — a broken-only or
     dead-only spot keeps the same degraded copy the schedule already shows. Returns a copy dict, or None for an empty
     spot. The crc32 coin flip breaks a tie deterministically, so one keeper always results."""
     usable = [c for c in spot_copies if _usable(c)]
-    return pick_copies.pick(usable) or pick_copies.pick(spot_copies)
+    return pick_copies.pick(usable) or _degraded(spot_copies)
 
 
 def plan_rows(conn):

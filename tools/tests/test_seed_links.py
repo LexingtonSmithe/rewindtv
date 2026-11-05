@@ -20,15 +20,16 @@ def db_with_titles(tmp_path, monkeypatch):
     raw.execute(migrations.RECORD + " STRICT")
     raw.execute("BEGIN")
     schema.create(raw)
-    # Everything but the seed (migration 7): 2, 3, 4 add columns; 5, 6 change data only. Migration 8 (consolidate)
-    # is recorded too, so only 7 is left pending — this fixture tests the seed in isolation, with no copies to
-    # consolidate.
-    for n in [1, 2, 3, 4, 5, 6, 8]:
+    # Everything but the seed (migration 7): 2, 3, 4 add columns; 5, 6 change data only. Migrations 8 (consolidate)
+    # and 9 (copies.wrong_reason) are recorded too, so only 7 is left pending — this fixture tests the seed in
+    # isolation, with no copies to consolidate.
+    for n in [1, 2, 3, 4, 5, 6, 8, 9]:
         raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
     raw.execute("ALTER TABLE media_files ADD COLUMN language TEXT")           # migration 3
     raw.execute("ALTER TABLE media_files ADD COLUMN language_mismatch TEXT")  # migration 3
     raw.execute("ALTER TABLE episodes ADD COLUMN summary TEXT")               # migration 4
     raw.execute("ALTER TABLE titles ADD COLUMN wikipedia_link TEXT")          # migration 4
+    raw.execute("ALTER TABLE copies ADD COLUMN wrong_reason TEXT")            # migration 9
     for i, (name, link) in enumerate([("Blue Peter", None), ("Pokémon", None),
                                       ("Grange Hill", "https://en.wikipedia.org/wiki/Grange_Hill_already"),
                                       ("A Made-up Show", None)], 1):

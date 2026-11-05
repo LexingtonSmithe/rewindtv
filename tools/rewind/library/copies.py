@@ -24,12 +24,15 @@ def copy_of(item, score=None):
     got = {"score": score} if score is not None else {}
     return {**got, "item": item.get("key", item["id"]), "source": item.get("source") or ARCHIVE,
             "link": item.get("link") or link(item), "file": item.get("file"), "playable": item.get("playable"),
-            "checked": item.get("checked"), "fails": item.get("fails", 0), "nsfw": bool(item.get("nsfw"))}
+            "checked": item.get("checked"), "fails": item.get("fails", 0), "nsfw": bool(item.get("nsfw")),
+            "broken": item.get("broken"), "wrong_reason": item.get("wrong_reason")}
 
 
 def usable(copy):
-    """A copy that may play: not known to be unplayable (one never checked counts, as the schedule counts it)."""
-    return copy["playable"] is not False
+    """A copy that may play: not marked wrong for its title, its file not marked broken, and not known to be
+    unplayable (one never checked counts, as the schedule counts it). The pick honours `broken` and `wrong_reason`
+    so it agrees with availability (the `usable_copies` view), `place.usable` and a failed link check."""
+    return not copy.get("wrong_reason") and not copy.get("broken") and copy["playable"] is not False
 
 
 def coin(copy):
@@ -56,7 +59,9 @@ def copies(matches, items):
         if item is None or item.get("status") != "ok":
             continue
         episode = (m["season"], m["number"]) if m.get("number") is not None else (None, None)
-        out.setdefault(m["title"], {}).setdefault(episode, []).append(copy_of(item, m.get("score")))
+        copy = copy_of(item, m.get("score"))
+        copy["wrong_reason"] = m.get("wrong_reason")   # the mark lives on the placement (the match), not the file
+        out.setdefault(m["title"], {}).setdefault(episode, []).append(copy)
     return out
 
 

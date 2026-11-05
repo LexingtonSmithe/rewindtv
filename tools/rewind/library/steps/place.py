@@ -420,7 +420,10 @@ def spot(copy):
 
 
 def usable(copy):
-    """Whether a held copy may play: its file isn't known dead or marked broken (as the `usable_copies` view says)."""
+    """Whether a held copy may play: it isn't marked wrong for its title, and its file isn't known dead or marked
+    broken (as the `usable_copies` view says). A wrong-marked copy drops out, so `request.held` re-opens the spot."""
+    if copy.get("wrong_reason"):
+        return False
     f = copy.get("file") or {}   # (a copy not yet stored has no file facts: usable until a link check says otherwise)
     return f.get("broken") is None and f.get("playable") is not False
 

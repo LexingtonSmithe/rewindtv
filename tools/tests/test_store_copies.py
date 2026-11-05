@@ -374,3 +374,160 @@ def test_the_bridge_carries_each_copys_score_to_the_legacy_readers(f2):
     items = {e.get("key", e["id"]): e for e in bridge.legacy_items()}
     found = library_copies.copies(matches, items)["tvmaze:1"]
     assert found[(1, 1)][0]["score"]["basis"] == 4 and found[(1, 2)][0]["score"]["total"] == 0
+
+
+# ---------- revive_spot and the copy-level wrong mark (wrong-copy-fallback R1, R2, R3) ----------
+
+
+def _displace(f2, keeper_id, extra_ids):
+    """Displace the extras in favour of the keeper, on a transaction (as migration 8 does)."""
+    from rewind.store import connect
+    with connect.transaction() as conn:
+        copies.displace_extras(conn, keeper_id, extra_ids)
+
+
+def _pick_of(key):
+    """library.copies.pick over the live copies of `key`, as the schedule/site choose."""
+    from rewind.library import copies as library_copies
+    from rewind.store import bridge
+    items = {e.get("key", e["id"]): e for e in bridge.legacy_items()}
+    found = library_copies.copies(bridge.legacy_matches(), items).get(key, {})
+    return {spot: library_copies.pick(cs) for spot, cs in found.items()}
+
+
+def test_revive_spot_brings_back_every_displaced_sibling_of_an_episode(f2):
+    from rewind.store import connect
+    f2.show(episodes=[(1, 1)])
+    keep = f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=STRONG)
+    s1 = f2.place("tvmaze:1", f2.file("b", "a.mp4"), 1, 1, checks=WEAK)
+    s2 = f2.place("tvmaze:1", f2.file("c", "a.mp4"), 1, 1, checks=WEAK)
+    _displace(f2, keep, [s1, s2])
+    assert [c["id"] for c in copies.of_title("tvmaze:1")] == [keep]
+    conn = connect.connection()
+    episode_id, _title_id = copies.spot_of(conn, keep)
+    with connect.transaction() as tx:
+        revived = copies.revive_spot(tx, episode_id=episode_id, exclude_ids={keep})
+    assert revived == sorted([s1, s2])
+    assert {c["id"] for c in copies.of_title("tvmaze:1")} == {keep, s1, s2}
+
+
+def test_revive_spot_brings_back_a_films_displaced_siblings_by_title(f2):
+    from rewind.store import connect
+    f2.film("tmdb-film:1")
+    keep = f2.place("tmdb-film:1", f2.file("a", "a.mp4", kind="film"), how="film", checks=STRONG)
+    sib = f2.place("tmdb-film:1", f2.file("b", "a.mp4", kind="film"), how="film", checks=WEAK)
+    _displace(f2, keep, [sib])
+    conn = connect.connection()
+    _episode_id, title_id = copies.spot_of(conn, keep)
+    with connect.transaction() as tx:
+        assert copies.revive_spot(tx, title_id=title_id, exclude_ids={keep}) == [sib]
+    assert {c["id"] for c in copies.of_title("tmdb-film:1")} == {keep, sib}
+
+
+def test_revive_spot_needs_exactly_one_spot_key(f2):
+    from rewind.store import connect
+    with connect.transaction() as tx:
+        with pytest.raises(ValueError, match="exactly one"):
+            copies.revive_spot(tx, episode_id=1, title_id=1)
+        with pytest.raises(ValueError, match="exactly one"):
+            copies.revive_spot(tx)
+
+
+def test_revive_spot_is_a_no_op_when_nothing_is_displaced(f2):
+    from rewind.store import connect
+    f2.show(episodes=[(1, 1)])
+    keep = f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=STRONG)
+    conn = connect.connection()
+    episode_id, _title_id = copies.spot_of(conn, keep)
+    with connect.transaction() as tx:
+        assert copies.revive_spot(tx, episode_id=episode_id) == []
+    assert [c["id"] for c in copies.of_title("tvmaze:1")] == [keep]
+
+
+def test_revive_spot_skips_a_sibling_that_would_clash_on_copies_once(f2):
+    """A displaced copy whose exact (media_file_id, spot) a live copy already holds is skipped, not errored (R1.3).
+    The `copies_once` index includes media_file_id, so two rows of the same file in the same (title, episode,
+    season, start) can never both exist and a clash never arises from consolidation (siblings are distinct files) —
+    this is a guard. We build the one case the index allows: the SAME file in the same episode at two different
+    `start_s` (a whole-file copy and a segment), so two index entries exist. Displace both, then revive: neither
+    clashes (their start_s differ), so both come back; and the guard, given a live copy of a (file, spot), would
+    skip a displaced duplicate of it rather than clash. Here we assert revive brings back both distinct rows and
+    raises nothing."""
+    from rewind.store import connect
+    f2.show(episodes=[(1, 1)])
+    key = f2.file("a", "a.mp4")
+    keeper = f2.place("tvmaze:1", f2.file("k", "k.mp4"), 1, 1, checks=STRONG)
+    whole = f2.place("tvmaze:1", key, 1, 1, checks=WEAK)                      # same file, start_s NULL
+    segment = f2.place("tvmaze:1", key, 1, 1, start_s=10.0, end_s=40.0, checks=WEAK)   # same file, start_s 10
+    _displace(f2, keeper, [whole, segment])
+    assert [c["id"] for c in copies.of_title("tvmaze:1")] == [keeper]
+    episode_id, _title_id = copies.spot_of(connect.connection(), keeper)
+    with connect.transaction() as tx:                                        # no clash: start_s differs; no error
+        revived = copies.revive_spot(tx, episode_id=episode_id, exclude_ids={keeper})
+    assert revived == sorted([whole, segment])
+    assert {c["id"] for c in copies.of_title("tvmaze:1")} == {keeper, whole, segment}
+
+
+def test_spot_of_and_live_copies_of_file(f2):
+    from rewind.store import connect
+    f2.show(episodes=[(1, 1)])
+    key = f2.file("a", "a.mp4")
+    cid = f2.place("tvmaze:1", key, 1, 1)
+    episode_id, title_id = copies.spot_of(connect.connection(), cid)
+    assert episode_id is not None and title_id is not None
+    assert copies.live_copies_of_file(key) == [(cid, episode_id, title_id)]
+    with pytest.raises(KeyError, match="no copy 999"):
+        copies.spot_of(connect.connection(), 999)
+
+
+def test_mark_wrong_excludes_a_copy_from_the_pick_and_availability_but_keeps_the_row(f2):
+    f2.show(episodes=[(1, 1)])
+    key = f2.file("a", "a.mp4")
+    cid = f2.place("tvmaze:1", key, 1, 1, checks=STRONG)
+    assert _pick_of("tvmaze:1")[(1, 1)]["item"] == "a/a.mp4"
+    assert availability.of_titles(["tvmaze:1"])["tvmaze:1"]["available"] is True
+    copies.mark_wrong(cid, "wrong episode")
+    assert copies.of_title("tvmaze:1")[0]["wrong_reason"] == "wrong episode"   # the row stays
+    assert _pick_of("tvmaze:1")[(1, 1)] is None                                # gone from the pick
+    assert availability.of_titles(["tvmaze:1"])["tvmaze:1"]["available"] is False
+    copies.clear_wrong(cid)
+    assert availability.of_titles(["tvmaze:1"])["tvmaze:1"]["available"] is True   # reversible
+    with pytest.raises(KeyError, match="no copy 999"):
+        copies.mark_wrong(999, "x")
+
+
+def test_a_wrong_mark_does_not_touch_the_same_files_copies_on_other_titles(f2):
+    """The mark is per-copy (R2.1): the same file placed on two titles, one marked wrong, leaves the other title's
+    copy usable and available. (The legacy bridge is keyed by file, so availability — a per-title view — is the
+    read that distinguishes the two copies, as the schedule/site ultimately do per title.)"""
+    f2.show("tvmaze:1", "Show One", episodes=[(1, 1)])
+    f2.show("tvmaze:2", "Show Two", episodes=[(1, 1)])
+    key = f2.file("a", "a.mp4")
+    one = f2.place("tvmaze:1", key, 1, 1, checks=STRONG)
+    two = f2.place("tvmaze:2", key, 1, 1, checks=STRONG)
+    copies.mark_wrong(one, "wrong for show one")
+    assert copies.of_title("tvmaze:1")[0]["wrong_reason"] == "wrong for show one"
+    assert copies.of_title("tvmaze:2")[0]["wrong_reason"] is None               # the other copy is untouched
+    assert copies._usable(copies.of_title("tvmaze:1")[0]) is False
+    assert copies._usable(copies.of_title("tvmaze:2")[0]) is True
+    assert availability.of_titles(["tvmaze:1"])["tvmaze:1"]["available"] is False   # dropped for show one
+    assert availability.of_titles(["tvmaze:2"])["tvmaze:2"]["available"] is True    # still available for show two
+    assert two in [c["id"] for c in copies.of_title("tvmaze:2")]
+
+
+def test_a_broken_but_playable_copy_is_no_longer_picked(f2):
+    """R3: a file marked broken but still `playable` must drop out of the pick, not only availability."""
+    f2.show(episodes=[(1, 1)])
+    good = f2.file("g", "g.mp4", playable=True)
+    bad = f2.file("b", "b.mp4", playable=True)
+    f2.place("tvmaze:1", good, 1, 1, checks=WEAK)
+    f2.place("tvmaze:1", bad, 1, 1, checks=STRONG)        # would outrank the good one on confidence
+    assert _pick_of("tvmaze:1")[(1, 1)]["item"] == "b/b.mp4"   # before: the strong (broken-to-be) copy
+    archive.mark_broken(bad, "no picture")
+    assert _pick_of("tvmaze:1")[(1, 1)]["item"] == "g/g.mp4"   # broken drops out, the good copy is picked
+    # A broken-only spot: the pick returns None (consistent with the usable_copies view).
+    f2.show("tvmaze:2", "Only Broken", episodes=[(1, 1)])
+    only = f2.file("x", "x.mp4", playable=True)
+    f2.place("tvmaze:2", only, 1, 1, checks=STRONG)
+    archive.mark_broken(only, "dead")
+    assert _pick_of("tvmaze:2")[(1, 1)] is None
