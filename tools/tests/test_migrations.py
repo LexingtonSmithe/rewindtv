@@ -117,7 +117,8 @@ def test_a_database_at_migration_1_migrates_to_what_a_new_one_is(built, tmp_path
     # 5 and 6 change stored data, so they wait for --yes (and their hooks); on this empty database the hooks have
     # nothing to fill. The schema shape (tables, views, lookups) is the same as a fresh database all the same, as
     # 5 and 6 add none.
-    hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing")}
+    hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing"),
+             8: (lambda conn: None, lambda conn: "nothing")}
     assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
 
     def shape(path):
@@ -140,7 +141,8 @@ def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path, 
     raw.close()
     # 5 and 6 change stored data from stored data alone; on this empty database their hooks have nothing to fill.
     # 7 seeds wikipedia_link from programmes.json: mock the file empty, so A Show matches nothing.
-    hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing")}
+    hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing"),
+             8: (lambda conn: None, lambda conn: "nothing")}
     monkeypatch.setattr(migrations, "_programme_links", lambda: {})
     assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
     with sqlite3.connect(old) as conn:

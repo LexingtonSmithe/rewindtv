@@ -62,6 +62,9 @@ def nothing_written_outside(tmp_path, monkeypatch):
     # import-legacy's report (reports/function_reports/import_legacy.md) goes to the test's own folder too
     from rewind.store import import_legacy
     monkeypatch.setattr(import_legacy, "REPORT_DIR", tmp_path / "function_reports")
+    # migration 8's displaced-copies log (reports/function_reports/consolidate_displaced.tsv) goes to the test's own folder
+    from rewind.library.steps import consolidate
+    monkeypatch.setattr(consolidate, "DISPLACED_LOG", tmp_path / "function_reports" / "consolidate_displaced.tsv")
 
 
 @pytest.fixture

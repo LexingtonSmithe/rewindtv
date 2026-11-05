@@ -146,7 +146,12 @@ MIGRATIONS = [
     Migration(6, "back-fill copy checks from stored data", changes_data=True),
     Migration(7, "seed wikipedia_link from programmes.json (where NULL)", _seed_links, changes_data=True,
               plan=_seed_links_plan),
-    # Migration(8, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    # 8 collapses the imported backlog to one live copy per episode and per film (title-matching R3.5, R4), the
+    # one-copy-per-spot rule `plan_copies` enforces going forward. The keeper is the schedule/site pick, which the
+    # store can't compute (it needs library.copies.pick), so its apply/plan live in the library
+    # (library.steps.consolidate), supplied as a hook by services.migrate_schema.
+    Migration(8, "consolidate the backlog to one copy per episode and per film", changes_data=True),
+    # Migration(9, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

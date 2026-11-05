@@ -281,6 +281,51 @@ def fill_checks(conn, rows, version=CONFIDENCE_VERSION):
     return filled
 
 
+def multi_copy_spots(conn):
+    """The spots that hold more than one live copy and the one-copy-per-spot rule (title-matching R3.5) would collapse
+    to a single keeper, on a given connection (migration 8 owns the transaction): the episode spots (a copy placed on
+    an `episode_id`) and the film titles (`kind = film`, which carry no episode). A show's copies placed on no episode
+    (`episode_id IS NULL`) and segments are left out — they are for `request --source recheck` to place, not a backlog
+    collapse. Returns [(spot, [copy])] where `spot` is `("episode", episode_id)` or `("film", title_id)` and each copy
+    is `{id, item (the file key, for the coin flip), playable (0/1/None), broken (why/None), score (a Score or None)}`,
+    in spot then copy order. `score` is the `copy_scores` view's Score, so the keeper is picked with the schedule's
+    exact ordering (`library.copies.pick`). A read for migration 8's plan and apply; writes nothing."""
+    rows = conn.execute(
+        "SELECT CASE WHEN c.episode_id IS NOT NULL THEN 'episode' ELSE 'film' END AS spot_kind, "
+        "CASE WHEN c.episode_id IS NOT NULL THEN c.episode_id ELSE c.title_id END AS spot_id, "
+        "c.id, f.key, f.playable, f.broken, "
+        "s.agrees, s.disagrees, s.unknown, s.basis, s.total "
+        "FROM copies c JOIN titles t ON t.id = c.title_id JOIN title_kinds k ON k.id = t.kind_id "
+        "JOIN media_files f ON f.id = c.media_file_id JOIN copy_scores s ON s.copy_id = c.id "
+        "WHERE c.replaced_by IS NULL AND (c.episode_id IS NOT NULL OR k.name = 'film') "
+        "ORDER BY spot_kind, spot_id, c.id").fetchall()
+    by_spot = {}
+    for kind, spot_id, cid, key, playable, broken, agrees, disagrees, unknown, basis, total in rows:
+        score = None if total == 0 else {"agrees": agrees, "disagrees": disagrees, "unknown": unknown,
+                                         "basis": basis, "score": agrees / basis if basis else 0.0, "total": total}
+        playable = None if playable is None else bool(playable)
+        by_spot.setdefault((kind, spot_id), []).append(
+            {"id": cid, "item": key, "playable": playable, "broken": broken, "score": score})
+    return [(spot, cs) for spot, cs in by_spot.items() if len(cs) > 1]
+
+
+def displace_extras(conn, keeper_id, extra_ids):
+    """Displace the extra live copies of a spot in favour of its keeper (title-matching R3.5), on a given connection
+    (migration 8 owns the transaction): `UPDATE copies SET replaced_by = <keeper> WHERE id IN (<extras>)`, pointing
+    `replaced_by` at the keeper that stays live. Mirrors `replace`'s displacement (the row, its checks, its file and
+    archive item all stay; only `replaced_by` is set) without minting a new row, since the keeper already exists. Sets
+    `replaced_by` only where it is still NULL, so a re-run or a race displaces nothing twice. Setting `replaced_by`
+    touches none of the `copies_once` UNIQUE columns, so it cannot clash. Returns the ids it displaced."""
+    done = []
+    for batch in chunks([i for i in extra_ids if i != keeper_id]):
+        marks = ",".join("?" * len(batch))
+        conn.execute(f"UPDATE copies SET replaced_by = ? WHERE replaced_by IS NULL AND id IN ({marks})",
+                     (keeper_id, *batch))
+        done.extend(i for (i,) in conn.execute(
+            f"SELECT id FROM copies WHERE replaced_by = ? AND id IN ({marks})", (keeper_id, *batch)))
+    return done
+
+
 def set_checks(copy_id, checks, version=CONFIDENCE_VERSION):
     """Record or redo a copy's checks, stamping `confidence_version`."""
     with transaction() as conn:

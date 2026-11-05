@@ -7,12 +7,13 @@ here as hooks, {number: (apply(conn), plan(conn))}.
 import sys
 
 from ..config import DATABASE
-from ..library.steps import backfill
+from ..library.steps import backfill, consolidate
 from ..store import migrations
 
 HOOKS = {
     5: (backfill.apply_language, backfill.plan_language),
     6: (backfill.apply_checks, backfill.plan_checks),
+    8: (consolidate.apply_consolidate, consolidate.plan_consolidate),
 }
 
 

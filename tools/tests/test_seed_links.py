@@ -20,7 +20,10 @@ def db_with_titles(tmp_path, monkeypatch):
     raw.execute(migrations.RECORD + " STRICT")
     raw.execute("BEGIN")
     schema.create(raw)
-    for n in range(1, 7):   # everything up to the seed (migration 7): 2, 3, 4 add columns; 5, 6 change data only
+    # Everything but the seed (migration 7): 2, 3, 4 add columns; 5, 6 change data only. Migration 8 (consolidate)
+    # is recorded too, so only 7 is left pending — this fixture tests the seed in isolation, with no copies to
+    # consolidate.
+    for n in [1, 2, 3, 4, 5, 6, 8]:
         raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
     raw.execute("ALTER TABLE media_files ADD COLUMN language TEXT")           # migration 3
     raw.execute("ALTER TABLE media_files ADD COLUMN language_mismatch TEXT")  # migration 3
@@ -120,5 +123,5 @@ def test_programme_links_reads_the_config_file_and_folds_names(tmp_path, monkeyp
 def test_a_new_database_records_7_without_running_it(f2):
     from rewind.store.connect import connection
     conn = connection()
-    assert migrations.LATEST == 7 and 7 in migrations.applied(conn)
+    assert 7 in migrations.applied(conn)   # recorded as a data-changing migration without running (a fresh file)
     assert conn.execute("SELECT COUNT(*) FROM titles WHERE wikipedia_link IS NOT NULL").fetchone()[0] == 0
