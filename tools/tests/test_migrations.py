@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 
 from rewind.config import DATABASE
-from rewind.store import connect, migrations, schema
+from rewind.store import connect, migrations, schema, views
 
 
 @pytest.fixture
@@ -181,23 +181,78 @@ def test_a_database_at_migration_8_gains_the_wrong_reason_column(tmp_path):
     raw.execute("COMMIT")
     assert "wrong_reason" not in columns(raw, "copies")
     raw.close()
-    assert migrations.migrate_schema(old, out=io.StringIO()) == [9, 10, 14]   # pending, none changes data
+    # 9, 10 and 15 change no data; 14 (the views rebuilt) waits for --yes after its plan
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO()) == [9, 10, 14, 15]
     with sqlite3.connect(old) as conn:
         assert "wrong_reason" in columns(conn, "copies")
         assert 9 in migrations.applied(conn)
 
 
-def at_migration_13(tmp_path):
-    """A database recorded up to migration 13, with one show and one film in it."""
+def old_views(conn):
+    """The views as a database built before migration 9 had them: usable_copies without `wrong_reason IS NULL`."""
+    for name, _sql in reversed(views.statements()):
+        conn.execute(f"DROP VIEW {name}")
+    for _name, sql in views.statements():
+        conn.execute(sql.replace(" AND c.wrong_reason IS NULL", ""))
+
+
+def test_a_database_built_before_migration_9_stops_counting_copies_marked_wrong(tmp_path):
+    """Migration 14: on a database whose views predate migration 9, a copy marked wrong still counted as usable;
+    the plan shows the change without making it, and after --yes it drops out of usable_copies and season_figures."""
     old = tmp_path / "old.db"
     raw = sqlite3.connect(old, isolation_level=None)
     raw.execute(migrations.RECORD + " STRICT")
     raw.execute("BEGIN")
     schema.create(raw)
-    for m in migrations.MIGRATIONS[1:13]:
+    old_views(raw)
+    for n in [*range(1, 9), 11, 12, 13]:
+        raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
+    raw.execute("COMMIT")
+    migrations.run(raw, [m for m in migrations.MIGRATIONS if m.number in (9, 10)])   # 9 adds the column, not the view
+    raw.close()
+    with sqlite3.connect(old) as conn:   # a show with one episode, its only copy marked wrong
+        show = conn.execute("INSERT INTO titles (key, name, kind_id, resolve_version) VALUES "
+                            "('a-show', 'A Show', (SELECT id FROM title_kinds WHERE name = 'show'), '1')").lastrowid
+        conn.execute("INSERT INTO shows (title_id) VALUES (?)", (show,))
+        episode = conn.execute("INSERT INTO episodes (show_id, season_number, episode_number, title) "
+                               "VALUES (?, 1, 1, 'One')", (show,)).lastrowid
+        item = conn.execute("INSERT INTO archive_items (identifier, status) VALUES ('an-upload', 'ok')").lastrowid
+        media = conn.execute("INSERT INTO media_files (item_id, file_name, key, kind_id) VALUES "
+                             "(?, 'one.mp4', 'an-upload/one.mp4', (SELECT MIN(id) FROM media_kinds))",
+                             (item,)).lastrowid
+        copy = conn.execute("INSERT INTO copies (media_file_id, title_id, episode_id, method_id, placed_at, "
+                            "place_version, wrong_reason) VALUES (?, ?, ?, (SELECT MIN(id) FROM match_methods), "
+                            "'then', '1', 'another series')", (media, show, episode)).lastrowid
+    with sqlite3.connect(old) as conn:   # before: the wrong copy counts
+        assert conn.execute("SELECT id FROM usable_copies").fetchall() == [(copy,)]
+        assert conn.execute("SELECT episodes_available FROM season_figures").fetchall() == [(1,)]
+
+    out = io.StringIO()
+    assert migrations.migrate_schema(old, out=out) == []   # waits for --yes, showing the plan
+    assert "1 live copies are marked wrong" in out.getvalue()
+    assert "usable copies: 1 -> 0" in out.getvalue() and "A Show: 1 -> 0 episodes" in out.getvalue()
+    with sqlite3.connect(old) as conn:   # the plan changed nothing
+        assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (1,)
+
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO()) == [14, 15]
+    with sqlite3.connect(old) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (0,)
+        assert conn.execute("SELECT episodes_available FROM season_figures").fetchall() == [(0,)]
+        assert conn.execute("SELECT available FROM title_availability").fetchall() == [(0,)]
+        assert conn.execute("SELECT COUNT(*) FROM copies").fetchone() == (1,)   # the copy itself is kept
+
+
+def at_migration_14(tmp_path):
+    """A database recorded up to migration 14, with one show and one film in it."""
+    old = tmp_path / "old.db"
+    raw = sqlite3.connect(old, isolation_level=None)
+    raw.execute(migrations.RECORD + " STRICT")
+    raw.execute("BEGIN")
+    schema.create(raw)
+    for m in migrations.MIGRATIONS[1:14]:
         if not m.changes_data:
             m.apply(raw)
-    for n in range(1, 14):
+    for n in range(1, 15):
         raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
     kinds = dict(raw.execute("SELECT name, id FROM title_kinds"))
     raw.execute("INSERT INTO titles (key, name, kind_id, origin, resolve_version) "
@@ -209,13 +264,13 @@ def at_migration_13(tmp_path):
     return old
 
 
-def test_migration_14_adds_the_link_request_schema_and_changes_nothing_stored(tmp_path):
+def test_migration_15_adds_the_link_request_schema_and_changes_nothing_stored(tmp_path):
     """link-request design 2: lookup rows, request_sources, titles.requested_via (NULL on every existing row), the
     events table, owner_requests, and episodes allowed on an event. Additive: it runs without --yes."""
-    old = at_migration_13(tmp_path)
-    assert migrations.migrate_schema(old, out=io.StringIO()) == [14]
+    old = at_migration_14(tmp_path)
+    assert migrations.migrate_schema(old, out=io.StringIO()) == [15]
     with sqlite3.connect(old) as conn:
-        assert 14 in migrations.applied(conn)
+        assert 15 in migrations.applied(conn)
         assert conn.execute("SELECT 1 FROM title_kinds WHERE name = 'event'").fetchone()
         assert conn.execute("SELECT strength FROM match_methods WHERE name = 'hand-link'").fetchone() == (1,)
         assert conn.execute("SELECT 1 FROM value_sources WHERE name = 'hand-link'").fetchone()
@@ -225,7 +280,7 @@ def test_migration_14_adds_the_link_request_schema_and_changes_nothing_stored(tm
         assert {"events", "owner_requests"} <= migrations.tables(conn)
 
 
-def test_after_migration_14_an_episode_may_belong_to_a_show_or_an_event_only(built):
+def test_after_migration_15_an_episode_may_belong_to_a_show_or_an_event_only(built):
     with sqlite3.connect(built) as conn:
         kinds = dict(conn.execute("SELECT name, id FROM title_kinds"))
         for key, kind in (("show", "show"), ("event", "event"), ("film", "film"), ("segment", "segment")):
@@ -244,7 +299,7 @@ def test_after_migration_14_an_episode_may_belong_to_a_show_or_an_event_only(bui
 
 
 def test_request_sources_is_read_like_any_lookup_and_migration_1_stays_the_seed_snapshot(built):
-    """request_sources is created by migration 14, not by migration 1: seed.json doesn't name it."""
+    """request_sources is created by migration 15, not by migration 1: seed.json doesn't name it."""
     assert "request_sources" not in schema.seed()["lookups"]
     assert "request_sources" not in schema.LOOKUPS and "request_sources" in schema.ADDED_LOOKUPS
     with sqlite3.connect(built) as conn:

@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .views import statements as view_statements
+
 RECORD = """
 CREATE TABLE IF NOT EXISTS schema_migrations (
     number     INTEGER PRIMARY KEY,
@@ -283,6 +285,62 @@ def _fit_entries_plan(conn):
     return "\n".join(lines)
 
 
+# ---------- migration 14: the views rebuilt from the schema ----------
+# A view keeps the SQL it was created with. `usable_copies` on a database built before migration 9 has no
+# `c.wrong_reason IS NULL`, so every view over it (episode_availability, title_availability, season_figures) counted
+# copies marked wrong as usable, while the Python pick left them out. Dropping and recreating every view from
+# store.views.VIEWS (the schema's) makes the database's views the schema's again. Idempotent; undone by restoring
+# the backup.
+
+def _rebuild_views(conn):
+    statements = view_statements()
+    for name, _sql in reversed(statements):
+        conn.execute(f"DROP VIEW IF EXISTS {name}")
+    for _name, sql in statements:
+        conn.execute(sql)
+
+
+_FIGURES = [
+    ("usable copies", "SELECT COUNT(*) FROM usable_copies"),
+    ("episodes with a usable copy", "SELECT COUNT(*) FROM episode_availability WHERE usable > 0"),
+    ("episodes with copies but none usable", "SELECT COUNT(*) FROM episode_availability WHERE copies > 0 AND usable = 0"),
+    ("titles available", "SELECT COUNT(*) FROM title_availability WHERE available"),
+    ("regular episodes available (season_figures)", "SELECT IFNULL(SUM(episodes_available), 0) FROM season_figures"),
+]
+_TITLE_FIGURES = ("SELECT t.id, t.name, a.episodes_available, a.available FROM title_availability a "
+                  "JOIN titles t ON t.id = a.title_id")
+
+
+def _rebuild_views_plan(conn):
+    """Before/after counts: the rebuild is tried inside a transaction that is rolled back, so the 'after' figures
+    are the rebuilt views' own, read from this database."""
+    if "wrong_reason" not in {r[1] for r in conn.execute("PRAGMA table_info(copies)")}:
+        return "After migration 9 adds copies.wrong_reason, this rebuilds the views so usable_copies reads it."
+    marked = conn.execute("SELECT COUNT(*) FROM copies WHERE replaced_by IS NULL AND wrong_reason IS NOT NULL"
+                          ).fetchone()[0]
+    before = [conn.execute(q).fetchone()[0] for _label, q in _FIGURES]
+    titles_before = {tid: (eps, avail) for tid, _name, eps, avail in conn.execute(_TITLE_FIGURES)}
+    conn.execute("BEGIN")
+    try:
+        _rebuild_views(conn)
+        after = [conn.execute(q).fetchone()[0] for _label, q in _FIGURES]
+        titles_after = {tid: (name, eps, avail) for tid, name, eps, avail in conn.execute(_TITLE_FIGURES)}
+    finally:
+        conn.execute("ROLLBACK")
+    changed = sorted(((name, titles_before[tid], (eps, avail)) for tid, (name, eps, avail) in titles_after.items()
+                      if titles_before.get(tid) != (eps, avail)), key=lambda c: c[1][0] - c[2][0], reverse=True)
+    lines = [f"{marked} live copies are marked wrong. No stored row changes; the views are dropped and recreated from "
+             "the schema, so these copies stop counting as usable. Undone by restoring the backup.", "",
+             "Figure: before -> after"]
+    lines += [f"  {label}: {b} -> {a}" for (label, _q), b, a in zip(_FIGURES, before, after)]
+    lines.append(f"\n{len(changed)} titles' figures change (regular episodes available, available at all); "
+                 "the most first:")
+    for name, (eps_b, avail_b), (eps_a, avail_a) in changed[:15]:
+        lines.append(f"  {name}: {eps_b} -> {eps_a} episodes" + ("" if avail_b == avail_a else
+                                                              f", available {bool(avail_b)} -> {bool(avail_a)}"))
+    return "\n".join(lines)
+
+
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     # The additive schema-column migrations (2, 3, 4) run first, before any back-fill that reads those columns: for
@@ -320,12 +378,18 @@ MIGRATIONS = [
     # library.steps.resolve and judged by screen, so its apply/plan live in the library
     # (library.steps.sibling_correction), supplied as a hook.
     Migration(13, "mark imported copies of another series sharing the name wrong", changes_data=True),
-    # 14 is link-request's and the back office's schema (link-request design 2): additive only. Lookup rows (the
+    # 14 rebuilds the views from store.views.VIEWS. A database built before migration 9 kept a `usable_copies`
+    # without `c.wrong_reason IS NULL` (9 only added the column), so copies marked wrong still counted as usable in
+    # every view over it. No stored row changes, but what availability and completeness report does: it waits for
+    # --yes after its plan, like a correction.
+    Migration(14, "views rebuilt from the schema (usable_copies leaves out copies marked wrong)", _rebuild_views,
+              changes_data=True, plan=_rebuild_views_plan),
+    # 15 is link-request's and the back office's schema (link-request design 2): additive only. Lookup rows (the
     # event kind, the hand-link method and value source), a new lookup (request_sources), titles.requested_via, the
     # events extension, owner_requests, and the episodes_kind trigger recreated to allow episodes on an event.
-    Migration(14, "link requests: event kind and table, hand-link, request_sources, requested_via, owner_requests",
+    Migration(15, "link requests: event kind and table, hand-link, request_sources, requested_via, owner_requests",
               _link_requests),
-    # Migration(15, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    # Migration(16, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

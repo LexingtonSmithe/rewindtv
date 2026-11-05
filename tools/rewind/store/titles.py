@@ -1,8 +1,9 @@
 """Owner of `titles`, `shows`, `films`, `segments`, `events`, `episodes` and the label tables (`title_genres`,
 `title_countries`, `title_dayparts`, `title_seasonal`, `episode_seasonal`): each title the catalogue has, a show's or
 an event's episodes, and what tagging says about them. An event's episodes are found by who played and the date, not
-by number (`_save_event_episodes`), and `requested_via` is set once, never changed. A title and its children change together, in one transaction. The shapes (`Title`, `Episode`,
-`Labels`, `Renown`) are the contract's section 5: plain dicts.
+by number (`_save_event_episodes`), and `requested_via` is set once, never changed. A title and its children change
+together, in one transaction. The shapes (`Title`, `Episode`, `Labels`, `Renown`) are the contract's section 5: plain
+dicts.
 
 How `save` treats what it is given (so a retrieval never wipes what tagging or a human set):
 - provenance is carried forward: `origin` never reverts from `requested`, and `requested_at`, `requested_as` and
@@ -82,7 +83,7 @@ def _extensions(conn, rows, out):
                 "JOIN segment_roles r ON r.id = s.role_id LEFT JOIN recording_channels c ON c.id = s.channel_id "
                 f"WHERE s.title_id IN ({marks})", batch):
             out[ids[tid]].update(role=role, recorded_on=recorded_on, region=region, channel=channel)
-        if not _has_table(conn, "events"):   # (before migration 14)
+        if not _has_table(conn, "events"):   # (before migration 15)
             continue
         for tid, movie, tv, tvmaze, matched, fmt, fmt_src in conn.execute(
                 "SELECT e.title_id, e.tmdb_movie_id, e.tmdb_tv_id, e.tvmaze_id, e.matched, fo.name, vs.name FROM events e "
@@ -174,7 +175,7 @@ def _has_column(conn, table, name):
 
 def _title_select(conn):
     """TITLE_SELECT, with columns later migrations add read as NULL when they aren't in the file yet: the enrichment
-    column `titles.wikipedia_link` (migration 4) and `titles.requested_via` (migration 14). Lets a back-fill's plan
+    column `titles.wikipedia_link` (migration 4) and `titles.requested_via` (migration 15). Lets a back-fill's plan
     read titles on a database not yet migrated."""
     select = TITLE_SELECT
     if not _has_column(conn, "titles", "wikipedia_link"):
@@ -488,7 +489,7 @@ def save(title):
         raise ValueError(f"title {title['key']!r}: stamps.resolve is needed (the rules version that resolved it)")
     with transaction() as conn:
         kind_id = id_of(conn, "title_kinds", title["kind"])
-        via_col = _has_column(conn, "titles", "requested_via")   # (migration 14)
+        via_col = _has_column(conn, "titles", "requested_via")   # (migration 15)
         row = conn.execute("SELECT id, kind_id, origin, requested_at, requested_as, links_checked_at, summary, "
                            f"wikipedia_link, {'requested_via' if via_col else 'NULL'} FROM titles WHERE key = ?",
                            (title["key"],)).fetchone()
