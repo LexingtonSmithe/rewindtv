@@ -238,9 +238,14 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     max_share, max_per_day = knobs["max_share"], knobs["max_per_day"]
     repeat_gap, max_loop_days = knobs["repeat_gap"], knobs["max_loop_days"]
     rng = random.Random(seed)
+    # A films-"only" channel shows nothing but films, back-to-back: the films_per_day/min_film_gap pacing meant to
+    # space films *among* shows doesn't apply (there are no shows to space them against), so the gap is zero and the
+    # whole pool plays in sequence. films:"yes"/"no" keep the paced gap below.
+    films_only = films_mode == "only"
     # Films: films_per_day is a soft target, min_film_gap a hard floor; where they conflict the gap wins (10/day
     # with a 12h gap yields 2/day, no error).
-    film_gap = max(DAY / knobs["films_per_day"], knobs["min_film_gap"]) if knobs["films_per_day"] else FILM_GAP
+    film_gap = 0.0 if films_only else (
+        max(DAY / knobs["films_per_day"], knobs["min_film_gap"]) if knobs["films_per_day"] else FILM_GAP)
     # What suits each programme, within the hours the channel is on air (anything goes on a channel
     # whose hours don't include the programme's usual time, such as a sitcom on the children's channel).
     open_parts = frozenset(daypart(t) for t in range(opens, closes, 1800))
@@ -279,9 +284,14 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     # The loop is long enough for every run to be seen through at its share (an output, capped at max_loop_days),
     # counting only the hours the channel is on air and not the films.
     on_air = closes - opens
-    film_day = (DAY / film_gap) * (sum(length_with_breaks(f) for f in films) / len(films) if films else 0)
-    programme_day = max(on_air - film_day, on_air / 2)
-    need = max([sum(run.values())] + [run[n] / weight[n] for n in run if weight[n]]) / programme_day if run else 1
+    if films_only:
+        # A films-"only" channel's loop is as long as it takes to show its whole pool once, back-to-back, capped at
+        # max_loop_days. Off-air hours and the watershed cost extra room, so this is rounded up.
+        need = sum(length_with_breaks(f) for f in films) / on_air if on_air and films else 1
+    else:
+        film_day = (DAY / film_gap) * (sum(length_with_breaks(f) for f in films) / len(films) if films else 0)
+        programme_day = max(on_air - film_day, on_air / 2)
+        need = max([sum(run.values())] + [run[n] / weight[n] for n in run if weight[n]]) / programme_day if run else 1
     days = min(max_loop_days, max(1, math.ceil(need)))
     # Lay the loop out; if any run isn't seen through (children's shows only get the daytime, say),
     # lengthen the loop and lay it out again, up to MAX_LOOP_DAYS.
@@ -376,13 +386,14 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
                         and (dayparts_filter is None or part in dayparts_filter)),   # hard only when `dayparts` set
                        default=None)
             if not best:
-                if films_mode == "only" and films and since < film_gap and clock < end - 1:
-                    # Films only: nothing else fills the gap, so wait out the hard floor (dead air) until the next
-                    # film is due rather than breaking. The film goes in at the top of the loop once since >= gap.
-                    wait = min(film_gap - since, end - clock)
-                    items.append(closedown(wait, closed_text))
-                    clock += wait
-                    since += wait
+                if films_only and films and clock < end - 1:
+                    # Films only and nothing fits right now: the gap is zero, so pacing never blocks; the only reason
+                    # is the watershed holding the remaining films to the night. Fill dead air to the next half-hour
+                    # and try again (a held film fits once night comes) rather than ending the loop early, so the
+                    # whole length is used instead of being truncated at the first daytime run of held films.
+                    step = min(1800 - clock % 1800 or 1800, end - clock)
+                    items.append(closedown(step, closed_text))
+                    clock += step
                     continue
                 if closes - tod < end - clock and (opens, closes) != (0, DAY):
                     close_until_open()   # nothing fits before tonight's close: close early

@@ -171,6 +171,94 @@ def test_schedule_writes_a_build_stamp_that_changes_on_a_rebuild(f2, tmp_path, m
     assert json.loads(stats_path.read_text(encoding="utf-8"))["built"] == "stamp-2"
 
 
+def _film(n, duration=90 * 60):
+    """A film media item as the plan resolves it: a crawl item carrying its title on `info["show"]`."""
+    return {"kind": "film", "id": f"film{n}", "file": f"film{n}.mp4", "title": f"Film {n}", "year": 1990,
+            "duration": duration, "chapters": [], "info": {"show": f"Film {n}"}}
+
+
+def _show_queue(name, episodes=6, duration=30 * 60):
+    return [{"kind": "episode", "id": f"{name}{i}", "file": f"{name}{i}.mp4", "programme": name, "title": name,
+             "duration": duration, "chapters": [{"at": 0, "title": name, "summary": ""}], "info": {"show": name}}
+            for i in range(episodes)]
+
+
+def _plan(films_mode, films=(), queues=None, number=4, max_loop_days=365):
+    """A minimal channel plan of the shape `schedule()` reads, for driving the layout directly without a database."""
+    from rewind.library.layout import BREAK_LEN, no_watershed
+    queues = dict(queues or {})
+    return {
+        "by_prog": dict(queues), "tapes": [], "films": list(films), "news": [],
+        "queues": queues, "pieces": [], "commercial": False,
+        "opens": 0, "closes": DAY, "news_hours": (0, 0), "news_gap": 36 * H,
+        "rating": no_watershed, "break_len": BREAK_LEN,
+        "films_mode": films_mode,
+        "knobs": {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3 * H, "max_loop_days": max_loop_days,
+                  "films_per_day": 1.5, "min_film_gap": 6 * H},
+        "watershed": False, "dayparts_filter": None,
+        "number": number, "label": "Movies", "profile": "preset_test",
+        "closed_text": "This channel has closed down. Transmission resumes shortly.",
+        "segments": [], "children": False, "themed": False,
+    }
+
+
+def _run_schedule(monkeypatch, tmp_path, built_plan):
+    """Drive `schedule()` against a crafted plan, writing to the test's own folder, and read the loop back."""
+    import json
+
+    from rewind.services import schedule as schedule_mod
+
+    monkeypatch.setattr(schedule_mod, "SCHEDULES", tmp_path / "schedules")
+    monkeypatch.setattr(schedule_mod, "ROOT", tmp_path)   # the progress line prints the loop's path relative to ROOT
+    monkeypatch.setattr(schedule_mod.plan, "build_plan", lambda *a, **k: built_plan)
+    result = schedule_mod.schedule({"items": []}, {"number": built_plan["number"]})
+    out = schedule_mod.profile_folder(built_plan["profile"]) / f"{built_plan['profile']}_schedule_{built_plan['number']}.json"
+    return result, json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_films_only_channel_lays_out_its_whole_pool(monkeypatch, tmp_path):
+    """A films:"only" channel shows its whole film pool back-to-back across a multi-day loop, not one film. The old
+    bug collapsed it to a single film on a one-day loop (the films_per_day/min_film_gap pacing meant for mixed
+    channels throttled an all-films channel; the loop length ignored the pool)."""
+    films = [_film(n) for n in range(40)]
+    result, loop = _run_schedule(monkeypatch, tmp_path, _plan("only", films=films))
+
+    film_media = [m for m in loop["media"] if (m.get("title") or "").startswith("Film:")]
+    # Many distinct films laid out (on the order of the pool), not one, across a multi-day loop.
+    assert result["films"] == 40
+    assert result["films_shown"] >= 35
+    assert len(film_media) >= 35
+    assert result["loop_days"] > 1
+
+
+def test_films_only_pacing_does_not_throttle_to_one_film(monkeypatch, tmp_path):
+    """Regression guard for the specific bug: with films_per_day=1.5 and min_film_gap=6h the old path put one film
+    on a one-day loop (film_gap=16h), showing ~1. The 'only' path ignores that pacing and shows films back-to-back,
+    so a single day holds many of them (24h / 1.5h per film, not one)."""
+    films = [_film(n) for n in range(10)]
+    result, _ = _run_schedule(monkeypatch, tmp_path, _plan("only", films=films))
+    # ~16 film starts in a day of 1.5h films, not 1-2 the old pacing allowed.
+    assert result["films_shown"] >= 10
+
+
+def test_films_yes_and_no_layout_unchanged(monkeypatch, tmp_path):
+    """films:"yes" keeps the paced gap (films spaced among shows, roughly films_per_day), and films:"no" shows no
+    films at all. Only the 'only' path changed."""
+    queues = {"Show A": _show_queue("Show A"), "Show B": _show_queue("Show B")}
+
+    # films:"no" — the plan carries no film pool (plan.py empties it for mode "no"), so the layout shows only shows.
+    result_no, _ = _run_schedule(monkeypatch, tmp_path, _plan("no", films=[], queues=queues))
+    assert result_no["films_shown"] == 0 and result_no["episodes"] > 0
+
+    # films:"yes" — films are paced among the shows (films_per_day=1.5), not back-to-back: far fewer film starts
+    # than the pool size would give if the throttle were gone.
+    films = [_film(n) for n in range(10)]
+    result_yes, _ = _run_schedule(monkeypatch, tmp_path, _plan("yes", films=films, queues=queues))
+    # Paced at ~1.5/day; over its loop that's well under one-per-film-length back-to-back. The shows carry the loop.
+    assert result_yes["films_shown"] <= 3 * result_yes["loop_days"]
+    assert result_yes["episodes"] > 0
+
+
 def test_listings_merge_the_same_film_across_channels(tmp_path):
     import json
 

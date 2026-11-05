@@ -127,12 +127,14 @@ def test_films_only_empties_the_queues_and_lays_films_back_to_back(tmp_path, mon
 
 
 def test_the_gap_wins_over_the_target_without_erroring(tmp_path, monkeypatch):
-    # 10 films a day with a 12h hard floor must resolve to 2 a day, not error.
-    ch = channel(genres=["War"], films="only", films_per_day=10, min_film_gap=12)
+    # The films_per_day/min_film_gap pacing applies to a mixed channel (films:"yes"), spacing films among shows: 10
+    # films a day with a 12h hard floor must resolve to ~2 a day, not error. (A films:"only" channel ignores this
+    # pacing and shows films back-to-back; that path is covered in test_schedule.)
+    ch = channel(genres=["War"], films="yes", films_per_day=10, min_film_gap=12)
     assert ch["films_per_day"] == 10 and ch["min_film_gap"] == 12
-    titles = [film(f"F{i}") for i in range(4)]
-    copies = {f"F{i}": film_copy(f"F{i}") for i in range(4)}
-    items = [film_item(f"F{i}", duration=3600) for i in range(4)]
+    titles = [show("Alpha", 12, genres=["War"])] + [film(f"F{i}") for i in range(4)]
+    copies = {"Alpha": show_copies("Alpha", 12), **{f"F{i}": film_copy(f"F{i}") for i in range(4)}}
+    items = [ep_item("Alpha", 1, n) for n in range(1, 13)] + [film_item(f"F{i}", duration=3600) for i in range(4)]
     slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
     starts = [c for c, m in slots if m.get("title", "").startswith("Film")]
     first_day = [c for c in starts if c < DAY]
