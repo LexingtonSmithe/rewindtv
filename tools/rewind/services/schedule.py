@@ -116,16 +116,12 @@ def daypart(clock):
     return next(name for start, name in reversed(DAYPARTS) if hour >= start)
 
 
-def next_part_start(clock, parts):
-    """When the day next reaches one of `parts` after `clock` (a daypart boundary), or None if none of them comes
-    within a day."""
-    day_start = clock - clock % DAY
-    starts = sorted(day_start + d * DAY + start * 3600 for d in (0, 1) for start, name in DAYPARTS if name in parts)
-    return next((s for s in starts if s > clock), None)
-
-
 def parts_for(t):
-    """The parts of the day a programme or tape suits; any time if nothing says otherwise."""
+    """The parts of the day a programme or tape suits, a soft target: the title's own tagged dayparts (`tag`, hand
+    corrections included, carried onto the media by plan), else worked out from the episode's summary or the tape's
+    title; any time if nothing says otherwise."""
+    if t.get("dayparts"):
+        return frozenset(t["dayparts"])
     if t.get("soap"):
         return frozenset({"evening"})   # the soaps went out in the early evening
     if t["kind"] == "episode":
@@ -241,7 +237,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     news_hours, news_gap = chan_plan["news_hours"], chan_plan["news_gap"]
     rating, break_len = chan_plan["rating"], chan_plan["break_len"]
     films_mode, knobs = chan_plan["films_mode"], chan_plan["knobs"]
-    watershed_on, dayparts_filter = chan_plan["watershed"], chan_plan["dayparts_filter"]
+    watershed_on = chan_plan["watershed"]
     number, label, closed_text_base = chan_plan["number"], chan_plan["label"], chan_plan["closed_text"]
     max_share, max_per_day = knobs["max_share"], knobs["max_per_day"]
     repeat_gap, max_loop_days = knobs["repeat_gap"], knobs["max_loop_days"]
@@ -257,13 +253,10 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     # What suits each programme, within the hours the channel is on air (anything goes on a channel
     # whose hours don't include the programme's usual time, such as a sitcom on the children's channel).
     open_parts = frozenset(daypart(t) for t in range(opens, closes, 1800))
-    # Dayparts steer ties only (parts_for, below), so an all-one-daypart channel isn't starved; a channel that sets
-    # `dayparts` hardens it to a filter, narrowing every queue to those parts.
+    # Dayparts are a soft target only (parts_for): a programme made for this part of the day goes first, but anything
+    # fills a slot nothing suits, so an all-one-daypart channel isn't starved. When a channel is on air is `hours`.
     def parts_of(q):
-        fits = parts_for(q[0]) & open_parts
-        if dayparts_filter is not None:
-            fits &= dayparts_filter & open_parts
-        return fits or (dayparts_filter & open_parts if dayparts_filter is not None else ANY_TIME) or ANY_TIME
+        return parts_for(q[0]) & open_parts or ANY_TIME
     suits = {name: parts_of(q) for name, q in queues.items()}
     # Made for after the watershed: night only, never anywhere else even if nothing else fits. With the watershed
     # on, anything rated 18 (episode, season or show) is held back too, generalising today's hand `late` set to
@@ -390,8 +383,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
                          clock - last_shown.get(n, -DAY) < repeat_gap,
                          round(aired[n] / (weight[n] * aired_total + 1), 1), last_shown.get(n, -DAY), suits[n] == ANY_TIME, n)
                         for n in queues if next_up(n)["duration"] <= room
-                        and ((n not in late and not next_up(n).get("nsfw")) or part == "night")
-                        and (dayparts_filter is None or part in dayparts_filter)),   # hard only when `dayparts` set
+                        and ((n not in late and not next_up(n).get("nsfw")) or part == "night")),
                        default=None)
             if not best:
                 if films_only and films and clock < end - 1:
@@ -406,14 +398,6 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
                 if closes - tod < end - clock and (opens, closes) != (0, DAY):
                     close_until_open()   # nothing fits before tonight's close: close early
                     continue
-                if dayparts_filter is not None and part not in dayparts_filter:
-                    # Outside the channel's dayparts (a 24-hour channel shown only afternoons and evenings): off air
-                    # until the next part it shows, rather than ending the loop at its first night.
-                    resume = next_part_start(clock, dayparts_filter)
-                    if resume is not None and resume < end:
-                        items.append(closedown(resume - clock, closed_text))
-                        clock = resume
-                        continue
                 break
             name = best[-1]
             tape = next_up(name)
@@ -457,9 +441,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         tod = s % DAY
         print(f"  day {int(s // DAY) + 1} {int(tod // 3600):02d}:{int(tod % 3600 // 60):02d} UTC  "
               f"{film_label(f)} {f['duration'] / 3600:.1f}h {rating(f) or ''}", file=sys.stderr)
-    # (the hours it's closed include those outside its dayparts, when it has them)
-    shown = sum(1800 for t in range(opens, closes, 1800) if dayparts_filter is None or daypart(t) in dayparts_filter)
-    if off_air > days * (DAY - shown + 3600):
+    if off_air > days * (DAY - (closes - opens) + 3600):
         print("  Warning: more than an hour a day off air beyond the channel's closed hours: it needs more programmes.",
               file=sys.stderr)
 

@@ -207,14 +207,28 @@ def test_an_all_one_daypart_channel_is_not_starved(tmp_path, monkeypatch):
     assert len(parts) > 1   # not confined to the evening
 
 
-def test_setting_dayparts_hardens_it_to_a_filter(tmp_path, monkeypatch):
-    ch = channel(genres=["Drama"], films="no", dayparts=["night"])
-    titles = [show("Alpha", 20)]
-    copies = {"Alpha": show_copies("Alpha", 20)}
-    items = [ep_item("Alpha", 1, n) for n in range(1, 21)]
+def test_a_channels_dayparts_setting_is_retired_pointing_to_hours():
+    import pytest
+
+    from rewind.library.profile_v2 import ProfileError
+    with pytest.raises(ProfileError, match="`dayparts` is retired: use `hours`"):
+        channel(genres=["Drama"], dayparts=["night"])
+
+
+def test_a_titles_own_dayparts_steer_when_it_airs(tmp_path, monkeypatch):
+    """The title's tagged dayparts go onto its episodes' media, and the layout favours them: Late Show (tagged night)
+    mostly goes out at night, though nothing stops it airing elsewhere when nothing else suits."""
+    ch = channel(genres=["Drama"], films="no")
+    names = ["Late Show", "Alpha", "Beta", "Gamma"]
+    titles = [show(n, 20, dayparts=["night"] if n == "Late Show" else []) for n in names]
+    copies = {n: show_copies(n, 20) for n in names}
+    items = [ep_item(n, 1, e) for n in names for e in range(1, 21)]
+    p = plan.build_plan({"items": items}, ch, 1997, titles=titles, copies=copies)
+    assert p["queues"]["Late Show"][0]["dayparts"] == ["night"] and "dayparts" not in p["queues"]["Alpha"][0]
     slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
-    aired = [daypart(c % DAY) for c, m in slots if prog_of(m) == "Alpha"]
-    assert aired and all(part == "night" for part in aired)   # restricted to the chosen daypart
+    late = [daypart(c % DAY) for c, m in slots if prog_of(m) == "Late Show"]
+    others = [daypart(c % DAY) for c, m in slots if prog_of(m) in names[1:]]
+    assert late.count("night") / len(late) > 2 * others.count("night") / len(others)
 
 
 # ---------- loop length ----------

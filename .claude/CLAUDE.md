@@ -76,9 +76,11 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   `repeat_gap` (3h), `films_per_day` (1.5) with `min_film_gap` (the hard floor; the gap wins over the target),
   `news_every` (36h), `max_loop_days` (365, a ceiling — the loop length is an output). `schedule.FILM_GAP` (16h)
   is only a fallback when a channel sets no `films_per_day`.
-- Dayparts (UTC): night, morning, lunch, afternoon, evening. `PART_RULES` works from summaries (and the title for
-  tapes). A daypart match is a tie-breaker, not a hard tier (as a hard tier it starved shows); a channel that sets
-  `dayparts` hardens it to a filter.
+- Dayparts (UTC): night, morning, lunch, afternoon, evening. Each title's tagged dayparts (`tag.dayparts`, hand
+  corrections included) are carried onto the plan's media and read by `schedule.parts_for`; `PART_RULES` on the
+  summary (or a tape's title) is only the fallback. A daypart match is a soft target, never a filter (as a hard
+  tier it starved shows). The channel-level `dayparts` setting is retired (Nov 2026): `hours` says when a channel
+  is on air, and `profile_v2` refuses `dayparts` with that message.
 - Watershed, generalised: with a channel's `watershed` on, anything rated 18 (episode → season → show, via
   `select.effective_rating`, stamped onto the media `plan._rating_18` reads) airs only at night, as do shows the
   `AFTER_WATERSHED` summary regex or the `AFTER_WATERSHED_PROGRAMMES` hand list catch. With `watershed` off, only
@@ -126,7 +128,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   `exclude_genres`, `year_from`/`year_to` + `years_mode` (exclusive/inclusive/inclusive-pre/inclusive-post),
   `countries`, `format`, `audience`, `animated`, `max_rating`, `min_completeness`, `min_renown`,
   `weight_by_renown`, `watershed`, `nsfw` (false = children's, keeps NSFW uploads off), `specials`, `films`
-  (yes/no/only), `breaks`, `advert_categories`, `children_adverts`, `segments`, `junctions`, `hours`, `dayparts`,
+  (yes/no/only), `breaks`, `advert_categories`, `children_adverts`, `segments`, `junctions`, `hours`,
   `soap_hours`, and `include`/`exclude` name lists. The profile's `settings` block holds the shared layout knobs
   (`GLOBAL_SETTINGS`), inherited per channel and overridable.
 - `select.select(channel, titles)` returns the titles a channel takes (candidates → label filters → excludes →

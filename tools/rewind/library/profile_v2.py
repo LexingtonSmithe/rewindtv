@@ -12,7 +12,8 @@ from .tags import RATINGS as RATING_VALUES
 YEAR_MODES = ("exclusive", "inclusive", "inclusive-pre", "inclusive-post")
 FILMS = ("yes", "no", "only")
 SOURCES = ("off-air", "vhs", "dvd", "hd")
-DAYPARTS = ("morning", "lunch", "afternoon", "evening", "night")
+# Settings that were dropped, and what to use instead: named so an old profile fails with the way forward
+RETIRED = {"dayparts": "use `hours` for when the channel is on air; each title's own dayparts guide when it airs"}
 
 
 class ProfileError(Exception):
@@ -87,10 +88,6 @@ def _hours(v, where):
     return list(v)
 
 
-def _dayparts(v, where):
-    return [_one_of(DAYPARTS)(p, where) for p in (v if isinstance(v, list) else [v])]
-
-
 def _advert_categories(v, where):
     """Which advert categories a channel allows (empty: all). Checked against adverts.CATEGORY_NAMES, imported here
     so the reader doesn't pull in the advert module's chain."""
@@ -136,7 +133,6 @@ SETTINGS = {
     "min_completeness": (_number, None),
     "min_renown": (_int, None),
     "weight_by_renown": (_bool, False),
-    "dayparts": (_dayparts, None),
     "soap_hours": (_hours, None),
     "include": (_str_list, []),
     "exclude": (_str_list, []),
@@ -193,6 +189,8 @@ def read_channel(ch, pid, settings=None):
     if not isinstance(number, int) or not 1 <= number <= 5:
         raise ProfileError(f"profile {pid}: a channel needs a number 1–5, not {number!r}")
     where_base = f"profile {pid}, channel {number}"
+    for key in sorted(set(ch) & set(RETIRED)):
+        raise ProfileError(f"{where_base}: `{key}` is retired: {RETIRED[key]}")
     settings = settings or {k: default for k, (_, default) in GLOBAL_SETTINGS.items()}
     unknown = set(ch) - set(SETTINGS) - set(GLOBAL_SETTINGS) - {"number"}
     if unknown:

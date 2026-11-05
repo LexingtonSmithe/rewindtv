@@ -195,7 +195,7 @@ def _plan(films_mode, films=(), queues=None, number=4, max_loop_days=365):
         "films_mode": films_mode,
         "knobs": {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3 * H, "max_loop_days": max_loop_days,
                   "films_per_day": 1.5, "min_film_gap": 6 * H},
-        "watershed": False, "dayparts_filter": None,
+        "watershed": False,
         "number": number, "label": "Movies", "profile": "preset_test",
         "closed_text": "This channel has closed down. Transmission resumes shortly.",
         "segments": [], "children": False, "themed": False,
@@ -214,22 +214,6 @@ def _run_schedule(monkeypatch, tmp_path, built_plan):
     result = schedule_mod.schedule({"items": []}, {"number": built_plan["number"]})
     out = schedule_mod.profile_folder(built_plan["profile"]) / f"{built_plan['profile']}_schedule_{built_plan['number']}.json"
     return result, json.loads(out.read_text(encoding="utf-8"))
-
-
-def test_a_24_hour_channel_with_dayparts_goes_off_air_outside_them_rather_than_ending(monkeypatch, tmp_path):
-    """A channel on all day but shown only afternoons and evenings (preset 1's Sport): the loop opens at 00:00, night,
-    where nothing may air. That used to end the loop there, leaving every day closed down; now it's off air until
-    14:00, and every programme goes out within its dayparts."""
-    queues = {"Show A": _show_queue("Show A"), "Show B": _show_queue("Show B")}
-    built = {**_plan("no", queues=queues), "dayparts_filter": frozenset({"afternoon", "evening"})}
-    result, loop = _run_schedule(monkeypatch, tmp_path, built)
-    clock, starts = 0.0, []
-    for m, length, *_ in loop["slots"]:
-        if not loop["media"][m].get("closedown"):
-            starts.append(clock % DAY)
-        clock += length
-    assert len(starts) >= 12 and result["hours_on_air"] > 0
-    assert all(14 * H <= s < 22 * H for s in starts)                # afternoon and evening only
 
 
 def test_films_only_channel_lays_out_its_whole_pool(monkeypatch, tmp_path):

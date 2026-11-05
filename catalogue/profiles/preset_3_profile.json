@@ -41,7 +41,6 @@
    "min_completeness": null,
    "min_renown": null,
    "weight_by_renown": false,
-   "dayparts": null,
    "soap_hours": null,
    "include": [
     "The Fresh Prince of Bel-Air",
@@ -131,7 +130,6 @@
    "min_completeness": null,
    "min_renown": null,
    "weight_by_renown": false,
-   "dayparts": null,
    "soap_hours": null,
    "include": [
     "Red Dwarf",
@@ -211,7 +209,6 @@
    "min_completeness": null,
    "min_renown": null,
    "weight_by_renown": false,
-   "dayparts": null,
    "soap_hours": null,
    "include": [
     "Stargate SG-1",
@@ -282,7 +279,6 @@
    "min_completeness": null,
    "min_renown": null,
    "weight_by_renown": false,
-   "dayparts": null,
    "soap_hours": null,
    "include": [],
    "exclude": []
@@ -316,7 +312,6 @@
    "min_completeness": null,
    "min_renown": null,
    "weight_by_renown": false,
-   "dayparts": null,
    "soap_hours": null,
    "include": [
     "Teenage Mutant Ninja Turtles | TMNT",

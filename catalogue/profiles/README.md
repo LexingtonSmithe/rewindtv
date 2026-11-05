@@ -169,8 +169,7 @@ filters never exclude a film. (That's why a films channel is filtered by `genres
 
 | field | type | default | what it does |
 |---|---|---|---|
-| `hours` | `[open, close]` in 0–24 | `[0, 24]` | hours on air; outside them the channel shows closedown. `[6, 18]` = a daytime channel |
-| `dayparts` | list: `morning`/`lunch`/`afternoon`/`evening`/`night` | `null` | restrict the channel to certain parts of the day |
+| `hours` | `[open, close]` in 0–24 | `[0, 24]` | hours on air; outside them the channel shows closedown. `[6, 18]` = a daytime channel. Within them, each title's own dayparts (from `tag`) steer when it airs, as a soft target. (`dayparts` on a channel is retired.) |
 | `soap_hours` | `[open, close]` | `null` | when soaps may air |
 | `weight_by_renown` | `true` / `false` | `false` | favour better-known titles when filling airtime |
 

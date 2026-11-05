@@ -41,7 +41,6 @@
    "min_completeness": null,
    "min_renown": null,
    "weight_by_renown": false,
-   "dayparts": ["afternoon", "evening"],
    "soap_hours": null,
    "include": [],
    "exclude": []
@@ -75,7 +74,6 @@
    "min_completeness": null,
    "min_renown": null,
    "weight_by_renown": false,
-   "dayparts": null,
    "soap_hours": null,
    "include": ["The A-Team", "Magnum, P.I. | Magnum PI", "Kojak"],
    "exclude": []
@@ -109,7 +107,6 @@
    "min_completeness": null,
    "min_renown": null,
    "weight_by_renown": false,
-   "dayparts": null,
    "soap_hours": null,
    "include": [],
    "exclude": []
@@ -143,7 +140,6 @@
    "min_completeness": null,
    "min_renown": null,
    "weight_by_renown": false,
-   "dayparts": null,
    "soap_hours": null,
    "include": ["Cosmos | Cosmos: A Personal Voyage"],
    "exclude": []
@@ -177,7 +173,6 @@
    "min_completeness": null,
    "min_renown": null,
    "weight_by_renown": false,
-   "dayparts": null,
    "soap_hours": null,
    "include": ["M*A*S*H | MASH", "Cheers", "Frasier"],
    "exclude": []

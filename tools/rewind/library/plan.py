@@ -80,10 +80,14 @@ def _set(info, key, value):
         info[key] = value
 
 
-def _with_info(media, info):
+def _with_info(media, info, title=None):
     """A shallow copy of the media carrying its `PanelInfo`, so the layout slots the same dict shape and the shared
-    crawl item is untouched (as `_rated`). The schedule stamps `info` onto the programme's chapters."""
-    return {**media, "info": info}
+    crawl item is untouched (as `_rated`). The schedule stamps `info` onto the programme's chapters. With its
+    `title`, the title's tagged dayparts go too: the layout's soft target for when it airs (schedule.parts_for)."""
+    out = {**media, "info": info}
+    if title is not None and title.get("dayparts"):
+        out["dayparts"] = list(title["dayparts"])
+    return out
 
 
 def _media_for(copy_list, items, floor=None):
@@ -123,7 +127,7 @@ def _select_plan(cat, ch, titles, copies, seed):
                     # Carry the episode's effective rating (episode -> season -> show) onto the media the layout
                     # slots, so the generalised watershed can hold an 18 back — the crawl item has no rating of its
                     # own — and the chosen episode's fields as a PanelInfo for the panel (R1.4).
-                    eps.append(_with_info(_rated(media, select.effective_rating(e, t)), _panel(t, e, media)))
+                    eps.append(_with_info(_rated(media, select.effective_rating(e, t)), _panel(t, e, media), t))
             if eps:
                 queues[t["name"]] = eps
                 by_prog[t["name"]] = eps
@@ -153,7 +157,7 @@ def _select_plan(cat, ch, titles, copies, seed):
             if media is not None:
                 # A film or segment's effective rating is its own; carry it so the watershed holds an 18 back, and
                 # a PanelInfo built from the title alone (no episode) for the panel (R1.2-R1.3).
-                out.append(_with_info(_rated(media, rating), _panel(t, None, media)))
+                out.append(_with_info(_rated(media, rating), _panel(t, None, media), t))
         return out
 
     # The news pool: titles with the News genre (not News as a subject), picked like any other show.
@@ -211,7 +215,6 @@ def _select_plan(cat, ch, titles, copies, seed):
         "segments": segments, "pieces": pieces, "commercial": commercial, "children": children, "themed": False,
         "watershed": ch["watershed"],
         "rating": _rating_18 if ch["watershed"] else layout.no_watershed,
-        "dayparts_filter": frozenset(ch["dayparts"]) if ch.get("dayparts") else None,
         "films_mode": films_mode, "break_len": break_len,
         "opens": opens, "closes": closes, "news_hours": news_hours, "news_gap": news_gap,
         "number": ch["number"], "profile": ch["profile"],

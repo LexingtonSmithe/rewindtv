@@ -100,7 +100,7 @@ Classic) — read by `tools/rewind/profile_v2.py` and built from the tagged cata
 channels, each a set of settings over the catalogue's tags (design 5.1): `first_shown_on`, `genres` and
 `exclude_genres`, `year_from`/`year_to` with a `years_mode` (exclusive, inclusive, inclusive-pre, inclusive-post),
 `countries`, `format`, `audience`, `animated`, `max_rating`, `min_completeness`, `min_renown`, `watershed`,
-`nsfw`, `films` (yes/no/only), `breaks`, `junctions`, `segments`, `specials`, `hours`, `dayparts`, and
+`nsfw`, `films` (yes/no/only), `breaks`, `junctions`, `segments`, `specials`, `hours`, and
 `include`/`exclude` lists by name. The profile's `settings` block holds the shared layout knobs (`max_share`,
 `films_per_day`, `min_film_gap`, `max_loop_days`, `news_every`, `repeat_gap`, `max_per_day`), which each channel
 inherits and may override. `select.py` turns a channel's settings into the titles it takes (and which of their
