@@ -362,6 +362,32 @@ def test_a_displaced_copy_is_not_in_the_review(f2):
     assert copies.weak_rows() == [] and copies.weak_only_episodes() == {}
 
 
+def test_load_items_leaves_out_a_file_whose_only_copy_is_displaced(f2):
+    """load_items returns the current catalogue: a media file keeps appearing only while it still has a live copy.
+    After consolidation displaces its one copy (replaced_by set), the file is history, not a current item."""
+    from rewind.store import bridge, connect
+    f2.show(episodes=[(1, 1)])
+    keep = f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=STRONG)
+    spare = f2.place("tvmaze:1", f2.file("b", "a.mp4"), 1, 1, checks=WEAK)
+    with connect.transaction() as conn:
+        copies.displace_extras(conn, keep, [spare])   # b's only copy is now displaced
+    items = {e.get("key", e["id"]): e for e in bridge.legacy_items()}
+    assert "a/a.mp4" in items and "b/a.mp4" not in items
+    # Every accepted episode item that comes through carries its programme (it's in `names`).
+    for e in items.values():
+        if e.get("status") == "ok" and e["kind"] == "episode":
+            assert e.get("programme")
+
+
+def test_load_items_keeps_adverts_without_a_copy_row(f2):
+    """An advert isn't a copy of a title (no copy row), so the live-copy filter must not drop it: the ad-break
+    channels need their advert pieces."""
+    from rewind.store import bridge
+    f2.file("ads1", "break.mp4", kind="advert", advert={"category": "toys", "country": "GB"}, year=1995)
+    adverts = [e for e in bridge.legacy_items() if e["kind"] == "advert"]
+    assert [e["id"] for e in adverts] == ["ads1"]
+
+
 def test_the_bridge_carries_each_copys_score_to_the_legacy_readers(f2):
     from rewind.library import copies as library_copies
     f2.show(episodes=[(1, 1), (1, 2)])

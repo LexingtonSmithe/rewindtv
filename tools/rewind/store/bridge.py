@@ -43,7 +43,12 @@ def load_items(conn):
             "LEFT JOIN recording_channels rc ON rc.id = a.recorded_from_id "
             "LEFT JOIN adverts ad ON ad.media_file_id = f.id "
             "LEFT JOIN advert_categories ac ON ac.id = ad.category_id LEFT JOIN ratings r ON r.id = ad.age_rating_id "
-            "LEFT JOIN countries co ON co.id = ad.country_id"):
+            "LEFT JOIN countries co ON co.id = ad.country_id "
+            # Only files still in the current catalogue: one with a live copy (not displaced by consolidation),
+            # matching every other live read here. Adverts aren't copies of a title (no copy row), so they're
+            # kept by kind; episode/film/tape files without a live copy are history and left out.
+            "WHERE k.name = 'advert' OR EXISTS "
+            "(SELECT 1 FROM copies c WHERE c.media_file_id = f.id AND c.replaced_by IS NULL)"):
         (fid, key, file_name, title, year, kind, duration, chapters, timing, nudity, playable, checked, fails, nsfw,
          identifier, description, date, region, added, recorded, category, age, country, broken) = row
         e = {"id": identifier}

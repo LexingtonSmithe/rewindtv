@@ -36,8 +36,16 @@ LOUDNESS_HEADROOM = 6   # dB below a typical programme: room for the player to b
 EMPTY_TEXT = "Nothing is scheduled on this channel yet."
 
 
+def film_name(f):
+    """A film's name: the title record's (carried on the media as `info["show"]`, the catalogue's own name),
+    falling back to the media file's own title. A film upload's `media_files.title` is usually empty — the name
+    lives on the title it's a copy of — so the title record is the authority."""
+    return (f.get("info") or {}).get("show") or f.get("title")
+
+
 def film_label(f):
-    return f"{f['title']} ({f['year']})" if f.get("year") else f["title"]
+    name = film_name(f)
+    return f"{name} ({f['year']})" if f.get("year") else name
 
 
 def film_fits(length, nudity, clock):
@@ -188,7 +196,7 @@ def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_t
         "tapes": sum(1 for t in ok if t["kind"] == "tape"),
         "episodes": sum(1 for t in ok if t["kind"] == "episode"),
         "films": sum(1 for t in ok if t["kind"] == "film"),
-        "programmes": len({t["programme"] for t in ok if t["kind"] == "episode"}),
+        "programmes": len({t.get("programme") for t in ok if t["kind"] == "episode" and t.get("programme")}),
         "hours": round(sum(t["duration"] for t in ok) / 3600),
         "uploads": len({t["id"] for t in ok}),
         "years": [min(years), max(years)] if years else None,
@@ -465,7 +473,7 @@ def listing(by_prog, news, tapes, films, pieces, number):
     out = [{"key": n, "name": n, "kind": "show", "year": first_year(q), "episodes": len(q)} for n, q in by_prog.items()]
     out += [{"key": n, "name": n, "kind": "news", "year": first_year(q), "episodes": len(q)} for n, q in bulletins.items()]
     out += [{"key": t["id"], "name": t["title"], "kind": "tape", "year": t.get("year"), "episodes": 1} for t in tapes]
-    out += [{"key": f"Film: {film_label(f)}", "name": f["title"], "kind": "film", "year": f["year"], "episodes": 1}
+    out += [{"key": f"Film: {film_label(f)}", "name": film_name(f), "kind": "film", "year": f["year"], "episodes": 1}
             for f in films]
     reels = {p["reel"]["id"]: p["reel"] for p in pieces}
     out += [{"key": r["id"], "name": r["title"], "kind": "reel", "year": r.get("year"), "episodes": 1} for r in reels.values()]

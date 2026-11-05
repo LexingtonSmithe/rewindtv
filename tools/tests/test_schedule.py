@@ -1,5 +1,6 @@
 import pytest
 
+from rewind.library.copies import copies as build_copies
 from rewind.library.copies import episode_order
 from rewind.library.layout import no_watershed
 from rewind.library.tags import ANY_TIME
@@ -103,6 +104,36 @@ def test_no_watershed():
 ])
 def test_film_fits(length, nudity, start, fits):
     assert film_fits(length, nudity, start) is fits
+
+
+def test_a_catalogue_with_displaced_copies_builds_its_stats_without_a_keyerror(f2, tmp_path, monkeypatch):
+    """The stats block once crashed with KeyError: 'programme' when consolidation displaced a copy: the displaced
+    file flowed through load_items with no `programme`. With the live-copy filter it never reaches the stats, and
+    the guarded comprehension couldn't crash on it anyway. Drive the stats build (empty channel list) over a
+    catalogue that has a displaced episode copy."""
+    from rewind.library.steps.tag import completeness
+    from rewind.services import schedule
+    from rewind.store import bridge, connect
+    from rewind.store import copies as store_copies
+
+    f2.show(episodes=[(1, 1)])
+    keep = f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=())
+    spare = f2.place("tvmaze:1", f2.file("b", "a.mp4"), 1, 1, checks=())
+    with connect.transaction() as conn:
+        store_copies.displace_extras(conn, keep, [spare])
+
+    monkeypatch.setattr(schedule, "SCHEDULES", tmp_path / "schedules")
+    items = bridge.legacy_items()
+    titles = bridge.legacy_titles(completeness=completeness)
+    cat = {"items": items, "updated": None}
+    copies = build_copies(bridge.legacy_matches(), {t.get("key", t["id"]): t for t in items})
+    settings = {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3, "min_film_gap": 6, "max_loop_days": 365}
+    folder = schedule.profile_folder("preset_0")
+    schedule.schedule_profile(cat, folder, [], 1997, None, {}, None, 0, items, titles, copies, settings)
+
+    import json
+    stats = json.loads((folder / "preset_0_stats.json").read_text(encoding="utf-8"))
+    assert stats["episodes"] == 1 and stats["programmes"] == 1   # only the live copy's file is an item
 
 
 def test_listings_merge_the_same_film_across_channels(tmp_path):
