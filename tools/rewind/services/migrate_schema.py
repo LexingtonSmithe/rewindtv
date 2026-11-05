@@ -1,8 +1,9 @@
 """The `migrate-schema` command: bring the database's schema up to date, after a backup.
 
-The data-changing migrations (title-matching R4.4, R6.8) work their answers out from stored data alone, through the
-library's back-fill step; the store can't import the library, so the apply/plan for those migrations are passed in
-here as hooks, {number: (apply(conn), plan(conn))}.
+The data-changing migrations (title-matching R4.4, R6.8, and R3.5/R4's backlog consolidation) work their answers out
+from stored data alone, through a library step (the back-fill, or `consolidate` for migration 8); the store can't
+import the library, so the apply/plan for those migrations are passed in here as hooks, {number: (apply(conn),
+plan(conn))}.
 """
 import sys
 
