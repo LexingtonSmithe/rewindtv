@@ -104,7 +104,7 @@
    "animated": null,
    "audience": ["children", "family"],
    "source": null,
-   "max_rating": null,
+   "max_rating": "PG",
    "watershed": false,
    "nsfw": false,
    "specials": true,
