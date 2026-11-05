@@ -118,7 +118,14 @@ function render(): void {
   // The day's programmes; the last ones run on past midnight in full, and the listings run on with them.
   const blocks = CHANNELS.map((n) => {
     const schedule = schedules.get(n);
-    return schedule ? programmeBlocks(schedule, t0, t1).filter((b) => b.start < t1) : [];
+    if (!schedule) return [];
+    // A malformed slot must not blank the whole guide: one bad channel degrades to empty, the rest still render.
+    try {
+      return programmeBlocks(schedule, t0, t1).filter((b) => b.start < t1);
+    } catch (err) {
+      console.error(`Channel ${n} listings could not be built`, err);
+      return [];
+    }
   });
 
   // Today, the listings start with what's on now: everything that finished earlier is folded away.
@@ -258,12 +265,25 @@ startClock();
 void ensureFreshFavs(presetId, fetchBuildStamp);
 const today = buildTabs();
 buildChannels();
-void Promise.all(CHANNELS.map((n) => loadSchedule(n).then((s) => schedules.set(n, s)))).then(() => {
+/** Unhide the grid so the page is never left blank; the ruler and tabs still show even with no listings. */
+function revealGrid(): void {
   byId('loading').hidden = true;
   byId('grid').hidden = false;
   byId('chans').hidden = false;
-  showDay(today, true);
-  setInterval(render, 60_000); // keep the now line and the greyed-out past moving
-  addEventListener('resize', () => markCut(byId('grid'))); // wider or narrower columns fit more or less
-});
+}
+
+void Promise.all(CHANNELS.map((n) => loadSchedule(n).then((s) => schedules.set(n, s))))
+  .then(() => {
+    revealGrid();
+    showDay(today, true);
+    setInterval(render, 60_000); // keep the now line and the greyed-out past moving
+    addEventListener('resize', () => markCut(byId('grid'))); // wider or narrower columns fit more or less
+  })
+  .catch((err) => {
+    // Defence in depth: mirror loadSchedule's fall back to off-air. Never leave the viewer on a blank page.
+    console.error('The listings could not be loaded', err);
+    revealGrid();
+    byId('loading').hidden = false;
+    byId('loading').textContent = 'Sorry, the listings could not be loaded.';
+  });
 headerMenu();

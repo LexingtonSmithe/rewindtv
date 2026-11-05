@@ -33,7 +33,8 @@ export interface Chapter {
 export interface Media {
   id: string;
   file: string;
-  title: string;
+  /** The programme's name, or null when identity lives on the chapter (chapters[0].title / .info). */
+  title: string | null;
   description?: string;
   timing?: string;
   chapters?: Chapter[];
@@ -143,7 +144,7 @@ export class Schedule {
 }
 
 export function isFilmPart(s: Media): boolean {
-  return s.title.startsWith('Film: ');
+  return (s.title ?? '').startsWith('Film: ');
 }
 
 /** archive.org's address for a slot's video file. */
@@ -181,7 +182,7 @@ export function nextAirings(schedule: Schedule, from: number): Map<string, numbe
     const s = at.slot;
     if (s.closedown) continue;
     const t = Math.max(at.startsAt, from);
-    if (isFilmPart(s)) note(s.title, t);
+    if (isFilmPart(s)) note(s.title ?? undefined, t);
     else {
       note(s.id, t);
       note(s.chapters?.[0]?.title, t);

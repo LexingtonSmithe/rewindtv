@@ -93,6 +93,33 @@ describe('programmeBlocks', () => {
     expect(first).toMatchObject({ title: 'Rio Lobo (1970)', start: 1980 });
   });
 
+  it('takes a null-title slot’s name from its chapter over a full day without throwing', () => {
+    // The scheduler writes media with a null top-level title; identity lives on chapters[0] (PanelInfo contract).
+    const day = new Schedule(1, 'Channel 1', [
+      {
+        id: '1991-05-28',
+        file: '1991 05 28.mp4',
+        title: null,
+        duration: 43200,
+        key: 'k1',
+        chapters: [{ at: 0, title: 'EastEnders', episode: '28th May 1991' }],
+      },
+      {
+        id: 'film',
+        file: 'f.mp4',
+        title: 'Film: Zulu (1964)',
+        duration: 43200,
+        key: 'k2',
+      },
+    ]);
+    let blocks: ReturnType<typeof programmeBlocks> = [];
+    expect(() => (blocks = programmeBlocks(day, 0, 86400))).not.toThrow();
+    expect(blocks.map((b) => [b.title, !!b.film])).toEqual([
+      ['EastEnders', false], // name comes from the chapter, not the blank media title
+      ['Zulu (1964)', true], // the film branch is unchanged
+    ]);
+  });
+
   it('splits a recorded tape into its programmes, folding short bits into the one before', () => {
     const tape = new Schedule(1, 'Channel 1', [
       {

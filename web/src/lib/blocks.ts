@@ -23,7 +23,7 @@ const MIN_PROGRAMME = 180;
 
 /** The chapters of a slot: its listing, or the whole slot as one. */
 export function chaptersOf(s: Media): Chapter[] {
-  return s.chapters?.length ? s.chapters : [{ at: 0, title: s.title }];
+  return s.chapters?.length ? s.chapters : [{ at: 0, title: s.title ?? '' }];
 }
 
 export function chapterIndex(s: Media, offset: number): number {
@@ -84,7 +84,7 @@ export function programmeBlocks(schedule: Schedule, t0: number, t1: number): Blo
         else out.push({ start: cs, end: ce, slot: s, chapter: c, title: progTitle(c.title), approx: !!c.approx });
       });
     } else {
-      const c = s.chapters?.[0] ?? { at: 0, title: s.title };
+      const c = s.chapters?.[0] ?? { at: 0, title: s.title ?? '' };
       const film = isFilmPart(s);
       out.push({
         start: t,
@@ -92,7 +92,7 @@ export function programmeBlocks(schedule: Schedule, t0: number, t1: number): Blo
         slot: s,
         chapter: c,
         film,
-        title: film ? s.title.replace(/^Film: /, '') : progTitle(c.title),
+        title: film ? (s.title ?? '').replace(/^Film: /, '') : progTitle(c.title),
       });
     }
   }

@@ -48,7 +48,7 @@ export class NowPanel {
 
     // Ad breaks, continuity and closedown carry no programme info: show the slot's own title and blank the rest.
     if (!c.info) {
-      this.blank(shortTitle(slot.title));
+      this.blank(shortTitle(slot.title ?? ''));
       return;
     }
 
@@ -120,10 +120,10 @@ export class Captions {
     if (!show) return this.screen.nextUp(null);
     this.screen.nextUp(
       isFilmPart(next)
-        ? next.title.replace(/^Film: /, 'The film: ')
+        ? (next.title ?? '').replace(/^Film: /, 'The film: ')
         : next.chapters?.length
           ? progTitle(next.chapters[0]!.title)
-          : shortTitle(next.title),
+          : shortTitle(next.title ?? ''),
     );
   }
 }
