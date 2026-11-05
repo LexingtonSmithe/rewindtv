@@ -35,6 +35,17 @@ DAYPARTS = [(0, "night"), (6, "morning"), (12, "lunch"), (14, "afternoon"), (18,
 # 06:00 to 18:00 UTC (07:00-19:00 in summer, 06:00-18:00 in winter).
 LOUDNESS_HEADROOM = 6   # dB below a typical programme: room for the player to bring quiet videos up
 EMPTY_TEXT = "Nothing is scheduled on this channel yet."
+# Programmes within this much airtime of each other against their shares count as level, and the one made for the
+# time of day goes first; one further behind goes first whatever the time (the daypart is only a soft target). So a
+# programme gets at most about this much ahead of its share by suiting the time of day.
+SHARE_BAND = 2 * 3600
+# A file isn't shown again within this long while another programme has one that hasn't been
+FILE_GAP = 24 * 3600
+
+
+def file_of(t):
+    """What identifies one file in the layout: its upload and file name."""
+    return (t.get("id"), t.get("file"))
 
 
 def film_name(f):
@@ -269,6 +280,9 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
             or q[0].get("rating") == "18")}
     for name in late:
         suits[name] = frozenset({"night"})
+    # The soaps: held to their part of the day more firmly than other programmes (see the pick below)
+    soaps = {name for name, q in queues.items()
+             if q[0].get("soap") or "Soap" in ((q[0].get("info") or {}).get("tags") or [])}
 
     def with_breaks(length, parts=1):
         return length + (break_len * parts if pieces else 0)
@@ -311,7 +325,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         # runs between programmes; on the BBC, a short continuity junction.
         items, film_starts, clock, since = [], [], 0.0, film_gap / 2
         programme_since_break = 0.0
-        last_shown, shown_on = {}, {}
+        last_shown, shown_on, last_file = {}, {}, {}
         aired = dict.fromkeys(queues, 0.0)
         aired_total = 0.0
         film_pool = list(films)
@@ -342,6 +356,14 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         def next_up(n):
             q = queues[n]
             return q[pos[n] % len(q)]
+
+        def share_used(n):
+            """How much of its share a programme has had so far: under 1 behind, over 1 ahead."""
+            return aired[n] / (weight[n] * aired_total + 1)
+
+        def ahead_band(n):
+            """How far ahead of its share a programme is, in SHARE_BAND steps (negative: behind)."""
+            return math.floor((aired[n] - weight[n] * aired_total) / SHARE_BAND)
 
         gap = break_len if pieces else 0
         while clock < end - 1:
@@ -375,13 +397,20 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
                     add_break(bulletin.get("year") or 1997, bulletin.get("region"))
                     add(slot(bulletin, loudness=loudness))
                     continue
-            # Next up: something that suits this part of the day (made for it, then fine at any time), not shown
-            # too often today or too recently, and furthest behind its share of the airtime so far.
+            # Next up: a soap only in its part of the day (the soaps went out in the evening) while anything else
+            # will do; not a file shown in the last FILE_GAP while a fresher one will do (so a show with one episode
+            # doesn't fill a thin channel with it); not shown too often today; then furthest behind its share of the
+            # airtime so far; among those about as far behind (the same SHARE_BAND), one made for this part of the
+            # day, then one not shown in the last repeat_gap. Otherwise the daypart is a soft target: it never lets
+            # a show run past its share, so a show that suits a part few others do (Lovejoy's mornings, the one show
+            # tagged for the night) can't take that part over.
             part, today = daypart(clock), int(clock // DAY)
-            # (Being made for this time of day only breaks ties: every programme also gets its fair share.)
-            best = min(((part not in suits[n], shown_on.get((n, today), 0) >= max_per_day,
+            best = min(((n in soaps and part not in suits[n],
+                         clock - last_file.get(file_of(next_up(n)), -FILE_GAP) < FILE_GAP,
+                         shown_on.get((n, today), 0) >= max_per_day,
+                         ahead_band(n), part not in suits[n],
                          clock - last_shown.get(n, -DAY) < repeat_gap,
-                         round(aired[n] / (weight[n] * aired_total + 1), 1), last_shown.get(n, -DAY), suits[n] == ANY_TIME, n)
+                         round(share_used(n), 1), last_shown.get(n, -DAY), suits[n] == ANY_TIME, n)
                         for n in queues if next_up(n)["duration"] <= room
                         and ((n not in late and not next_up(n).get("nsfw")) or part == "night")),
                        default=None)
@@ -404,6 +433,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
             pos[name] += 1
             add_break(tape.get("year") or 1997, tape.get("region"))
             last_shown[name] = clock
+            last_file[file_of(tape)] = clock
             shown_on[(name, today)] = shown_on.get((name, today), 0) + 1
             add(slot(tape, loudness=loudness))
             aired[name] += with_breaks(tape["duration"])

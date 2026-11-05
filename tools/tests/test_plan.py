@@ -207,6 +207,32 @@ def test_an_all_one_daypart_channel_is_not_starved(tmp_path, monkeypatch):
     assert len(parts) > 1   # not confined to the evening
 
 
+def test_a_soap_on_a_mixed_channel_keeps_to_the_evening(tmp_path, monkeypatch):
+    """Soaps went out in the evening: held there more firmly than the soft daypart target, among other shows."""
+    ch = channel(genres=["Drama", "Soap"], films="no")
+    day = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"]
+    titles = [show("Street", 30, genres=["Soap"], dayparts=["evening"])] + [show(n, 30) for n in day]
+    copies = {t["name"]: show_copies(t["name"], 30) for t in titles}
+    items = [ep_item(t["name"], 1, e) for t in titles for e in range(1, 31)]
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    street = [daypart(c % DAY) for c, m in slots if prog_of(m) == "Street"]
+    assert street and street.count("evening") / len(street) > 0.9
+
+
+def test_a_one_episode_show_does_not_fill_a_thin_channel(tmp_path, monkeypatch):
+    """Four shows, one with a single episode: the equal split would give it a quarter of the airtime, its one file
+    over and over. A file isn't shown again within a day while another show has a fresher one."""
+    ch = channel(genres=["Drama"], films="no")
+    sizes = {"Once": 1, "Alpha": 30, "Beta": 30, "Gamma": 30}
+    titles = [show(n, k) for n, k in sizes.items()]
+    copies = {n: show_copies(n, k) for n, k in sizes.items()}
+    items = [ep_item(n, 1, e) for n, k in sizes.items() for e in range(1, k + 1)]
+    slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
+    days = (slots[-1][0] + 1) / DAY
+    once = [c for c, m in slots if prog_of(m) == "Once"]
+    assert once and len(once) / days <= 1.5   # about once a day, not a quarter of every day
+
+
 def test_a_channels_dayparts_setting_is_retired_pointing_to_hours():
     import pytest
 
@@ -215,20 +241,25 @@ def test_a_channels_dayparts_setting_is_retired_pointing_to_hours():
         channel(genres=["Drama"], dayparts=["night"])
 
 
-def test_a_titles_own_dayparts_steer_when_it_airs(tmp_path, monkeypatch):
-    """The title's tagged dayparts go onto its episodes' media, and the layout favours them: Late Show (tagged night)
-    mostly goes out at night, though nothing stops it airing elsewhere when nothing else suits."""
+def test_a_titles_own_dayparts_steer_when_it_airs_but_never_past_its_share(tmp_path, monkeypatch):
+    """The title's tagged dayparts go onto its episodes' media, and the layout leans on them: Late Show (tagged night,
+    the only one) goes out at night far more than the daytime shows do. But it's a soft target: being the one show
+    that suits the night doesn't let it take the night over — it keeps to about its share of the airtime (the old
+    hard priority gave it every night slot, a third of the channel)."""
     ch = channel(genres=["Drama"], films="no")
-    names = ["Late Show", "Alpha", "Beta", "Gamma"]
-    titles = [show(n, 20, dayparts=["night"] if n == "Late Show" else []) for n in names]
+    day = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa", "Lambda"]
+    names = ["Late Show", *day]
+    titles = [show(n, 20, dayparts=["night"] if n == "Late Show" else ["morning", "lunch", "afternoon", "evening"])
+              for n in names]
     copies = {n: show_copies(n, 20) for n in names}
     items = [ep_item(n, 1, e) for n in names for e in range(1, 21)]
     p = plan.build_plan({"items": items}, ch, 1997, titles=titles, copies=copies)
-    assert p["queues"]["Late Show"][0]["dayparts"] == ["night"] and "dayparts" not in p["queues"]["Alpha"][0]
+    assert p["queues"]["Late Show"][0]["dayparts"] == ["night"]
     slots = run(tmp_path, monkeypatch, ch, titles, copies, items)
     late = [daypart(c % DAY) for c, m in slots if prog_of(m) == "Late Show"]
-    others = [daypart(c % DAY) for c, m in slots if prog_of(m) in names[1:]]
-    assert late.count("night") / len(late) > 2 * others.count("night") / len(others)
+    others = [daypart(c % DAY) for c, m in slots if prog_of(m) in day]
+    assert late.count("night") / len(late) > 1.4 * others.count("night") / len(others)   # it leans to the night
+    assert len(late) / (len(late) + len(others)) < 2 / len(names)                       # but keeps to its share
 
 
 # ---------- loop length ----------
