@@ -128,17 +128,27 @@ def _select_plan(cat, ch, titles, copies, seed):
                 queues[t["name"]] = eps
                 by_prog[t["name"]] = eps
 
+    # A channel's max_rating caps the film/segment pool the same way it caps a show's episodes (select.episodes_for
+    # via _too_strong): a film/segment's effective rating is its own, so drop any whose rating is in RATINGS and
+    # above the cap. An unrated film/segment is kept, matching episodes_for's keep-unrated behaviour (an unrated
+    # episode has rating not in RATINGS, so _too_strong returns False) — the cap is about known over-cap ratings,
+    # not about treating "unknown" as too strong. The watershed (18/nsfw held to night) is separate from this cap.
+    cap = select.RATINGS.index(ch["max_rating"]) if ch.get("max_rating") else None
+
     def pool(kind, role=None):
         out = []
         for t in chosen:
             # A segment with no role recorded is shown whole, like one tagged "programme" (match.segment_role).
             if t["kind"] != kind or (role is not None and (t.get("role") or "programme") != role):
                 continue
+            rating = t.get("rating")
+            if cap is not None and rating in select.RATINGS and select.RATINGS.index(rating) > cap:
+                continue
             media = _media_for((copies.get(t["key"]) or {}).get((None, None), []), items, floor)
             if media is not None:
                 # A film or segment's effective rating is its own; carry it so the watershed holds an 18 back, and
                 # a PanelInfo built from the title alone (no episode) for the panel (R1.2-R1.3).
-                out.append(_with_info(_rated(media, t.get("rating")), _panel(t, None, media)))
+                out.append(_with_info(_rated(media, rating), _panel(t, None, media)))
         return out
 
     # The news pool: titles with the News genre (not News as a subject), picked like any other show.

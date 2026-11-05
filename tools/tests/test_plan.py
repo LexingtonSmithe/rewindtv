@@ -142,6 +142,25 @@ def test_the_gap_wins_over_the_target_without_erroring(tmp_path, monkeypatch):
     assert len(first_day) <= 3   # ~2/day with the 12h gap, never the 10 the target asked for
 
 
+def test_max_rating_caps_the_film_pool(tmp_path, monkeypatch):
+    # A channel's max_rating caps the film pool the same way episodes_for caps a show's episodes: a PG films
+    # channel drops a 15/18 film, keeps U/PG ones, and (matching episodes_for's keep-unrated behaviour) keeps an
+    # unrated film. With no max_rating the cap is a no-op, so the channel keeps all of them — the cap is opt-in.
+    titles = [film("Mild", rating="U"), film("Family", rating="PG"), film("Teen", rating="15"),
+              film("Adult", rating="18"), film("Unrated")]
+    copies = {t["name"]: film_copy(t["name"]) for t in titles}
+    items = [film_item(t["name"]) for t in titles]
+
+    capped = channel(genres=["War"], films="only", max_rating="PG")
+    p = plan.build_plan({"items": items}, capped, 1997, titles=titles, copies=copies)
+    assert {m["id"] for m in p["films"]} == {"Mild", "Family", "Unrated"}   # U/PG and unrated kept, 15/18 dropped
+
+    uncapped = channel(genres=["War"], films="only")
+    assert uncapped["max_rating"] is None   # opt-in: no cap set
+    p2 = plan.build_plan({"items": items}, uncapped, 1997, titles=titles, copies=copies)
+    assert {m["id"] for m in p2["films"]} == {"Mild", "Family", "Teen", "Adult", "Unrated"}   # all kept
+
+
 # ---------- dayparts ----------
 
 def test_an_all_one_daypart_channel_is_not_starved(tmp_path, monkeypatch):
