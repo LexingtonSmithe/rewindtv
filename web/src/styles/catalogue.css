@@ -79,24 +79,15 @@
 }
 
 .scroll {
-  overflow-x: auto;
   margin-top: 6px;
 }
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 20px;
-}
-th {
-  text-align: left;
-  border-bottom: 2px solid var(--tt-blue);
+/* The list's headings are sort buttons (the table itself is base.css's) */
+#table th {
   padding: 0;
 }
-th button {
-  font:
-    20px VT323,
-    monospace;
-  color: var(--tt-yellow);
+#table th button {
+  font: 20px var(--font-display);
+  color: var(--accent);
   background: none;
   border: none;
   padding: 4px 6px;
@@ -104,25 +95,11 @@ th button {
   width: 100%;
   text-align: inherit;
 }
-th[aria-sort='ascending'] button::after {
+#table th[aria-sort='ascending'] button::after {
   content: ' ▲';
 }
-th[aria-sort='descending'] button::after {
+#table th[aria-sort='descending'] button::after {
   content: ' ▼';
-}
-td {
-  border-bottom: 1px dotted #333;
-  padding: 4px 6px;
-  color: #fff;
-  vertical-align: top;
-}
-th.n,
-td.n {
-  text-align: right;
-  white-space: nowrap;
-}
-td.n {
-  color: var(--tt-cyan);
 }
 td.next {
   white-space: nowrap;
@@ -158,12 +135,6 @@ p.estimate {
   font-size: 17px;
   color: #aaa;
 }
-th[hidden] {
+#table th[hidden] {
   display: none;
-}
-
-@media (max-width: 600px) {
-  table {
-    font-size: 18px;
-  }
 }

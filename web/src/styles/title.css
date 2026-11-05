@@ -83,7 +83,7 @@ p.tags .tag.subject {
   font-size: 19px;
   color: var(--tt-cyan);
 }
-h3 {
+#title h3 {
   margin: 16px 0 6px;
   color: var(--tt-yellow);
   font-weight: normal;

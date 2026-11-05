@@ -1,8 +1,8 @@
 // Stats: the numbers behind the schedule, from stats.json, which tools/catalogue.py writes with the schedules.
 // Per-profile: dataUrl('stats.json') resolves to the current profile's file, and chooseProfile reloads the page.
 import '../styles/base.css';
-import '../styles/about.css';
-import { byId, el, headerMenu } from '../lib/dom';
+import '../styles/stats.css';
+import { byId, el, headerMenu, startClock } from '../lib/dom';
 import { dataUrl } from '../lib/profile';
 
 interface ChannelStats {
@@ -86,3 +86,4 @@ fetch(dataUrl('stats.json'))
   .then(show)
   .catch(() => byId('tiles').replaceChildren(tile('–', 'statistics unavailable')));
 headerMenu();
+startClock();

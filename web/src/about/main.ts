@@ -2,7 +2,7 @@
 // schedule now live on the Stats page). tools/catalogue.py writes stats.json with the schedules.
 import '../styles/base.css';
 import '../styles/about.css';
-import { byId, headerMenu } from '../lib/dom';
+import { byId, headerMenu, startClock } from '../lib/dom';
 import { dataUrl } from '../lib/profile';
 
 /** Only the schedule rules are read here; they are genuinely shared across presets. */
@@ -31,3 +31,4 @@ fetch(dataUrl('stats.json'))
     /* rules unavailable: the prose stands without the live numbers */
   });
 headerMenu();
+startClock();

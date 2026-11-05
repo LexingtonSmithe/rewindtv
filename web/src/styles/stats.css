@@ -1,0 +1,47 @@
+/* Stats (P200): the numbers behind the current profile's schedule. (Tables and headings are base.css's.) */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.tile {
+  background: #0000a8;
+  padding: 8px 10px;
+}
+.tile b {
+  display: block;
+  font-size: 40px;
+  line-height: 1;
+  color: var(--tt-yellow);
+  font-weight: normal;
+}
+.tile span {
+  font-size: 19px;
+  color: #fff;
+}
+.scroll {
+  margin: 8px 0;
+}
+.panel td.ch {
+  font-size: 28px;
+  color: var(--tt-yellow);
+}
+.note {
+  font-size: 18px;
+  color: #888;
+}
+
+@media (max-width: 700px) {
+  .tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .tiles .tile:first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 600px) {
+  .tile b {
+    font-size: 32px;
+  }
+}

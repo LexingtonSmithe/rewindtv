@@ -192,6 +192,53 @@ header {
   background: var(--button-hover);
 }
 
+/* A section heading inside a panel: a blue band, like a teletext page's sub-heading (About, Stats) */
+.panel > h2 {
+  font-weight: normal;
+  font-size: 26px;
+  color: var(--accent);
+  background: var(--header-bg);
+  padding: 2px 10px;
+  margin: 14px 0 8px;
+}
+
+/* A teletext table (Stats, the catalogue, a title's episodes): yellow headings over a blue rule, dotted rows */
+.panel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 20px;
+}
+.panel th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--accent);
+  border-bottom: 2px solid var(--panel-rule);
+  padding: 4px 6px;
+}
+.panel td {
+  border-bottom: 1px dotted #333;
+  padding: 4px 6px;
+  color: var(--text);
+  vertical-align: top;
+}
+.panel th.n,
+.panel td.n {
+  text-align: right;
+  white-space: nowrap;
+}
+.panel td.n {
+  color: var(--text-muted);
+}
+/* A wide table scrolls sideways inside its panel, not the page */
+.scroll {
+  overflow-x: auto;
+}
+@media (max-width: 600px) {
+  .panel table {
+    font-size: 18px;
+  }
+}
+
 /* Star a programme and the TV changes to it as it starts. In a guide it sits at the right of the card, centred. */
 .star {
   background: none;
