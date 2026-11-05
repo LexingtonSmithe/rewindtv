@@ -10,11 +10,8 @@ const reasons = (page: Page) => page.locator('#reportList button');
 const details = (page: Page) => page.locator('#reportDetails button');
 const msg = (page: Page) => page.locator('#reportMsg');
 
-// At 1280x720 the player's size buttons spill over P301 and cover some of the details (see 'the layout' below), so
-// the flow itself is tested on a wider screen.
-test.use({ viewport: { width: 1600, height: 900 } });
-
 async function report(page: Page, reason: string, detail: string) {
+  await expect(now(page).title).not.toHaveText('Adjusting the aerial…'); // P301 knows what's on
   await button(page).click();
   await reasons(page).filter({ hasText: reason }).click();
   await details(page).filter({ hasText: detail }).click();
@@ -23,6 +20,7 @@ async function report(page: Page, reason: string, detail: string) {
 test.describe('the list', () => {
   test('opens to five reasons; picking one shows its details, picking another swaps them', async ({ page }) => {
     await openTv(page);
+    await expect(now(page).title).toHaveText('The Bill');
     await expect(button(page)).toHaveText('Report Issue');
     await button(page).click();
     await expect(button(page)).toHaveAttribute('aria-expanded', 'true');
@@ -145,16 +143,44 @@ test.describe('when Turnstile does not load', () => {
   });
 });
 
-test.describe('the layout', () => {
-  test.use({ viewport: { width: 1280, height: 720 } });
+/** Every control in the player's row lies within the player's width. */
+async function controlsFit(page: Page, label: string) {
+  const player = (await page.locator('#player').boundingBox())!;
+  for (const control of await page.locator('.controls > *').all()) {
+    const box = await control.boundingBox();
+    if (!box) continue; // hidden at this size
+    expect(box.x + box.width, label).toBeLessThanOrEqual(player.x + player.width + 0.5);
+    expect(box.x, label).toBeGreaterThanOrEqual(player.x - 0.5);
+  }
+}
 
-  test("the player's size buttons stay inside the player, clear of the report options", async ({ page }) => {
-    // Known bug: at 1280x720 the Standard/Large/Full screen group runs about 175px past the player, over P301, and
-    // covers some report details ("Incorrect data: Title" can't be clicked). Remove this line once it fits.
+test.describe('the layout', () => {
+  // Common desktop screens, and the narrow layout just either side of its 1100px switch
+  const SCREENS = [
+    [1280, 720],
+    [1366, 768],
+    [1440, 900],
+    [1920, 1080],
+    [1101, 700],
+    [1024, 768],
+  ] as const;
+
+  for (const size of ['Standard', 'Large'] as const)
+    test(`the player's controls stay inside the player at ${size} size`, async ({ page }) => {
+      await openTv(page);
+      if (size === 'Large') await page.getByRole('button', { name: 'Large' }).click();
+      for (const [width, height] of SCREENS) {
+        await page.setViewportSize({ width, height });
+        await controlsFit(page, `${size} at ${width}x${height}`);
+      }
+    });
+
+  test("on a phone, the player's controls stay inside the player", async ({ page }) => {
+    // Known bug: at 375px wide the Standard / Large / Full screen buttons need about 360px and the player is 311px,
+    // so Full screen runs off its right edge. Remove this line once they fit.
     test.fail();
+    await page.setViewportSize({ width: 375, height: 812 });
     await openTv(page);
-    const player = (await page.locator('#player').boundingBox())!;
-    const sizes = (await page.locator('.sizes').boundingBox())!;
-    expect(sizes.x + sizes.width).toBeLessThanOrEqual(player.x + player.width);
+    await controlsFit(page, '375x812');
   });
 });

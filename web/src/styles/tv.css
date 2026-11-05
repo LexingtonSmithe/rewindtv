@@ -486,8 +486,9 @@ header,
 /* Controls: a teletext row of solid colour blocks. */
 .controls {
   display: flex;
+  flex-wrap: wrap; /* a set too small for one row (it's kept within the window's height) takes two */
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   background: #000;
   border-radius: 4px;
   padding: 6px 10px;
@@ -588,6 +589,7 @@ header,
 .sizes {
   display: flex;
   gap: 6px;
+  margin-left: auto; /* on the right, on a line of their own when the row wraps */
 }
 
 /* Full screen: TV fills the screen, controls float over it and hide when idle.
