@@ -1,4 +1,4 @@
-"""Feature films from the archive's feature_films collection: names, cheap checks, and genres from Wikipedia."""
+"""Feature films on archive.org: where a copy is trusted from, names, cheap checks, and genres from Wikipedia."""
 import re
 
 from .sources.wikipedia import wikipedia
@@ -38,9 +38,38 @@ FOREIGN = re.compile(r"argentin|mexic|turk|espaÃ±ol|espanol|comedia|clasico|\b
 ENGLISH_LEAD = re.compile(r"\b(American|British|English|Scottish|Welsh|Irish|Canadian|Australian|New Zealand|English-language)\b")
 
 
-def is_film(md):
+def collections(md):
+    """An upload's archive.org collections, as a list (archive.org gives one as a bare string)."""
     coll = md.get("collection") or []
-    return "feature_films" in ([coll] if isinstance(coll, str) else coll)
+    return [coll] if isinstance(coll, str) else list(coll)
+
+
+def is_film(md):
+    """Whether an upload is in archive.org's feature films: how `classify` routes an upload it finds for a *show*
+    (a requested film goes to the film checks by its kind instead: see trust_tier)."""
+    return "feature_films" in collections(md)
+
+
+# How far a requested film's copy is trusted by where it was uploaded (film-collection-coverage R2): a mapping rule,
+# kept in code like NETWORK_NAMES. Trusted collections are curated film homes; refused ones are public-access and
+# social-media buckets, never a film's copy; everything else is untrusted (VHS rips, community uploads, TV buckets).
+TRUSTED_COLLECTIONS = frozenset({
+    "feature_films", "feature_films_unsorted", "opensource_movies", "moviesandfilms", "SciFi_Horror", "Comedy_Films",
+    "film_scifi", "Film_Noir", "colorized-movies",
+})
+REFUSED_COLLECTIONS = frozenset({"mnnny", "asdk12ak", "twitchstreams"})
+REFUSED_PREFIXES = ("dailymotion-",)
+
+
+def trust_tier(md):
+    """"trusted" if any of the upload's collections is trusted, else "refused" if any is refused, else "untrusted"
+    (R2.3: an umbrella collection beside a specific one is common)."""
+    found = collections(md)
+    if any(c in TRUSTED_COLLECTIONS for c in found):
+        return "trusted"
+    if any(c in REFUSED_COLLECTIONS or c.startswith(REFUSED_PREFIXES) for c in found):
+        return "refused"
+    return "untrusted"
 
 
 DISC_RIP = re.compile(r"\b(BD|DVD|BR)[ -]?RIP\b|Blu-?Ray|WEB-?DL|x26[45]|snyder cut", re.I)  # modern releases, not TV prints

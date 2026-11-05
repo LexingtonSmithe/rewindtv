@@ -224,9 +224,12 @@ def programme_search(progs, since=None):
     return set(programme_hits(progs, since))
 
 
-def programme_hits(progs, since=None):
+def programme_hits(progs, since=None, films=False):
     """Uploads with a programme's name in the title, a few names per query: {identifier: the upload's title as the
-    search gave it} (so a screen can judge them from their titles before anything is fetched)."""
+    search gave it} (so a screen can judge them from their titles before anything is fetched).
+
+    Off-air TV is searched outside archive.org's feature films; `films` searches every collection instead, for a
+    requested film (film-collection-coverage R1.1: its copies are judged by where they came from, films.trust_tier)."""
     def results(q, page):
         url = ("https://archive.org/advancedsearch.php?q=" + urllib.parse.quote(q)
                + f"&fl[]=identifier&fl[]=title&fl[]=description&rows=1000&page={page}&output=json")
@@ -243,7 +246,7 @@ def programme_hits(progs, since=None):
     groups = [[p for p in progs if strict(p) == kind] for kind in ("year", "hint", None)]
     for batch in [b for g in groups for b in batches(g, 10)]:
         names = " OR ".join('"' + re.sub(r"[^\w\s'&]", " ", p["name"]).strip() + '"' for p in batch)
-        q = f"mediatype:movies AND title:({names}) AND NOT collection:feature_films"
+        q = f"mediatype:movies AND title:({names})" + ("" if films else " AND NOT collection:feature_films")
         q += {"year": f" AND (title:{YEAR_QUERY} OR description:{YEAR_QUERY})", "hint": f" AND title:{HINT_QUERY}",
               None: ""}[strict(batch[0])]
         if since:

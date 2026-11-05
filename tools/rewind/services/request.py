@@ -23,7 +23,7 @@ from ..library.progress import done, say, step
 from ..library.request_list import read_list
 from ..library.steps import link_check, place, retire, tag
 from ..library.steps.classify import classify_found, stored
-from ..library.steps.find import find, request_prog
+from ..library.steps.find import find, find_film, request_prog
 from ..library.steps.resolve import RESOLVE_VERSION, AutoPick, resolve, to_title
 from ..library.steps.screen import screen
 from ..library.text import name_key
@@ -289,7 +289,9 @@ def retrieve(title, s=None, family=None, aliases=()):
     if s:
         s.phase("searching")
     overrides = corrections.uploads()
-    hits = find(title["name"], [shared] if shared and name_key(shared) != name_key(title["name"]) else [])
+    film = title["kind"] == "film"   # a film is searched for, and its uploads checked, as a film (R1, R2.1)
+    hits = (find_film if film else find)(title["name"],
+                                         [shared] if shared and name_key(shared) != name_key(title["name"]) else [])
     identifiers, away = screen(hits, overrides, family)
     when = now_iso()
     log_rows(SCREENED_FILE, SCREENED_COLUMNS,
@@ -300,7 +302,7 @@ def retrieve(title, s=None, family=None, aliases=()):
         s.count(len(identifiers), "uploads")
     found = {}
     for identifier in identifiers:   # one at a time: archive.org is a free service, metadata is cached
-        entries = classify_found(identifier, base, overrides.get(identifier))
+        entries = classify_found(identifier, base, overrides.get(identifier), title["kind"])
         if entries:
             found[identifier] = entries
         if s:

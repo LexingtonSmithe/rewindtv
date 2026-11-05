@@ -16,14 +16,25 @@ def request_prog(name, show=None):
 
 
 def find(name, also=()):
-    """The uploads that may be copies of `name`, searched for by it and by each of the names `also` (one polite
-    search each; programme_search pauses between requests and retries a 429): {identifier: upload title}, in
-    identifier order. A name already searched isn't searched twice."""
+    """The uploads that may be copies of the show `name`, searched for by it and by each of the names `also` (one
+    polite search each; programme_search pauses between requests and retries a 429): {identifier: upload title}, in
+    identifier order. A name already searched isn't searched twice. Off-air TV: archive.org's feature films are left
+    out (a film is found by find_film)."""
+    return _search(name, also, films=False)
+
+
+def find_film(name, also=()):
+    """The uploads that may be copies of the film `name`, as find does but in every collection, feature films
+    included (film-collection-coverage R1): how far each is trusted is decided later, by films.trust_tier."""
+    return _search(name, also, films=True)
+
+
+def _search(name, also, films):
     hits, done = {}, set()
     for term in [name, *also]:
         if name_key(term) in done:
             continue
         done.add(name_key(term))
-        for identifier, title in programme_hits([request_prog(term)]).items():
+        for identifier, title in programme_hits([request_prog(term)], films=films).items():
             hits.setdefault(identifier, title)
     return dict(sorted(hits.items()))

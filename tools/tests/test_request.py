@@ -38,8 +38,11 @@ class World:
         self.found = {}       # name -> {identifier: [entries]}
         self.playable = {}    # (identifier, file) -> link check result ("ok", "gone", "failed"); default ok
         self.searched = []
+        self.film_searched = []   # the names searched for as films (find_film)
         monkeypatch.setattr(request, "find", self.find)
+        monkeypatch.setattr(request, "find_film", self.find_film)
         self.classified = []  # (identifier, the name it was classified under)
+        self.kinds = []       # (identifier, the requested title's kind it was classified as)
         monkeypatch.setattr(request, "classify_found", self.classify)
         monkeypatch.setattr(request.link_check, "check", self.check)
 
@@ -61,8 +64,14 @@ class World:
                 hits.setdefault(identifier, entries[0].get("upload") or entries[0]["title"])
         return dict(sorted(hits.items()))
 
-    def classify(self, identifier, prog, override=None):
+    def find_film(self, name, also=()):
+        """As find_film: the same answers as find, noted as a film search."""
+        self.film_searched.append(name)
+        return self.find(name, also)
+
+    def classify(self, identifier, prog, override=None, kind="show"):
         self.classified.append((identifier, prog["name"]))
+        self.kinds.append((identifier, kind))
         return next(by_id[identifier] for by_id in self.found.values() if identifier in by_id)
 
     def check(self, f, checked_at, probe=None):
@@ -317,6 +326,7 @@ def franchise(monkeypatch, search=YU_GI_OH):
 def nothing_saved(world, monkeypatch):
     """A diverted name must neither search archive.org nor write anything (R2b.4)."""
     monkeypatch.setattr(request, "find", lambda name, also=(): pytest.fail("diverted name searched archive"))
+    monkeypatch.setattr(request, "find_film", lambda name, also=(): pytest.fail("diverted name searched archive"))
 
 
 def test_a_year_tagged_film_with_one_survivor_resolves_and_is_saved(world, monkeypatch, tmp_path):
@@ -326,6 +336,9 @@ def test_a_year_tagged_film_with_one_survivor_resolves_and_is_saved(world, monke
     t = only_title()
     assert t["kind"] == "film" and t["tmdb_id"] == 10536 and t["origin"] == "requested"   # 1969's, not 2003's
     assert not request.DIVERT_FILE.exists()
+    # a film is searched for as a film, in every collection, and its uploads classified as a film's
+    # (film-collection-coverage R1.1, R2.1)
+    assert world.film_searched == ["The Italian Job"]
 
 
 def test_a_bare_name_with_several_in_era_candidates_diverts_ambiguous(world, monkeypatch, tmp_path):
@@ -543,7 +556,7 @@ def test_find_searches_each_name_once_and_merges(monkeypatch):
     from rewind.library.steps import find
     asked = []
 
-    def hits(progs):
+    def hits(progs, films=False):
         asked.append(progs[0]["name"])
         return {"Yu": {"a": "Yu-Gi-Oh! 1", "b": "Yu-Gi-Oh! 2"}, "Yu DM": {"b": "Yu-Gi-Oh! 2", "c": "DM 3"}}[progs[0]["name"]]
 

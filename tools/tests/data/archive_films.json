@@ -1,0 +1,49 @@
+{
+ "little-shop-of-horrors-1986-vhs-rip": {
+  "metadata": {
+   "identifier": "little-shop-of-horrors-1986-vhs-rip",
+   "title": "LITTLE SHOP OF HORRORS 1986 VHS RIP",
+   "collection": [
+    "vhsmovies",
+    "vhsvault"
+   ],
+   "date": "1986",
+   "subject": [
+    "Little Shop of Horrors",
+    "1986",
+    "VHS",
+    "VHS rip",
+    "analog video",
+    "musical comedy",
+    "dark comedy",
+    "cult film",
+    "Rick Moranis",
+    "Frank Oz",
+    "Audrey II",
+    "80s movies",
+    "home video",
+    "tape transfer",
+    "preservation",
+    "retro cinema",
+    "analog culture"
+   ],
+   "mediatype": "movies",
+   "description": "A VHS-sourced transfer of Little Shop of Horrors (1986), taken from an original home‑video cassette. This rip preserves the analog qualities of the tape, including color bleed, soft edges, and tracking noise typical of mid‑80s home‑video releases. Based on the stage musical (itself adapted from the 1960 film), the movie follows Seymour, a timid florist who discovers a mysterious plant with a growing appetite. Known for its practical effects, musical numbers, and dark‑comedy tone, the film has become a cult classic and a staple of 1980s genre cinema. This upload is intended for preservation, research, and historical reference."
+  },
+  "files": [
+   {
+    "name": "LITTLE SHOP OF HORRORS 1986 VHS RIP.ia.mp4",
+    "format": "h.264 IA",
+    "length": "6404.77",
+    "source": "derivative",
+    "original": "LITTLE SHOP OF HORRORS 1986 VHS RIP.mp4"
+   },
+   {
+    "name": "LITTLE SHOP OF HORRORS 1986 VHS RIP.mp4",
+    "format": "MPEG4",
+    "length": "6404.77",
+    "source": "original"
+   }
+  ]
+ }
+}

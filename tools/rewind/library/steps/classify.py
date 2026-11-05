@@ -5,7 +5,7 @@ import re
 from .. import lists
 from ..adverts import ADVERT, classify_advert
 from ..channels import ITV_RE, tape_channel
-from ..films import classify_film, is_film
+from ..films import classify_film, is_film, trust_tier
 from ..language import detect as detect_language
 from ..listings import STAMP, estimate_chapters, parse_chapters, parse_run_order
 from ..programme_match import (
@@ -310,9 +310,39 @@ def apply_override(t, override):
 COPY_KINDS = ("episode", "film")   # what a requested title's copies are (a tape is a segment: its own way in)
 
 
-def classify_found(identifier, prog, override=None):
+def classify_requested_film(identifier, override):
+    """One upload as a copy of a requested *film*, whatever its collection (film-collection-coverage R2.1): turned
+    away if its collection is refused, else the film checks (films.classify_film), the accepted entry carrying its
+    collection's `tier` ("trusted" or "untrusted") for the corroboration that follows. [] if it couldn't be fetched."""
+    try:
+        meta = item_metadata(identifier)
+    except Exception:
+        return []   # unreachable just now; the next run tries again
+    md = meta.get("metadata", {})
+    title = md.get("title") or identifier
+    title = title[0] if isinstance(title, list) else title
+    desc = clean_description(md.get("description", ""))
+
+    def reject(reason):
+        return {"id": identifier, "kind": "film", "title": title, "status": "rejected", "reason": reason}
+
+    if override.get("exclude"):
+        return [reject(f"excluded by override: {override['exclude']}")]
+    tier = trust_tier(md)
+    if tier == "refused":
+        return [reject("film: refused collection")]
+    entry = classify_film(identifier, md, meta.get("files", []), title, desc, reject)
+    if entry.get("status") == "ok":
+        entry["tier"] = tier
+    return [entry]
+
+
+def classify_found(identifier, prog, override=None, kind="show"):
     """Classify one archive upload for a requested title: the episode(s) or film it holds, or [] if it's not a
-    usable copy of the title. The requested prog is passed as `progs` so classify's unconditional match
+    usable copy of the title. A requested film's uploads go to the film checks by the title's `kind`
+    (classify_requested_film), never by their collection; a show's go through classify unchanged.
+
+    For a show, the requested prog is passed as `progs` so classify's unconditional match
     (`match_programme(title, progs)`) catches a clean, in-period copy, and as `profile_progs` so a copy that trips the
     quality gate still gets the second look under the looser rules asked-for names get.
 
@@ -320,7 +350,10 @@ def classify_found(identifier, prog, override=None):
     `exclude` rejects it, an `include` forces it in), then laid over each entry (field and chapter fixes, and viewers'
     `nsfw` marks; a file marked broken is dropped)."""
     override = override or {}
-    entries = classify(identifier, override, [prog], [prog]) or []
+    if kind == "film":
+        entries = classify_requested_film(identifier, override)
+    else:
+        entries = classify(identifier, override, [prog], [prog]) or []
     for e in entries:
         if e.get("status") == "ok":
             apply_override(e, override)   # can reject it: a file viewers reported broken
