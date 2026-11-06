@@ -147,12 +147,12 @@ def tagged(line, kind):
     return f"{line} {tag}" if tag else line
 
 
-def write_divert(name, reason, candidates, path=None, kind=None):
+def write_divert(name, reason, candidates, path=None, kind=None, line=None):
     """Append a diverted name to requests_unresolved.txt (R2b.3): a comment line naming the reason and every
-    candidate (name, year, source and id), then the name on its own as a re-feedable plain line. The header is
-    written once, when the file is first created. A tagged line (`kind`, request-kind-tag R2.3, R3) says which kind
-    was asked for, lists what the other kind found (the candidates marked `other`) apart, and is written back with
-    its tag."""
+    candidate (name, year, source and id), then the request line as a re-feedable plain line — `line`, the owner's
+    line as written (years, other names and tag kept), else the name. The header is written once, when the file is
+    first created. A tagged line (`kind`, request-kind-tag R2.3, R3) says which kind was asked for, lists what the
+    other kind found (the candidates marked `other`) apart, and is written back with its tag."""
     path = DIVERT_FILE if path is None else path
 
     def described(cands):
@@ -169,7 +169,7 @@ def write_divert(name, reason, candidates, path=None, kind=None):
     if any(c.get("sibling") for c in own):
         # A franchise (franchise-matching R1.5): the fixes, as lines to copy into the request list instead of this one
         block += "".join(f"#   try: {tagged(fix, kind)}\n" for fix in fixes(name, own))
-    block += f"{tagged(name, kind)}\n"
+    block += f"{line or tagged(name, kind)}\n"
     path.parent.mkdir(parents=True, exist_ok=True)
     header = "" if path.exists() else DIVERT_HEADER + "\n"
     with path.open("a", encoding="utf-8") as f:
@@ -507,7 +507,7 @@ def handle_human(entry, hand, refresh=False, n=None, times=None, other_line_keys
     times["metadata"] = s.seconds
     if divert:   # a divert retires nothing (owner decision 1): the earlier title stays until the line settles
         reason, candidates = divert
-        write_divert(entry["name"], reason, candidates, kind=asked)
+        write_divert(entry["name"], reason, candidates, kind=asked, line=entry.get("line"))
         if n:
             say(f"Mismatch ({reason}), diverting record{tag_}")
         return reason, None

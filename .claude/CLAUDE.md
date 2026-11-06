@@ -329,7 +329,9 @@ exact/exact tie, several in-era series, or UK/US versions divert to `reports/fun
 committed — the owner edits and re-feeds). A line may end in a kind tag, `[TV]` or `[FILM]` (any case, e.g.
 `Zulu (1964) [FILM]`; spec `.kiro/specs/request-kind-tag/`): both services are still searched, but only that kind is
 decided on, so a show/film tie resolves; within the kind the usual diverts hold, and nothing of that kind diverts
-`unresolved` (never falls back to the other kind). Diverted lines keep their tag; the other kind's exact match is
+`unresolved` (never falls back to the other kind). On a `[FILM]` line a lone year is the release year (`(1995)` =
+1995 only, and an exact-name film of that very year beats namesakes a year either side); elsewhere a lone year is a
+run to 2005. Diverted lines go back as written (years, aliases, tag); the other kind's exact match is
 noted in the check file with a line to request it too; a tagged line retires only its own kind (a wrong-kind earlier
 title is noted, not removed); a hand id of the other kind is ignored. A list keeps a name once per kind, so
 `Fargo [TV]` and `Fargo [FILM]` can sit side by side. Recheck and `keys_for` (tag, enrich, link-check, loudness)

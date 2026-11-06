@@ -29,9 +29,9 @@ def tag_of(kind):
 
 
 def parse_line(line):
-    """One line of a list -> {"name", "aliases", "years", "kind"}, or None for a blank line or a # comment. `kind` is
-    "show" for a `[TV]` line, "film" for a `[FILM]` one, None untagged. A line with more than one tag raises
-    BadLine (R1.4)."""
+    """One line of a list -> {"name", "aliases", "years", "kind", "line"}, or None for a blank line or a # comment.
+    `kind` is "show" for a `[TV]` line, "film" for a `[FILM]` one, None untagged; `line` the line as written. A line
+    with more than one tag raises BadLine (R1.4)."""
     line = line.strip().lstrip("-*").strip()
     if not line or line.startswith("#"):
         return None
@@ -40,11 +40,16 @@ def parse_line(line):
         bare = KIND_TAG.sub(" ", line).strip()
         raise BadLine(f"more than one [TV]/[FILM] tag on one line: {bare}")
     kind = KINDS[tags[0].lower()] if tags else None
+    written = line
     line = KIND_TAG.sub(" ", line).strip()
     years = YEARS
     m = LINE_YEARS.search(line)
     if m:
-        years = (int(m.group(1)), int(m.group(2) or YEARS[1]))
+        first = int(m.group(1))
+        lone = not m.group(2) and not re.search(r"[-–]", m.group(0))
+        # A lone year is a run from that year for TV ("(1988)" = 1988 on), but a film's release year on a [FILM]
+        # line (request-kind-tag R2.7): "Fluke (1995) [FILM]" is the 1995 film, not anything up to 2005.
+        years = (first, first if lone and kind == "film" else int(m.group(2) or YEARS[1]))
         line = line[:m.start()]
     names = [n.strip() for n in line.split("|") if norm(n)]
     if not names:
@@ -54,7 +59,8 @@ def parse_line(line):
         for v in (n, fold(n)):
             if norm(v) and norm(v) not in {norm(a) for a in aliases}:
                 aliases.append(v)
-    return {"name": names[0], "aliases": aliases, "years": years, "kind": kind}
+    # `line` is the line as written, so a diverted one goes back to the owner whole: years, aliases and tag
+    return {"name": names[0], "aliases": aliases, "years": years, "kind": kind, "line": written}
 
 
 def readable(line):

@@ -450,9 +450,10 @@ def build_show(name, window, hand, refresh):
     return None, [], []
 
 
-def build_film(name, window, cand, hand):
-    """Build the one confident film title from its TMDB candidate (year-filter confidence, R2b.2)."""
-    tmdb, how = choose_tmdb_film(name, window[1] if window else None, (hand or {}))
+def build_film(name, window, cand, hand, pinned=False):
+    """Build the one confident film title from its TMDB candidate (year-filter confidence, R2b.2). `pinned`: the
+    candidate was settled by the line's release year (request-kind-tag R2.7), so it is taken as it is."""
+    tmdb, how = (None, None) if pinned else choose_tmdb_film(name, window[1] if window else None, (hand or {}))
     if not tmdb:   # the window's upper year didn't pin it; take the single survivor the filter left
         tmdb, how = cand["id"], "exact"
     return {"key": f"tmdb-film:{tmdb}", "kind": "film", "name": name, "year": cand["year"], "tvmaze": None,
@@ -633,6 +634,12 @@ def _resolve(entry, hand, refresh, seen):
         seen["other"], film_cands = film_cands, []
     elif kind == "film":
         seen["other"], show = show["candidates"], {**show, "candidates": []}
+        if window and window[0] == window[1] and not (hand and hand.get("tmdb")):   # (a hand id wins: below)
+            # A [FILM] line's year is the release year (R2.7): one exact-name film released in that very year is the
+            # one meant, over namesakes and sequels a year either side ("The Secret Garden (1993)", not 1994's)
+            same = [c for c in film_cands if c["exact"] and c["year"] == window[0]]
+            if len(same) == 1:
+                return build_film(name, window, same[0], hand, pinned=True), [], [], "film", None, None
 
     # A hand correction is a deliberate answer: resolve the named show (via match_one, which honours it), whatever
     # the search turned up, and let it win outright over any film.

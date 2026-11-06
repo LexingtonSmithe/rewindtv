@@ -135,7 +135,8 @@ def test_reads_a_flat_list_with_aliases_comments_and_blanks(tmp_path):
 
 def test_an_untagged_line_reads_as_before_with_no_kind():
     assert parse_line("The Simpsons | Simpsons (1989-1995)") == {
-        "name": "The Simpsons", "aliases": ["The Simpsons", "Simpsons"], "years": (1989, 1995), "kind": None}
+        "name": "The Simpsons", "aliases": ["The Simpsons", "Simpsons"], "years": (1989, 1995), "kind": None,
+        "line": "The Simpsons | Simpsons (1989-1995)"}
 
 
 @pytest.mark.parametrize("line, kind", [
@@ -152,7 +153,7 @@ def test_a_tag_gives_the_kind_and_is_no_part_of_the_name(line, kind):
 def test_a_tag_sits_before_or_after_the_years_and_covers_every_name():
     after = parse_line("Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh! (2000-2006) [TV]")
     before = parse_line("Yu-Gi-Oh! Duel Monsters | Yu-Gi-Oh! [TV] (2000-2006)")
-    assert after == before
+    assert {**after, "line": None} == {**before, "line": None}
     assert after["kind"] == "show" and after["years"] == (2000, 2006)
     assert after["aliases"][:2] == ["Yu-Gi-Oh! Duel Monsters", "Yu-Gi-Oh!"]
 
@@ -178,6 +179,18 @@ def test_a_list_keeps_one_name_once_per_kind(tmp_path):
     path = write_list(tmp_path, "Fargo [TV]\nFargo [FILM]\nFargo\nfargo [tv]\nFargo\n")
     assert [(e["name"], e["kind"]) for e in request.read_list(path)] == [
         ("Fargo", "show"), ("Fargo", "film"), ("Fargo", None)]
+
+
+@pytest.mark.parametrize("line, years", [
+    ("Fluke (1995) [FILM]", (1995, 1995)),       # a film's lone year is its release year (R2.7)
+    ("Fluke [FILM] (1995)", (1995, 1995)),
+    ("Fluke (1995-) [FILM]", (1995, 2005)),      # an open range stays open
+    ("Fluke (1995-1997) [FILM]", (1995, 1997)),
+    ("Fluke (1995)", (1995, 2005)),              # untagged and [TV]: a run from that year, as before
+    ("Fluke (1995) [TV]", (1995, 2005)),
+])
+def test_a_lone_year_on_a_film_line_is_its_release_year(line, years):
+    assert parse_line(line)["years"] == years
 
 
 def test_tag_of_gives_the_tag_for_a_kind():
@@ -1117,6 +1130,47 @@ def test_a_tagged_line_leaves_an_earlier_title_of_the_other_kind_and_notes_it(wo
     assert not request.RETIRED_FILE.exists()
     assert ("# Red Dwarf [FILM] left an earlier show of this name in place: Red Dwarf (tvmaze:368), 0 copies"
             in request.CONFIRM_FILE.read_text(encoding="utf-8"))
+
+
+SECRET_GARDEN = [
+    {"id": 11236, "title": "The Secret Garden", "original_title": "The Secret Garden", "release_date": "1993-08-13"},
+    {"id": 215685, "title": "The Secret Garden", "original_title": "The Secret Garden", "release_date": "1994-11-01"}]
+DENNIS = [
+    {"id": 12139, "title": "Dennis the Menace", "original_title": "Dennis the Menace", "release_date": "1993-06-25"},
+    {"id": 45242, "title": "Dennis the Menace Strikes Again!", "original_title": "Dennis the Menace Strikes Again!",
+     "release_date": "1998-07-14"}]
+
+
+def films_only(monkeypatch, films):
+    monkeypatch.setattr(resolver, "tvmaze_search", lambda name, refresh=False: [])
+    monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: films)
+
+
+def test_a_film_lines_year_picks_the_film_of_that_year_over_a_namesake_a_year_on(world, monkeypatch, tmp_path):
+    films_only(monkeypatch, SECRET_GARDEN)
+    assert request.run(write_list(tmp_path, "The Secret Garden (1993) [FILM]\n"), "human") == {"resolved": 1}
+    assert only_title()["key"] == "tmdb-film:11236" and not request.DIVERT_FILE.exists()
+
+
+def test_a_film_lines_year_leaves_out_a_later_sequel(world, monkeypatch, tmp_path):
+    films_only(monkeypatch, DENNIS)
+    assert request.run(write_list(tmp_path, "Dennis the Menace (1993) [FILM]\n"), "human") == {"resolved": 1}
+    assert only_title()["key"] == "tmdb-film:12139"
+
+
+def test_an_untagged_lone_year_still_reads_as_a_run_and_diverts(world, monkeypatch, tmp_path):
+    films_only(monkeypatch, DENNIS)
+    nothing_saved(world, monkeypatch)
+    assert request.run(write_list(tmp_path, "Dennis the Menace (1993)\n"), "human") == {"ambiguous": 1}
+
+
+def test_a_diverted_line_goes_back_as_written(world, monkeypatch, tmp_path):
+    """Its years, other names and tag kept, so it can be edited and fed back as it was."""
+    films_only(monkeypatch, [{**SECRET_GARDEN[0], "id": 1}, {**SECRET_GARDEN[0], "id": 2}])   # two 1993 films
+    nothing_saved(world, monkeypatch)
+    request.run(write_list(tmp_path, "The Secret Garden | Secret Garden (1993) [FILM]\n"), "human")
+    assert request.DIVERT_FILE.read_text(encoding="utf-8").endswith(
+        "\nThe Secret Garden | Secret Garden (1993) [FILM]\n")
 
 
 def test_an_untagged_line_still_retires_the_other_kind(world, monkeypatch, tmp_path):
