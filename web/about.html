@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>About Rewind TV</title>
-    <meta name="description" content="Where Rewind TV's programmes come from, the numbers behind the schedule, and how it works." />
+    <meta name="description" content="What Rewind TV is, its pages and presets, how the schedule works, and where the programmes come from." />
     <!-- rewind:head -->
     <meta property="og:title" content="About Rewind TV" />
-    <meta property="og:description" content="Where Rewind TV's programmes come from, the numbers behind the schedule, and how it works." />
+    <meta property="og:description" content="What Rewind TV is, its pages and presets, how the schedule works, and where the programmes come from." />
     <meta property="og:type" content="website" />
     <script type="module" src="/src/about/main.ts"></script>
   </head>
@@ -26,73 +26,94 @@
 
         <h2>What this is</h2>
         <p>
-          Five channels of British television from the 1990s and early 2000s, on air around the clock. You don't choose what plays: you tune in and catch
-          whatever is on, at the same moment as everyone else watching that channel, the way television used to work. There's no account, nothing to pay and
-          nothing to sign up for.
+          Television the way it used to be: always on, and you watch whatever's on. Rewind TV builds its own catalogue of old programmes, films, adverts and
+          continuity, mostly British and mostly from the 80s to the early 2000s, and plays the copies people have uploaded to the Internet Archive.
         </p>
         <p>
-          The channels are numbered like the old terrestrial channels. Some carry ad breaks, made from adverts recorded at the time; others link programmes
-          with their own continuity, and one is a children's channel, on in the day and closed at night.
+          From that catalogue it makes presets, each a set of five channels running around the clock. Everyone tuned in sees the same moment. No account,
+          nothing to pay.
         </p>
 
-        <h2>Starring programmes</h2>
-        <p>
-          Press the star on a programme in the guide and the TV changes to its channel as it starts. If two starred programmes overlap, it stays with the one
-          that started first until it ends. You can change channel at any time and it won't pull you back. Stars last while you move around the site, and a
-          refresh clears them.
-        </p>
-
-        <h2>Whose programmes these are</h2>
-        <p>
-          <b>Not ours.</b>
-          Every programme, film and advert plays straight from the
-          <a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a>, the non-profit library that has kept this material when nothing else did. Rewind TV stores no video of its own: your browser plays the Archive's own
-          copy. Under every programme there's an
-          <b>archive.org</b>
-          link to its page there, so you can see who recorded and uploaded it.
-        </p>
-        <p>
-          That means watching here uses the Archive's bandwidth, exactly as watching on their site would, and they run on donations. If you enjoy something
-          here, please give them something back.
-        </p>
-        <div class="donate">
-          <p>The Internet Archive is free to use and funded by people who use it.</p>
-          <a class="button" href="https://archive.org/donate" target="_blank" rel="noopener">&hearts; Donate to the Internet Archive</a>
+        <div class="warning">
+          <h2>Viewer warning</h2>
+          <p>
+            Programmes go out as they were made, uncut. Some contain <b>strong language, violence, nudity, sexual content, horror</b> and attitudes of their
+            time that may offend.
+          </p>
+          <p>
+            The strongest of it waits until after 22:00, but there's no parental lock, and ratings are a guide: some are guesses (marked *), and old tapes can
+            hold more than their label says. Viewer discretion is advised.
+          </p>
         </div>
-        <p>
-          Rewind TV isn't affiliated with the Internet Archive, and they haven't endorsed it. The credit belongs to them, and to everyone who once pressed
-          record on a VCR and, years later, took the trouble to upload the tape.
-        </p>
-        <p>
-          Programme summaries come from
-          <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>
-          and
-          <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a>, credited where they appear.
-        </p>
 
-        <h2>Reporting a problem</h2>
-        <p>
-          If something on air is broken, its title, description, tags or rating are wrong, it looks or sounds poor, it isn't suitable, or something about
-          the site itself isn't working, press
-          <b>Report Issue</b>
-          under what's on now, pick what's wrong and then what exactly. You can report each programme once.
-        </p>
-        <p>
-          A report doesn't change the schedule straight away. Reports are gathered up and reviewed every so often: some fixes are checked and made then,
-          others are looked at by hand, and changes go out with the next update of the schedule. Until then the programme stays where it is, for everyone.
-        </p>
-        <p>
-          A report says which programme it was, the channel, and how far into the video you were. It doesn't include your name, your address or anything else
-          about you; a quick check from Cloudflare makes sure it was sent by a person.
-        </p>
+        <h2>The pages</h2>
+        <ul>
+          <li>
+            <b>TV.</b>
+            The set, with what's on now on <b>P301</b>: the title, episode, how far in, a summary, the rating and tags, and links to the tape on
+            archive.org and the show on Wikipedia. <b>P302</b> is a guide to the next few hours on every channel: pick a programme for its details.
+          </li>
+          <li>
+            <b>TV Guide (P303).</b>
+            Every channel down the whole day, for today and the six days after.
+          </li>
+          <li>
+            <b>Catalogue (P304).</b>
+            Every show, film and tape we know of, whether or not there's a copy to watch. Search it, filter it to this preset or your favourites, and sort by year,
+            completeness or when it's next on.
+          </li>
+          <li>
+            <b>Title pages (P305).</b>
+            One per show or film: its details, its episodes by series or year, and which copies have been found.
+          </li>
+          <li>
+            <b>Stats (P200).</b>
+            The numbers behind the current preset: hours, episodes, programmes and films, each channel, and its biggest shows.
+          </li>
+        </ul>
+        <p class="note">Anything marked * is a guess (a rating or how complete a show is), so take it with a pinch of salt.</p>
 
-        <h2>If a programme shouldn't be here</h2>
+        <h2>Favourites</h2>
         <p>
-          Recordings are sometimes taken down from the Archive, and each update of the catalogue checks every link. Anything that won't play shows the test card
-          for its slot and is tried again a couple of minutes later. If you uploaded a recording or hold the rights to one, the Archive explains
-          <a href="https://help.archive.org/help/how-do-i-request-to-remove-something-from-archive-org/" target="_blank" rel="noopener">how to ask for it to be removed</a>; once it's gone from there, it drops off Rewind TV's schedule at the next update.
+          Press the star on a programme, an episode or a whole show, in either guide or the catalogue. The TV changes channel as a favourite starts, and you
+          can change away without being pulled back.
         </p>
+        <p class="note">Favourites are kept for each preset, and wiped when that preset's schedule changes.</p>
+
+        <h2>Presets</h2>
+        <p>A preset is a different set of five channels, picked from the same catalogue. Change it from the menu next to Teletext.</p>
+        <ul>
+          <li>
+            <b>Classic.</b>
+            The way it was: BBC One, BBC Two, ITV, Channel 4 and CBBC, each with what first went out on it.
+          </li>
+          <li>
+            <b>Preset 1.</b>
+            Sport, crime and action, action films, documentaries and comedy.
+          </li>
+          <li>
+            <b>Preset 2.</b>
+            Drama, soaps, comedy, lifestyle and music, and films.
+          </li>
+          <li>
+            <b>Preset 3.</b>
+            Hand-picked favourites: primetime, comedy, sci-fi, films from the 80s and 90s, and children's.
+          </li>
+          <li>
+            <b>Preset 4.</b>
+            A 90s childhood: wrestling and action, comedy, family films, after school and cartoons.
+          </li>
+          <li>
+            <b>Preset 5.</b>
+            All children's: teen, live action, cartoons, older classics and pre-school.
+          </li>
+        </ul>
+        <p class="note">Some presets are still filling up: channels with little to show yet may be short or missing.</p>
       </section>
+
+      <a class="donate-strip" href="https://archive.org/donate" target="_blank" rel="noopener">
+        Everything here plays from the Internet Archive. <span>&hearts; Donate to the Archive &rsaquo;</span>
+      </a>
 
       <section class="panel prose">
         <div class="ttbar">
@@ -103,113 +124,93 @@
           <span class="tt-clock"></span>
         </div>
 
-        <h2>Finding the programmes</h2>
         <ul>
           <li>
-            <b>Popular shows first.</b>
-            The programme list starts from Wikipedia's British television series of the 1960s to 2000s, keeping those on air between 1990 and 2005 (1984 for
-            children's), ranked by how much their articles are still read today. Each show's infobox says which channel it was on.
+            <b>Live, without a server.</b>
+            Each channel's schedule is a fixed loop. Your browser works out from the clock where in the loop we are, so everyone sees the same moment.
           </li>
-          <li>
-            <b>Uploads named after them.</b>
-            The Archive is searched for each show by name. An upload has to start with the show's name, be in English and British, and not be a clip, trailer,
-            reunion, dub or another country's version.
-          </li>
-          <li>
-            <b>Whole runs.</b>
-            A show that started in the era keeps every series, later ones too. One that started earlier but was still on in the 1990s is shown from its very
-            first series up to 2005.
-          </li>
-          <li>
-            <b>Off-air tapes.</b>
-            Recordings of an evening's television, adverts and continuity and all, are sorted by the channel they were taped from, using the uploader's
-            description and timestamps to list what's on them.
-          </li>
-          <li>
-            <b>Films.</b>
-            English-language films from 1960 to 2005, each channel given its own kind so the mix stays varied across the line-up.
-          </li>
-        </ul>
-
-        <h2>Running order</h2>
-        <ul>
           <li>
             <b>Every show loops on its own.</b>
-            Episodes go out in order, series one first. When a show reaches the end of its run it starts again from the beginning while longer runs carry on, so
-            nothing is cut short.
+            Episodes go out in order. When a show reaches the end of its run it starts again while the others carry on. The loop lasts until the longest run
+            has been seen through (up to <b id="rLoop"></b> days).
           </li>
           <li>
             <b>Fair shares.</b>
-            Each show gets airtime in proportion to the size of its run, but no more than
-            <b id="rShare"></b>
-            of a channel, so a show with hundreds of episodes can't take over. No show goes out more than
-            <b id="rDay"></b>
-            times a day, or again within
-            <b id="rGap"></b>
-            hours, while anything else suits.
+            No show takes more than <b id="rShare"></b> of a channel, goes out more than <b id="rDay"></b> times a day, or comes back within
+            <b id="rGap"></b> hours, if anything else will do.
           </li>
           <li>
-            <b>The loop.</b>
-            Each channel's schedule is long enough for its biggest run to be seen through once (up to
-            <b id="rLoop"></b>
-            days), then repeats. Everyone watching works out the same moment from the clock, so it's live without a server.
+            <b>Time of day.</b>
+            Children's shows in the morning and afternoon, soaps and quizzes in the evening, drama and comedy late. A guide, not a rule.
           </li>
           <li>
-            <b>A film roughly every <span id="rFilm"></span> hours</b>: one or two a day.
+            <b>Films.</b>
+            One or two a day, at least <span id="rFilm"></span> hours apart.
           </li>
           <li>
-            <b>The news, every now and then.</b> Every day or two, in the early evening, a bulletin from a random day of
-            the era: the Six O'Clock News, News at Ten, Newsround and the rest, not in any order. A look back at what
-            was news one day in 1997.
+            <b>News, now and then.</b>
+            Every day or two, in the early evening, a bulletin from a random day of the era. What was news one day in 1997?
+          </li>
+          <li>
+            <b>In the gaps.</b>
+            ITV and Channel 4 break for adverts recorded at the time. The BBC channels fill with their own continuity instead.
+          </li>
+          <li>
+            <b>The watershed.</b>
+            Anything rated 18 waits for the night, after 22:00. Children's channels show nothing unsuitable, and only children's adverts.
           </li>
         </ul>
-
-        <h2>Time of day</h2>
-        <p>Programmes go out at the times they suit, judged from their Wikipedia summary (or a tape's title):</p>
-        <div class="parts">
-          <div>
-            <b>Morning 06–12</b>
-            Breakfast, children's and daytime shows
-          </div>
-          <div>
-            <b>Lunch 12–14</b>
-            Daytime magazines, cookery, antiques
-          </div>
-          <div>
-            <b>Afternoon 14–18</b>
-            Children's, daytime and game shows
-          </div>
-          <div>
-            <b>Evening 18–22</b>
-            Soaps, game shows, comedy and drama
-          </div>
-          <div>
-            <b>Night 22–06</b>
-            Drama, comedy, satire and late-night shows
-          </div>
-        </div>
         <p class="note">Times are UK winter time; in summer everything runs an hour earlier on the clock.</p>
+      </section>
 
-        <h2>Keeping it suitable</h2>
-        <ul>
-          <li>
-            <b>Watershed.</b>
-            Films with nudity wait until 21:00 (strong content until 23:00), and so do horror films.
-          </li>
-          <li>
-            <b>Children's channel.</b>
-            A children's channel shows nothing unsuitable: no film with nudity, and nothing that's also a drama, crime, horror, thriller, war or romance film.
-          </li>
-          <li>
-            <b>Your reports.</b>
-            Anything reported as unsuitable is kept off the children's channels and shown only at night, from the next update of the schedule.
-          </li>
-          <li>
-            <b>Era-matched breaks.</b>
-            Channels with ad breaks use adverts recorded closest in year (and ITV region) to the programme they sit in. Where a channel breaks films, they are
-            split into parts with "End of part one" captions, as they were shown; others run them straight through.
-          </li>
-        </ul>
+      <a class="donate-strip" href="https://archive.org/donate" target="_blank" rel="noopener">
+        Everything here plays from the Internet Archive. <span>&hearts; Donate to the Archive &rsaquo;</span>
+      </a>
+
+      <section class="panel prose">
+        <div class="ttbar">
+          <span class="pg">P198</span>
+          <span class="svc">Credits and problems</span>
+          <span class="spacer"></span>
+          <span class="tt-date"></span>
+          <span class="tt-clock"></span>
+        </div>
+
+        <h2>Whose programmes these are</h2>
+        <p>
+          <b>Not ours.</b>
+          Every programme, film and advert plays straight from the
+          <a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a>. Rewind TV keeps no video of its own, so watching here uses the
+          Archive's bandwidth, and they run on donations. If you enjoy something, please give them something back.
+        </p>
+        <div class="donate">
+          <p>The Internet Archive is free to use and funded by the people who use it.</p>
+          <a class="button" href="https://archive.org/donate" target="_blank" rel="noopener">&hearts; Donate to the Internet Archive</a>
+        </div>
+        <p>
+          Rewind TV isn't linked to the Archive or endorsed by them. The credit is theirs, and everyone's who once pressed record on a VCR and later uploaded
+          the tape. Programme details come from
+          <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>,
+          <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a>
+          and
+          <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>.
+        </p>
+
+        <h2>Reporting a problem</h2>
+        <p>
+          Something broken, wrong, poor or unsuitable? Press <b>Report Issue</b> on P301, pick what's wrong and then what exactly. One report per programme.
+        </p>
+        <p>
+          Reports are looked at every so often, and fixes go out with the next schedule. A report says which programme, the channel and how far in you were:
+          nothing about you.
+        </p>
+
+        <h2>If a programme shouldn't be here</h2>
+        <p>
+          Anything that won't play shows the test card and is tried again shortly. If you hold the rights to a recording, the Archive explains
+          <a href="https://help.archive.org/help/how-do-i-request-to-remove-something-from-archive-org/" target="_blank" rel="noopener">how to have it removed</a>;
+          once it's gone from there, it drops off Rewind TV at the next update.
+        </p>
       </section>
     </div>
     <!-- rewind:footer -->

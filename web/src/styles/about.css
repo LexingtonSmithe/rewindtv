@@ -1,4 +1,4 @@
-/* About Rewind TV: where the programmes come from and how the schedule is put together. Its prose rules are
+/* About Rewind TV: what the site is, its pages and presets, how the schedule works, and the credits. Its prose rules are
    scoped to .prose, so they style only this page's text. */
 .prose p,
 .prose li {
@@ -55,22 +55,45 @@
   font-size: var(--fs-small);
   color: #888;
 }
-.parts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 8px;
-  margin: 10px 0;
+
+/* The viewer warning band */
+.warning {
+  background: #300000;
+  border: 2px solid var(--tt-red);
+  padding: 4px 14px;
+  margin: 12px 0;
 }
-.parts div {
-  background: #111;
-  border-left: 4px solid var(--tt-cyan);
-  padding: 6px 10px;
-  font-size: var(--fs-small);
-  color: #ddd;
-}
-.parts div b {
-  display: block;
-  color: var(--tt-yellow);
+.prose .warning h2 {
   font-weight: normal;
-  font-size: var(--fs-lead);
+  font-size: var(--fs-head);
+  color: #fff;
+  background: var(--tt-red);
+  padding: 2px 10px;
+  margin: 6px 0 8px;
+}
+.prose .warning p {
+  color: #fff;
+}
+.prose .warning p b {
+  color: var(--tt-yellow);
+}
+
+/* The slim donate strip between panels: quiet until hovered */
+.donate-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: center;
+  padding: 4px 14px;
+  border-top: 1px dotted var(--tt-magenta);
+  border-bottom: 1px dotted var(--tt-magenta);
+  font-size: var(--fs-small);
+  color: #aaa;
+  text-decoration: none;
+}
+.donate-strip span {
+  color: var(--tt-magenta);
+}
+.donate-strip:hover span {
+  color: var(--tt-yellow);
 }

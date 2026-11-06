@@ -1,5 +1,5 @@
-// About Rewind TV: prose, plus the live schedule-rule values in P197 from stats.json (the numbers behind the
-// schedule now live on the Stats page). tools/catalogue.py writes stats.json with the schedules.
+// About Rewind TV: prose, plus the live schedule-rule values in P197 from the current preset's stats.json (the
+// numbers behind the schedule live on the Stats page). tools/catalogue.py writes stats.json with the schedules.
 import '../styles/base.css';
 import '../styles/about.css';
 import { byId, headerMenu, startClock } from '../lib/dom';
