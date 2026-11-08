@@ -102,6 +102,10 @@ def run(list_path, field, replace=False, confirmed=None):
         try:
             for i, key in enumerate(wanted, 1):
                 title = titles.title(key)
+                if title is None:   # named in the list but gone from the catalogue since names() was read; skip it
+                    counts["skipped"] += 1
+                    say(f"  {key}: no longer in the catalogue, skipped")
+                    continue
                 name = title["name"]
                 if title["kind"] not in KINDS[field]:
                     counts["skipped"] += 1
