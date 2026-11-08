@@ -19,6 +19,14 @@ export function day(date: string | null | undefined): string {
   return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : (date ?? '');
 }
 
+/** "45s", "1m 25s", "1h 1m": how long a job has run. */
+export function clockText(seconds: number): string {
+  const s = Math.floor(seconds);
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+}
+
 export function years(from: number | null, to: number | null): string {
   if (from === null) return '';
   return to === null ? `${from}–` : to === from ? String(from) : `${from}–${to}`;

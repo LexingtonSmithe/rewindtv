@@ -176,3 +176,51 @@ export interface WouldDelete {
   genres: string[];
   origin: string | null;
 }
+
+/** A candidate from /api/find: a listing, with the kind its source implies (or `event`, held as one). */
+export interface FoundCandidate extends Candidate {
+  kind: Kind;
+}
+
+/** A show or film the catalogue holds that no listing matched (an unlisted one). */
+export interface HeldTitle {
+  key: string;
+  name: string;
+  kind: 'show' | 'film';
+  copies: number;
+}
+
+export interface FindAnswer {
+  candidates: FoundCandidate[];
+  held: HeldTitle[];
+  events: HeldEvent[];
+  searched: boolean;
+}
+
+export interface Coverage {
+  kind: string;
+  copies: number;
+  listed?: number;
+  with_copy?: number;
+  by_series?: { series: number; listed: number; with_copy: number }[];
+}
+
+export interface JobResult {
+  status: 'found' | 'resolved' | 'checked' | 'held';
+  title_key: string;
+  name: string;
+  kind: string;
+  copies_added: number;
+  coverage: Coverage;
+}
+
+export interface JobView {
+  id: string;
+  label: string;
+  state: 'running' | 'done' | 'failed';
+  lines: string[];
+  progress: { what: string; done: number; total: number | null; uploads: number };
+  seconds: number;
+  result: JobResult | null;
+  error: string | null;
+}

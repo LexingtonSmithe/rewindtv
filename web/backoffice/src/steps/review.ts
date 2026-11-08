@@ -19,7 +19,7 @@ export class ReviewStep {
     this.root = el(
       'section',
       { class: 'step', id: 'step-review' },
-      el('h2', {}, '6 Review'),
+      el('h2', {}, 'Review'),
       this.missing,
       this.problems,
       this.channels,
@@ -29,6 +29,7 @@ export class ReviewStep {
 
   update(view: View): void {
     const missing = this.app.missing(view).filter((f) => f !== 'preview');
+    this.root.hidden = !!view.job && view.job.state !== 'failed' && !view.attach;
     fill(
       this.missing,
       view.previewing ? el('p', { class: 'note' }, 'Working it out…') : null,
@@ -71,6 +72,6 @@ export class ReviewStep {
       ),
     );
     this.save.disabled = !this.app.canSave(view);
-    fill(this.save, view.busy ? 'Saving…' : view.replacing ? 'Replace and save' : 'Save');
+    fill(this.save, this.app.buttonText(view));
   }
 }

@@ -141,3 +141,12 @@ def test_the_channels_follow_their_films_setting(web):
     assert family(film)["why"] != "films only"
     corner = next(c for c in film["channels"] if c["profile"] == "preset_4" and c["name"] == "Brother's Corner")
     assert (corner["takes"], corner["why"]) == (False, "no films")
+
+
+def test_a_title_can_be_previewed_before_any_link_is_given(web):
+    """R7: the page starts from the listing; the link comes last (or a search finds the copies)."""
+    status, got = api.post_preview({**HOOK, "link": ""})
+    assert status == 200 and got["title"]["key"] == "tmdb-film:879"
+    status, got = api.post_preview({**MATCH, "link": None})
+    assert status == 200 and got["missing"] == []
+    assert api.post_save({**HOOK, "link": ""})[0] == 422   # (Save still needs it)

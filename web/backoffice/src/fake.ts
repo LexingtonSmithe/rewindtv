@@ -1,6 +1,6 @@
 // A fake server for the page's tests: canned answers, and a record of every call (what was sent).
 import type { Api } from './app';
-import type { FormJson, Lookups, PreviewAnswer, PreviewLabels } from './types';
+import type { FindAnswer, FormJson, FoundCandidate, JobView, Lookups, PreviewAnswer, PreviewLabels } from './types';
 
 export const LOOKUPS: Lookups = {
   kinds: ['show', 'film', 'event'],
@@ -65,10 +65,78 @@ export interface Calls {
   previews: FormJson[];
   saves: FormJson[];
   replaces: { replace: string; form: FormJson; confirm: boolean }[];
+  requests: FormJson[];
+  rechecks: string[];
+  polls: number;
 }
 
-export function fakeApi(missing: () => string[] = () => []): { api: Api; calls: Calls } {
-  const calls: Calls = { previews: [], saves: [], replaces: [] };
+/** What the fake server knows: the find's answer, and how many copies a search adds. */
+export interface FakeWorld {
+  missing: string[];
+  find: FindAnswer;
+  copiesAdded: number;
+}
+
+export const SPECIAL: FoundCandidate = {
+  source: 'tmdb-movie',
+  id: 24491,
+  name: 'Billy Connolly: Live in Dublin 2002',
+  years: [2002, 2002],
+  country: null,
+  exact: true,
+  url: 'https://www.themoviedb.org/movie/24491',
+  held: null,
+  copies: 0,
+  kind: 'film',
+};
+
+export const RED_DWARF: FoundCandidate = {
+  source: 'tvmaze',
+  id: 368,
+  name: 'Red Dwarf',
+  years: [1988, 2020],
+  country: 'GB',
+  exact: true,
+  url: 'https://www.tvmaze.com/shows/368',
+  held: null,
+  copies: 0,
+  kind: 'show',
+};
+
+export function fakeApi(world: Partial<FakeWorld> = {}): { api: Api; calls: Calls; world: FakeWorld } {
+  const w: FakeWorld = {
+    missing: [],
+    find: { candidates: [SPECIAL, RED_DWARF], held: [], events: [], searched: true },
+    copiesAdded: 3,
+    ...world,
+  };
+  const calls: Calls = { previews: [], saves: [], replaces: [], requests: [], rechecks: [], polls: 0 };
+  const job = (id: string, kind: string): JobView => ({
+    id,
+    label: 'job',
+    state: calls.polls < 2 ? 'running' : 'done',
+    lines: ['Getting the listing', 'Saving and searching archive.org for its copies'],
+    progress: { what: 'uploads', done: 4, total: 10, uploads: 10 },
+    seconds: 12,
+    result:
+      calls.polls < 2
+        ? null
+        : {
+            status: w.copiesAdded ? 'found' : 'resolved',
+            title_key: 'tvmaze:368',
+            name: 'Red Dwarf',
+            kind,
+            copies_added: w.copiesAdded,
+            coverage: {
+              kind: 'show',
+              copies: w.copiesAdded,
+              listed: 6,
+              with_copy: w.copiesAdded,
+              by_series: [{ series: 1, listed: 6, with_copy: w.copiesAdded }],
+            },
+          },
+    error: null,
+  });
   const api: Api = {
     getLookups: async () => LOOKUPS,
     getBackup: async () => ({ latest: '2026-11-08T12:00:00+00:00', saves_since: 0, folder_set: true }),
@@ -82,25 +150,11 @@ export function fakeApi(missing: () => string[] = () => []): { api: Api; calls: 
       why_not_selected: null,
     }),
     getFileChecks: async () => ({ plays: true, language: 'English', mismatch: null, ok: true, why: null }),
-    getListings: async () => ({
-      candidates: [
-        {
-          source: 'tmdb-movie',
-          id: 24491,
-          name: 'Billy Connolly: Live in Dublin 2002',
-          years: [2002, 2002],
-          country: null,
-          exact: true,
-          url: 'https://www.themoviedb.org/movie/24491',
-          held: null,
-          copies: 0,
-        },
-      ],
-    }),
+    getFind: async () => w.find,
     getEvents: async () => ({ events: [] }),
     postPreview: async (form) => {
       calls.previews.push(form);
-      return preview(missing());
+      return preview(w.missing);
     },
     postSave: async (form) => {
       calls.saves.push(form);
@@ -122,6 +176,20 @@ export function fakeApi(missing: () => string[] = () => []): { api: Api; calls: 
         ? { deleted: going, title_key: 'event:x', name: 'X', spot: [1, 1], copy_id: 8, outcome: 'added' as const }
         : { would_delete: going, deleted: false as const };
     },
+    postRequest: async (form) => {
+      calls.requests.push(form);
+      calls.polls = 0;
+      return { job: '1' };
+    },
+    postRecheck: async (key) => {
+      calls.rechecks.push(key);
+      calls.polls = 0;
+      return { job: '2' };
+    },
+    getJob: async (id) => {
+      calls.polls += 1;
+      return { job: job(id, 'show') };
+    },
   };
-  return { api, calls };
+  return { api, calls, world: w };
 }

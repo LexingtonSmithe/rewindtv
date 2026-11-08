@@ -2,30 +2,31 @@
 import { describe, expect, it } from 'vitest';
 import { App } from '../app';
 import { backupLine } from '../backup';
-import { fakeApi } from '../fake';
+import { fakeApi, RED_DWARF, SPECIAL, type FakeWorld } from '../fake';
 import { length, day, episodeLabel } from '../text';
+import { FindStep } from './find';
+import { JobPanel, NO_COPIES, progressLine } from './job';
 import { checksLine } from './link';
 import { PromptView } from './prompt';
 import { ReviewStep } from './review';
 import { savedLine } from './saved';
 import { spotSummary } from './spot';
 
-async function previewed(missing: () => string[]) {
-  const { api, calls } = fakeApi(missing);
-  const app = new App(api, { searchDelay: 0, previewDelay: 0 });
+async function previewed(world: Partial<FakeWorld> = {}) {
+  const fake = fakeApi(world);
+  const app = new App(fake.api, { searchDelay: 0, previewDelay: 0, pollDelay: 0 });
   await app.start();
-  await app.loadItem('0708-1_202607');
-  await app.setKind('event');
   await app.search('Billy Connolly', null);
-  await app.pickListing(app.view.candidates[0]!);
+  await app.pickCandidate(SPECIAL);
+  await app.setKind('event');
+  await app.loadItem('0708-1_202607');
   await app.refreshPreview();
-  return { app, calls };
+  return { app, ...fake };
 }
 
 describe('the review', () => {
   it('holds Save while anything is missing, each linked to its field', async () => {
-    let missing = ['countries', 'rating'];
-    const { app } = await previewed(() => missing);
+    const { app, world } = await previewed({ missing: ['countries', 'rating'] });
     const review = new ReviewStep(app);
     review.update(app.view);
     expect(review.save.disabled).toBe(true);
@@ -34,7 +35,7 @@ describe('the review', () => {
       ['Countries', '#field-countries'],
       ['Rating', '#field-rating'],
     ]);
-    missing = [];
+    world.missing = [];
     await app.setLabel('rating', 'PG');
     await app.refreshPreview();
     review.update(app.view);
@@ -43,7 +44,7 @@ describe('the review', () => {
   });
 
   it('lists the channels by profile, with why the rest wouldn’t take it', async () => {
-    const { app } = await previewed(() => []);
+    const { app } = await previewed();
     const review = new ReviewStep(app);
     review.update(app.view);
     const items = [...review.root.querySelectorAll('.channels li')].map((li) => li.textContent);
@@ -54,7 +55,7 @@ describe('the review', () => {
 
 describe('the prompt', () => {
   it('N sends nothing and puts every overridden field back', async () => {
-    const { app, calls } = await previewed(() => []);
+    const { app, calls } = await previewed();
     const prompt = new PromptView(app);
     document.body.append(prompt.root);
     app.subscribe((v) => prompt.update(v));
@@ -71,7 +72,7 @@ describe('the prompt', () => {
   });
 
   it('Escape counts as N, and Y saves', async () => {
-    const { app, calls } = await previewed(() => []);
+    const { app, calls } = await previewed();
     const prompt = new PromptView(app);
     app.subscribe((v) => prompt.update(v));
     await app.requestSave(); // (the kind is overridden: event on a film listing)
@@ -97,7 +98,7 @@ describe('how things are worded', () => {
   });
 
   it('the checks, the spot, what was saved and the backup', async () => {
-    const { app } = await previewed(() => []);
+    const { app } = await previewed();
     expect(checksLine(app.view)).toBe('Plays: yes · Language: English');
     expect(spotSummary(app.view)).toBe('This copy is Billy Connolly: Live in Dublin 2002, 10 Feb 2002.');
     expect(backupLine(app.view)).toBe('Last backup 8 Nov 2026');
@@ -111,5 +112,57 @@ describe('how things are worded', () => {
     expect(backupLine({ ...app.view, backup: { latest: null, saves_since: 0, folder_set: false } })).toContain(
       'REWIND_BACKUP_DIR',
     );
+  });
+});
+
+describe('the find step', () => {
+  it('offers to add manually only after a search that found nothing', async () => {
+    const { api } = fakeApi({ find: { candidates: [], held: [], events: [], searched: true } });
+    const app = new App(api, { searchDelay: 0, previewDelay: 0, pollDelay: 0 });
+    const find = new FindStep(app);
+    find.update(app.view);
+    expect((find.root.querySelector('.manual') as HTMLElement).hidden).toBe(true);
+    await app.search('Crystal Tipps', null);
+    find.update(app.view);
+    const manual = find.root.querySelector('.manual') as HTMLElement;
+    expect(manual.hidden).toBe(false);
+    expect(manual.textContent).toContain('No results for your title, would you like to add manually?');
+  });
+
+  it('lists each candidate with its kind', async () => {
+    const { api } = fakeApi();
+    const app = new App(api, { searchDelay: 0, previewDelay: 0, pollDelay: 0 });
+    const find = new FindStep(app);
+    await app.search('Red Dwarf', null);
+    find.update(app.view);
+    const buttons = [...find.root.querySelectorAll('.candidates button')].map((b) => b.textContent);
+    expect(buttons).toEqual([
+      'Film: Billy Connolly: Live in Dublin 2002 (2002) · TMDB',
+      'TV show: Red Dwarf (1988–2020) · GB · TVmaze',
+    ]);
+  });
+});
+
+describe('the search job', () => {
+  it('shows how far it has got, then what it found', async () => {
+    const { api } = fakeApi();
+    const app = new App(api, { searchDelay: 0, previewDelay: 0, pollDelay: 0 });
+    await app.pickCandidate(RED_DWARF);
+    await app.requestSave();
+    const panel = new JobPanel();
+    panel.update(app.view);
+    expect(panel.root.textContent).toContain('Red Dwarf: 3 copies saved.');
+    expect(panel.root.textContent).toContain('Series 1: 3 of 6');
+    expect(progressLine({ ...app.view.job!, state: 'running' })).toBe('4 of 10 uploads · 10 uploads · 12s');
+  });
+
+  it('asks for a link when it found nothing', async () => {
+    const { api } = fakeApi({ copiesAdded: 0 });
+    const app = new App(api, { searchDelay: 0, previewDelay: 0, pollDelay: 0 });
+    await app.pickCandidate(RED_DWARF);
+    await app.requestSave();
+    const panel = new JobPanel();
+    panel.update(app.view);
+    expect(panel.root.textContent).toContain(NO_COPIES);
   });
 });

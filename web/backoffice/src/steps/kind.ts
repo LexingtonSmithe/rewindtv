@@ -14,7 +14,7 @@ export class KindStep {
     this.root = el(
       'section',
       { class: 'step', id: 'step-kind' },
-      el('h2', {}, '2 What it is'),
+      el('h2', {}, 'What it is'),
       this.choices,
       this.suggestion,
     );

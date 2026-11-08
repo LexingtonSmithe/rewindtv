@@ -25,6 +25,9 @@ export class SpotStep {
   readonly root: HTMLElement;
   private readonly episodes: HTMLSelectElement;
   private readonly showRow: HTMLElement;
+  private readonly typedRow: HTMLElement;
+  private readonly season: HTMLInputElement;
+  private readonly number: HTMLInputElement;
   private readonly eventRow: HTMLElement;
   private readonly held: HTMLSelectElement;
   private readonly who: HTMLInputElement;
@@ -42,6 +45,19 @@ export class SpotStep {
       },
     });
     this.showRow = el('div', { class: 'field' }, el('label', { for: 'field-episode' }, 'Episode'), this.episodes);
+    // A show added by hand has no episode list: its series and episode are typed (R7.7).
+    const typed = (): void => {
+      const n = (input: HTMLInputElement): number | null => (input.value === '' ? null : Number(input.value));
+      void app.setSpot({ season: n(this.season), episode: n(this.number) });
+    };
+    this.season = el('input', { id: 'field-season', type: 'number', min: 0, class: 'year', onchange: typed });
+    this.number = el('input', { type: 'number', min: 1, class: 'year', onchange: typed });
+    this.typedRow = el(
+      'div',
+      { class: 'row' },
+      el('label', { for: 'field-season' }, 'Series ', this.season),
+      el('label', {}, 'Episode ', this.number),
+    );
     this.held = el('select', {
       onchange: () => {
         const e = this.view?.preview?.episodes[Number(this.held.value)];
@@ -65,8 +81,9 @@ export class SpotStep {
     this.root = el(
       'section',
       { class: 'step', id: 'step-spot' },
-      el('h2', {}, '5 Where the copy goes'),
+      el('h2', {}, 'Where the copy goes'),
       this.showRow,
+      this.typedRow,
       this.eventRow,
       this.summary,
     );
@@ -76,9 +93,12 @@ export class SpotStep {
     this.view = view;
     const f = view.form;
     const episodes = view.preview?.episodes ?? [];
-    show(this.showRow, f.kind === 'show');
+    show(this.showRow, f.kind === 'show' && !!f.listing);
+    show(this.typedRow, f.kind === 'show' && !f.listing);
+    setValue(this.season, f.spot.season === undefined || f.spot.season === null ? '' : String(f.spot.season));
+    setValue(this.number, f.spot.episode === undefined || f.spot.episode === null ? '' : String(f.spot.episode));
     show(this.eventRow, f.kind === 'event');
-    if (f.kind === 'show' && document.activeElement !== this.episodes) {
+    if (f.kind === 'show' && f.listing && document.activeElement !== this.episodes) {
       fill(
         this.episodes,
         el('option', { value: '' }, '—'),

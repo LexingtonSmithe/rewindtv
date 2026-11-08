@@ -1,5 +1,7 @@
-// The back office's "add by link" page as one model (back-office design 4): the form state, what the server said,
-// and every action the steps take. The steps only draw it and call these; the tests drive it with a fake server.
+// The back office's page as one model (back-office design 4, revised by R7 and design 11): find the title first; then
+// the form (its kind, labels, overrides) and, where a link is part of the request, the link and the episode; then
+// either save, or save the information and search archive.org for copies in the background. The steps only draw
+// this model and call its actions; the tests drive it with a fake server.
 import * as realApi from './api';
 import { ApiError } from './api';
 import {
@@ -22,11 +24,16 @@ import {
 import { rules } from './rules';
 import type {
   BackupAnswer,
-  Candidate,
   FileChecks,
+  FindAnswer,
+  FoundCandidate,
+  FormJson,
   HeldEvent,
+  HeldTitle,
   ItemAnswer,
+  JobView,
   Kind,
+  Listing,
   PreviewAnswer,
   Problem,
   SaveAnswer,
@@ -39,15 +46,21 @@ export type Api = Pick<
   | 'getLookups'
   | 'getItem'
   | 'getFileChecks'
-  | 'getListings'
+  | 'getFind'
   | 'getEvents'
   | 'getBackup'
+  | 'getJob'
   | 'postPreview'
   | 'postSave'
   | 'postReplace'
+  | 'postRequest'
+  | 'postRecheck'
 >;
 
-export type StepName = 'link' | 'kind' | 'listing' | 'labels' | 'spot' | 'review';
+export type StepName = 'find' | 'held' | 'kind' | 'labels' | 'link' | 'spot' | 'review' | 'job';
+
+/** `find` until a title is picked; `form` for a new title (or a new copy of one); `held` for one the catalogue has. */
+export type Mode = 'find' | 'form' | 'held';
 
 export interface Prompt {
   kind: 'overrides' | 'replace';
@@ -55,13 +68,30 @@ export interface Prompt {
   wouldDelete?: WouldDelete;
 }
 
+export interface Find extends FindAnswer {
+  name: string;
+  year: number | null;
+  searching: boolean;
+}
+
+/** A held show or film picked from the find step (R7.8): its listing, when it came from one. */
+export interface HeldPick {
+  key: string;
+  name: string;
+  kind: 'show' | 'film';
+  copies: number;
+  listing: Listing | null;
+  candidate: FoundCandidate | null;
+}
+
 export interface View {
+  mode: Mode;
   form: FormState;
   choices: Choices | null;
+  find: Find;
+  held: HeldPick | null;
   item: ItemAnswer | null;
   checks: FileChecks | null;
-  candidates: Candidate[];
-  searching: boolean;
   events: HeldEvent[];
   noListing: boolean;
   preview: PreviewAnswer | null;
@@ -70,20 +100,30 @@ export interface View {
   message: string | null;
   busy: boolean;
   prompt: Prompt | null;
-  replacing: Candidate | null;
+  replacing: FoundCandidate | null;
+  job: JobView | null;
+  /** The search found nothing: the link box is offered for the title (R7.5). */
+  attach: boolean;
   saved: SaveAnswer | null;
   backup: BackupAnswer | null;
 }
 
 export interface Options {
-  /** ms to wait after typing before searching (400) or previewing (300); 0 in tests. */
+  /** ms to wait after typing before searching (400) or previewing (300), and between asking after a job (1000). */
   searchDelay?: number;
   previewDelay?: number;
+  pollDelay?: number;
 }
+
+const LINK_FIELDS = new Set(['link', 'file', 'spot', 'season', 'episode', 'who', 'date']);
 
 function problemsOf(e: unknown): Problem[] {
   if (e instanceof ApiError) return e.problems.length ? e.problems : [{ field: 'save', message: e.message }];
   return [{ field: 'save', message: e instanceof Error ? e.message : String(e) }];
+}
+
+function emptyFind(): Find {
+  return { name: '', year: null, candidates: [], held: [], events: [], searched: false, searching: false };
 }
 
 export class App {
@@ -91,8 +131,10 @@ export class App {
   private listeners: ((view: View) => void)[] = [];
   private timers: Record<string, ReturnType<typeof setTimeout> | undefined> = {};
   private asked = 0;
+  private searches = 0;
   private readonly searchDelay: number;
   private readonly previewDelay: number;
+  private readonly pollDelay: number;
 
   constructor(
     private readonly api: Api = realApi,
@@ -100,17 +142,19 @@ export class App {
   ) {
     this.searchDelay = options.searchDelay ?? 400;
     this.previewDelay = options.previewDelay ?? 300;
-    this.view = App.fresh(emptyForm());
+    this.pollDelay = options.pollDelay ?? 1000;
+    this.view = App.fresh();
   }
 
-  private static fresh(form: FormState): View {
+  private static fresh(): View {
     return {
-      form,
+      mode: 'find',
+      form: emptyForm(),
       choices: null,
+      find: emptyFind(),
+      held: null,
       item: null,
       checks: null,
-      candidates: [],
-      searching: false,
       events: [],
       noListing: false,
       preview: null,
@@ -120,6 +164,8 @@ export class App {
       busy: false,
       prompt: null,
       replacing: null,
+      job: null,
+      attach: false,
       saved: null,
       backup: null,
     };
@@ -143,8 +189,6 @@ export class App {
     });
   }
 
-  // ---------- starting ----------
-
   async start(): Promise<void> {
     try {
       const [lookups, backup] = await Promise.all([this.api.getLookups(), this.api.getBackup()]);
@@ -154,95 +198,119 @@ export class App {
     }
   }
 
-  /** Which steps are open: each opens when the one above is settled. */
+  // ---------- which steps show ----------
+
+  /** Whether a link is part of this request: an event's, a title added by hand, or one the search found nothing for
+   * (R7.5–R7.7). A listed show or film otherwise has its copies searched for. */
+  needsLink(view: View = this.view): boolean {
+    // (replacing a wrong title saves through the link-request service, which needs the link: R5.2)
+    return view.form.kind === 'event' || view.noListing || view.attach || !!view.replacing;
+  }
+
+  /** Whether Save means "save the information and search for copies" (R7.4). */
+  isCopySearch(view: View = this.view): boolean {
+    return view.mode === 'form' && !this.needsLink(view) && !!view.form.listing;
+  }
+
   openSteps(view: View = this.view): Set<StepName> {
-    const open = new Set<StepName>(['link']);
-    if (!view.checks?.ok) return open;
+    const open = new Set<StepName>(['find']);
+    if (view.mode === 'held') {
+      open.add('held');
+      if (view.job) open.add('job');
+      return open;
+    }
+    if (view.mode !== 'form') return open;
     open.add('kind');
     if (!view.form.kind) return open;
-    open.add('listing');
-    if (!view.form.listing && !view.noListing) return open;
     if (view.noListing || view.preview) open.add('labels');
-    if (view.noListing || view.preview) open.add('spot');
+    if (this.needsLink(view)) {
+      open.add('link');
+      if (view.form.kind !== 'film') open.add('spot');
+    }
     if (view.noListing || view.preview) open.add('review');
+    if (view.job) open.add('job');
     return open;
   }
 
-  // ---------- step 1: the link ----------
-
-  async loadItem(link: string): Promise<void> {
-    const form = { ...this.view.form, link: link.trim(), file: null };
-    this.set({ form, item: null, checks: null, preview: null, problems: [], message: null, saved: null });
-    if (!form.link) return;
-    try {
-      const item = await this.api.getItem(form.link);
-      this.set({ item, problems: [] });
-      if (item.selected) await this.chooseFile(item.selected);
-    } catch (e) {
-      this.set({ problems: problemsOf(e) });
-    }
-  }
-
-  async chooseFile(file: string): Promise<void> {
-    const item = this.view.item;
-    if (!item) return;
-    this.set({ form: { ...this.view.form, file }, checks: null });
-    try {
-      this.set({ checks: await this.api.getFileChecks(item.identifier, file) });
-      await this.refreshPreview();
-    } catch (e) {
-      this.set({ problems: problemsOf(e) });
-    }
-  }
-
-  // ---------- step 2: the kind ----------
-
-  setKind(kind: Kind): Promise<void> {
-    const form = setValue(this.view.form, 'kind', kind);
-    const leavingEvent = kind !== 'event' && this.view.noListing;
-    this.set({ form, noListing: leavingEvent ? false : this.view.noListing });
-    return this.refreshPreview();
-  }
-
-  // ---------- step 3: the listing ----------
+  // ---------- step 1: find (R7.1) ----------
 
   search(name: string, year: number | null): Promise<void> {
+    const ask = ++this.searches;
+    this.set({ find: { ...this.view.find, name, year, searched: false, searching: name.trim().length >= 2 } });
     return this.later('search', this.searchDelay, async () => {
-      const kind = this.view.form.kind;
-      if (!kind || name.trim().length < 2) {
-        this.set({ candidates: [], searching: false });
+      if (name.trim().length < 2) {
+        this.set({ find: { ...emptyFind(), name, year } });
         return;
       }
-      this.set({ searching: true });
       try {
-        const { candidates } = await this.api.getListings(kind, name.trim(), year);
-        this.set({ candidates, searching: false });
+        const found = await this.api.getFind(name.trim(), year);
+        if (ask === this.searches) this.set({ find: { ...found, name, year, searching: false } });
       } catch (e) {
-        this.set({ candidates: [], searching: false, problems: problemsOf(e) });
+        if (ask === this.searches) this.set({ find: { ...emptyFind(), name, year }, problems: problemsOf(e) });
       }
     });
   }
 
-  pickListing(c: Candidate): Promise<void> {
-    let form: FormState = { ...this.view.form, listing: { source: c.source, id: c.id } };
+  /** "No results for your title, would you like to add manually?": only after a search that found nothing. */
+  offerManual(view: View = this.view): boolean {
+    const f = view.find;
+    return f.searched && !f.searching && !f.candidates.length && !f.held.length && !f.events.length;
+  }
+
+  private clearForm(kind: Kind | '' = ''): Partial<View> {
+    return {
+      form: emptyForm(kind),
+      item: null,
+      checks: null,
+      noListing: false,
+      preview: null,
+      problems: [],
+      prompt: null,
+      job: null,
+      attach: false,
+      saved: null,
+      held: null,
+    };
+  }
+
+  /** A listing picked (R7.2): its kind from its source; a held show or film opens its held view instead (R7.8). */
+  pickCandidate(c: FoundCandidate): Promise<void> {
+    if (c.held && c.kind !== 'event') {
+      const listing = { source: c.source, id: c.id };
+      this.set({
+        ...this.clearForm(),
+        mode: 'held',
+        held: { key: c.held, name: c.name, kind: c.kind, copies: c.copies, listing, candidate: c },
+      });
+      return Promise.resolve();
+    }
+    let form: FormState = { ...emptyForm(c.kind), listing: { source: c.source, id: c.id } };
     form = withListingKind(form, impliedKind(form.listing!));
-    this.set({ form, noListing: false, preview: null });
+    this.set({ ...this.clearForm(c.kind), mode: 'form', form });
     return this.refreshPreview();
   }
 
-  /** "Wrong title?" on a held candidate: the right listing is picked next, and Save replaces the wrong one. */
-  markWrong(c: Candidate | null): void {
-    this.set({ replacing: c });
+  pickHeld(h: HeldTitle): void {
+    this.set({ ...this.clearForm(), mode: 'held', held: { ...h, listing: null, candidate: null } });
   }
 
-  /** An event with nothing listed (a match, a fight): the owner fills its fields, the guesses pre-set (R3.6). */
-  chooseNoListing(): void {
-    let form = withListingKind({ ...this.view.form, listing: null }, null);
-    form = { ...form, workedOut: {}, overridden: new Set() };
+  /** A held event: a new episode (and copy) for it, with its link (R7.6). */
+  pickEvent(e: HeldEvent): void {
+    this.addManually('event', e.name);
+  }
+
+  /** The manual form (R7.7): any kind, titled as searched, with the link; the guesses pre-set. */
+  addManually(kind: Kind | '' = '', title: string = this.view.find.name.trim()): void {
+    let form: FormState = { ...emptyForm(kind), title };
     for (const [field, value] of Object.entries(UNLISTED_EVENT_DEFAULTS)) {
-      if (form.values[field as Exclude<Field, 'kind'>] === undefined) form = setValue(form, field as Field, value);
+      form = setValue(form, field as Field, value);
     }
-    this.set({ form, noListing: true, preview: null });
+    this.set({ ...this.clearForm(kind), mode: 'form', form, noListing: true });
+  }
+
+  /** "Wrong title?" on a held candidate: pick the right listing next, and Save replaces it (R5.2). */
+  markWrong(c: FoundCandidate | null): void {
+    this.set({ replacing: c, mode: 'find', held: null });
   }
 
   async findEvents(q: string): Promise<void> {
@@ -253,9 +321,13 @@ export class App {
     }
   }
 
-  // ---------- steps 4 and 5: labels, title, spot ----------
+  // ---------- the form: kind, labels, title, link, spot ----------
 
-  // (each returns the preview it starts, for whoever needs to wait for it)
+  setKind(kind: Kind): Promise<void> {
+    this.set({ form: setValue(this.view.form, 'kind', kind) });
+    return this.refreshPreview();
+  }
+
   setLabel(field: Field, value: unknown): Promise<void> {
     this.set({ form: setValue(this.view.form, field, value) });
     return this.refreshPreview();
@@ -280,14 +352,46 @@ export class App {
     this.set({ form: { ...this.view.form, wikipedia: link } });
   }
 
+  async loadItem(link: string): Promise<void> {
+    const form = { ...this.view.form, link: link.trim(), file: null };
+    this.set({ form, item: null, checks: null, problems: [], message: null });
+    if (!form.link) return;
+    try {
+      const item = await this.api.getItem(form.link);
+      this.set({ item, problems: [] });
+      if (item.selected) await this.chooseFile(item.selected);
+    } catch (e) {
+      this.set({ problems: problemsOf(e) });
+    }
+  }
+
+  async chooseFile(file: string): Promise<void> {
+    const item = this.view.item;
+    if (!item) return;
+    this.set({ form: { ...this.view.form, file }, checks: null });
+    try {
+      this.set({ checks: await this.api.getFileChecks(item.identifier, file) });
+    } catch (e) {
+      this.set({ problems: problemsOf(e) });
+    }
+  }
+
   // ---------- the preview ----------
 
-  /** Whether there's enough to ask the server how the title would be saved. */
+  /** Enough to ask the server how the title would be saved: a listing, or a title by hand with what it needs. */
   canPreview(view: View = this.view): boolean {
     const f = view.form;
-    if (!view.checks?.ok || !f.kind) return false;
+    if (view.mode !== 'form' || !f.kind) return false;
     if (f.listing) return true;
-    return view.noListing && !!f.title.trim() && !!f.spot.who?.trim() && !!f.spot.date;
+    if (!view.noListing || !f.title.trim()) return false;
+    if (f.kind === 'event') return !!f.spot.who?.trim() && !!f.spot.date;
+    if (f.kind === 'show') return f.spot.season !== undefined && f.spot.season !== null && f.spot.episode !== undefined;
+    return true;
+  }
+
+  private json(view: View = this.view): FormJson {
+    const json = toJson(view.form);
+    return this.needsLink(view) ? json : { ...json, link: '', file: null, spot: null };
   }
 
   refreshPreview(): Promise<void> {
@@ -297,13 +401,10 @@ export class App {
       const ask = ++this.asked;
       this.set({ previewing: true });
       try {
-        const preview = await this.api.postPreview(toJson(this.view.form));
+        const preview = await this.api.postPreview({ ...this.json(), link: '', file: null });
         if (ask !== this.asked) return; // (a newer one is on its way)
         let form = this.view.form;
         if (form.listing) form = applyWorkedOut(form, preview.worked_out, form.workedOut.kind as Kind | undefined);
-        if (form.listing && preview.spot && preview.spot[0] !== null) {
-          form = { ...form, spot: { ...form.spot, season: preview.spot[0], episode: preview.spot[1] } };
-        }
         if (form.listing && form.kind === 'event' && preview.episode && !form.spot.who) {
           form = { ...form, spot: { ...form.spot, who: preview.episode.title, date: preview.episode.aired } };
         }
@@ -314,20 +415,33 @@ export class App {
     });
   }
 
-  // ---------- step 6: review and save ----------
+  // ---------- review and the button ----------
 
-  /** What still stops Save: the field rules' problems and the schedulability check's missing fields. */
+  /** What still stops the button: the field rules (without the link's, when there's no link to give), the link's
+   * checks (when there is one), and the schedulability check's missing fields. */
   missing(view: View = this.view): string[] {
-    const fromRules = rules(toJson(view.form)).map((p) => p.field);
+    const link = this.needsLink(view);
+    const fromRules = rules(toJson(view.form))
+      .map((p) => p.field)
+      .filter((f) => link || !LINK_FIELDS.has(f));
+    const fromChecks = link && !view.checks?.ok ? ['link'] : [];
     const fromPreview = view.preview?.missing ?? ['preview']; // (the schedulability check needs a preview)
-    return [...new Set([...fromRules, ...fromPreview])];
+    return [...new Set([...fromRules, ...fromChecks, ...fromPreview])];
   }
 
   canSave(view: View = this.view): boolean {
-    return !view.busy && !!view.checks?.ok && !view.previewing && this.missing(view).length === 0;
+    return !view.busy && !view.previewing && view.job?.state !== 'running' && this.missing(view).length === 0;
   }
 
-  /** Save, or first the prompt: what a replace would delete, or the overrides (R3.5a). */
+  /** The button's words (R7.4, R7.6). */
+  buttonText(view: View = this.view): string {
+    if (view.busy) return 'Saving…';
+    if (view.replacing) return 'Replace and save';
+    if (this.isCopySearch(view)) return 'Add TV/Film information to the database and search for copies?';
+    if (view.attach) return 'Attach this link';
+    return 'Add to the database';
+  }
+
   async requestSave(): Promise<void> {
     if (!this.canSave()) return;
     const replacing = this.view.replacing;
@@ -354,10 +468,10 @@ export class App {
       this.set({ prompt: { kind: 'overrides', lines: overrideMessages(this.view.form) } });
       return;
     }
-    await this.save();
+    await this.go();
   }
 
-  /** Y saves; N sends nothing and puts every overridden field back, so the owner looks again (R3.5a). */
+  /** Y saves; N sends nothing and puts every overridden field back (R3.5a). */
   async answerPrompt(yes: boolean): Promise<void> {
     const prompt = this.view.prompt;
     if (!prompt) return;
@@ -367,7 +481,11 @@ export class App {
       return;
     }
     this.set({ prompt: null });
-    await this.save();
+    await this.go();
+  }
+
+  private go(): Promise<void> {
+    return this.isCopySearch() ? this.searchForCopies() : this.save();
   }
 
   private async save(): Promise<void> {
@@ -376,20 +494,83 @@ export class App {
       const json = toJson(this.view.form);
       const held = this.view.replacing?.held;
       const saved = held ? await this.api.postReplace(held, json, true) : await this.api.postSave(json);
-      this.set({ busy: false, saved: saved as SaveAnswer, replacing: null });
-      this.api
-        .getBackup()
-        .then((backup) => this.set({ backup }))
-        .catch(() => undefined);
+      this.set({ busy: false, saved: saved as SaveAnswer, replacing: null, attach: false });
+      this.refreshBackup();
     } catch (e) {
       this.set({ busy: false, problems: problemsOf(e) });
     }
   }
 
-  /** After a save: a clean form for the next link, keeping the kind. */
+  private refreshBackup(): void {
+    this.api
+      .getBackup()
+      .then((backup) => this.set({ backup }))
+      .catch(() => undefined);
+  }
+
+  // ---------- the copy search (R7.4, R7.5, R7.8) ----------
+
+  private searchForCopies(): Promise<void> {
+    return this.runJob(() => this.api.postRequest(this.json()));
+  }
+
+  /** "Search for more copies?" on a held title (R7.8). */
+  searchHeld(): Promise<void> {
+    const held = this.view.held;
+    if (!held) return Promise.resolve();
+    return this.runJob(() => this.api.postRecheck(held.key));
+  }
+
+  private async runJob(start: () => Promise<{ job: string }>): Promise<void> {
+    this.set({ busy: true, problems: [], message: null, job: null, attach: false });
+    let id: string;
+    try {
+      id = (await start()).job;
+    } catch (e) {
+      this.set({ busy: false, problems: problemsOf(e) });
+      return;
+    }
+    this.set({ busy: false });
+    await this.watch(id);
+  }
+
+  /** Ask after a job until it ends; nothing found offers the link box for the title (R7.5). */
+  private async watch(id: string): Promise<void> {
+    for (;;) {
+      let job: JobView;
+      try {
+        job = (await this.api.getJob(id)).job;
+      } catch (e) {
+        this.set({ problems: problemsOf(e) });
+        return;
+      }
+      this.set({ job });
+      if (job.state !== 'running') break;
+      await new Promise((r) => setTimeout(r, this.pollDelay));
+    }
+    const job = this.view.job!;
+    if (job.state === 'done') this.refreshBackup();
+    if (job.state === 'done' && job.result && job.result.copies_added === 0) this.offerLink();
+  }
+
+  /** Nothing found: "Unable to find copies, do you have a link…?", the link box for the now-held title (R7.5). */
+  private offerLink(): void {
+    const held = this.view.held;
+    if (this.view.mode === 'held') {
+      if (!held?.listing) return; // (a title with no listing: links are managed on their own page later)
+      let form: FormState = { ...emptyForm(held.kind), listing: held.listing };
+      form = withListingKind(form, held.kind);
+      this.set({ mode: 'form', form, attach: true });
+      void this.refreshPreview();
+      return;
+    }
+    this.set({ attach: true });
+  }
+
+  /** Back to the start, for the next title. */
   addAnother(): void {
     const { choices, backup } = this.view;
-    this.view = { ...App.fresh(emptyForm(this.view.form.kind)), choices, backup };
+    this.view = { ...App.fresh(), choices, backup };
     this.set({});
   }
 }

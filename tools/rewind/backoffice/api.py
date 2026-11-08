@@ -282,6 +282,8 @@ def post_preview(body):
         problems = check(request, {name: lookups.names(name) for name in link_request.CHECKED_LOOKUPS})
         if request.kind == "show" and request.spot is None:   # (the episode is chosen from this preview's list)
             problems = [p for p in problems if p.field != "spot"]
+        if not request.link:   # (no link yet: asked for last, or a search finds the copies)
+            problems = [p for p in problems if p.field not in ("link", "file")]
     if problems:
         return 422, {"problems": problems_json(problems)}
     cache_key = json.dumps(body, sort_keys=True, default=str)

@@ -106,19 +106,23 @@ WAITS_FOR_PREVIEW = ("season", "episode")   # a show's episode is chosen from th
 
 def to_request(form, preview=False):
     """(LinkRequest, []) for a form that passes the field rules, else (None, [Problem]). For a `preview`, a show may
-    have no episode chosen yet (the preview brings the episode list); Save always needs one."""
+    have no episode chosen yet (the preview brings the episode list), and there may be no link yet (the page asks for
+    it last, or a search finds the copies: R7); Save always needs what the request needs."""
     problems = rules(form)
+    no_link = preview and _blank((form or {}).get("link"))
+    if no_link:
+        problems = [p for p in problems if p.field not in ("link", "file")]
     if preview and (form or {}).get("kind") == "show" and not any(
             not _blank(((form or {}).get("spot") or {}).get(f)) for f in WAITS_FOR_PREVIEW):
         problems = [p for p in problems if p.field not in WAITS_FOR_PREVIEW]
     if problems:
         return None, problems
-    identifier, linked_file = parse_link(form["link"])
+    identifier, linked_file = ("", None) if no_link else parse_link(form["link"])
     listing = form.get("listing")
     spot = form.get("spot") or {}
     has_spot = any(not _blank(spot.get(k)) for k in ("season", "episode", "who", "date"))
     request = LinkRequest(
-        link=form["link"].strip(), identifier=identifier, file=(form.get("file") or None) or linked_file,
+        link=(form.get("link") or "").strip(), identifier=identifier, file=(form.get("file") or None) or linked_file,
         kind=form["kind"], listing=Listing(listing["source"], _int(listing["id"])) if listing else None,
         title=None if _blank(form.get("title")) else form["title"].strip(),
         spot=Spot(_int(spot.get("season")), _int(spot.get("episode")),

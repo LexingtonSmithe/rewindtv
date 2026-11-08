@@ -5,9 +5,11 @@ import type {
   BackupAnswer,
   Candidate,
   FileChecks,
+  FindAnswer,
   FormJson,
   HeldEvent,
   ItemAnswer,
+  JobView,
   Kind,
   Lookups,
   PreviewAnswer,
@@ -75,3 +77,10 @@ export const postReplace = (
   confirm: boolean,
 ): Promise<{ would_delete?: WouldDelete; deleted: WouldDelete | false } & Partial<SaveAnswer>> =>
   call('/api/replace', { replace, form, confirm });
+export const getFind = (name: string, year?: number | null): Promise<FindAnswer> =>
+  call(`/api/find?${query({ name, year })}`);
+/** Save a listed show's or film's information and search for its copies: the job's id (R7.4). */
+export const postRequest = (form: FormJson): Promise<{ job: string }> => call('/api/request', form);
+/** Search again for a held title's copies (R7.8). */
+export const postRecheck = (key: string): Promise<{ job: string }> => call('/api/recheck', { key });
+export const getJob = (id: string): Promise<{ job: JobView }> => call(`/api/jobs?${query({ id })}`);

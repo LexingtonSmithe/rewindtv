@@ -37,7 +37,7 @@ export class LinkStep {
     this.root = el(
       'section',
       { class: 'step', id: 'step-link' },
-      el('h2', {}, '1 Link'),
+      el('h2', {}, 'The link'),
       el('label', { for: 'field-link' }, 'archive.org link'),
       this.input,
       this.problem,
