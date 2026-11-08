@@ -1,5 +1,5 @@
 """The command line: request, tag, enrich, link-check, loudness, viewer-reports, site, data-reports, schedule,
-import-legacy, migrate-schema. See the package docstring."""
+import-legacy, migrate-schema, backoffice. See the package docstring."""
 import argparse
 import sys
 from pathlib import Path
@@ -71,6 +71,9 @@ def main(argv=None):
                                            "wrong language) and re-open its spot for a better copy or a recheck")
     mw.add_argument("copy_id", type=int, help="the copy id (from data-reports low-confidence, or the catalogue)")
     mw.add_argument("--reason", help="why it is wrong (kept with the mark, for the audit log)")
+    bo = sub.add_parser("backoffice", help="start the back office (a page on this machine for adding titles by link) "
+                                           "on any free port, and open it; Ctrl+C stops it")
+    bo.add_argument("--no-browser", action="store_true", help="just print the address")
     ap.epilog = f"Data is kept in {DATABASE.path} (set REWIND_DATABASE to move it)."
     args = ap.parse_args(argv)
     print(f"Database: {DATABASE.path}", file=sys.stderr)
@@ -119,6 +122,9 @@ def run_command(args):
     elif args.cmd == "data-reports":
         from .services import data_reports
         data_reports.run(args.name, before=args.before, field=args.field)
+    elif args.cmd == "backoffice":
+        from .backoffice import server
+        server.run(open_browser=not args.no_browser)
     else:
         from .services import schedule
         schedule.schedule_all(args.seed, args.channel, args.profile)

@@ -1,6 +1,7 @@
 """The import graph (foundations R3.2, R17.2; steering: architecture-principles 7): services import the library and the
 store, never each other; the library imports the store and itself, never a service; the store imports nothing above it;
-only the command line imports services; and nothing imports in a circle. Every import counts, a deferred one inside a
+only the front doors (the command line and the back office) import services, and only the command line imports the
+back office; and nothing imports in a circle. Every import counts, a deferred one inside a
 function included."""
 import ast
 from pathlib import Path
@@ -51,9 +52,12 @@ def module_path(name, root):
     return p.with_suffix(".py").exists() or (p / "__init__.py").exists()
 
 
+FRONT_DOORS = ("cli", "backoffice")   # what the owner starts: they may import the services, library and store
+
+
 def layer(name):
     top = name.split(".")[0]
-    return top if top in ("store", "library", "services") else name
+    return top if top in ("store", "library", "services", "backoffice") else name
 
 
 def graph(root):
@@ -80,8 +84,10 @@ def problems(root, legacy=frozenset()):
                 out.append(f"{mod} imports {dep}: a service never imports another service")
             elif here == "services" and there not in ("library", "store", "services"):
                 out.append(f"{mod} imports {dep}: services import the library and the store only")
-            elif there == "services" and here not in ("services", "cli"):
-                out.append(f"{mod} imports {dep}: only the command line imports services")
+            elif there == "services" and here not in ("services", *FRONT_DOORS):
+                out.append(f"{mod} imports {dep}: only the front doors (cli, backoffice) import services")
+            elif there == "backoffice" and here not in ("backoffice", "cli"):
+                out.append(f"{mod} imports {dep}: only the command line imports the back office")
     out += [f"import cycle: {' -> '.join(c)}" for c in cycles(edges)]
     return out
 
@@ -176,6 +182,15 @@ def test_a_service_importing_another_is_caught(tmp_path):
                  "services/a.py": "from . import _run\nfrom ..library import text\n\n\ndef run():\n"
                                   "    from .b import run as b\n    b()\n"})
     assert problems(root) == ["services.a imports services.b: a service never imports another service"]
+
+
+def test_the_back_office_may_import_a_service_but_nothing_but_cli_imports_it(tmp_path):
+    root = tmp_path / "rewind"
+    write(root, {"__init__.py": "", "cli.py": "from .backoffice import server\n", "store/__init__.py": "",
+                 "library/__init__.py": "", "library/x.py": "from ..backoffice import api\n",
+                 "services/__init__.py": "", "services/s.py": "", "backoffice/__init__.py": "",
+                 "backoffice/server.py": "from . import api\n", "backoffice/api.py": "from ..services import s\n"})
+    assert problems(root) == ["library.x imports backoffice.api: the library imports only the store and itself"]
 
 
 def test_the_library_reaching_up_and_a_cycle_are_caught(tmp_path):
