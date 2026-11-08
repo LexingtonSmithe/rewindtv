@@ -396,6 +396,34 @@ def post_request(body):
     return 202, {"job": job.id}
 
 
+def post_recheck(body):
+    """Search archive.org again for a held show's or film's copies (R7.8, "Search for more copies?"), as a background
+    job: `{key}`. 422 for a title the catalogue doesn't hold or an event (nothing searches for events); 409 as for a
+    request."""
+    key = body.get("key")
+    title = titles.title(key) if isinstance(key, str) else None
+    if title is None:
+        return problem("key", f"no title {key!r} held")
+    if title["kind"] not in ("show", "film"):
+        return problem("key", f"{title['name']} is a {title['kind']}: only a TV show or a film is searched for")
+
+    def work(job):
+        job.say(f"Searching archive.org for more copies of {title['name']}")
+        out = request_service.recheck_one(key, job.step)
+        with _previews_lock:
+            _previews.clear()
+        job.say("Done")
+        return {**out, "name": title["name"], "kind": title["kind"]}
+
+    try:
+        job = JOBS.start(f"recheck {key}", work)
+    except Busy as e:
+        return 409, {"error": str(e), "job": e.job.id}
+    except lock.Locked as e:
+        return 409, {"error": str(e), "holder": {"command": e.holder["command"], "since": e.holder["since"]}}
+    return 202, {"job": job.id}
+
+
 def get_jobs(query):
     """A job's state, its lines, where it's got to, and its result or error; with no id, the running job (or none)."""
     if not query.get("id"):
@@ -418,5 +446,6 @@ ROUTES = {
     ("POST", "/api/save"): post_save,
     ("POST", "/api/replace"): post_replace,
     ("POST", "/api/request"): post_request,
+    ("POST", "/api/recheck"): post_recheck,
     ("GET", "/api/jobs"): get_jobs,
 }

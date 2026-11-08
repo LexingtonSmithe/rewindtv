@@ -623,8 +623,7 @@ def handle_recheck(entry, index, n=None, times=None):
         if n:
             say(f"Not in the catalogue, skipping {n}: {tagged(entry['name'], entry.get('kind'))}")
         return "unknown", None
-    title = titles.title(key)
-    if held(title):
+    if held(titles.title(key)):
         if n:
             say(f"Already held, no need to look for tapes {n}: {entry['name']}")
         return "held", key
@@ -632,14 +631,28 @@ def handle_recheck(entry, index, n=None, times=None):
     s = step(f"Looking for tapes {n} {entry['name']}", quiet=not n)
     try:
         with s:
-            found, states = retrieve(title, s)
+            out = recheck_one(key, s)
     finally:   # timed even when it fails part-way
         times.update(tapes=s.seconds, uploads=s.uploads)
-    times["copies"] = len(states)
+    times["copies"] = out["files"]
+    return out["status"], key
+
+
+def recheck_one(key, s=None):
+    """Search archive.org again for a held title's copies (`--source recheck` for one title, and the back office's
+    "Search for more copies?", R7.8): no re-resolve, no re-tag; `links_checked_at` stamped, origin left alone (a
+    recheck is not a deliberate request, R1.4). A title every episode of which is held isn't searched. Returns
+    {status, title_key, copies_added, files, coverage}: status "found" (a playable copy among what was found),
+    "checked" (searched, nothing playable new) or "held"."""
+    title = titles.title(key)
+    if held(title):
+        return {"status": "held", "title_key": key, "copies_added": 0, "files": 0, "coverage": coverage(key)}
+    found, states = retrieve(title, s)
     stamp = now_iso()
-    title["links_checked_at"] = stamp   # origin is left alone — a recheck is not a deliberate request (R1.4)
-    save_title(title, found, states, None, False, stamp)
-    return ("found" if states and status_of(states) == "found" else "checked"), key
+    title["links_checked_at"] = stamp
+    added = save_title(title, found, states, None, False, stamp)
+    return {"status": "found" if states and status_of(states) == "found" else "checked", "title_key": key,
+            "copies_added": added, "files": len(states), "coverage": coverage(key)}
 
 
 def recheck_index(names, kinds):
