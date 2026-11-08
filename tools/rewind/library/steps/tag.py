@@ -10,12 +10,12 @@ import re
 import sys
 from collections import Counter
 
-from ...store import archive, copies, lookups, titles
+from ...store import archive, copies, lookups, owner_requests, titles
 from .. import listed, lists
 from ..corrections import film_hand, hand_corrections
 from ..films import archive_subjects, old_genres
 from ..sources.fetch import Unavailable
-from ..sources.tmdb import details
+from ..sources.tmdb import details, tmdb_movie, tmdb_tv
 from ..sources.tvmaze import tvmaze_show
 from ..tags import (  # noqa: F401 (ESTIMATE_NOTE and shown_rating: for whoever shows a title's labels)
     ANY_TIME,
@@ -671,6 +671,8 @@ def gather(title):
     database, and what the programme lists say of it (`listed.entry_of`: its Wikipedia-list entry and the hand
     lists). All cached for good; what isn't cached yet is asked for politely, and a service that can't be asked
     just now leaves its part empty (tagged without it, and again next time)."""
+    if title["kind"] == "event":   # (link-request design 8: a listed event's details, as a film's or a show's)
+        return gather_event(title)
     d, tv = {}, {}
     if title.get("tmdb_id") and title["kind"] in ("show", "film"):
         try:
@@ -683,6 +685,77 @@ def gather(title):
         except Unavailable:
             tv = {}
     return {"details": d, "tvmaze": tv, "programme": listed.entry_of(title)}
+
+
+def gather_event(title):
+    """What tagging reads for an event: TMDB's movie details for one listed as a film (a stand-up special, a concert),
+    TMDB's TV details or TVmaze's show for one listed as a series; nothing for an unlisted event (a match, a fight),
+    whose labels are the owner's."""
+    d, tv = {}, {}
+    try:
+        if title.get("tmdb_movie_id"):
+            d = tmdb_movie(title["tmdb_movie_id"]) or {}
+        elif title.get("tmdb_tv_id"):
+            d = tmdb_tv(title["tmdb_tv_id"]) or {}
+        if title.get("tvmaze_id"):
+            tv = tvmaze_show(title["tvmaze_id"]) or {}
+    except Unavailable:
+        pass
+    return {"details": d, "tvmaze": tv, "programme": listed.entry_of(title) if d or tv else {}}
+
+
+# ---------- the owner's own values (link-request design 8, back-office R5.3) ----------
+
+REQUEST_FIELDS = ("genres", "first_shown_on", "countries", "rating", "audience", "format", "animated")
+FILE_GENRE_KEYS = ("genres", "genres+", "genres-")
+
+
+def requested_values(rows):
+    """The label values the owner gave in their requests for one title (owner_requests rows, oldest first): each
+    request's `labels`, a later one's winning. Only the label fields titles.json also takes (`year` is the title's
+    own column, set when it's made)."""
+    out = {}
+    for row in rows or []:
+        for k, v in ((row.get("request") or {}).get("labels") or {}).items():
+            if k in REQUEST_FIELDS:
+                out[k] = v
+    return out
+
+
+def with_request(hand, requested):
+    """A title's titles.json entry with the owner's request values laid over it: the request is the later, more
+    specific word, so it wins for each field it sets. Returns (merged entry, clashes): a clash is a field both set
+    to different values, [(field, file's value, request's value)], for the tag report to list."""
+    merged, clashes = dict(hand or {}), []
+    for k, v in (requested or {}).items():
+        if k == "genres":
+            file_genres = {g: merged.pop(g) for g in FILE_GENRE_KEYS if g in merged}
+            if file_genres and file_genres != {"genres": v}:
+                clashes.append(("genres", file_genres, v))
+        elif k in merged and merged[k] != v:
+            clashes.append((k, merged[k], v))
+        merged[k] = v
+    return merged, clashes
+
+
+def file_entry(title, hand_map):
+    """A title's entry in titles.json (a film's as "Title (Year)" first), or None."""
+    if title["kind"] == "film":
+        return film_hand(hand_map, title["name"], title.get("year"))
+    return hand_map.get(name_key(title["name"]))
+
+
+def request_clashes(titles_, hand_map, rows_by_key):
+    """Every title whose titles.json entry the owner's requests contradict: {key: [(field, file, request)]}.
+    `rows_by_key` is {title key: its owner_requests rows}."""
+    out = {}
+    for t in titles_:
+        rows = rows_by_key.get(t["key"])
+        if rows:
+            found = with_request(file_entry(t, hand_map), requested_values(rows))[1]
+            if found:
+                out[t["key"]] = found
+    return out
 
 
 def known_countries(codes):
@@ -714,7 +787,7 @@ def f2_labels(kind, worked, by_hand, extra=None):
                       for c in known_countries(worked.get("countries") or [])],
         "dayparts": worked.get("dayparts") or [], "seasonal": worked.get("seasonal") or [],
     }
-    if kind == "show":
+    if kind in ("show", "event"):
         labels.update(format=worked.get("format"), format_source=source("format", "words"))
     labels.update(extra or {})
     return labels
@@ -811,6 +884,73 @@ def tag_film(title, gathered, hand, copies):
     title["raw_renown"] = raw_sources(d or None)
 
 
+def tag_event(title, gathered, hand, copies, requested=None):
+    """One event's labels and renown, set on the Title (in place) (link-request design 8). A listed event is worked
+    out from its details as a film is (a TMDB movie) or a show is (a TV listing); an unlisted one takes its labels
+    from the owner's request values (`requested`, already laid over `hand`), its rating guessed U and its audience
+    family unless given. Either way: format one-off for a single episode, else series; first shown on the owner's
+    (TMDB doesn't know the British channel), else Other. The owner's values on an unlisted event are stored as
+    `hand-link`, an override on a listed one as `hand`."""
+    d, tv = gathered.get("details") or {}, gathered.get("tvmaze") or {}
+    hand, requested = hand or {}, requested or {}
+    episodes = title.get("episodes") or []
+    regular = sum(1 for e in episodes if e.get("season_number") and not e.get("special"))
+    listed_ = bool(d or tv)
+    as_film = bool(title.get("tmdb_movie_id"))
+    nudity = next((c["file"].get("nudity") for c in copies if (c.get("file") or {}).get("nudity")), None)
+    if listed_:
+        summaries = [d.get("overview"), tv.get("summary"), title.get("summary")]
+        keywords = d.get("keywords") or []
+        if as_film:
+            genres, subjects, source = film_genres(tmdb_genres=d.get("genres") or [], keywords=keywords,
+                                                   summaries=summaries, hand=hand)
+        else:
+            genres, subjects, source = show_genres(title["name"], tvmaze_genres=tv.get("genres") or [],
+                                                   tmdb_genres=d.get("genres") or [], keywords=keywords,
+                                                   summaries=summaries, hand=hand)
+        rating, rating_source = rating_of(genres, ratings=d.get("ratings"), hand=hand, name=title["name"],
+                                          summary=" ".join(x for x in summaries if x), nudity=nudity, film=as_film)
+        worked = {"countries": countries(tv.get("country"), d.get("origin_country") or []),
+                  "animated": animated(tmdb_genres=d.get("genres") or [], keywords=keywords),
+                  "audience": audience(genres, ratings=d.get("ratings"), keywords=keywords, rating=rating)}
+    else:
+        genres, subjects, _ = apply_hand([], [], hand)
+        source = "hand" if genres else "none"
+        rating, rating_source = (check_rating(hand["rating"]), "hand") if hand.get("rating") else ("U", "guess")
+        worked = {"countries": [], "animated": False, "audience": "family"}
+    rerated = None
+    if rating_source != "hand":
+        rating, rerated = as_today(rating, genres, year=title.get("year"), nudity=nudity)
+    worked.update(first_shown_on="Other", format="one-off" if regular <= 1 else "series",
+                  dayparts=dayparts(title["name"], title.get("summary") or "", False, genres))
+    labels, by_hand = apply_label_hand(worked, hand)
+    nsfw = nsfw_episodes(copies)
+    for e in episodes:
+        e["seasonal"] = episode_seasonal({"title": e.get("title"), "aired": e.get("aired"),
+                                          "special": e.get("special")}) or None
+        if (e.get("season_number"), e.get("episode_number")) in nsfw:
+            e["rating"], e["rating_source"] = "18", "reports"   # viewers' NSFW reports (R5.4)
+    title["language"] = title.get("language") or "English"
+    title["labels"] = f2_labels("event", {**labels, "genres": genres, "subjects": subjects, "genres_source": source,
+                                          "rating": rating, "rating_source": rating_source, "rerated": rerated},
+                                by_hand + [k for k in ("genres", "genres+", "genres-", "rating") if k in hand])
+    if not listed_:
+        title["labels"]["audience_source"] = title["labels"]["audience_source"] if "audience" in hand else "guess"
+        title["labels"]["animated_source"] = title["labels"]["animated_source"] if "animated" in hand else "guess"
+        _as_hand_link(title["labels"], requested)
+    title["raw_renown"] = raw_sources(d or None, gathered.get("programme") or None)
+
+
+def _as_hand_link(labels, requested):
+    """On an unlisted event, the values the owner gave in the request are stored as `hand-link` (not `hand`)."""
+    for key in requested:
+        if key in ("genres", "countries"):
+            for entry in labels[key]:
+                entry["source"] = "hand-link"
+        elif labels.get(f"{key}_source") == "hand":
+            labels[f"{key}_source"] = "hand-link"
+
+
 def tag_segment(title, tape, shows, hand):
     """One off-air tape's rough genres and guessed rating, set on the Title (in place). `tape` is what the tape's
     file and upload say (title, description, chapters, nsfw); `shows` maps norm(show name) -> genres."""
@@ -829,16 +969,20 @@ def tag_segment(title, tape, shows, hand):
     title["raw_renown"] = {"tmdb_votes": None, "wikipedia_views": None}
 
 
-def tag_title(title, gathered, copies, hand_map, shows=None, tape=None):
+def tag_title(title, gathered, copies, hand_map, shows=None, tape=None, requested=None):
     """Work out one stored Title's labels and its raw renown sources (`title["raw_renown"]`, for the renown step),
     in place. `copies` are the title's copies (their files carry viewers' marks and the upload's facts), `hand_map`
-    catalogue/corrections/titles.json, `shows` and `tape` only for a segment."""
+    catalogue/corrections/titles.json, `shows` and `tape` only for a segment. `requested` is the owner's own values
+    from their requests (`requested_values`): laid over the file's entry, winning where both set a field."""
+    hand = with_request(file_entry(title, hand_map), requested)[0] if requested else file_entry(title, hand_map)
     if title["kind"] == "show":
-        tag_show(title, gathered, hand_map.get(name_key(title["name"])), copies)
+        tag_show(title, gathered, hand, copies)
     elif title["kind"] == "film":
-        tag_film(title, gathered, film_hand(hand_map, title["name"], title.get("year")), copies)
+        tag_film(title, gathered, hand, copies)
+    elif title["kind"] == "event":
+        tag_event(title, gathered, hand, copies, requested)
     else:
-        tag_segment(title, tape or {}, shows or {}, hand_map.get(name_key(title["name"])))
+        tag_segment(title, tape or {}, shows or {}, hand)
     return title
 
 
@@ -867,7 +1011,7 @@ def tag_stored(key, gathered=None, hand_map=None):
             print(f"  {key}: no tape placed on this segment, left as it was", file=sys.stderr)
             return title
         tape, shows = tape_of(found), {norm(n): g for n, g in titles.show_genres().items()}
-    tag_title(title, gathered, found, hand_map, shows, tape)
+    tag_title(title, gathered, found, hand_map, shows, tape, requested_values(owner_requests.of_title(key)))
     raw = title.pop("raw_renown")
     title["renown"] = renown.score(raw, titles.renown_sources(exclude_key=key))
     title["stamps"] = {**title["stamps"], "tag": TAG_VERSION, "renown": RENOWN_VERSION}
