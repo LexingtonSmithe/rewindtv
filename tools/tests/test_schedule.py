@@ -1,3 +1,5 @@
+from collections import Counter
+
 import pytest
 
 from rewind.library.copies import copies as build_copies
@@ -196,7 +198,7 @@ def _plan(films_mode, films=(), queues=None, number=4, max_loop_days=365):
         "rating": no_watershed, "break_len": BREAK_LEN,
         "films_mode": films_mode,
         "knobs": {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3 * H, "max_loop_days": max_loop_days,
-                  "films_per_day": 1.5, "min_film_gap": 6 * H},
+                  "films_per_day": 1.5, "min_film_gap": 6 * H, "double_bills": 0.0},
         "watershed": False,
         "number": number, "label": "Movies", "profile": "preset_test",
         "closed_text": "This channel has closed down. Transmission resumes shortly.",
@@ -271,3 +273,88 @@ def test_listings_merge_the_same_film_across_channels(tmp_path):
                                                 4: [{**film, "channels": [4]}]})
     out = json.loads((tmp_path / "listings.json").read_text(encoding="utf-8"))
     assert [(e["name"], e["channels"]) for e in out["entries"]] == [("Rio Lobo", [3, 4]), ("Sharpe", [3])]
+
+
+# Double bills (spec double-bills, stage 2)
+
+def _double_bill_plan(chance, long_episodes=30, **long_extra):
+    """A channel of one long-runner ("Long") among sixteen 5-episode shows, so Long is over twice the median. Enough
+    shows to fill a day within max_per_day, so nothing goes out back to back unless it's a double bill."""
+    queues = {"Long": [{**e, **long_extra} for e in _show_queue("Long", long_episodes)]}
+    queues.update({f"Short {i}": _show_queue(f"Short {i}", 5) for i in range(16)})
+    built = _plan("no", queues=queues)
+    built["knobs"]["double_bills"] = chance
+    return built
+
+
+def _running_order(loop):
+    """The programmes in the loop as (start, show, episode number), skipping breaks and closedowns."""
+    order, clock = [], 0.0
+    for s in loop["slots"]:
+        m = loop["media"][s[0]]
+        if not m.get("closedown") and not m.get("break"):
+            show = m["chapters"][0]["title"]
+            order.append((clock, show, int(m["id"][len(show):])))
+        clock += s[1]
+    return order
+
+
+def _pairs(order):
+    """Back-to-back showings of one show: (start of the first, show, first episode, second episode)."""
+    return [(a[0], a[1], a[2], b[2]) for a, b in zip(order, order[1:]) if a[1] == b[1]]
+
+
+def test_double_bills_off_lays_none(monkeypatch, tmp_path):
+    result, loop = _run_schedule(monkeypatch, tmp_path, _double_bill_plan(0.0))
+    assert result["double_bills"] == 0
+    assert not _pairs(_running_order(loop))
+
+
+def test_a_long_runner_gets_back_to_back_episodes_in_run_order(monkeypatch, tmp_path):
+    result, loop = _run_schedule(monkeypatch, tmp_path, _double_bill_plan(1.0))
+    order = _running_order(loop)
+    pairs = _pairs(order)
+    assert result["double_bills"] == len(pairs) > 0
+    assert {show for _, show, _, _ in pairs} == {"Long"}            # the short shows are never doubled
+    assert all(second == first + 1 for _, _, first, second in pairs)  # in run order, never the finale then episode 1
+    assert {n for _, show, n in order if show == "Long"} == set(range(30))   # the whole run is seen through
+
+
+def test_double_bills_once_a_show_a_day_and_the_pair_counts_as_one_showing(monkeypatch, tmp_path):
+    _, loop = _run_schedule(monkeypatch, tmp_path, _double_bill_plan(1.0))
+    order = _running_order(loop)
+    per_day = Counter(int(start // DAY) for start, *_ in _pairs(order))
+    assert per_day and max(per_day.values()) == 1
+    episodes = Counter(int(start // DAY) for start, show, _ in order if show == "Long")
+    assert max(episodes.values()) <= 4 + 1   # max_per_day showings, one of them a pair
+
+
+def test_double_bills_shorten_the_loop(monkeypatch, tmp_path):
+    off, _ = _run_schedule(monkeypatch, tmp_path, _double_bill_plan(0.0))
+    on, _ = _run_schedule(monkeypatch, tmp_path, _double_bill_plan(1.0))
+    assert on["loop_days"] < off["loop_days"]
+
+
+def test_a_soap_is_never_doubled(monkeypatch, tmp_path):
+    # (a soap already runs back to back in its evening slot when nothing else suits; that's today's layout, not a
+    # double bill, so the count is what's checked)
+    result, _ = _run_schedule(monkeypatch, tmp_path, _double_bill_plan(1.0, soap=True))
+    assert result["double_bills"] == 0
+
+
+def test_a_show_held_to_the_night_starts_both_episodes_at_night(monkeypatch, tmp_path):
+    built = _double_bill_plan(1.0, rating="18")
+    built["watershed"] = True
+    result, loop = _run_schedule(monkeypatch, tmp_path, built)
+    assert result["double_bills"] > 0
+    assert all(daypart(start % DAY) == "night" for start, show, _ in _running_order(loop) if show == "Long")
+
+
+def test_a_double_bill_never_runs_past_the_close(monkeypatch, tmp_path):
+    built = _double_bill_plan(1.0)
+    built["opens"], built["closes"] = 6 * H, 18 * H
+    result, loop = _run_schedule(monkeypatch, tmp_path, built)
+    assert result["double_bills"] > 0
+    order = _running_order(loop)
+    lengths = {(show, n): 30 * 60 for _, show, n in order}
+    assert all(6 * H <= start % DAY and start % DAY + lengths[(show, n)] <= 18 * H for start, show, n in order)

@@ -4,6 +4,7 @@ import json
 import math
 import random
 import re
+import statistics
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -41,6 +42,8 @@ EMPTY_TEXT = "Nothing is scheduled on this channel yet."
 SHARE_BAND = 2 * 3600
 # A file isn't shown again within this long while another programme has one that hasn't been
 FILE_GAP = 24 * 3600
+# A show qualifies for double bills with at least this many times the channel's median episode count
+DOUBLE_BILL_FROM = 2
 
 
 def file_of(t):
@@ -252,6 +255,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     number, label, closed_text_base = chan_plan["number"], chan_plan["label"], chan_plan["closed_text"]
     max_share, max_per_day = knobs["max_share"], knobs["max_per_day"]
     repeat_gap, max_loop_days = knobs["repeat_gap"], knobs["max_loop_days"]
+    double_chance = knobs["double_bills"]
     rng = random.Random(seed)
     # A films-"only" channel shows nothing but films, back-to-back: the films_per_day/min_film_gap pacing meant to
     # space films *among* shows doesn't apply (there are no shows to space them against), so the gap is zero and the
@@ -283,6 +287,12 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     # The soaps: held to their part of the day more firmly than other programmes (see the pick below)
     soaps = {name for name, q in queues.items()
              if q[0].get("soap") or "Soap" in ((q[0].get("info") or {}).get("tags") or [])}
+    # Double bills (spec double-bills): a show with at least DOUBLE_BILL_FROM times the channel's median episode count
+    # sometimes goes out as two episodes back to back. Shows only (not tapes, films or news), never the soaps.
+    shows = [n for n in by_prog if n in queues]
+    median = statistics.median(len(queues[n]) for n in shows) if double_chance and shows else 0
+    eligible = {n for n in shows
+                if n not in soaps and len(queues[n]) >= 2 and len(queues[n]) >= DOUBLE_BILL_FROM * median} if median else set()
 
     def with_breaks(length, parts=1):
         return length + (break_len * parts if pieces else 0)
@@ -306,7 +316,10 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     else:
         film_day = (DAY / film_gap) * (sum(length_with_breaks(f) for f in films) / len(films) if films else 0)
         programme_day = max(on_air - film_day, on_air / 2)
-        need = max([sum(run.values())] + [run[n] / weight[n] for n in run if weight[n]]) / programme_day if run else 1
+        # A double bill's second episode doesn't count against the share, so an eligible show gets through its run in
+        # about 1 / (1 + chance) of the counted airtime. The total stays real: every episode takes real airtime.
+        counted = {n: run[n] / (1 + double_chance) if n in eligible else run[n] for n in run}
+        need = max([sum(run.values())] + [counted[n] / weight[n] for n in run if weight[n]]) / programme_day if run else 1
     days = min(max_loop_days, max(1, math.ceil(need)))
     # Lay the loop out; if any run isn't seen through (children's shows only get the daytime, say),
     # lengthen the loop and lay it out again, up to MAX_LOOP_DAYS.
@@ -326,6 +339,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         items, film_starts, clock, since = [], [], 0.0, film_gap / 2
         programme_since_break = 0.0
         last_shown, shown_on, last_file = {}, {}, {}
+        doubled_on, doubled = set(), Counter()   # (show, day) that had a double bill; how many each show had
         aired = dict.fromkeys(queues, 0.0)
         aired_total = 0.0
         film_pool = list(films)
@@ -438,6 +452,23 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
             add(slot(tape, loudness=loudness))
             aired[name] += with_breaks(tape["duration"])
             aired_total += with_breaks(tape["duration"])
+            # A double bill: the next episode straight after, within this pass of the run (never the finale with
+            # episode 1), at most once a show a day, if it fits and may go out now. It counts as the same showing
+            # (shown_on and last_shown are left alone) and is free under the share: channel time, not the show's.
+            if name in eligible and (name, today) not in doubled_on and pos[name] % len(queues[name]):
+                second = next_up(name)
+                tod = clock % DAY
+                room = (end - clock if (opens, closes) == (0, DAY) else min(end - clock, closes - tod)) - gap
+                may_air = ((name not in late and not second.get("nsfw"))
+                           or daypart(clock) == daypart(clock + gap) == "night")
+                if second["duration"] <= room and may_air and rng.random() < double_chance:
+                    pos[name] += 1
+                    doubled_on.add((name, today))
+                    doubled[name] += 1
+                    add_break(second.get("year") or 1997, second.get("region"))
+                    last_file[file_of(second)] = clock
+                    add(slot(second, loudness=loudness))
+                    aired_total += with_breaks(second["duration"])
 
         if end - clock >= 1:
             items.append(closedown(end - clock, closed_text))
@@ -463,7 +494,10 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
           f"{repeats} going round again, {len(film_starts)} films "
           f"(per day: {', '.join(str(per_day[d]) for d in range(min(days, 14)))}{'…' if days > 14 else ''}), "
           f"{n_breaks} {'ad breaks' if commercial else 'junctions'} from {len(pieces)} pieces, "
-          f"{off_air / 3600:.1f}h off air, {out.stat().st_size / 1e6:.1f} MB -> {out.relative_to(ROOT)}", file=sys.stderr)
+          + (f"{sum(doubled.values())} double bills from {len(eligible)} long-runners "
+             f"({', '.join(n for n, _ in doubled.most_common(3))}{'…' if len(doubled) > 3 else ''}), "
+             if eligible else "")
+          + f"{off_air / 3600:.1f}h off air, {out.stat().st_size / 1e6:.1f} MB -> {out.relative_to(ROOT)}", file=sys.stderr)
     if unfinished:
         print("  Not seen through in one loop (they start again from the beginning when it does): "
               + ", ".join(f"{n} ({pos[n]} of {len(queues[n])})" for n in unfinished[:6]), file=sys.stderr)
@@ -492,6 +526,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         "break_kind": "ad breaks" if commercial else "continuity junctions",
         "break_reels": len({p["reel"]["id"] for p in pieces}),
         "repeating": repeats,
+        "double_bills": sum(doubled.values()),
         "hours": [opens // 3600, closes // 3600],
         "biggest": [{"name": n, "episodes": len(by_prog[n]), "share": round(aired[n] / programme_air, 3)}
                     for n in sorted(by_prog, key=lambda n: -aired[n])[:5]],
