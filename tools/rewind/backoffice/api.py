@@ -5,16 +5,26 @@ body (a dict); each returns (status, JSON-able answer). Reads take no lock.
 A request the page got wrong is a 422 with `{"problems": [{"field", "message"}]}`, so the page shows each beside its
 field; a reason not tied to one field (no such item) is a problem on the field it came from.
 """
-from ..library import link_titles
-from ..library.link_requests import KINDS, parse_link
+import json
+import threading
+import time
+from dataclasses import replace
+
+from ..library import link_titles, select
+from ..library.corrections import hand_corrections
+from ..library.link_requests import KINDS, check, parse_link
+from ..library.profiles import all_profile_ids, read_profile
+from ..library.schedulable import view
 from ..library.sources.archive import download_url
 from ..library.sources.fetch import Unavailable
 from ..library.sources.tmdb import tmdb_search_movie
 from ..library.sources.tvmaze import tvmaze_search
 from ..library.steps import resolve
 from ..library.steps.find_links import Divert, item, linked_file
+from ..library.tags import ESTIMATE_MARK, expand
 from ..services import backup, link_request
 from ..store import copies, lookups, owner_requests, titles
+from .forms import problems_json, to_request
 
 CHOICES = ("first_shown_on_channels", "countries", "ratings", "audiences", "formats", "seasonal_kinds")
 LISTING_PAGE = {"tvmaze": "https://www.tvmaze.com/shows/{}", "tmdb-movie": "https://www.themoviedb.org/movie/{}",
@@ -148,6 +158,115 @@ def get_backup(query):
                  "folder_set": backup.folder() is not None}
 
 
+# ---------- POST /api/preview ----------
+
+PREVIEW_FOR = 300            # seconds a preview is kept (the same form asked again doesn't fetch again)
+_previews, _previews_lock = {}, threading.Lock()
+SUGGEST_EVENT = {"Stand-up", "Live Music"}   # a TMDB film of these is an event here (owner, 8 Nov 2026; R3.5b)
+LABEL_FIELDS = ("genres", "subjects", "countries", "rating", "audience", "first_shown_on", "format", "animated",
+                "dayparts")
+
+
+def _labels_of(title):
+    """A built title's labels as the page shows them, the rating marked `*` when guessed."""
+    t = view(title)
+    labels = title.get("labels") or {}
+    out = {f: t.get(f) for f in LABEL_FIELDS if f in t or f in labels}
+    out["subjects"] = [g["name"] for g in labels.get("genres") or [] if g.get("role") == "subject"]
+    out["dayparts"] = labels.get("dayparts") or []
+    out["rating_guessed"] = labels.get("rating_source") == "guess"
+    out["rating_shown"] = (t.get("rating") or "") + (ESTIMATE_MARK if out["rating_guessed"] else "")
+    out["year"] = title.get("year")
+    return out
+
+
+def selectable(title):
+    """A built (store-shaped) title as select reads it: flat labels, episodes as (season, number, aired), seasons
+    with their first year, and every episode counted as there to watch (the save brings the copy). Completeness isn't
+    known until the copy is saved and measured, so a channel with a minimum completeness may turn it away here."""
+    t = view(title)
+    episodes = [{"season": e.get("season_number"), "number": e.get("episode_number"), "aired": e.get("aired"),
+                 "special": bool(e.get("special")), "available": True, "rating": e.get("rating")}
+                for e in title.get("episodes") or []]
+    seasons = {}
+    for e in episodes:
+        year = int(e["aired"][:4]) if (e.get("aired") or "")[:4].isdigit() else None
+        if e["season"] is not None and year is not None:
+            seasons[e["season"]] = min(year, seasons.get(e["season"], year))
+    return {**t, "episodes": episodes, "seasons": [{"number": n, "year": y} for n, y in sorted(seasons.items())],
+            "episodes_available": len(episodes), "available": True, "completeness": None,
+            "renown": title.get("renown") or {}}
+
+
+def channels_for(title):
+    """Every channel of every profile, and whether it would take the title: [{profile, profile_name, number, name,
+    takes, why}] (R3.9). `why` is select.why_not's phrase for one that wouldn't."""
+    t = selectable(title)
+    out = []
+    for pid in all_profile_ids():
+        profile = read_profile(pid)
+        for ch in profile["channels"]:
+            why = select.why_not(t, ch)
+            out.append({"profile": pid, "profile_name": profile["name"], "number": ch["number"],
+                        "name": ch.get("name") or f"Channel {ch['number']}", "takes": why is None, "why": why})
+    return out
+
+
+def suggested_kind(request, worked):
+    """The kind the listing suggests (R3.5b): a TMDB film whose worked-out genres are stand-up or a concert is an
+    event here. (kind, why) or (None, None)."""
+    if request.kind == "film" and request.listing and request.listing.source == "tmdb-movie" \
+            and SUGGEST_EVENT & expand(worked.get("genres") or []):
+        return "event", "TMDB lists this as a film; stand-up and concerts are events here"
+    return None, None
+
+
+def _episodes(title):
+    return [{"season": e.get("season_number"), "number": e.get("episode_number"), "title": e.get("title"),
+             "aired": e.get("aired"), "special": bool(e.get("special"))} for e in title.get("episodes") or []]
+
+
+def post_preview(body):
+    """The title as it would be saved, without writing (R3.5, R3.8, R3.9): its labels (and, for a listed title, the
+    values worked out before the owner changed any), its episodes, what the schedule still lacks, the channels that
+    would take it and why the rest wouldn't, and the kind the listing suggests. A form that breaks a rule, or a value
+    not in the lookups, is a 422 naming its field."""
+    request, problems = to_request(body)
+    if not problems:
+        problems = check(request, {name: lookups.names(name) for name in link_request.CHECKED_LOOKUPS})
+    if problems:
+        return 422, {"problems": problems_json(problems)}
+    cache_key = json.dumps(body, sort_keys=True, default=str)
+    with _previews_lock:
+        hit = _previews.get(cache_key)
+        if hit and time.monotonic() - hit[0] < PREVIEW_FOR:
+            return 200, hit[1]
+    hand = hand_corrections()
+    built = link_titles.build(request, hand)
+    if isinstance(built, Divert):
+        return problem("listing" if request.listing else "title", built.reason)
+    worked = _labels_of(built.title)
+    if request.listing and request.labels:   # the values before the owner's changes, for "worked out: …"
+        plain = link_titles.build(replace(request, labels={}, overrides={}), hand)
+        if not isinstance(plain, Divert):
+            worked = _labels_of(plain.title)
+    kind, why = suggested_kind(request, worked)
+    answer = {"title": {"key": built.title["key"], "kind": built.title["kind"], "name": built.title["name"],
+                        "year": built.title.get("year"), "summary": built.title.get("summary"),
+                        "wikipedia_link": built.title.get("wikipedia_link"), "held": built.held,
+                        "renown": (built.title.get("renown") or {}).get("score")},
+              "labels": _labels_of(built.title), "worked_out": worked, "episodes": _episodes(built.title),
+              "spot": list(built.spot) if built.spot else None, "episode": built.episode,
+              "missing": built.missing, "channels": channels_for(built.title),
+              "suggested_kind": kind, "suggested_why": why}
+    with _previews_lock:
+        now = time.monotonic()
+        for k in [k for k, (at, _) in _previews.items() if now - at >= PREVIEW_FOR]:
+            del _previews[k]
+        _previews[cache_key] = (now, answer)
+    return 200, answer
+
+
 ROUTES = {
     ("GET", "/api/lookups"): get_lookups,
     ("GET", "/api/item"): get_item,
@@ -155,4 +274,5 @@ ROUTES = {
     ("GET", "/api/listings"): get_listings,
     ("GET", "/api/events"): get_events,
     ("GET", "/api/backup"): get_backup,
+    ("POST", "/api/preview"): post_preview,
 }
