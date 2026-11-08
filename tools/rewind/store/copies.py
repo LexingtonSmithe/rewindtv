@@ -86,11 +86,25 @@ def _insert(conn, copy):
     stamps = copy.get("stamps") or {}
     if not stamps.get("place"):
         raise ValueError(f"copy of {copy['title_key']}: stamps.place is needed (the rules version that placed it)")
+    method_id, placed_at = id_of(conn, "match_methods", copy["how"]), copy.get("placed_at") or now()
+    # A file displaced from this very spot and placed back here: its old row comes back live with the new placing,
+    # rather than a second row that would clash with it on `copies_once` (which covers displaced rows too). Its
+    # `wrong_reason` stays: a copy marked wrong is still wrong. A live row in the spot still raises IntegrityError.
+    row = conn.execute(
+        "SELECT id FROM copies WHERE replaced_by IS NOT NULL AND media_file_id = ? AND title_id = ? "
+        "AND IFNULL(episode_id, 0) = IFNULL(?, 0) AND IFNULL(season_number, -1) = IFNULL(?, -1) "
+        "AND IFNULL(start_s, -1) = IFNULL(?, -1)", (fid, tid, episode_id, season, copy.get("start_s"))).fetchone()
+    if row is not None:
+        conn.execute("DELETE FROM copy_checks WHERE copy_id = ?", (row[0],))
+        conn.execute("UPDATE copies SET replaced_by = NULL, end_s = ?, method_id = ?, placed_at = ?, "
+                     "place_version = ?, confidence_version = NULL WHERE id = ?",
+                     (copy.get("end_s"), method_id, placed_at, stamps["place"], row[0]))
+        return row[0]
     return conn.execute(
         "INSERT INTO copies (media_file_id, title_id, episode_id, season_number, start_s, end_s, method_id, placed_at, "
         "place_version, confidence_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (fid, tid, episode_id, season, copy.get("start_s"), copy.get("end_s"), id_of(conn, "match_methods", copy["how"]),
-         copy.get("placed_at") or now(), stamps["place"], None)).lastrowid
+        (fid, tid, episode_id, season, copy.get("start_s"), copy.get("end_s"), method_id, placed_at, stamps["place"],
+         None)).lastrowid
 
 
 def _record_checks(conn, copy_id, checks, version):

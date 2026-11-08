@@ -114,6 +114,33 @@ def test_a_displaced_copy_leaves_usable_copies_and_every_read(f2):
         copies.replace(old, f2.copy("tvmaze:1", f2.file("up3", "c.mp4"), 1, 1))
 
 
+def test_a_file_placed_back_where_it_was_displaced_brings_its_old_row_back(f2):
+    f2.show(episodes=[(1, 1)])
+    a, b = f2.file("up1", "a.mp4"), f2.file("up2", "b.mp4")
+    first = f2.place("tvmaze:1", a, 1, 1)
+    second = copies.replace(first, f2.copy("tvmaze:1", b, 1, 1))
+    checks = [{"check": "placing", "result": "agrees", "detail": None}]
+    back = copies.replace(second, f2.copy("tvmaze:1", a, 1, 1, how="title"), checks)
+    assert back == first
+    [got] = copies.of_title("tvmaze:1")
+    assert (got["id"], got["file_key"], got["how"], got["replaced_by"]) == (first, a, "title", None)
+    assert got["stamps"]["confidence"] == copies.CONFIDENCE_VERSION and copies.checks_of([first])[first] == [
+        {"check": "placing", "result": "agrees", "detail": None}]
+    conn = sqlite3.connect(f2.path)
+    assert conn.execute("SELECT replaced_by FROM copies WHERE id = ?", (second,)).fetchone()[0] == first
+    assert conn.execute("SELECT COUNT(*) FROM copies").fetchone()[0] == 2
+
+
+def test_adding_a_file_back_where_it_was_displaced_keeps_a_wrong_mark(f2):
+    f2.show(episodes=[(1, 1), (1, 2)])
+    a, b = f2.file("up1", "a.mp4"), f2.file("up2", "b.mp4")
+    first = f2.place("tvmaze:1", a, 1, 1)
+    copies.mark_wrong(first, "not this programme")
+    copies.replace(first, f2.copy("tvmaze:1", b, 1, 1))
+    assert copies.add(f2.copy("tvmaze:1", a, 1, 1)) == first
+    assert {c["id"]: c["wrong_reason"] for c in copies.of_title("tvmaze:1")}[first] == "not this programme"
+
+
 def test_a_failed_replace_leaves_the_old_copy_in_place(f2):
     f2.show(episodes=[(1, 1)])
     old = f2.place("tvmaze:1", f2.file("up1", "a.mp4"), 1, 1)
