@@ -374,3 +374,23 @@ def test_a_double_bill_never_runs_past_the_close(monkeypatch, tmp_path):
     order = _running_order(loop)
     lengths = {(show, n): 30 * 60 for _, show, n in order}
     assert all(6 * H <= start % DAY and start % DAY + lengths[(show, n)] <= 18 * H for start, show, n in order)
+
+
+def test_an_episode_with_no_chapters_is_laid_out_with_the_watershed_on(monkeypatch, tmp_path):
+    """The watershed reads an episode's summary from its first chapter; an episode with none has nothing to read (it
+    stopped `schedule` on preset_0 once tagging brought such a title onto a channel)."""
+    queue = _show_queue("Bare", 3)
+    for e in queue:
+        e["chapters"] = []
+    built = _plan("no", queues={"Bare": queue})
+    built["watershed"] = True
+    result, loop = _run_schedule(monkeypatch, tmp_path, built)
+    assert {show for _, show, _ in _running_order(loop)} == {"Bare"}
+
+
+def test_a_tape_with_no_title_is_listed_by_its_key():
+    """An archive.org item with no title stopped the listings file (sorting by name) once."""
+    from rewind.services.schedule import listing
+    got = listing({}, [], [{"id": "20.12.2005", "title": None, "year": 2005}], [], [], 1)
+    assert [(e["key"], e["name"]) for e in got] == [("20.12.2005", "20.12.2005")]
+

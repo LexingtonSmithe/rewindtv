@@ -142,7 +142,7 @@ def parts_for(t):
     if t.get("soap"):
         return frozenset({"evening"})   # the soaps went out in the early evening
     if t["kind"] == "episode":
-        text, rules = t["programme"] + " " + (t["chapters"][0].get("summary") or ""), PART_RULES
+        text, rules = t["programme"] + " " + ((t.get("chapters") or [{}])[0].get("summary") or ""), PART_RULES
     else:
         text, rules = t["title"], TAPE_PART_RULES
     return next((frozenset(parts) for pattern, parts in rules if re.search(pattern, text, re.I)), ANY_TIME)
@@ -283,7 +283,8 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         name for name, q in queues.items()
         if watershed_on and (
             name in lists.after_watershed()
-            or (q[0]["kind"] == "episode" and re.search(AFTER_WATERSHED, q[0]["chapters"][0].get("summary") or "", re.I))
+            or (q[0]["kind"] == "episode" and re.search(  # (an episode with no chapter has no summary to read)
+                AFTER_WATERSHED, (q[0].get("chapters") or [{}])[0].get("summary") or "", re.I))
             or q[0].get("rating") == "18")}
     for name in late:
         suits[name] = frozenset({"night"})
@@ -574,6 +575,9 @@ def listing(by_prog, news, tapes, films, pieces, number):
     out += [{"key": r["id"], "name": r["title"], "kind": "reel", "year": r.get("year"), "episodes": 1} for r in reels.values()]
     for e in out:
         e["channels"] = [number]
+        if not e["name"]:   # (an archive.org item with no title: listed by its key, and said)
+            print(f"  Channel {number}: a {e['kind']} with no name, listed as {e['key']}", file=sys.stderr)
+            e["name"] = str(e["key"])
     return out
 
 
