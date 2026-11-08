@@ -107,9 +107,12 @@ def current_lookups():
     return {name: lookups.names(name) for name in CHECKED_LOOKUPS}
 
 
-def save_one(request, hand_map, lookup_values=None):
+def save_one(request, hand_map, lookup_values=None, replacing=None):
     """Save one request by link: `Saved`, or a `Divert` with the reason (nothing written). `hand_map` is
-    corrections/titles.json; `lookup_values` {lookup name: [names]} for the checks (the store's, if not given)."""
+    corrections/titles.json; `lookup_values` {lookup name: [names]} for the checks (the store's, if not given).
+    `replacing` is the key of a wrong title the owner confirmed should go (back-office R5.2): it's deleted (title,
+    episodes, labels, copies; files and archive items stay) in the same transaction as this save, after the network
+    work; it can't be the title this request makes."""
     problems = check(request, lookup_values if lookup_values is not None else current_lookups())
     if problems:
         return Divert("; ".join(f"{p.field}: {p.message}" for p in problems))
@@ -132,10 +135,14 @@ def save_one(request, hand_map, lookup_values=None):
     assert isinstance(built, Built)
     if built.missing:
         return Divert(describe(built.missing))
+    if replacing and replacing == built.title["key"]:
+        return Divert(f"that's the same title ({replacing}): pick the right listing to replace it with")
     file_key = (it.identifier, chosen["file"])
     entry = _entry(it, chosen, language, built)
 
     with connect.transaction():
+        if replacing:
+            titles.delete(replacing, force=True)
         if known is None:   # (a file the store already has keeps its description, marks and loudness)
             item_row, file_row = _stored_item(it, chosen, built, language, mismatch)
             archive.save_classified(item_row, [file_row])

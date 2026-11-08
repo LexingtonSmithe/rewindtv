@@ -21,9 +21,10 @@ from ..library.sources.tmdb import tmdb_search_movie
 from ..library.sources.tvmaze import tvmaze_search
 from ..library.steps import resolve
 from ..library.steps.find_links import Divert, item, linked_file
+from ..library.steps.tag import check_all_hand
 from ..library.tags import ESTIMATE_MARK, expand
 from ..services import backup, link_request
-from ..store import copies, lookups, owner_requests, titles
+from ..store import copies, lock, lookups, owner_requests, titles
 from .forms import problems_json, to_request
 
 CHOICES = ("first_shown_on_channels", "countries", "ratings", "audiences", "formats", "seasonal_kinds")
@@ -267,6 +268,81 @@ def post_preview(body):
     return 200, answer
 
 
+# ---------- POST /api/save and /api/replace ----------
+
+_saving = threading.Lock()   # one save at a time in this server, as well as the write lock between processes
+
+
+def _checked(form):
+    """(request, None) for a form that passes every check, else (None, a 422 answer)."""
+    request, problems = to_request(form)
+    if not problems:
+        problems = check(request, {name: lookups.names(name) for name in link_request.CHECKED_LOOKUPS})
+    if problems:
+        return None, (422, {"problems": problems_json(problems)})
+    return request, None
+
+
+def _locked_save(request, replacing=None):
+    """save_one under the write lock, taken for this save only (R1.3). 409 with the holder if another command has it;
+    the page keeps the form."""
+    hand = hand_corrections()
+    wrong = check_all_hand(hand)
+    if wrong:
+        return problem("corrections", "catalogue/corrections/titles.json has a wrong value (" + ", ".join(
+            sorted(wrong)) + "): fix it first")
+    with _saving:
+        try:
+            lock.acquire("back office")
+        except lock.Locked as e:
+            return 409, {"error": str(e), "holder": {"command": e.holder["command"], "since": e.holder["since"]}}
+        try:
+            saved = link_request.save_one(request, hand, replacing=replacing)
+        finally:
+            lock.release()
+    if isinstance(saved, Divert):
+        return problem("save", saved.reason)
+    with _previews_lock:
+        _previews.clear()   # (what's held has changed)
+    return 200, {"title_key": saved.title_key, "name": (titles.title(saved.title_key) or {}).get("name"),
+                 "spot": list(saved.spot), "copy_id": saved.copy_id, "outcome": saved.outcome}
+
+
+def post_save(body):
+    """Check the form again and save it (R3.10): the title, its copy and the request record, in one transaction."""
+    request, refused = _checked(body)
+    return refused or _locked_save(request)
+
+
+def what_would_go(key):
+    """A held title as the replace prompt shows it: what deleting it removes (files and archive items stay)."""
+    t = titles.title(key)
+    if t is None:
+        return None
+    return {"key": key, "name": t["name"], "kind": t["kind"], "year": t.get("year"),
+            "episodes": len(t.get("episodes") or []), "copies": len(copies.of_title(key)),
+            "genres": [g["name"] for g in (t.get("labels") or {}).get("genres") or [] if g.get("role") == "genre"],
+            "origin": t.get("origin")}
+
+
+def post_replace(body):
+    """A wrong held title (R5.2): `{replace, form, confirm}`. Without `confirm: true`, what would go and nothing
+    deleted; with it, the title deleted and the form saved in the same transaction."""
+    key = body.get("replace")
+    going = what_would_go(key) if isinstance(key, str) else None
+    if going is None:
+        return problem("replace", f"no title {key!r} to replace")
+    request, refused = _checked(body.get("form") or {})
+    if refused:
+        return refused
+    if body.get("confirm") is not True:
+        return 200, {"would_delete": going, "deleted": False}
+    status, answer = _locked_save(request, replacing=key)
+    if status == 200:
+        answer = {**answer, "deleted": going}
+    return status, answer
+
+
 ROUTES = {
     ("GET", "/api/lookups"): get_lookups,
     ("GET", "/api/item"): get_item,
@@ -275,4 +351,6 @@ ROUTES = {
     ("GET", "/api/events"): get_events,
     ("GET", "/api/backup"): get_backup,
     ("POST", "/api/preview"): post_preview,
+    ("POST", "/api/save"): post_save,
+    ("POST", "/api/replace"): post_replace,
 }
