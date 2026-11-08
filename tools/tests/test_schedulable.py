@@ -85,10 +85,10 @@ def _title_fields_read(func):
 
 
 def test_every_field_selects_filters_read_is_checked_or_named_as_not_needed():
-    """A new filter in select.passes_filters (or a new title field in the years check) fails here until
+    """A new filter in select.why_not (or a new title field in the years check) fails here until
     schedulable checks it, or NOT_NEEDED says why a title may lack it."""
     read = set()
-    for func in (select.passes_filters, select.qualifies_by_year, select.genre_matches):
+    for func in (select.why_not, select.qualifies_by_year, select.genre_matches):
         read |= _title_fields_read(func)
     covered = set(FIELDS) | set(NOT_NEEDED) | {"seasons", "episodes", "date", "subjects", "key", "name"}
     assert read, "the filters read no title fields: the reader is broken"

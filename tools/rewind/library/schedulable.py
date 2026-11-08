@@ -2,7 +2,7 @@
 that holds Save in the back office and makes `save_one` refuse ("missing for the schedule: countries, rating").
 
 It reads a title as `select` does (flat: `genres`, `countries`, `rating`…) or as the store saves it (its `labels`
-block); `view` turns the one into the other. A test reads `select.passes_filters` so a new filter must be either
+block); `view` turns the one into the other. A test reads `select.why_not` so a new filter must be either
 checked here or named in NOT_NEEDED with why.
 """
 from .kinds import episodic

@@ -48,37 +48,47 @@ def named_by(title, lines):
 
 
 def passes_filters(title, ch):
-    """Whether a title passes a channel's label filters (design 6.2): at least one of each chosen label, animated
-    either way, and the minimum completeness and renown. Genres use tags.matches, so Sport takes Boxing;
-    exclude_genres rules a title out even if genres let it in. first_shown_on, format and min_completeness apply to
-    titles with episodes (shows and events, link-request design 11) alone: a film or segment carries none of these,
-    so they must not rule it out. Years are task 31."""
+    """Whether a title passes a channel's label filters (design 6.2): `why_not` finds nothing to turn it away."""
+    return why_not(title, ch) is None
+
+
+def _years(years):
+    lo, hi = years
+    return f"years {lo}–{hi}" if lo is not None and hi is not None else f"years from {lo}" if lo is not None \
+        else f"years to {hi}"
+
+
+def why_not(title, ch):
+    """The first of a channel's label filters a title fails, as a short phrase for the back office ("genre", "years
+    1990–2005"), or None if it passes them all (design 6.2, back-office R3.9). At least one of each chosen label,
+    animated either way, the minimum completeness and renown, then the years. Genres use tags.matches, so Sport
+    takes Boxing; exclude_genres rules a title out even if genres let it in. first_shown_on, format and
+    min_completeness apply to titles with episodes (shows and events, link-request design 11) alone: a film or
+    segment carries none of these (bridge.load_titles only sets them on a show or event), so they must not rule one
+    out — they'd drop every film. An event's first shown on is what the Sport channel filters on (link-request
+    R2b.7). `passes_filters` is this being None, so the two can't disagree."""
     if ch["exclude_genres"] and any(genre_matches(title, e) for e in ch["exclude_genres"]):
-        return False
+        return "genre left out"
     if ch["genres"] and not any(genre_matches(title, e) for e in ch["genres"]):
-        return False
+        return "genre"
     if ch["countries"] and not (set(title.get("countries") or []) & set(ch["countries"])):
-        return False
-    # first_shown_on, format and completeness are for titles with episodes (a show or an event): a film (or segment)
-    # is a cinema/off-air release with no broadcast channel, no series format and no episode completeness
-    # (bridge.load_titles only sets them on a show or event), so these filters must not rule one out — they'd drop
-    # every film. An event's first shown on is what the Sport channel filters on (link-request R2b.7).
+        return "country"
     if ch["first_shown_on"] and episodic(title["kind"]) and title.get("first_shown_on") not in ch["first_shown_on"]:
-        return False
+        return "first shown on"
     if ch["format"] and episodic(title["kind"]) and title.get("format") not in ch["format"]:
-        return False
+        return "format"
     if ch["audience"] and title.get("audience") not in ch["audience"]:
-        return False
+        return "audience"
     if ch["animated"] is not None and bool(title.get("animated")) != ch["animated"]:
-        return False
+        return "animated" if ch["animated"] is False else "not animated"
     if (ch["min_completeness"] is not None and episodic(title["kind"])
             and (title.get("completeness") or 0) < ch["min_completeness"]):
-        return False
+        return f"completeness under {ch['min_completeness']}"
     if ch["min_renown"] is not None and ((title.get("renown") or {}).get("score") or 0) < ch["min_renown"]:
-        return False
+        return f"renown under {ch['min_renown']}"
     if not qualifies_by_year(title, ch["years"], ch["years_mode"]):
-        return False
-    return True
+        return _years(ch["years"])
+    return None
 
 
 def select(ch, titles):
