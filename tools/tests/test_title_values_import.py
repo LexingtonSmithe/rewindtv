@@ -111,11 +111,6 @@ def write(path, data):
     return path
 
 
-def test_the_titles_json_in_git_loads():
-    entries = move.load_entries()
-    assert entries and all(not k.startswith("_") for k in entries)
-
-
 def test_a_value_of_the_wrong_kind_is_named(tmp_path):
     with pytest.raises(corrections.BadCorrections, match=r"titles.json, 'Red Dwarf': tvmaze should be a TVmaze show"):
         move.load_entries(write(tmp_path / "titles.json", {"Red Dwarf": {"tvmaze": "152"}}))

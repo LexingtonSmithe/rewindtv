@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from rewind.library.request_list import BadLine, parse_line, tag_of
+from rewind.library.steps import place
 from rewind.library.steps import resolve as resolver
 from rewind.services import data_reports, request
 from rewind.store import archive, availability, connect, copies, lock, title_values, titles
@@ -211,7 +212,7 @@ def test_a_requested_title_is_whole_when_it_is_saved(world, tmp_path):
     assert t["renown"]["tmdb_votes"] == 400 and t["renown"]["score"] == 100      # ranked among the titles it has
     [c] = copies.of_title("tvmaze:368")
     assert (c["season_number"], c["episode_number"], c["how"]) == (1, 1, "numbers")
-    assert c["stamps"]["place"] == "2" and c["file"]["playable"] is True and c["file"]["checked_at"]
+    assert c["stamps"]["place"] == place.PLACE_VERSION == "3" and c["file"]["playable"] is True and c["file"]["checked_at"]
     assert availability.of_titles(["tvmaze:368"])["tvmaze:368"]["available"] is True
 
 

@@ -38,7 +38,7 @@ def load_items(conn):
     for row in conn.execute(
             "SELECT f.id, f.key, f.file_name, f.title, f.year, k.name, f.duration, f.chapters, tm.name, n.name, "
             "f.playable, f.checked_at, f.fail_count, f.nsfw, a.identifier, a.description, a.date, a.region, "
-            "a.added_at, rc.name, ac.name, r.name, co.name, f.broken "
+            "a.added_at, rc.name, ac.name, r.name, co.name, f.broken, a.title "
             "FROM media_files f JOIN archive_items a ON a.id = f.item_id JOIN media_kinds k ON k.id = f.kind_id "
             "LEFT JOIN timings tm ON tm.id = f.timing_id LEFT JOIN nudity_levels n ON n.id = f.nudity_id "
             "LEFT JOIN recording_channels rc ON rc.id = a.recorded_from_id "
@@ -51,11 +51,12 @@ def load_items(conn):
             "WHERE k.name = 'advert' OR EXISTS "
             "(SELECT 1 FROM copies c WHERE c.media_file_id = f.id AND c.replaced_by IS NULL)"):
         (fid, key, file_name, title, year, kind, duration, chapters, timing, nudity, playable, checked, fails, nsfw,
-         identifier, description, date, region, added, recorded, category, age, country, broken) = row
+         identifier, description, date, region, added, recorded, category, age, country, broken, item_title) = row
         e = {"id": identifier}
         if key != identifier:
             e["key"] = key
         e.update(kind=kind, status="ok", title=title, file=file_name)
+        _put(e, "item_title", item_title)   # the archive item's own title (place.item_series)
         for k, v in (("added", added), ("year", year), ("duration", duration),
                      ("chapters", json.loads(chapters) if chapters else None), ("timing", timing),
                      ("nudity", nudity)):

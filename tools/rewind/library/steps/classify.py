@@ -211,6 +211,7 @@ def classify_episode(identifier, md, files, title, desc, prog):
             "status": "ok",
             "title": f"{name}: {label}" if many and label else title,
             "programme": name,
+            "item_title": title,   # the archive item's own title ("Quantum Leap Season 5"): place.item_series
             "channel": prog["channel"],
             **({"news": True} if prog.get("news") else {}),
             **({"soap": True} if prog.get("soap") else {}),

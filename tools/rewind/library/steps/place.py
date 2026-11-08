@@ -12,7 +12,8 @@ from ..text import file_label, find_date, fold, norm
 from .classify import NOT_UK, US_CALLSIGN
 from .screen import judge
 
-PLACE_VERSION = "2"   # the rules stamp stored with a copy's placement (foundations R13); 2: every check, siblings
+PLACE_VERSION = "3"   # the rules stamp stored with a copy's placement (foundations R13); 2: every check, siblings;
+                      # 3: "Episode N" counted within the series its archive item is titled as
 
 # The runtime fit (title-matching R3.6): within RUNTIME_SLACK_MIN minutes of the programme's length, which is the
 # slot TVmaze lists, less the time the adverts took out of a recording (AD_ALLOWANCE minutes per slot length).
@@ -62,6 +63,33 @@ def absolute_number(t):
          or re.match(r"(\d{1,4})\b", file_label(t.get("file") or "")))
     n = int(m.group(1)) if m else None
     return None if n and 1900 <= n <= 2099 else n   # a year ("1992 03 09.mp4"), not the 1992nd episode
+
+
+# A single series the archive item's own title names: "Quantum Leap Season 5", "Brum - Series 1", "(Season 2)". Not
+# a range ("Seasons 1-3", "Series 1 & 2"), "Complete Series", "TV series" or Season 0.
+ITEM_SERIES = re.compile(r"\b(?:season|series)\s*(\d{1,2})\b(?!\s*(?:[-–&,+/]|and\b|to\b)\s*\d{1,2}\b)", re.I)
+
+
+def item_series(t):
+    """The series an upload's archive item is titled as, when the upload's own title names none: an item of several
+    files ("Quantum Leap Season 5" holding "Episode 1.mp4" … "Episode 22.mp4") numbers its files within that series."""
+    m = ITEM_SERIES.search(t.get("item_title") or "")
+    n = int(m.group(1)) if m else 0
+    return n if n >= 1 else None
+
+
+def in_item_series(t, season, by_number, in_order):
+    """The episode an upload numbered "Episode N" is, inside the series its item is titled as: the series' Nth, or the
+    run's Nth when that falls inside the series (an item numbering its files through the whole run). None when
+    neither does: the number doesn't fit the series the item says it is."""
+    n = absolute_number(t)
+    if not n:
+        return None
+    if (season, n) in by_number:
+        return by_number[(season, n)]
+    if 1 <= n <= len(in_order) and in_order[n - 1]["season"] == season:
+        return in_order[n - 1]
+    return None
 
 
 def upload_text(t):
@@ -188,6 +216,8 @@ def past_run(t, by_number, count):
     if series and number:
         return (series, number) not in by_number
     n = absolute_number(t) if not series and not (t.get("date") or date) else None
+    if n and item_series(t):
+        return item_series(t) not in {s for s, _ in by_number}
     return bool(n) and n > count
 
 
@@ -248,7 +278,10 @@ def match_uploads(items, episodes, names, family=None, run=None):
             target = by_number.get((int(code.group(1)), int(code.group(2)))) if code else None
             # (not for an upload with an air date: dated episodes are counted by date, a soap's by thousands)
             n = absolute_number(t) if not series and not (t.get("date") or date) else None
-            if not target and n and 1 <= n <= len(in_order):
+            within = item_series(t) if not series and not code else None
+            if within and n:   # "Episode 9" of an item titled "Season 2": series 2's ninth, not the run's
+                target = in_item_series(t, within, by_number, in_order)
+            elif not target and n and 1 <= n <= len(in_order):
                 target = in_order[n - 1]
             if target and agrees(text, target, names, family):
                 found, how = target, "order"
@@ -469,12 +502,20 @@ def plan_copies(title, placed, held, playable, placed_at, family=None, scores=No
         of_file.setdefault(c["file_key"], []).append(c)
         if c["episode_number"] is not None and usable(c):
             of_episode.setdefault((c["season_number"], c["episode_number"]), []).append(c)
+    # A held copy whose own file is placed elsewhere this time is on its way out: it doesn't hold its old episode
+    # against the copy that belongs there (whichever of the two is planned first).
+    goes_to = {}
+    for entry, season, number, how in placed:
+        goes_to.setdefault(new_copy(title["key"], entry, season, number, how, placed_at)["file_key"], set()).add(
+            (season, number))
+    moving = {c["id"] for c in held if c["file_key"] in goes_to
+              and (c["season_number"], c["episode_number"]) not in goes_to[c["file_key"]]}
     adds, replaces, taken, displaced = [], [], set(), set()
     for entry, season, number, how in placed:
         copy = new_copy(title["key"], entry, season, number, how, placed_at)
         if spot(copy) in here or spot(copy) in taken:
             continue
-        mates = [c for c in of_episode.get((season, number), []) if c["id"] not in displaced] \
+        mates = [c for c in of_episode.get((season, number), []) if c["id"] not in displaced | moving] \
             if number is not None else []
         if any(is_settled(scores.get(c["id"])) for c in mates):
             continue

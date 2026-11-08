@@ -218,6 +218,14 @@ def test_a_dead_copy_does_not_block_an_add():
     assert [c["file_key"] for c, _ in adds] == [("new", "new.mp4")] and replaces == []
 
 
+@pytest.mark.parametrize("score", ["WEAK", "SETTLED"])
+def test_a_copy_whose_own_file_moves_away_does_not_hold_its_old_episode(score):
+    # "b" was wrongly on 1x2 and now goes to 1x3; "a", planned first, is 1x2's own and takes it
+    entries = [upload("a", "Yu-Gi-Oh! Duel Monsters S01E02"), upload("b", "Yu-Gi-Oh! Duel Monsters S01E03")]
+    adds, replaces = plan(entries, [held_copy("b", 2, 7)], {7: globals()[score]})
+    assert [(c["file_key"][0], c["episode_number"]) for c, _ in adds] == [("a", 2)]
+    assert [(old, c["file_key"][0], c["episode_number"]) for old, c, _ in replaces] == [(7, "b", 3)]
+
 def test_an_open_episode_takes_every_copy_found_and_unplaced_uploads_are_always_added():
     entries = [upload("a", "Yu-Gi-Oh! Duel Monsters S01E03"), upload("b", "Yu-Gi-Oh! Duel Monsters S01E03"),
                upload("c", "Yu-Gi-Oh! GX S01E03")]
@@ -235,3 +243,49 @@ def test_the_checks_a_copy_is_ranked_by_are_the_ones_recorded():
 @pytest.mark.parametrize("how, result", [("numbers", "agrees"), ("sibling", "unknown"), ("none", "unknown")])
 def test_the_placing_check_is_unknown_for_an_upload_on_no_episode(how, result):
     assert place.placing_check(how)["result"] == result
+
+
+# ---------- an item titled as one series numbers its files within it ----------
+
+QUANTUM_LEAP = {"key": "tvmaze:717", "kind": "show", "name": "Quantum Leap", "year": 1989, "runtime": 60,
+                "first_year": 1989, "last_year": 1993, "episodes": [
+                    {"season_number": s, "episode_number": n, "title": f"Leap {s}x{n}", "aired": None}
+                    for s, count in ((1, 8), (2, 22), (3, 22)) for n in range(1, count + 1)]}
+QL_NAMES = [" quantum leap "]
+
+
+def ql(item, n, **extra):
+    return upload(f"{item}/Episode {n}.mp4", f"Quantum Leap: Episode {n}", file=f"Episode {n}.ia.mp4",
+                  item_title=item, year=None, duration=2700.0, **extra)
+
+
+def ql_placed(entries):
+    return [(s, n, how) for _, s, n, how in place.placements(QUANTUM_LEAP, entries, QL_NAMES)]
+
+
+def test_episode_n_of_an_item_titled_as_a_series_is_that_series_nth():
+    got = ql_placed([ql("Quantum Leap Season 2", 9), ql("Quantum Leap Season 3", 17), ql("Quantum Leap Season 1", 2)])
+    assert got == [(2, 9, "order"), (3, 17, "order"), (1, 2, "order")]
+
+
+def test_an_item_numbering_its_files_through_the_run_still_lands_in_its_series():
+    # series 2's first is the run's ninth: an item titled "Season 2" holding "Episode 9" … "Episode 30"
+    assert ql_placed([ql("Quantum Leap Season 2", 30)]) == [(2, 22, "order")]
+
+
+def test_a_number_that_fits_neither_way_is_left_unplaced_not_put_in_another_series():
+    got = ql_placed([ql("Quantum Leap Season 3", 25), ql("Quantum Leap Season 2", 40)])
+    assert got == [(None, None, "none"), (None, None, "none")]
+
+
+@pytest.mark.parametrize("item, series", [
+    ("Quantum Leap Season 5", 5), ("Brum - Series 1 - 540i - Incomplete", 1), ("The Magic Roundabout (Season 2)", 2),
+    ("Mary, Mungo and Midge: The Complete Series (1969)", None), ("Worzel Gummidge (1979-81 Children's TV series)", None),
+    ("Yu Gi Oh! 1998 Season 0 Series Upscaled", None), ("Red Dwarf Seasons 1-3", None), ("Red Dwarf Series 1 & 2", None),
+    (None, None)])
+def test_the_series_an_item_is_titled_as(item, series):
+    assert place.item_series({"item_title": item}) == series
+
+
+def test_without_an_item_title_episode_n_is_still_counted_through_the_run():
+    assert ql_placed([upload("a", "Quantum Leap: Episode 9", year=None, duration=2700.0)]) == [(2, 1, "order")]
