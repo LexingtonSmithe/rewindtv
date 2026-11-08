@@ -18,6 +18,7 @@ import type {
   WouldDelete,
 } from './types';
 import type { SavedAnswer, TitleAnswer, ValuesBody } from './values/model';
+import type { ReportRow } from './values/report';
 
 export class ApiError extends Error {
   constructor(
@@ -89,3 +90,5 @@ export const getJob = (id: string): Promise<{ job: JobView }> => call(`/api/jobs
 export const getTitle = (key: string): Promise<TitleAnswer> => call(`/api/title?${query({ key })}`);
 /** Set, clear and note the owner's values; the title is tagged again. */
 export const postTitleValues = (body: ValuesBody): Promise<SavedAnswer> => call('/api/title-values', body);
+/** Every held title as a row of the Title values report: the page filters and sorts them. */
+export const getTitles = (): Promise<{ rows: ReportRow[] }> => call('/api/titles');

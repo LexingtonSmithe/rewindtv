@@ -3,7 +3,7 @@
 // back. One view, given to subscribers after each change.
 import { ApiError } from '../api';
 import { choicesFrom, type Choices } from '../form';
-import type { FindAnswer, Lookups, Problem } from '../types';
+import type { Lookups, Problem } from '../types';
 import {
   afterSave,
   changeLines,
@@ -21,26 +21,22 @@ import {
   type ValuesBody,
   type ValuesState,
 } from './model';
+import { NO_FILTERS, type ReportFilters, type ReportRow, type ReportView, type SortKey } from './report';
 
 export interface ValuesApi {
   getLookups(): Promise<Lookups>;
-  getFind(name: string, year?: number | null): Promise<FindAnswer>;
+  getTitles(): Promise<{ rows: ReportRow[] }>;
   getTitle(key: string): Promise<TitleAnswer>;
   postTitleValues(body: ValuesBody): Promise<SavedAnswer>;
 }
 
-/** A held title the search found. */
-export interface Found {
-  key: string;
-  name: string;
-  kind: string;
-}
-
 export interface ValuesView {
   choices: Choices | null;
-  found: Found[];
-  searched: boolean;
-  searching: boolean;
+  /** Every held title (null until loaded). */
+  rows: ReportRow[] | null;
+  /** How the report is filtered, sorted and which letter it's on. */
+  report: ReportView;
+  /** The title being edited (the report is hidden meanwhile). */
   state: ValuesState | null;
   prompt: string[] | null;
   busy: boolean;
@@ -48,21 +44,11 @@ export interface ValuesView {
   message: string | null;
 }
 
-/** The held titles in a find answer, once each: listed ones held, unlisted ones, events. */
-export function heldIn(answer: FindAnswer): Found[] {
-  const out = new Map<string, Found>();
-  for (const c of answer.candidates) if (c.held) out.set(c.held, { key: c.held, name: c.name, kind: c.kind });
-  for (const h of answer.held) out.set(h.key, { key: h.key, name: h.name, kind: h.kind });
-  for (const e of answer.events) out.set(e.key, { key: e.key, name: e.name, kind: 'event' });
-  return [...out.values()];
-}
-
 export class ValuesApp {
   view: ValuesView = {
     choices: null,
-    found: [],
-    searched: false,
-    searching: false,
+    rows: null,
+    report: { filters: NO_FILTERS, sort: 'name', desc: false, letter: 'A' },
     state: null,
     prompt: null,
     busy: false,
@@ -70,7 +56,6 @@ export class ValuesApp {
     message: null,
   };
   private readonly listeners: ((v: ValuesView) => void)[] = [];
-  private searchSeq = 0;
 
   constructor(private readonly api: ValuesApi) {}
 
@@ -89,27 +74,44 @@ export class ValuesApp {
     this.set({ busy: false, problems, message: e instanceof Error ? e.message : String(e) });
   }
 
-  /** Load the choice lists, then the title named in the address (if any). */
+  /** Load the choice lists and every held title, then the title named in the address (if any). */
   async start(key: string | null): Promise<void> {
     try {
       this.set({ choices: choicesFrom(await this.api.getLookups()) });
+      await this.load();
       if (key) await this.open(key);
     } catch (e) {
       this.failed(e);
     }
   }
 
-  async search(name: string, year: number | null = null): Promise<void> {
-    const seq = ++this.searchSeq;
-    if (name.trim().length < 2) return this.set({ found: [], searched: false, searching: false });
-    this.set({ searching: true });
+  /** Every held title, asked again (after a save, so the report shows what changed). */
+  async load(): Promise<void> {
     try {
-      const answer = await this.api.getFind(name, year);
-      if (seq === this.searchSeq) this.set({ found: heldIn(answer), searched: answer.searched, searching: false });
+      this.set({ rows: (await this.api.getTitles()).rows });
     } catch (e) {
-      if (seq === this.searchSeq) this.set({ searching: false });
       this.failed(e);
     }
+  }
+
+  filter(change: Partial<ReportFilters>): void {
+    this.set({ report: { ...this.view.report, filters: { ...this.view.report.filters, ...change } } });
+  }
+
+  /** Sort by a column; the same column again turns the order round. */
+  sortBy(key: SortKey): void {
+    const r = this.view.report;
+    this.set({ report: { ...r, sort: key, desc: r.sort === key ? !r.desc : false } });
+  }
+
+  showLetter(letter: string): void {
+    this.set({ report: { ...this.view.report, letter } });
+  }
+
+  /** Back to the report from editing, where it was; unsaved changes go. */
+  async back(): Promise<void> {
+    this.set({ state: null, prompt: null, problems: [], message: null });
+    await this.load();
   }
 
   async open(key: string): Promise<void> {

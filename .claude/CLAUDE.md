@@ -437,8 +437,11 @@ copies searched for, or by link. (`catalogue/requests.txt` and `request` still w
 ### Title values (`values.html`; title-values spec)
 
 The back office's second page, reached from the add page's header and each held title's "Values" link
-(`values.html?key=…`). Find a held title; each label shows the rules' value, the owner's (with when it was set and
-"Clear") and a note box; series ratings, and specials marked by episode (`1x3`). Save opens the same prompt, a line per
+(`values.html?key=…`). It opens on a report of every held title, after the site's catalogue page
+(`values/report.ts`: one `GET /api/titles` load, then a search over names, genres and subjects, kind chips, "With your
+values", "Guessed ratings" and "No first channel" chips, sortable columns, a tab per letter over 150 rows); Edit opens a
+title, "Back to results" returns. Each label shows the rules' value, the owner's (with when it was set and "Clear") and
+a note box; series ratings, and specials marked by episode (`1x3`). Save opens the same prompt, a line per
 change ("Rating: cleared, back to PG as worked out."): **Y** sends, **N** or Escape puts every change back.
 `GET /api/title` gives the labels, the worked-out ones and the values; `POST /api/title-values` (`{key, set, clear,
 notes}`) checks each value (422 by field), then writes and tags the title again in one transaction

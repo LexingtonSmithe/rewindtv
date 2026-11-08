@@ -1,5 +1,7 @@
-// The Title values page's view (title-values R4.2, R4.3): find a held title; each label with what the rules worked
-// out, the owner's value (with "Clear") and a note; series ratings; specials; Save and its prompt.
+// The Title values page's view (title-values R4.2, R4.3): every held title as a report, after the site's catalogue
+// page (a search, kind and filter chips, sortable columns, a tab per letter when long), Edit on each; then each label
+// with what the rules worked out, the owner's value (with "Clear") and a note; series ratings; specials; Save and its
+// prompt.
 import { chosen, el, fill, setChosen, setValue, show } from '../dom';
 import { shown, type Choice, type ChoiceGroup } from '../form';
 import { fieldName } from '../text';
@@ -16,6 +18,15 @@ import {
   type ValueField,
   type ValuesState,
 } from './model';
+import {
+  countLine,
+  KIND_FILTERS,
+  LETTERS,
+  shown as shownReport,
+  type ReportFilters,
+  type ReportRow,
+  type SortKey,
+} from './report';
 
 const KIND_NAMES: Record<string, string> = { show: 'TV show', film: 'Film', event: 'Event', segment: 'Off-air tape' };
 const SOURCE_NAMES: Record<string, string> = { hand: 'set by you', 'hand-link': 'given with its link' };
@@ -52,9 +63,14 @@ export function ownerLine(state: ValuesState, field: ValueField): string {
 
 export class ValuesPage {
   readonly root: HTMLElement;
-  private readonly name: HTMLInputElement;
-  private readonly found: HTMLElement;
-  private readonly status: HTMLElement;
+  private readonly search: HTMLInputElement;
+  private readonly kinds: HTMLElement;
+  private readonly toggles: HTMLElement;
+  private readonly letters: HTMLElement;
+  private readonly count: HTMLElement;
+  private readonly heads: HTMLTableRowElement;
+  private readonly table: HTMLTableSectionElement;
+  private readonly reportSection: HTMLElement;
   private readonly heading: HTMLElement;
   private readonly fields: HTMLElement;
   private readonly seasons: HTMLElement;
@@ -71,14 +87,30 @@ export class ValuesPage {
   private builtFor: unknown = null;
 
   constructor(private readonly app: ValuesApp) {
-    this.name = el('input', {
+    this.search = el('input', {
       id: 'field-find',
       type: 'search',
       autocomplete: 'off',
-      oninput: () => void app.search(this.name.value),
+      placeholder: 'Search names, genres…',
+      'aria-label': 'Search the held titles',
+      oninput: () => app.filter({ search: this.search.value }),
     });
-    this.status = el('p', { class: 'note', 'aria-live': 'polite' });
-    this.found = el('ul', { class: 'candidates' });
+    this.kinds = el('div', { class: 'chips', role: 'group', 'aria-label': 'What to show' });
+    this.toggles = el('div', { class: 'chips', role: 'group', 'aria-label': 'Filter the list' });
+    this.letters = el('div', { class: 'letters', role: 'tablist', 'aria-label': 'First letter' });
+    this.count = el('p', { class: 'count', 'aria-live': 'polite' }, 'Loading the titles…');
+    this.heads = el('tr', {});
+    this.table = el('tbody', {});
+    this.reportSection = el(
+      'section',
+      { class: 'step', id: 'step-report' },
+      el('h2', {}, 'Held titles'),
+      el('div', { class: 'filters' }, this.search, this.kinds, this.toggles),
+      this.letters,
+      this.count,
+      el('div', { class: 'table-wrap' }, el('table', { class: 'report' }, el('thead', {}, this.heads), this.table)),
+      el('p', { class: 'note' }, '* a rating worked out, not given: worth a look.'),
+    );
     this.heading = el('h2', {});
     this.fields = el('div', { class: 'fields' });
     this.seasons = el('div', {});
@@ -110,6 +142,11 @@ export class ValuesPage {
     this.titleSection = el(
       'section',
       { class: 'step', id: 'step-values' },
+      el(
+        'p',
+        {},
+        el('button', { type: 'button', class: 'small', onclick: () => void app.back() }, '‹ Back to results'),
+      ),
       this.heading,
       this.fields,
       this.seasons,
@@ -144,22 +181,7 @@ export class ValuesPage {
       else return;
       e.preventDefault();
     });
-    this.root = el(
-      'div',
-      {},
-      el(
-        'section',
-        { class: 'step', id: 'step-find' },
-        el('h2', {}, 'Find a held title'),
-        el('label', { for: 'field-find' }, 'Name'),
-        this.name,
-        this.status,
-        this.found,
-      ),
-      this.message,
-      this.titleSection,
-      this.prompt,
-    );
+    this.root = el('div', {}, this.reportSection, this.message, this.titleSection, this.prompt);
   }
 
   private build(view: ValuesView, state: ValuesState): void {
@@ -298,25 +320,102 @@ export class ValuesPage {
     );
   }
 
-  update(view: ValuesView): void {
+  private updateReport(view: ValuesView): void {
+    const v = view.report;
+    const f = v.filters;
+    const all = view.rows ?? [];
+    const s = shownReport(all, v);
     fill(
-      this.status,
-      view.searching ? 'Searching…' : view.searched && !view.found.length ? 'No held title by that name.' : '',
-    );
-    fill(
-      this.found,
-      ...view.found.map((f) =>
+      this.kinds,
+      ...KIND_FILTERS.map(([kind, label]) =>
         el(
-          'li',
-          {},
-          el(
-            'button',
-            { type: 'button', onclick: () => void this.app.open(f.key) },
-            `${KIND_NAMES[f.kind] ?? f.kind}: ${f.name}`,
-          ),
+          'button',
+          { type: 'button', 'aria-pressed': String(f.kind === kind), onclick: () => this.app.filter({ kind }) },
+          label,
         ),
       ),
     );
+    const toggle = (key: 'mine' | 'guessed' | 'noChannel', label: string): HTMLButtonElement =>
+      el(
+        'button',
+        { type: 'button', 'aria-pressed': String(f[key]), onclick: () => this.app.filter({ [key]: !f[key] }) },
+        label,
+      );
+    fill(
+      this.toggles,
+      toggle('mine', 'With your values'),
+      toggle('guessed', 'Guessed ratings'),
+      toggle('noChannel', 'No first channel'),
+    );
+    show(this.letters, s.tabbed);
+    fill(
+      this.letters,
+      ...LETTERS.map((l) =>
+        el(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
+            'aria-selected': String(l === s.letter),
+            disabled: !s.have.has(l),
+            onclick: () => this.app.showLetter(l),
+          },
+          l,
+        ),
+      ),
+    );
+    fill(this.count, view.rows ? countLine(s) : 'Loading the titles…');
+    const columns: [SortKey | null, string, string][] = [
+      ['name', 'Name', ''],
+      ...(f.kind === 'all' ? ([['kind', 'Kind', '']] as [SortKey, string, string][]) : []),
+      ['year', 'Year', 'n'],
+      ['copies', 'Copies', 'n'],
+      ['rating', 'Rating', ''],
+      ['first_shown_on', 'First shown on', ''],
+      ['genres', 'Genres', ''],
+      ['values', 'Your values', ''],
+      [null, '', ''],
+    ];
+    fill(
+      this.heads,
+      ...columns.map(([key, label, cls]) =>
+        el(
+          'th',
+          {
+            scope: 'col',
+            class: cls,
+            'aria-sort': key && key === v.sort ? (v.desc ? 'descending' : 'ascending') : key ? 'none' : null,
+          },
+          key ? el('button', { type: 'button', onclick: () => this.app.sortBy(key) }, label) : label,
+        ),
+      ),
+    );
+    fill(this.table, ...s.rows.map((row) => this.reportRow(row, f)));
+  }
+
+  private reportRow(row: ReportRow, f: ReportFilters): HTMLTableRowElement {
+    const tags = [...row.genres, ...row.subjects.map((x) => `${x} (subject)`)];
+    return el(
+      'tr',
+      {},
+      el('td', { class: 'name' }, row.name),
+      f.kind === 'all' ? el('td', {}, KIND_NAMES[row.kind] ?? row.kind) : null,
+      el('td', { class: 'n' }, row.year ?? ''),
+      el('td', { class: 'n' }, row.copies),
+      el('td', { class: (row.rating ?? '').endsWith('*') ? 'guess' : '' }, row.rating ?? '—'),
+      el('td', {}, row.first_shown_on ?? '—'),
+      el('td', { class: 'genres' }, tags.join(', ') || '—'),
+      el('td', { class: 'mine' }, row.values.map((x) => NAMES[x as ValueField] ?? x).join(', ')),
+      el(
+        'td',
+        {},
+        el('button', { type: 'button', class: 'small', onclick: () => void this.app.open(row.key) }, 'Edit'),
+      ),
+    );
+  }
+
+  update(view: ValuesView): void {
+    this.updateReport(view);
     fill(this.message, view.message ?? '');
     show(this.message, !!view.message);
     fill(
@@ -324,6 +423,7 @@ export class ValuesPage {
       ...view.problems.map((p) => el('li', {}, `${NAMES[p.field as ValueField] ?? fieldName(p.field)}: ${p.message}`)),
     );
     const state = view.state;
+    show(this.reportSection, !state);
     show(this.titleSection, !!state);
     if (state) {
       const t = state.answer.title;

@@ -4,8 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api';
 import { LOOKUPS, WORKED } from '../fake';
-import type { FindAnswer } from '../types';
-import { heldIn, ValuesApp, type ValuesApi } from './app';
+import { ValuesApp, type ValuesApi } from './app';
 import {
   changeLines,
   clearField,
@@ -22,6 +21,17 @@ import {
   type ValuesBody,
 } from './model';
 import { ownerLine, ValuesPage } from './page';
+import {
+  compare,
+  countLine,
+  letterOf,
+  NO_FILTERS,
+  passes,
+  PER_PAGE,
+  shown,
+  type ReportRow,
+  type SortKey,
+} from './report';
 
 const RED_DWARF: TitleAnswer = {
   title: { key: 'tvmaze:368', kind: 'show', name: 'Red Dwarf', year: 1988, copies: 52 },
@@ -50,43 +60,34 @@ const RED_DWARF: TitleAnswer = {
   ],
 };
 
-const FOUND: FindAnswer = {
-  candidates: [
-    {
-      source: 'tvmaze',
-      id: 368,
-      name: 'Red Dwarf',
-      years: [1988, 2020],
-      country: 'GB',
-      exact: true,
-      url: '',
-      held: 'tvmaze:368',
-      copies: 52,
-      kind: 'show',
-    },
-    {
-      source: 'tmdb-movie',
-      id: 1,
-      name: 'Red Dwarf Film',
-      years: [1999, 1999],
-      country: null,
-      exact: false,
-      url: '',
-      held: null,
-      copies: 0,
-      kind: 'film',
-    },
-  ],
-  held: [{ key: 'name:red-dwarf-fan', name: 'Red Dwarf Fan Edit', kind: 'show', copies: 1 }],
-  events: [{ key: 'event:red-dwarf-live', name: 'Red Dwarf Live', year: 2000, episodes: 1 }],
-  searched: true,
-};
+function row(name: string, over: Partial<ReportRow> = {}): ReportRow {
+  return {
+    key: `tvmaze:${name}`,
+    name,
+    kind: 'show',
+    year: 1990,
+    copies: 1,
+    rating: 'PG',
+    first_shown_on: 'BBC One',
+    genres: ['Sitcom'],
+    subjects: [],
+    values: [],
+    ...over,
+  };
+}
+
+const ROWS: ReportRow[] = [
+  row('The Bill', { key: 'tvmaze:1', genres: ['Police'], year: 1984, copies: 40, rating: '12' }),
+  row('Red Dwarf', { key: 'tvmaze:368', rating: '15', values: ['rating'], year: 1988, copies: 52 }),
+  row('Zulu', { key: 'tmdb-film:14433', kind: 'film', rating: 'PG*', first_shown_on: null, genres: ['War'] }),
+  row('999', { key: 'tvmaze:9', genres: ['Documentary'], subjects: ['Medicine'], rating: 'U' }),
+];
 
 function fake(over: Partial<ValuesApi> = {}) {
   const sent: ValuesBody[] = [];
   const api: ValuesApi = {
     getLookups: () => Promise.resolve(LOOKUPS),
-    getFind: () => Promise.resolve(FOUND),
+    getTitles: () => Promise.resolve({ rows: structuredClone(ROWS) }),
     getTitle: () => Promise.resolve(structuredClone(RED_DWARF)),
     postTitleValues: (body) => {
       sent.push(body);
@@ -101,6 +102,41 @@ function fake(over: Partial<ValuesApi> = {}) {
   };
   return { api, sent };
 }
+
+describe('the report (after the catalogue page)', () => {
+  const view = { filters: NO_FILTERS, sort: 'name' as SortKey, desc: false, letter: 'A' };
+
+  it('searches names, genres and subjects, and filters by kind and the chips', () => {
+    const f = (over: object) => ROWS.filter((r) => passes(r, { ...NO_FILTERS, ...over })).map((r) => r.name);
+    expect(f({ search: 'dwarf' })).toEqual(['Red Dwarf']);
+    expect(f({ search: 'police' })).toEqual(['The Bill']);
+    expect(f({ search: 'medicine' })).toEqual(['999']);
+    expect(f({ kind: 'film' })).toEqual(['Zulu']);
+    expect(f({ mine: true })).toEqual(['Red Dwarf']);
+    expect(f({ guessed: true })).toEqual(['Zulu']);
+    expect(f({ noChannel: true })).toEqual(['Zulu']);
+  });
+
+  it('sorts by name without "The", and by any column either way', () => {
+    expect(shown(ROWS, view).rows.map((r) => r.name)).toEqual(['999', 'The Bill', 'Red Dwarf', 'Zulu']);
+    expect(letterOf('The Bill')).toBe('B');
+    expect(letterOf('999')).toBe('0–9');
+    const by = (sort: SortKey, desc = false): string[] =>
+      [...ROWS].sort((a, b) => compare(a, b, sort, desc)).map((r) => r.name);
+    expect(by('copies', true)).toEqual(['Red Dwarf', 'The Bill', 'Zulu', '999']); // (a tie reversed too, as on the catalogue page)
+    expect(by('rating')).toEqual(['999', 'Zulu', 'The Bill', 'Red Dwarf']);
+    expect(by('values')[0]).toBe('Red Dwarf');
+  });
+
+  it('splits a long list into a tab per letter, unless searching', () => {
+    const many = Array.from({ length: PER_PAGE + 1 }, (_, i) => row(`${i % 2 ? 'Alpha' : 'Beta'} ${i}`));
+    const s = shown(many, { ...view, letter: 'Q' });
+    expect(s.tabbed && s.letter === 'A' && s.rows.every((r) => r.name.startsWith('Alpha'))).toBe(true);
+    expect(countLine(s)).toBe(`151 of 151 · showing ${s.rows.length} under A`);
+    expect(shown(many, { ...view, filters: { ...NO_FILTERS, search: 'a' } }).tabbed).toBe(false);
+    expect(countLine(shown(ROWS, view))).toBe('4 of 4');
+  });
+});
 
 describe('the model', () => {
   it('starts with no changes, the owner’s values over the worked-out ones', () => {
@@ -163,8 +199,34 @@ describe('the model', () => {
 });
 
 describe('the controller', () => {
-  it('finds held titles only, each once: listed, unlisted and events', () => {
-    expect(heldIn(FOUND).map((f) => f.key)).toEqual(['tvmaze:368', 'name:red-dwarf-fan', 'event:red-dwarf-live']);
+  it('loads every held title, then filters and sorts them in the page', async () => {
+    const app = new ValuesApp(fake().api);
+    await app.start(null);
+    expect(app.view.rows).toHaveLength(4);
+    app.filter({ kind: 'film' });
+    expect(shown(app.view.rows!, app.view.report).rows.map((r) => r.name)).toEqual(['Zulu']);
+    app.filter({ kind: 'all' });
+    app.sortBy('copies');
+    app.sortBy('copies');
+    expect(app.view.report.desc).toBe(true);
+  });
+
+  it('Edit opens a title, and Back returns to the report asked again', async () => {
+    let asked = 0;
+    const { api } = fake({
+      getTitles: () => {
+        asked += 1;
+        return Promise.resolve({ rows: ROWS });
+      },
+    });
+    const app = new ValuesApp(api);
+    await app.start(null);
+    await app.open('tvmaze:368');
+    expect(app.view.state?.answer.title.name).toBe('Red Dwarf');
+    app.setField('audience', 'family');
+    await app.back();
+    expect(app.view.state).toBeNull();
+    expect(asked).toBe(2);
   });
 
   it('opens the title named in the address', async () => {
@@ -221,6 +283,34 @@ describe('the controller', () => {
 });
 
 describe('the page', () => {
+  it('draws the report with sortable columns and chips, and Edit opens the title', async () => {
+    const app = new ValuesApp(fake().api);
+    const page = new ValuesPage(app);
+    document.body.replaceChildren(page.root);
+    app.subscribe((v) => page.update(v));
+    await app.start(null);
+    const names = (): (string | null)[] =>
+      Array.from(document.querySelectorAll('table.report tbody td.name')).map((td) => td.textContent);
+    expect(names()).toEqual(['999', 'The Bill', 'Red Dwarf', 'Zulu']);
+    expect(document.querySelector('.count')?.textContent).toBe('4 of 4');
+    const head = (label: string): HTMLButtonElement =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>('table.report th button')).find(
+        (b) => b.textContent === label,
+      )!;
+    head('Copies').click();
+    head('Copies').click();
+    expect(names()[0]).toBe('Red Dwarf');
+    const chip = (label: string): HTMLButtonElement =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.chips button')).find((b) => b.textContent === label)!;
+    chip('Guessed ratings').click();
+    expect(names()).toEqual(['Zulu']);
+    chip('Guessed ratings').click();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('table.report tbody button'))[0]!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.getElementById('step-report')?.hidden).toBe(true);
+    expect(document.getElementById('step-values')?.hidden).toBe(false);
+  });
+
   it('draws each label with what the rules give, the owner’s value, and Clear', async () => {
     const app = new ValuesApp(fake().api);
     const page = new ValuesPage(app);

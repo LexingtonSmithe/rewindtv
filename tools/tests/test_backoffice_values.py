@@ -93,3 +93,25 @@ def test_refused_while_a_schema_command_runs(held):
     status, got = api.post_title_values({"key": held, "set": {"rating": "15"}})
     assert status == 409 and got["holder"]["command"] == "migrate-schema"
     assert title_values.all_values() == {}
+
+
+# ---------- the report: GET /api/titles ----------
+
+@pytest.fixture
+def several(held, f2):
+    f2.show("tvmaze:2", "Blake's 7", episodes=((1, 1),))
+    f2.film("tmdb-film:14433", "Zulu", year=1964, tmdb_id=14433, release_year=1964)
+    f2.show("tvmaze:3", "Red Dwarf Smeg Ups", episodes=((1, 1),))
+    return held
+
+
+def test_the_report_is_every_held_title_by_name_with_its_labels(several):
+    title_values.set("tvmaze:1", "rating", "15")
+    status, got = api.get_titles({})
+    assert status == 200
+    assert [r["name"] for r in got["rows"]] == ["Blake's 7", "Red Dwarf", "Red Dwarf Smeg Ups", "Zulu"]
+    rd = got["rows"][1]
+    assert (rd["key"], rd["kind"], rd["copies"], rd["values"]) == ("tvmaze:1", "show", 0, ["rating"])
+    assert rd["rating"] == "12" and rd["first_shown_on"] == "BBC Two"   # (as stored: tagged before the value was set)
+    assert rd["genres"] and rd["subjects"] == []
+    assert [r["kind"] for r in got["rows"]] == ["show", "show", "show", "film"]

@@ -21,6 +21,7 @@ from ..library.sources.tvmaze import tvmaze_search
 from ..library.steps import resolve, tag
 from ..library.steps.find_links import Divert, item, linked_file
 from ..library.tags import ESTIMATE_MARK, expand
+from ..library.text import name_key
 from ..library.title_values import BadValues
 from ..services import backup, link_request
 from ..services import request as request_service
@@ -487,6 +488,26 @@ def _rated_episodes(title):
     return [{**e, "rating": t.get("rating")} for e, t in zip(_episodes(title), title.get("episodes") or [])]
 
 
+def get_titles(query):
+    """Every held title as a row of the Title values report (title-values R4.2), sorted by name: the page filters and
+    sorts them itself, as the site's catalogue page does. Each row: key, name, kind, year, copies, rating (`*` when
+    guessed), first shown on, genres and subjects, and the fields the owner has set."""
+    names = titles.names()
+    keys = sorted(names, key=lambda k: (name_key(names[k]), k))
+    loaded, values = titles.titles(keys), title_values.all_values()
+    rows = []
+    for key in keys:
+        t = loaded.get(key)
+        if t is None:
+            continue
+        labels = _labels_of(t)
+        rows.append({"key": key, "name": t["name"], "kind": t["kind"], "year": t.get("year"),
+                     "copies": len(copies.of_title(key)), "rating": labels.get("rating_shown") or None,
+                     "first_shown_on": labels.get("first_shown_on"), "genres": labels.get("genres") or [],
+                     "subjects": labels.get("subjects") or [], "values": sorted(values.get(key, {}))})
+    return 200, {"rows": rows}
+
+
 def get_title(query):
     """A held title for the values page: its name, kind and year; each label as stored now and as the rules alone
     work it out (clearing a value puts that back); the owner's values with their source, note and when set; its
@@ -540,5 +561,6 @@ ROUTES = {
     ("POST", "/api/recheck"): post_recheck,
     ("GET", "/api/jobs"): get_jobs,
     ("GET", "/api/title"): get_title,
+    ("GET", "/api/titles"): get_titles,
     ("POST", "/api/title-values"): post_title_values,
 }

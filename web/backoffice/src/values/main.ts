@@ -15,9 +15,9 @@ let shownKey: string | null = null;
 app.subscribe((view) => {
   page.update(view);
   const key = view.state?.answer.title.key ?? null;
-  if (key && key !== shownKey) {
+  if (key !== shownKey) {
     shownKey = key;
-    history.replaceState(null, '', `?${new URLSearchParams({ key }).toString()}`);
+    history.replaceState(null, '', key ? `?${new URLSearchParams({ key }).toString()}` : location.pathname);
   }
 });
 void app.start(new URLSearchParams(location.search).get('key'));
