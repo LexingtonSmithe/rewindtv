@@ -28,7 +28,7 @@ from ..library.steps.resolve import RESOLVE_VERSION, AutoPick, resolve, to_title
 from ..library.steps.screen import screen
 from ..library.text import name_key
 from ..library.timings import Timings
-from ..store import archive, connect, copies, titles
+from ..store import archive, connect, copies, owner_requests, titles
 from ._run import writing
 
 SOURCES = ("human", "recheck")
@@ -412,11 +412,13 @@ def retrieve(title, s=None, family=None, aliases=()):
 
 # ---------- the database work for one title, in one transaction ----------
 
-def save_title(title, found, states, hand, retag, stamp, family=None, retire_keys=()):
+def save_title(title, found, states, hand, retag, stamp, family=None, retire_keys=(), record=None):
     """Save everything retrieved for one title as one unit: the uploads and their files, the link states, the title,
     its copies (with checks), the loudness flags, (when `retag`) its labels and renown, and — in the same
     transaction, so there is never a moment with neither (D13) — the earlier titles this line now makes mistaken
-    (`retire_keys`, from mistaken_titles: title-matching R5). Returns the number of copies added or replaced."""
+    (`retire_keys`, from mistaken_titles: title-matching R5). `record`, if given, is called with the title's key once
+    it's saved and before it's tagged (the back office records the request there, so tag reads the owner's values
+    back: back-office R7.4). Returns the number of copies added or replaced."""
     prepared = [(stored(identifier, entries), entries) for identifier, entries in found.items()]
     gathered = tag.gather(title) if retag else None   # (network, cached: before the transaction)
     with connect.transaction():
@@ -432,6 +434,8 @@ def save_title(title, found, states, hand, retag, stamp, family=None, retire_key
                 archive.set_link_state(key, state["playable"], state["checked_at"], state["fail_count"])
                 copies.record_link(key, state["playable"])   # (the held copies' link check follows the file: R3.7)
         titles.save(title)
+        if record:
+            record(title["key"])
         names = match_names(title, family)
         entries = [e for _, es in found.items() for e in es]
         # (a feature film attached to a show is no copy of it: film-collection-coverage R6)
@@ -537,6 +541,52 @@ def handle_human(entry, hand, refresh=False, n=None, times=None, other_line_keys
         write_passed_over(entry["name"], confirm)
     write_kind_notes(entry, title, row, kept)
     return status_of(states), title["key"]
+
+
+def coverage(key):
+    """What a title has to play now, for the back office's report (R7.5): a show's regular episodes with a usable copy
+    over those listed, in all and by series; a film's or event's usable copies."""
+    title = titles.title(key)
+    mine = [c for c in copies.of_title(key) if place.usable(c)]
+    if title["kind"] != "show":
+        return {"kind": title["kind"], "copies": len(mine)}
+    have = {(c["season_number"], c["episode_number"]) for c in mine}
+    by_series = {}
+    for season, number in sorted(regular_listed(title)):
+        listed, with_copy = by_series.get(season, (0, 0))
+        by_series[season] = (listed + 1, with_copy + ((season, number) in have))
+    return {"kind": "show", "listed": sum(v[0] for v in by_series.values()),
+            "with_copy": sum(v[1] for v in by_series.values()),
+            "by_series": [{"series": s, "listed": v[0], "with_copy": v[1]} for s, v in sorted(by_series.items())],
+            "copies": len(mine)}
+
+
+def request_one(title, hand, request=None, s=None):
+    """The back office's request by name for one title already pinned to its listing (back-office R7.4, design 11.2):
+    `title` is the Title `link_titles.build` made (a show or film, labelled, no spot). The same work `--source human`
+    does once a name has resolved: unless every episode is already held, search archive.org for its copies
+    (`retrieve`), then save the title and what was found in one transaction (`save_title`), tagging it with the
+    owner's values. The title is kept even with no copy (a protected wishlist entry, R1.5): `origin = requested`,
+    `requested_via = name`. `request` (the form, as JSON) is recorded in `owner_requests` with the save. `s` is a
+    progress step (`library.progress.step`) to report through. Returns {status, title_key, copies_added, coverage}:
+    status "found", "resolved" (saved, nothing playable found) or "held" (nothing looked for)."""
+    stamp = now_iso()
+    title = {**title, "requested_via": "name", "origin": "requested",
+             "requested_at": title.get("requested_at") or stamp}
+    exists = titles.title(title["key"]) is not None
+
+    def record(key, outcome="added"):
+        if request is not None:
+            owner_requests.record(stamp, "name", request, key, None, outcome)
+
+    if exists and held(title):
+        record(title["key"], "held")
+        return {"status": "held", "title_key": title["key"], "copies_added": 0, "coverage": coverage(title["key"])}
+    found, states = retrieve(title, s)
+    title["links_checked_at"] = stamp
+    added = save_title(title, found, states, hand, True, stamp, record=record)
+    return {"status": status_of(states), "title_key": title["key"], "copies_added": added,
+            "coverage": coverage(title["key"])}
 
 
 def write_kind_notes(entry, title, row, kept):

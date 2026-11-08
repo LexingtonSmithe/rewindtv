@@ -66,6 +66,14 @@ class step:
             self.done = min(self.total or 0, self.done + n)
         self._draw()
 
+    def snapshot(self):
+        """Where the step has got to, for something watching it from another thread (the back office's search job):
+        {what, done, total, uploads, note, seconds}."""
+        with self._lock:
+            started = getattr(self, "_started", None)
+            return {"what": self.what, "done": self.done, "total": self.total, "uploads": self.uploads,
+                    "note": self.note, "seconds": round(time.monotonic() - started, 1) if started else 0.0}
+
     def _line(self):
         parts = [self.label]
         if self.total:   # a bar only when there's something to count
