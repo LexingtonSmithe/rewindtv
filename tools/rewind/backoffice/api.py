@@ -26,6 +26,7 @@ from ..library.tags import ESTIMATE_MARK, expand
 from ..services import backup, link_request
 from ..services import request as request_service
 from ..store import copies, lock, lookups, owner_requests, titles
+from ..store.titles import event_fold
 from .forms import SEARCH_SKIPS, from_request, problems_json, to_request, to_search_request
 from .jobs import JOBS, Busy, Refused
 
@@ -143,6 +144,47 @@ def get_listings(query):
     except Unavailable as e:
         return problem("listing", f"a listing service isn't answering just now ({e})", 503)
     return 200, {"candidates": sorted(found, key=lambda c: (not c["exact"], c["years"][0] or 9999))}
+
+
+# ---------- GET /api/find (R7.1, R7.2) ----------
+
+KIND_OF_SOURCE = {"tvmaze": "show", "tmdb-movie": "film", "tmdb-tv": "show"}
+
+
+def _held_as_event(c):
+    """A TMDB film the catalogue holds as an event (a stand-up special saved as one): (key, copies) or (None, 0)."""
+    return _held(link_titles.event_key(c["name"], c["years"][0]))
+
+
+def get_find(query):
+    """The page's first step (R7.1): TVmaze's shows and TMDB's films for a name together, each with the kind its source
+    implies (R7.2), held ones marked with their copy count (a TMDB film held as an event too); the held titles whose
+    name holds it that no listing matched (an unlisted title); and the held events. Names under 2 letters ask nothing.
+    `searched` says a search ran, so the page can offer to add manually when nothing came back."""
+    name = (query.get("name") or "").strip()
+    if len(name) < 2:
+        return 200, {"candidates": [], "held": [], "events": [], "searched": False}
+    year = _year(query.get("year"))
+    window = (year, year) if year else None
+    try:
+        found = _shows(name, window) + _films(name, window, "film")
+    except Unavailable as e:
+        return problem("name", f"a listing service isn't answering just now ({e})", 503)
+    for c in found:
+        c["kind"] = KIND_OF_SOURCE[c["source"]]
+        if c["source"] == "tmdb-movie" and not c["held"]:
+            key, n = _held_as_event(c)
+            if key:
+                c.update(held=key, copies=n, kind="event")
+    candidates = sorted(found, key=lambda c: (not c["exact"], c["years"][0] or 9999))
+    matched = {c["held"] for c in candidates if c["held"]}
+    wanted = event_fold(name)
+    kinds = titles.kinds()
+    held = [{"key": key, "name": n, "kind": kinds.get(key), "copies": len(copies.of_title(key))}
+            for key, n in titles.names().items()
+            if key not in matched and kinds.get(key) in ("show", "film") and wanted in event_fold(n)]
+    return 200, {"candidates": candidates, "held": sorted(held, key=lambda h: h["name"].lower()),
+                 "events": titles.event_titles(name), "searched": True}
 
 
 # ---------- GET /api/events ----------
@@ -442,6 +484,7 @@ ROUTES = {
     ("GET", "/api/listings"): get_listings,
     ("GET", "/api/events"): get_events,
     ("GET", "/api/backup"): get_backup,
+    ("GET", "/api/find"): get_find,
     ("POST", "/api/preview"): post_preview,
     ("POST", "/api/save"): post_save,
     ("POST", "/api/replace"): post_replace,
