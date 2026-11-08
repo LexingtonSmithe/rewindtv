@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "functions", "tests"]
+  "include": ["src", "functions", "tests", "backoffice/src"]
 }

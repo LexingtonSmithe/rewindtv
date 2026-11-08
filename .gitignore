@@ -8,6 +8,8 @@ __pycache__/
 # Web build
 node_modules/
 web/dist/
+# The back office's page (`npm run build:backoffice`), served on this machine only
+web/backoffice-dist/
 web/.wrangler/
 # Local secrets for `wrangler pages dev` (TURNSTILE_SECRET...)
 web/.dev.vars

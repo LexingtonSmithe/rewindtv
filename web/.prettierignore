@@ -1,4 +1,5 @@
 dist
+backoffice-dist
 public
 node_modules
 .wrangler
