@@ -17,6 +17,7 @@ import type {
   SaveAnswer,
   WouldDelete,
 } from './types';
+import type { SavedAnswer, TitleAnswer, ValuesBody } from './values/model';
 
 export class ApiError extends Error {
   constructor(
@@ -84,3 +85,7 @@ export const postRequest = (form: FormJson): Promise<{ job: string }> => call('/
 /** Search again for a held title's copies (R7.8). */
 export const postRecheck = (key: string): Promise<{ job: string }> => call('/api/recheck', { key });
 export const getJob = (id: string): Promise<{ job: JobView }> => call(`/api/jobs?${query({ id })}`);
+/** A held title for the Title values page: labels, worked out, the owner's values, episodes (title-values R4.2). */
+export const getTitle = (key: string): Promise<TitleAnswer> => call(`/api/title?${query({ key })}`);
+/** Set, clear and note the owner's values; the title is tagged again. */
+export const postTitleValues = (body: ValuesBody): Promise<SavedAnswer> => call('/api/title-values', body);

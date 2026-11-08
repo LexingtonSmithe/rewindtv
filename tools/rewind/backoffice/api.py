@@ -18,12 +18,14 @@ from ..library.sources.archive import download_url
 from ..library.sources.fetch import Unavailable
 from ..library.sources.tmdb import tmdb_search_movie
 from ..library.sources.tvmaze import tvmaze_search
-from ..library.steps import resolve
+from ..library.steps import resolve, tag
 from ..library.steps.find_links import Divert, item, linked_file
 from ..library.tags import ESTIMATE_MARK, expand
+from ..library.title_values import BadValues
 from ..services import backup, link_request
 from ..services import request as request_service
-from ..store import copies, lock, lookups, owner_requests, titles
+from ..services import title_values as values_service
+from ..store import copies, lock, lookups, owner_requests, title_values, titles
 from ..store.titles import event_fold
 from .forms import SEARCH_SKIPS, from_request, problems_json, to_request, to_search_request
 from .jobs import JOBS, Busy, Refused
@@ -473,6 +475,56 @@ def get_jobs(query):
     return 200, {"job": job.view()}
 
 
+# ---------- GET /api/title and POST /api/title-values (title-values R4.2) ----------
+
+def _values_of(key):
+    return {f: {"value": d["value"], "source": d["source"], "set_at": d["set_at"], "note": d["note"],
+                "from_request": d["request_id"] is not None} for f, d in title_values.details_of(key).items()}
+
+
+def _rated_episodes(title):
+    """The title's episodes with each one's own rating (a season rated by hand rates its episodes)."""
+    return [{**e, "rating": t.get("rating")} for e, t in zip(_episodes(title), title.get("episodes") or [])]
+
+
+def get_title(query):
+    """A held title for the values page: its name, kind and year; each label as stored now and as the rules alone
+    work it out (clearing a value puts that back); the owner's values with their source, note and when set; its
+    episodes and seasons (for season ratings and specials)."""
+    key = query.get("key")
+    t = titles.title(key) if key else None
+    if t is None:
+        return problem("key", f"no title {key!r} held", 404)
+    worked = tag.worked_out(key)
+    return 200, {"title": {"key": key, "kind": t["kind"], "name": t["name"], "year": t.get("year"),
+                           "copies": len(copies.of_title(key))},
+                 "labels": _labels_of(t), "worked_out": _labels_of(worked) if worked else None,
+                 "values": _values_of(key), "episodes": _rated_episodes(t)}
+
+
+def post_title_values(body):
+    """`{key, set: {field: value}, clear: [field], notes: {field: note}}`: each value checked (422 by field), then
+    written, cleared and the title tagged again in one transaction. Answers the new labels and values. No run guard
+    (as a save): refused only while a schema command runs (409)."""
+    key = body.get("key")
+    if not isinstance(key, str) or titles.title(key) is None:
+        return problem("key", f"no title {key!r} held", 404)
+    set_values, clear, notes = body.get("set") or {}, body.get("clear") or [], body.get("notes") or {}
+    if not isinstance(set_values, dict) or not isinstance(clear, list) or not isinstance(notes, dict):
+        return problem("values", "set and notes should be objects, clear a list")
+    refused = _schema_command_running()
+    if refused:
+        return refused
+    try:
+        with _saving:
+            saved = values_service.save(key, set_values, clear, notes)
+    except BadValues as e:
+        return 422, {"problems": [{"field": f, "message": m} for f, m in e.problems]}
+    with _previews_lock:
+        _previews.clear()
+    return 200, {"labels": _labels_of(saved), "values": _values_of(key), "episodes": _rated_episodes(saved)}
+
+
 ROUTES = {
     ("GET", "/api/lookups"): get_lookups,
     ("GET", "/api/item"): get_item,
@@ -487,4 +539,6 @@ ROUTES = {
     ("POST", "/api/request"): post_request,
     ("POST", "/api/recheck"): post_recheck,
     ("GET", "/api/jobs"): get_jobs,
+    ("GET", "/api/title"): get_title,
+    ("POST", "/api/title-values"): post_title_values,
 }

@@ -10,5 +10,13 @@ export default defineConfig({
   build: {
     outDir: resolve(import.meta.dirname, BACKOFFICE.outDir),
     emptyOutDir: true,
+    rollupOptions: {
+      input: Object.fromEntries(
+        Object.entries(BACKOFFICE.pages).map(([name, file]) => [
+          name,
+          resolve(import.meta.dirname, BACKOFFICE.root, file),
+        ]),
+      ),
+    },
   },
 });

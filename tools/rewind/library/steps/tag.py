@@ -954,6 +954,25 @@ def tape_of(found):
             "chapters": f.get("chapters") or [], "nsfw": f.get("nsfw")}
 
 
+def _tagged(key, gathered, hand, link_fields):
+    """A stored title read now and tagged in memory with these owner values, or None for a segment with no tape."""
+    title = titles.title(key)
+    found = copies.of_title(key)
+    shows = tape = None
+    if title["kind"] == "segment":
+        if not found:
+            return None
+        tape, shows = tape_of(found), {norm(n): g for n, g in titles.show_genres().items()}
+    return tag_title(title, gathered, found, hand, shows, tape, link_fields)
+
+
+def worked_out(key, gathered=None):
+    """A stored title tagged in memory by the rules alone, with none of the owner's values (title-values R4.2: what
+    clearing a value puts back). Nothing saved; None for a segment with no tape."""
+    gathered = gathered or gather(titles.title(key))
+    return _tagged(key, gathered, None, ())
+
+
 def tag_stored(key, gathered=None):
     """Tag one stored title and save its labels and renown through the store's owners (one `titles.save`): the labels
     worked out by the rules, the renown ranked among the stored titles' sources, both stamped with their rules
@@ -966,15 +985,10 @@ def tag_stored(key, gathered=None):
     R3). The owner's values are read in the same transaction (`store.title_values`)."""
     gathered = gathered or gather(titles.title(key))
     with connect.transaction():
-        title = titles.title(key)
-        found = copies.of_title(key)
-        shows = tape = None
-        if title["kind"] == "segment":
-            if not found:   # its genres come from the tape: with no tape placed on it there is nothing to work them from
-                print(f"  {key}: no tape placed on this segment, left as it was", file=sys.stderr)
-                return title
-            tape, shows = tape_of(found), {norm(n): g for n, g in titles.show_genres().items()}
-        tag_title(title, gathered, found, title_values.of_title(key), shows, tape, link_fields_of(key))
+        title = _tagged(key, gathered, title_values.of_title(key), link_fields_of(key))
+        if title is None:   # (a segment's genres come from its tape: with none placed there is nothing to work from)
+            print(f"  {key}: no tape placed on this segment, left as it was", file=sys.stderr)
+            return titles.title(key)
         raw = title.pop("raw_renown")
         title["renown"] = renown.score(raw, titles.renown_sources(exclude_key=key))
         title["stamps"] = {**title["stamps"], "tag": TAG_VERSION, "renown": RENOWN_VERSION}

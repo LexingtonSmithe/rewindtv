@@ -7,6 +7,11 @@ import { candidateLine, heldNote } from '../text';
 
 const KIND_NAMES: Record<string, string> = { show: 'TV show', film: 'Film', event: 'Event' };
 
+/** A link to a held title's values (title-values R4.2). */
+export function valuesLink(key: string): HTMLAnchorElement {
+  return el('a', { href: `./values.html?${new URLSearchParams({ key }).toString()}` }, 'Values');
+}
+
 export class FindStep {
   readonly root: HTMLElement;
   private readonly name: HTMLInputElement;
@@ -66,6 +71,8 @@ export class FindStep {
           ' ',
           el('a', { href: c.url, target: '_blank', rel: 'noopener' }, 'listing'),
           c.held ? ` · ${heldNote(c)}` : null,
+          c.held ? ' · ' : null,
+          c.held ? valuesLink(c.held) : null,
         );
       }),
     );
@@ -81,6 +88,8 @@ export class FindStep {
             `${KIND_NAMES[h.kind]}: ${h.name} (no listing)`,
           ),
           ` · held, ${h.copies} ${h.copies === 1 ? 'copy' : 'copies'}`,
+          ' · ',
+          valuesLink(h.key),
         ),
       ),
     );
@@ -92,6 +101,8 @@ export class FindStep {
           {},
           el('button', { type: 'button', onclick: () => this.app.pickEvent(e) }, `Event: ${e.name}`),
           ` · held, ${e.episodes} ${e.episodes === 1 ? 'episode' : 'episodes'}: add another`,
+          ' · ',
+          valuesLink(e.key),
         ),
       ),
     );

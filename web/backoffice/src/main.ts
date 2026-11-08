@@ -36,6 +36,13 @@ const again = el('p', {}, el('button', { type: 'button', onclick: () => app.addA
 const root = document.getElementById('app')!;
 fill(
   root,
+  el(
+    'nav',
+    { class: 'pages' },
+    el('strong', {}, 'Add a title'),
+    ' · ',
+    el('a', { href: './values.html' }, 'Title values'),
+  ),
   el('h1', {}, 'Back office: add a title'),
   backup.root,
   message,

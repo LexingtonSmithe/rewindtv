@@ -1,0 +1,95 @@
+"""The values page's API (title-values design 5, task 8): a held title's labels, what the rules alone work out and the
+owner's values; set, clear and notes, the title tagged again; a bad value refused by field; refused only while a
+schema command runs."""
+import socket
+
+import pytest
+
+from rewind.backoffice import api
+from rewind.library.steps import tag
+from rewind.store import connect, title_values, titles
+
+DETAILS = {"genres": ["Comedy", "Sci-Fi & Fantasy"], "ratings": {"GB": "12"}, "vote_count": 468,
+           "networks": ["BBC Two"], "origin_country": ["GB"], "keywords": ["sitcom"], "overview": "A sitcom."}
+
+
+@pytest.fixture
+def held(f2, monkeypatch):
+    api._previews.clear()
+    monkeypatch.setattr(tag, "details", lambda t: DETAILS)
+    monkeypatch.setattr(tag, "tvmaze_show", lambda i: {"genres": ["Comedy"], "country": "GB"})
+    monkeypatch.setattr(tag.listed, "entry_of", lambda title, *a, **k: {})
+    f2.show(tmdb_id=326)
+    tag.tag_stored("tvmaze:1")
+    return "tvmaze:1"
+
+
+def test_a_held_title_with_its_labels_worked_out_values_and_episodes(held):
+    title_values.set(held, "rating", "15", note="the uncut tapes")
+    tag.tag_stored(held)
+    status, got = api.get_title({"key": held})
+    assert status == 200
+    assert (got["title"]["name"], got["title"]["kind"]) == ("Red Dwarf", "show")
+    assert got["labels"]["rating"] == "15" and got["worked_out"]["rating"] == "12"   # the rules alone: TMDB's GB
+    assert got["values"]["rating"] == {"value": "15", "source": "hand", "set_at": got["values"]["rating"]["set_at"],
+                                       "note": "the uncut tapes", "from_request": False}
+    assert [(e["season"], e["number"]) for e in got["episodes"]] == [(1, 1), (1, 2), (1, 3)]
+
+
+def test_a_title_not_held_is_a_404(held):
+    assert api.get_title({"key": "tvmaze:999"})[0] == 404
+    assert api.post_title_values({"key": "tvmaze:999", "set": {"rating": "15"}})[0] == 404
+
+
+def test_set_with_a_note_writes_it_and_tags_the_title_again(held):
+    status, got = api.post_title_values({"key": held, "set": {"rating": "15", "audience": "adult"},
+                                         "notes": {"rating": "the uncut tapes"}})
+    assert status == 200 and got["labels"]["rating"] == "15" and got["labels"]["audience"] == "adult"
+    assert titles.title(held)["labels"]["rating_source"] == "hand"
+    assert title_values.details_of(held)["rating"]["note"] == "the uncut tapes"
+    assert got["values"]["audience"]["source"] == "hand"
+
+
+def test_clearing_a_value_puts_the_worked_out_one_back(held):
+    api.post_title_values({"key": held, "set": {"rating": "15"}})
+    status, got = api.post_title_values({"key": held, "clear": ["rating"]})
+    assert status == 200 and got["labels"]["rating"] == "12" and "rating" not in got["values"]
+
+
+def test_a_season_rating_and_a_special_rate_and_mark_the_episodes(held):
+    status, got = api.post_title_values({"key": held, "set": {"seasons": {"1": {"rating": "15"}},
+                                                              "special": {"1x3": True}}})
+    assert status == 200
+    assert {e["rating"] for e in got["episodes"]} == {"15"}
+    assert [e["special"] for e in got["episodes"]] == [False, False, True]
+
+
+def test_a_note_on_a_held_value_keeps_its_source(held):
+    title_values.set(held, "genres", ["Sitcom"], "hand-link", None)
+    status, got = api.post_title_values({"key": held, "notes": {"genres": "as the BBC listed it"}})
+    assert status == 200 and got["values"]["genres"]["source"] == "hand-link"
+    assert got["values"]["genres"]["note"] == "as the BBC listed it"
+
+
+@pytest.mark.parametrize("body, field", [
+    ({"set": {"rating": "R"}}, "rating"),
+    ({"set": {"genres": ["Sitcm"]}}, "genres"),
+    ({"set": {"wanted": False}}, "wanted"),
+    ({"set": {"rating": "15"}, "clear": ["rating"]}, "rating"),
+    ({"clear": ["tvmaze"]}, "tvmaze"),
+    ({"notes": {"audience": "no value to note"}}, "audience"),
+])
+def test_a_bad_change_is_refused_by_field_and_nothing_written(held, body, field):
+    before = titles.title(held)["labels"]
+    status, got = api.post_title_values({"key": held, **body})
+    assert status == 422 and got["problems"][0]["field"] == field
+    assert title_values.all_values() == {} and titles.title(held)["labels"] == before
+
+
+def test_refused_while_a_schema_command_runs(held):
+    with connect.transaction() as conn:
+        conn.execute("INSERT INTO run_locks (command, pid, host, since) VALUES ('migrate-schema', 1, ?, 'then')",
+                     (socket.gethostname() + "-elsewhere",))
+    status, got = api.post_title_values({"key": held, "set": {"rating": "15"}})
+    assert status == 409 and got["holder"]["command"] == "migrate-schema"
+    assert title_values.all_values() == {}

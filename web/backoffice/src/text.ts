@@ -74,7 +74,6 @@ export const FIELD_NAMES: Record<string, string> = {
   date: 'Date',
   spot: 'Episode',
   save: 'Save',
-  corrections: 'corrections/titles.json',
   replace: 'Replace',
   wikipedia: 'Wikipedia',
 };

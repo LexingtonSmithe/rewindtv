@@ -181,3 +181,25 @@ a {
 [hidden] {
   display: none !important;
 }
+
+/* The pages: adding a title, and a held title's values. */
+nav.pages {
+  margin: 0 0 0.6rem;
+}
+
+nav.pages a {
+  color: var(--accent);
+}
+
+h3 {
+  font-family: 'Courier New', monospace;
+  font-size: 1rem;
+  margin: 0.8rem 0 0.3rem;
+}
+
+.note-box {
+  display: block;
+  margin-top: 0.2rem;
+  width: 100%;
+  max-width: 30rem;
+}
