@@ -1,5 +1,5 @@
 """The command line: request, tag, enrich, link-check, loudness, viewer-reports, site, data-reports, schedule,
-import-legacy, migrate-schema, backoffice. See the package docstring."""
+import-legacy, migrate-schema, backoffice, backup. See the package docstring."""
 import argparse
 import sys
 from pathlib import Path
@@ -74,6 +74,9 @@ def main(argv=None):
     bo = sub.add_parser("backoffice", help="start the back office (a page on this machine for adding titles by link) "
                                            "on any free port, and open it; Ctrl+C stops it")
     bo.add_argument("--no-browser", action="store_true", help="just print the address")
+    bk = sub.add_parser("backup", help="copy the whole database to the backup folder (REWIND_BACKUP_DIR), checked, "
+                                       "keeping the newest few")
+    bk.add_argument("--keep", type=int, default=7, help="how many backups to keep (default 7)")
     ap.epilog = f"Data is kept in {DATABASE.path} (set REWIND_DATABASE to move it)."
     args = ap.parse_args(argv)
     print(f"Database: {DATABASE.path}", file=sys.stderr)
@@ -125,6 +128,9 @@ def run_command(args):
     elif args.cmd == "backoffice":
         from .backoffice import server
         server.run(open_browser=not args.no_browser)
+    elif args.cmd == "backup":
+        from .services import backup
+        backup.run(keep=args.keep)
     else:
         from .services import schedule
         schedule.schedule_all(args.seed, args.channel, args.profile)

@@ -70,6 +70,19 @@ def read_only(path):
     return sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=60)
 
 
+def copy_to(target):
+    """A consistent copy of the database at DATABASE.path into a new file `target` (SQLite's online backup: the WAL is
+    taken in, and readers and writers carry on, so no write lock is needed), then `PRAGMA integrity_check` on the
+    copy. Returns the check's first answer: "ok" when the copy is sound (back-office design 6)."""
+    source = connection()
+    copy = sqlite3.connect(target)
+    try:
+        source.backup(copy)
+        return copy.execute("PRAGMA integrity_check").fetchone()[0]
+    finally:
+        copy.close()
+
+
 def close():
     """Close this thread's connection (tests, and before a file is moved)."""
     conn = getattr(_local, "conn", None)
