@@ -6,7 +6,7 @@ from rewind.store import caches, connect, lookups
 
 def test_names_are_in_sort_order(f2):
     assert lookups.names("ratings") == ["U", "PG", "12", "15", "18"]
-    assert lookups.names("title_kinds") == ["show", "film", "segment"]
+    assert lookups.names("title_kinds") == ["show", "film", "segment", "event"]   # (event: migration 14)
 
 
 def test_only_a_lookup_can_be_asked_for(f2):

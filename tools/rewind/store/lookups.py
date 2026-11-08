@@ -14,7 +14,7 @@ class UnknownName(KeyError):
 
 
 def _check(lookup):
-    if lookup not in schema.LOOKUPS:
+    if lookup not in schema.LOOKUPS + schema.ADDED_LOOKUPS:
         raise ValueError(f"{lookup!r} is not a lookup")
 
 

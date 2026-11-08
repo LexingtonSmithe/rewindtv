@@ -15,6 +15,9 @@ LOOKUPS = ("title_kinds", "media_kinds", "ratings", "audiences", "formats", "fir
            "recording_channels", "countries", "dayparts", "seasonal_kinds", "segment_roles", "special_kinds",
            "nudity_levels", "timings", "match_methods", "copy_check_kinds", "value_sources", "advert_categories",
            "rule_kinds")
+# Lookups created by a later migration (with their seed rows there), not by migration 1: `create` neither builds nor
+# seeds them, so migration 1 stays the snapshot seed.json describes. lookups.py reads them like any other.
+ADDED_LOOKUPS = ("request_sources",)   # migration 14
 
 TABLES = """
 CREATE TABLE write_lock (

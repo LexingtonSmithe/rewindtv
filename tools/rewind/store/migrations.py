@@ -96,6 +96,59 @@ def _wikipedia_table(conn):
     ) STRICT""")
 
 
+def _add_lookup_row(conn, lookup, name):
+    """One row added to a lookup, sorted last, unless it's there already."""
+    conn.execute(f"INSERT INTO {lookup} (name, sort) SELECT ?, COALESCE(MAX(sort), 0) + 1 FROM {lookup} "
+                 f"WHERE NOT EXISTS (SELECT 1 FROM {lookup} WHERE name = ?)", (name, name))
+
+
+def _link_requests(conn):
+    """Link-request and the back office (link-request design 2). Additive: nothing stored changes.
+
+    - `event`, a title kind (a match, a fight, a stand-up special): it has episodes, like a show;
+    - `hand-link`, how a copy the owner linked by hand was placed, and the source of the labels the owner gave with it;
+    - `request_sources`, how a title was asked for (`name`, `link`), the first lookup created after migration 1: it's
+      in schema.ADDED_LOOKUPS, not schema.LOOKUPS, which migration 1 builds and seeds from seed.json;
+    - `titles.requested_via`, NULL on every existing row (no back-fill: NULL means "before the column");
+    - `events`, an event's listing ids, when it has a listing (a stand-up special TMDB lists), and its format label
+      (as `shows` holds a show's: one-off or series);
+    - `owner_requests`, the database's record of what the owner asked for (owned by store.owner_requests);
+    - the `episodes_kind` trigger recreated (not the table) so an episode may belong to a show or an event."""
+    _add_lookup_row(conn, "title_kinds", "event")
+    _add_lookup_row(conn, "match_methods", "hand-link")
+    _add_lookup_row(conn, "value_sources", "hand-link")
+    conn.execute("CREATE TABLE request_sources (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, "
+                 "sort INTEGER NOT NULL DEFAULT 0) STRICT")
+    conn.executemany("INSERT INTO request_sources (name, sort) VALUES (?, ?)", [("name", 1), ("link", 2)])
+    conn.execute("ALTER TABLE titles ADD COLUMN requested_via INTEGER REFERENCES request_sources (id)")
+    conn.execute("""CREATE TABLE events (
+        title_id      INTEGER PRIMARY KEY REFERENCES titles (id),
+        tmdb_movie_id INTEGER,
+        tmdb_tv_id    INTEGER,
+        tvmaze_id     INTEGER,
+        matched       TEXT,
+        format_id        INTEGER REFERENCES formats (id),
+        format_source_id INTEGER REFERENCES value_sources (id)
+    ) STRICT""")
+    conn.execute("CREATE TRIGGER events_kind BEFORE INSERT ON events "
+                 "WHEN (SELECT k.name FROM titles t JOIN title_kinds k ON k.id = t.kind_id WHERE t.id = NEW.title_id) "
+                 "IS NOT 'event' BEGIN SELECT RAISE(ABORT, 'an events row needs a title of kind event'); END")
+    conn.execute("DROP TRIGGER episodes_kind")
+    conn.execute("CREATE TRIGGER episodes_kind BEFORE INSERT ON episodes "
+                 "WHEN (SELECT k.name FROM titles t JOIN title_kinds k ON k.id = t.kind_id WHERE t.id = NEW.show_id) "
+                 "NOT IN ('show', 'event') BEGIN SELECT RAISE(ABORT, 'an episode needs a show or an event'); END")
+    conn.execute("""CREATE TABLE owner_requests (
+        id       INTEGER PRIMARY KEY,
+        made_at  TEXT NOT NULL,
+        via_id   INTEGER NOT NULL REFERENCES request_sources (id),
+        request  TEXT NOT NULL,
+        title_id INTEGER REFERENCES titles (id),
+        copy_id  INTEGER REFERENCES copies (id),
+        outcome  TEXT NOT NULL CHECK (outcome IN ('added', 'held'))
+    ) STRICT""")
+    conn.execute("CREATE INDEX owner_requests_by_title ON owner_requests (title_id)")
+
+
 # ---------- migration 7: seed wikipedia_link from programmes.json (enrichment-display R5.3) ----------
 # A one-off, confirmed correction, and the ONLY reader of the legacy file for this. It fills titles.wikipedia_link
 # (the column added by migration 4) where it is NULL, matching a title's name to an entry's by name_key. It runs
@@ -267,7 +320,12 @@ MIGRATIONS = [
     # library.steps.resolve and judged by screen, so its apply/plan live in the library
     # (library.steps.sibling_correction), supplied as a hook.
     Migration(13, "mark imported copies of another series sharing the name wrong", changes_data=True),
-    # Migration(14, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    # 14 is link-request's and the back office's schema (link-request design 2): additive only. Lookup rows (the
+    # event kind, the hand-link method and value source), a new lookup (request_sources), titles.requested_via, the
+    # events extension, owner_requests, and the episodes_kind trigger recreated to allow episodes on an event.
+    Migration(14, "link requests: event kind and table, hand-link, request_sources, requested_via, owner_requests",
+              _link_requests),
+    # Migration(15, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

@@ -38,8 +38,9 @@ F2_OWNERS = {
     "lock.py": {"write_lock"},
     "archive.py": {"archive_items", "media_files", "adverts"},
     "loudness.py": {"loudness"},
-    "titles.py": {"titles", "shows", "films", "segments", "episodes", "title_genres", "title_countries",
+    "titles.py": {"titles", "shows", "films", "segments", "events", "episodes", "title_genres", "title_countries",
                   "title_dayparts", "title_seasonal", "episode_seasonal"},
+    "owner_requests.py": {"owner_requests"},
     "copies.py": {"copies", "copy_checks"},
     "caches.py": {"web_cache"},
     "viewer_reports.py": {"viewer_reports"},
@@ -83,7 +84,7 @@ def test_the_f2_owners_between_them_own_every_table_a_service_may_write():
         if not m.changes_data:
             m.apply(memory)
     tables = {n for (n,) in memory.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    seeded = set(schema.LOOKUPS) | {"genres", "genre_words", "schema_migrations"}
+    seeded = set(schema.LOOKUPS) | set(schema.ADDED_LOOKUPS) | {"genres", "genre_words", "schema_migrations"}
     assert tables - seeded - set(owned) == set(), "tables nobody owns"
     assert set(owned) - tables == set(), "owned tables that don't exist"
 
