@@ -24,7 +24,8 @@ Viewers only ever see "Channel 1–5"; the real names are used internally to fin
 tools/          Python: builds the catalogue from archive.org and Wikipedia, and writes the schedules
   catalogue.py    the command-line entry point (a thin shim over the package)
   rewind/         the package: store/ (the table owners), library/ (sources/, steps/ and shared helpers), services/
-                  (one module per command), cli; services import the library and the store, never each other
+                  (one module per command), backoffice/ (the back office's server and API), cli; services import the
+                  library and the store, never each other; only the front doors (cli, backoffice) import services
   tests/          pytest tests (no network)
 catalogue/      in git, hand-owned inputs only (tools never write here): corrections/uploads.json (hand corrections
                 to uploads), corrections/titles.json (to titles: matches, tags, ratings), lists/ (soaps, news,
@@ -49,6 +50,7 @@ web/            the site: Vite + TypeScript, five pages
   functions/      the one Pages Function: api/report.ts, POST /api/report, storing viewer reports in D1
   tests/          tests for the function (not in functions/, where Pages would take them for routes)
   e2e/            Playwright end-to-end tests (npm run e2e), with their own small fixtures in e2e/fixtures/
+  backoffice/     the back office's page (its own Vite build into backoffice-dist/, not committed, never deployed)
   wrangler.toml   the Pages project and its D1 binding; reports-schema.sql makes the D1 table
   .env            the public Turnstile site key for Report Issue
 ```
@@ -73,6 +75,23 @@ for you to disambiguate and feed back, and a name where it picked the stronger o
 in `reports/function_reports/requests_resolved_check.txt`. `--source recheck` re-searches already-known titles for copies without
 re-resolving. `catalogue/request_recurring.txt` holds whole channels and recurring competitions, which need their
 own process rather than this one-name-one-lookup command.
+
+**The back office.** A small website on this machine for adding titles by hand, started when needed with
+`python -I tools/catalogue.py backoffice` (it builds its page, serves it on 127.0.0.1 at any free port and opens the
+browser; Ctrl+C stops it). Its page starts from **finding the title**: one search over TVmaze and TMDB, titles already
+held marked, and "No results for your title, would you like to add manually?" only when nothing comes back.
+- **A listed show or film:** its labels are worked out and shown (any can be overridden; Save asks "are you sure?"
+  first). "Add TV/Film information to the database and search for copies?" saves it as a request and searches
+  archive.org for its copies in the background, as `request` does, showing how far it has got. When it finds
+  nothing, it asks for a link to attach.
+- **An event** (a match, a fight, a stand-up special, a concert), or anything added by hand: the archive.org link is
+  part of the form; the page shows the item's videos, plays the chosen one and checks it plays and is in English.
+- **A title already held:** "Search for more copies?", or "Wrong title?" to replace it with the right one.
+
+Before saving, the page shows what the schedule still lacks and which channels of every profile would take the
+title (and why the rest wouldn't). Every choice comes from the database, and every value is checked again by the
+server. Requests made here are rows in the database (`owner_requests`), so the database is backed up with
+`backup` (see [The data](#the-data)). `catalogue/requests.txt` and `request` still work for any request.
 
 **Which episodes.** Each channel is chosen from the tagged catalogue by its version 2 settings (see Profiles).
 Classic's channels take the shows, films and segments first shown on their network from 1990–2005 (CBBC children's
@@ -152,6 +171,8 @@ python -I tools/catalogue.py site                        # write the catalogue p
 python -I tools/catalogue.py data-reports NAME           # matches | tags | missing | enrichment-gaps (--field) -> reports/user_reports/NAME.md and .txt
 python -I tools/catalogue.py schedule                    # write web/public/schedules/<id>/ for every profile
 python -I tools/catalogue.py viewer-reports              # pull viewer reports, act on them, write reports/function_reports/reports.html
+python -I tools/catalogue.py backoffice                  # the back office: add a title by name or by link (see How it works)
+python -I tools/catalogue.py backup [--keep N]           # a checked copy of the whole database (REWIND_BACKUP_DIR)
 ```
 
 `crawl`, `match` and `programmes` are retired: titles come in by `request`, one at a time, each finished (resolved,
@@ -166,8 +187,11 @@ rerun. They share your connection with your own viewing, so archive.org may be s
 The catalogue, crawl state, loudness measurements and the caches of what archive.org, Wikipedia and TVmaze said
 are kept in one SQLite file, outside the project because it changes constantly and can be rebuilt:
 `%LOCALAPPDATA%\rewind-tv\rewind.db` on Windows, `~/.local/share/rewind-tv/rewind.db` elsewhere. Set
-`REWIND_DATABASE` to put it somewhere else. Every command prints where it is. It isn't in git: copy it somewhere
-safe if you want a backup. The database from before the overhaul is kept beside it as
+`REWIND_DATABASE` to put it somewhere else. Every command prints where it is. It isn't in git, and it holds what
+was asked for in the back office, so back it up: `python -I tools/catalogue.py backup` copies it (SQLite's online
+backup, so other commands can carry on), checks the copy, and keeps the newest seven in `REWIND_BACKUP_DIR` (else a
+"Rewind TV backups" folder in OneDrive). To restore one, stop everything that uses the database, delete any
+`rewind.db-wal` and `rewind.db-shm`, and copy the backup over `rewind.db` (or point `REWIND_DATABASE` at it). The database from before the overhaul is kept beside it as
 `rewind.legacy.<date>.db`; only pre-overhaul code can open it (`import-legacy` builds a new database from one).
 
 It can be queried with any SQLite tool. Each catalogue entry is a JSON document in `items.data`, with its
@@ -379,6 +403,9 @@ cd web && npm run typecheck && npm run lint && npm test && npx prettier --check 
 python -m pytest
 python -m ruff check tools
 ```
+
+The back office's page is covered by the same `typecheck`, `lint` and `test` (its tests drive the page's model with a
+fake server, and its steps in jsdom); `npm run build:backoffice` builds it.
 
 The end-to-end tests drive the site in headless Chromium. They serve their own fixtures from `web/e2e/fixtures/`
 (written by `node e2e/fixtures/make.ts`, one preset per awkward profile shape) instead of `web/public/`, fix the

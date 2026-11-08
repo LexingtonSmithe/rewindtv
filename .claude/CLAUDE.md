@@ -10,8 +10,8 @@
 >   the decisions already made, the questions to answer before implementing, and the red flags.
 > - **`.kiro/steering/historic-data-changes.md`**: any change that affects data already in the catalogue needs a
 >   warning first, then a targeted correction proposal, and waits for the owner's go-ahead.
-> - **`.kiro/specs/architecture/architecture.md`**: the architecture as it stands today, the target design, the
->   gap between them, and a flow diagram for each scenario.
+> - **`.kiro/specs/architecture/architecture.md`**: the architecture as it is: the layers, who writes what, how each
+>   piece works, a flow diagram for each scenario, the decisions, and what's still open.
 > - **`.kiro/specs/methodical-catalogue/`** and **`.kiro/specs/title-matching/`**: the specs being built now.
 >
 > In particular: `crawl`, `match` and `programmes` are being retired. Don't extend them. Don't add jobs onto
