@@ -29,7 +29,7 @@ def _channel_knobs(ch):
     return {"max_share": ch["max_share"], "max_per_day": ch["max_per_day"],
             "repeat_gap": ch["repeat_gap"] * HOUR, "max_loop_days": ch["max_loop_days"],
             "films_per_day": ch["films_per_day"], "min_film_gap": ch["min_film_gap"] * HOUR,
-            "news_every": ch["news_every"] * HOUR}
+            "news_every": ch["news_every"] * HOUR, "double_bills": ch["double_bills"]}
 
 
 def build_plan(cat, channel, seed=1997, titles=None, copies=None):

@@ -231,7 +231,7 @@ def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_t
         # films_per_day target permitting (schedule works the effective gap out the same way).
         "rules": {"max_share": settings["max_share"], "max_per_day": settings["max_per_day"],
                   "repeat_gap_hours": settings["repeat_gap"], "film_gap_hours": settings["min_film_gap"],
-                  "max_loop_days": settings["max_loop_days"]},
+                  "max_loop_days": settings["max_loop_days"], "double_bills": settings["double_bills"]},
         "channels": [channels[n] for n in sorted(channels)],
     }, indent=1, ensure_ascii=False), encoding="utf-8")
 

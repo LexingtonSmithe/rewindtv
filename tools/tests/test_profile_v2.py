@@ -143,6 +143,29 @@ def test_a_wrong_global_setting_is_caught():
         read("brother", {"version": 2, "settings": {"films_per_day": 0}, "channels": [{"number": 1}]})
 
 
+def test_double_bills_is_off_by_default_and_a_channel_can_override_it():
+    p = read("brother", {"version": 2, "channels": [{"number": 1}]})
+    assert p["settings"]["double_bills"] == 0 and p["channels"][0]["double_bills"] == 0
+    p = read("brother", {"version": 2, "settings": {"double_bills": 0.4},
+                         "channels": [{"number": 1}, {"number": 2, "double_bills": 0}]})
+    one, two = p["channels"]
+    assert one["double_bills"] == 0.4 and two["double_bills"] == 0   # inherited, and turned off for one channel
+
+
+@pytest.mark.parametrize("chance", [1.5, -0.1, True, "0.4"])
+def test_a_wrong_double_bills_chance_is_caught(chance):
+    with pytest.raises(ProfileError, match="double_bills"):
+        read("brother", {"version": 2, "settings": {"double_bills": chance}, "channels": [{"number": 1}]})
+    with pytest.raises(ProfileError, match="channel 1, double_bills"):
+        read("brother", {"version": 2, "channels": [{"number": 1, "double_bills": chance}]})
+
+
+def test_double_bills_reaches_the_layout_knobs():
+    from rewind.library import plan
+    ch = read("brother", {"version": 2, "settings": {"double_bills": 0.4}, "channels": [{"number": 1}]})["channels"][0]
+    assert plan._channel_knobs(ch)["double_bills"] == 0.4
+
+
 def test_exclude_items_are_kept_without_the_about_note():
     p = read("alex", {"version": 2, "exclude_items": {"_about": "why", "bad-id": "a horror film, not the show"},
                       "channels": [{"number": 1}]})

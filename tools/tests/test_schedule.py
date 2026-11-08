@@ -127,7 +127,8 @@ def test_a_catalogue_with_displaced_copies_builds_its_stats_without_a_keyerror(f
     titles = bridge.legacy_titles(completeness=completeness)
     cat = {"items": items, "updated": None}
     copies = build_copies(bridge.legacy_matches(), {t.get("key", t["id"]): t for t in items})
-    settings = {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3, "min_film_gap": 6, "max_loop_days": 365}
+    settings = {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3, "min_film_gap": 6, "max_loop_days": 365,
+                "double_bills": 0.0}
     folder = schedule.profile_folder("preset_0")
     schedule.schedule_profile(cat, folder, [], 1997, None, {}, None, 0, items, titles, copies, settings)
 
@@ -153,7 +154,8 @@ def test_schedule_writes_a_build_stamp_that_changes_on_a_rebuild(f2, tmp_path, m
     titles = bridge.legacy_titles(completeness=completeness)
     cat = {"items": items, "updated": "2026-01-01"}
     copies = build_copies(bridge.legacy_matches(), {t.get("key", t["id"]): t for t in items})
-    settings = {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3, "min_film_gap": 6, "max_loop_days": 365}
+    settings = {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3, "min_film_gap": 6, "max_loop_days": 365,
+                "double_bills": 0.0}
     folder = schedule.profile_folder("preset_0")
     stats_path = folder / "preset_0_stats.json"
 

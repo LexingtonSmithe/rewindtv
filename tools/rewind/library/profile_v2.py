@@ -167,6 +167,7 @@ GLOBAL_SETTINGS = {
     "news_every": (_int, 36),          # hours between news editions on a channel that has News-genre shows
     "repeat_gap": (_int, 3),           # hours before a show comes round again while anything else suits
     "max_per_day": (_int, 4),          # most times a show goes out in a day
+    "double_bills": (_number, 0.0),    # chance a long-runner's showing is two episodes back to back (0: never)
     "min_copy_confidence": (_copy_floor, None),   # keep a copy below this off the channel (None: no floor)
 }
 
