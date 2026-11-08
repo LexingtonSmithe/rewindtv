@@ -16,7 +16,8 @@ import re
 from .channels import ITV_RE
 from .listings import STAMP, parse_chapters
 from .programme_match import EXTRA, NOT_ENGLISH
-from .text import file_label, find_date, seconds, years_in
+from .steps.files import video_files
+from .text import file_label, find_date, years_in
 
 YEARS = (1990, 2008)
 ADVERT = re.compile(r"\badverts?\b|\badvertisements?\b|\bcommercials?\b|\bad ?breaks?\b|\btv ads?\b|\bads\b"
@@ -109,7 +110,6 @@ CATEGORY_NAMES = tuple(name for name, _ in CATEGORIES) + ("general",)   # what a
 NOT_FOR_CHILDREN = {"alcohol", "tobacco", "betting", "adult"}
 # What a children's channel takes from a general source
 FOR_CHILDREN = {"toys", "games", "cereal", "sweets", "fast food", "drinks", "food"}
-VIDEO = re.compile(r"\.(mp4|m4v|mkv|avi|mpe?g|mov|wmv|webm|ts|flv|vob)$", re.I)
 SHORTEST = 10       # an advert can be ten seconds
 MAX_FILES = 60      # per upload
 
@@ -162,16 +162,7 @@ def classify_advert(identifier, md, files, title, desc):
     problem = advert_problem(title, desc, year)
     if problem:
         return problem
-    videos = [f for f in files if VIDEO.search(f["name"])]
-    picks = []
-    for orig in (f for f in videos if f.get("source") == "original"):
-        pick = next((f for f in videos if f.get("source") == "derivative" and f.get("original") == orig["name"]
-                     and f["name"].lower().endswith(".mp4")), None)
-        if not pick and orig["name"].lower().endswith((".mp4", ".m4v")):
-            pick = orig
-        length = seconds((pick or {}).get("length") or orig.get("length") or 0)
-        if pick and length >= SHORTEST:
-            picks.append((pick, length))
+    picks = [(v["file"], v["length"]) for v in video_files(files) if v["length"] >= SHORTEST]
     if not picks:
         return "adverts: no browser-playable video"
     picks.sort(key=lambda p: p[0]["name"])

@@ -24,6 +24,7 @@ from ..programme_match import (
 )
 from ..sources.archive import item_metadata
 from ..text import EP_NUMBER, as_list, clean_description, file_label, find_date, norm, programme_name, seconds, years_in
+from .files import VIDEO, video_files
 
 EXCLUDE = re.compile(r"fanmade|full vhs|ident clean|idents clean|logo|dub\b", re.I)
 # "Central Television" etc. also match broadcasters elsewhere
@@ -36,7 +37,6 @@ OTHER_FIRST = re.compile(r"^(UK Horizons|Channel 5|Five\b|Sky|Cartoon|Nick|Disne
 # ("On the Waterfront", "Real Men"); their uploads start with the channel's own prefix. The same goes for
 # The Open Mind, a US public-TV interview show ("openmind_ep778" turned up as Pandora's Box).
 PUBLIC_ACCESS = re.compile(r"(cctv\d*vt|datv|pctv\d*|ctv\d+|vcam|orcam|mmctv|gnat|hctv|cat-?tv|openmind)[-_]", re.I)
-VIDEO = re.compile(r"\.(mp4|m4v|mkv|avi|mpe?g|mov|wmv|webm|ts|flv|vob)$", re.I)
 # Children's programming may go back to 1984; everything else starts in 1990.
 CHILDREN = re.compile(r"CITV|Children's ITV|CBBC|Children's BBC|\bkids\b|children's", re.I)
 OFF_AIR = re.compile(r"advert|continuity|recording|broadcast|vhs rip|teletext|british television|ad break|commercials|off.air|overnight|\| ", re.I)  # noqa: E501
@@ -173,12 +173,8 @@ def classify_episode(identifier, md, files, title, desc, prog):
         return f" {norm(f['name'].rsplit('/', 1)[0])} " if "/" in f["name"] else None
 
     named = picked and any(prog["norm"] in (folder(f) or "") for f in originals)
-    for orig in originals:
-        pick = next((f for f in videos if f.get("source") == "derivative" and f.get("original") == orig["name"]
-                     and f["name"].lower().endswith(".mp4")), None)
-        if not pick and orig["name"].lower().endswith((".mp4", ".m4v")):
-            pick = orig
-        length = seconds((pick or {}).get("length") or orig.get("length") or 0)
+    for video in video_files(files):   # (originals with no playable copy were never picked)
+        orig, pick, length = video["original"], video["file"], video["length"]
         label = file_label(orig["name"])
         # In a series upload each file is checked too: uploaders mix in extras and things from other years.
         if ((EXTRA.search(label) and not kept_as_special(label, prog)) or (MODERN_RIP.search(label) and not picked)
@@ -190,7 +186,7 @@ def classify_episode(identifier, md, files, title, desc, prog):
             continue
         if named and folder(orig) and prog["norm"] not in folder(orig):
             continue
-        if pick and shortest <= length <= EPISODE_LEN[1]:
+        if shortest <= length <= EPISODE_LEN[1]:
             picks.append((pick, length))
     if not picks:
         return "no browser-playable episode-length video"
