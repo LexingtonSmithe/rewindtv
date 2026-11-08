@@ -1,8 +1,11 @@
 """The back office's form and the request it becomes (back-office design 2, 3, task 4): each kind's form turned into a
 request; a missing required field and a bad date refused with their field; and back again."""
+import json
+
 import pytest
 
 from rewind.backoffice.forms import from_request, problems_json, rules, to_request
+from rewind.config import ROOT
 from rewind.library.link_requests import LinkRequest, Listing, Spot, check
 
 SHOW = {"link": "https://archive.org/details/red-dwarf-s01e02", "kind": "show",
@@ -96,3 +99,15 @@ def test_a_request_goes_back_to_the_same_form():
 
 def test_problems_as_the_api_answers_them():
     assert problems_json(rules({**FILM, "listing": None})) == [{"field": "listing", "message": "choose a listing"}]
+
+
+SHARED = json.loads((ROOT / "web" / "backoffice" / "rules-cases.json").read_text(encoding="utf-8"))["cases"]
+
+
+@pytest.mark.parametrize("case", SHARED, ids=[c["name"] for c in SHARED])
+def test_the_rules_match_the_page_case_for_case(case):
+    """rules-cases.json is run by the page's rules.test.ts too: the page and the server can't drift."""
+    got = rules(case["form"])
+    assert sorted(p.field for p in got) == case["fields"]
+    if "messages" in case:
+        assert [p.message for p in got] == case["messages"]

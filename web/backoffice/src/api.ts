@@ -1,0 +1,77 @@
+// Typed calls to the back office's server, one per endpoint (back-office design 3). A refusal the page can show
+// beside its fields (422) comes back as an ApiError with its problems; the write lock held elsewhere (409) with the
+// holder's message.
+import type {
+  BackupAnswer,
+  Candidate,
+  FileChecks,
+  FormJson,
+  HeldEvent,
+  ItemAnswer,
+  Kind,
+  Lookups,
+  PreviewAnswer,
+  Problem,
+  SaveAnswer,
+  WouldDelete,
+} from './types';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly problems: Problem[] = [],
+  ) {
+    super(message);
+  }
+}
+
+type Fetch = typeof fetch;
+let fetcher: Fetch = (...args) => fetch(...args);
+
+/** For tests: answer calls without a server. */
+export function useFetch(f: Fetch): void {
+  fetcher = f;
+}
+
+async function call<T>(path: string, body?: unknown): Promise<T> {
+  const init: RequestInit =
+    body === undefined
+      ? { method: 'GET' }
+      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const answer = await fetcher(path, init);
+  const data = (await answer.json().catch(() => ({}))) as {
+    problems?: Problem[];
+    error?: string;
+  } & Record<string, unknown>;
+  if (!answer.ok) {
+    const problems = data.problems ?? [];
+    const message = data.error ?? (problems.map((p) => p.message).join('; ') || `error ${answer.status}`);
+    throw new ApiError(answer.status, message, problems);
+  }
+  return data as T;
+}
+
+const query = (params: Record<string, string | number | null | undefined>): string =>
+  new URLSearchParams(
+    Object.entries(params)
+      .filter((e): e is [string, string | number] => e[1] !== null && e[1] !== undefined)
+      .map(([k, v]) => [k, String(v)]),
+  ).toString();
+
+export const getLookups = (): Promise<Lookups> => call('/api/lookups');
+export const getItem = (link: string): Promise<ItemAnswer> => call(`/api/item?${query({ link })}`);
+export const getFileChecks = (identifier: string, file: string): Promise<FileChecks> =>
+  call(`/api/file-checks?${query({ identifier, file })}`);
+export const getListings = (kind: Kind, name: string, year?: number | null): Promise<{ candidates: Candidate[] }> =>
+  call(`/api/listings?${query({ kind, name, year })}`);
+export const getEvents = (q: string): Promise<{ events: HeldEvent[] }> => call(`/api/events?${query({ q })}`);
+export const getBackup = (): Promise<BackupAnswer> => call('/api/backup');
+export const postPreview = (form: FormJson): Promise<PreviewAnswer> => call('/api/preview', form);
+export const postSave = (form: FormJson): Promise<SaveAnswer> => call('/api/save', form);
+export const postReplace = (
+  replace: string,
+  form: FormJson,
+  confirm: boolean,
+): Promise<{ would_delete?: WouldDelete; deleted: WouldDelete | false } & Partial<SaveAnswer>> =>
+  call('/api/replace', { replace, form, confirm });
