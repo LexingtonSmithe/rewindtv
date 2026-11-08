@@ -1,5 +1,8 @@
 import { byId } from '../lib/dom';
 
+/** How loud the set's own sounds (hiss, clunk) are, over the levels below: half, so they sit under the programmes. */
+const EFFECTS_VOLUME = 0.5;
+
 /**
  * Everything drawn over the picture: analogue snow (with its hiss), the test card, the power-on line, the roll
  * as a picture locks on, the channel number, captions and the "NEXT" strip.
@@ -149,7 +152,7 @@ export class Screen {
     const ac = this.audio;
     if (!ac || this.hissLevel === 0) return;
     const t = ac.currentTime;
-    const level = 0.25 * this.hissLevel;
+    const level = 0.25 * EFFECTS_VOLUME * this.hissLevel;
 
     const thump = ac.createOscillator();
     thump.type = 'sine';
@@ -179,6 +182,6 @@ export class Screen {
 
   private updateHiss(): void {
     if (this.noise && this.audio)
-      this.noise.gain.setTargetAtTime(this.snowing ? 0.04 * this.hissLevel : 0, this.audio.currentTime, 0.05);
+      this.noise.gain.setTargetAtTime(this.snowing ? 0.04 * EFFECTS_VOLUME * this.hissLevel : 0, this.audio.currentTime, 0.05);
   }
 }
