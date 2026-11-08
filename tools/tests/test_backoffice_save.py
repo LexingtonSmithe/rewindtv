@@ -96,12 +96,12 @@ def test_an_invalid_override_is_refused_and_nothing_written(web):
 
 def test_the_lock_held_by_another_command_gives_409_and_writes_nothing(web):
     with connect.transaction() as conn:
-        conn.execute("INSERT INTO write_lock (id, command, pid, host, since) VALUES (1, 'schedule', 1, ?, 'then')",
+        conn.execute("INSERT INTO run_locks (command, pid, host, since) VALUES ('migrate-schema', 1, ?, 'then')",
                      (socket.gethostname() + "-elsewhere",))
     before = rows()
     status, got = api.post_save(HOOK)
-    assert status == 409 and got["holder"] == {"command": "schedule", "since": "then"}
-    assert rows() == before and lock.holder()["command"] == "schedule"   # (not taken over, not released)
+    assert status == 409 and got["holder"] == {"command": "migrate-schema", "since": "then"}
+    assert rows() == before and lock.holder()["command"] == "migrate-schema"   # (not taken over, not released)
 
 
 def test_a_wrong_titles_json_refuses_the_save(web, monkeypatch):
@@ -149,3 +149,13 @@ def test_replacing_nothing_is_refused(web):
 def test_save_and_replace_are_routed():
     assert api.ROUTES[("POST", "/api/save")] is api.post_save
     assert api.ROUTES[("POST", "/api/replace")] is api.post_replace
+
+
+def test_a_save_goes_ahead_while_another_command_runs(web, monkeypatch):
+    """A long `loudness` or `request` run no longer refuses a save (write-lock R2.3): it's one short transaction."""
+    with connect.transaction() as conn:
+        conn.execute("INSERT INTO run_locks (command, pid, host, since) VALUES ('loudness', 1, ?, 'then')",
+                     (socket.gethostname() + "-elsewhere",))
+    status, got = api.post_save(HOOK)
+    assert status == 200 and got["outcome"] == "added"
+    assert [h["command"] for h in lock.holders()] == ["loudness"]   # (its guard left alone; the save took none)

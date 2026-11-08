@@ -197,7 +197,12 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 - archive.org is slow: a first byte can take 20s, a seek 10s more, and it returns occasional 503s. Crawls and
   loudness runs take hours. Run them in the background, and remember they share the user's connection with
   their own viewing.
-- Don't start two crawls at once.
+- **Run guards, not a database lock** (write-lock spec): each writing command holds a guard for its own name, so a
+  second run of the same command is refused, naming the holder, while different commands run together; each save
+  is one short transaction, SQLite queueing the rest (`connect.Busy` after 60s). `migrate-schema` and
+  `import-legacy` run alone. Never ask a source or run ffmpeg inside `connect.transaction()`: the test suite
+  fails it (`connect.no_transaction`). A save that reads a title, waits, then writes it reads it again inside the
+  save (as `tag_stored` and `save_one` do).
 - `.gitattributes` forces LF line endings. Prettier formats TS and CSS but ignores HTML.
 - TypeScript is set to `noUncheckedIndexedAccess`; ESLint is strict, with `no-non-null-assertion` off.
 - Header CSS: `.nav > a` and `.menu summary` share one rule so the buttons match. The tape-info `details` styles
@@ -389,9 +394,9 @@ copies searched for, or by link. (`catalogue/requests.txt` and `request` still w
   gitignored and never deployed), serves on 127.0.0.1 at any free port, and opens the browser. Ctrl+C stops it.
 - **Safe on this machine only:** it binds to the loopback address; every request's `Host`, and every POST's `Origin`,
   must be its own address, and POSTs must be JSON. No login.
-- **The write lock is taken for each save only** (and for a copy search's whole run), so `schedule`, `loudness` and
-  the rest can run while it's open. A save or search that finds the lock held is refused with who holds it (409), and
-  the form keeps what was typed.
+- **Nothing it does blocks a command:** a save takes no guard (one at a time in the server, one transaction each),
+  and a copy search holds only `back office search` (one search at a time). Only `migrate-schema` or
+  `import-legacy` running refuses them (409 naming it), and the form keeps what was typed.
 - **Every choice comes from the database** (`/api/lookups`); the server checks every value again (the page's
   `rules.ts` and the server's `forms.py` share `web/backoffice/rules-cases.json`, so they can't drift).
 - **The page's steps (back-office R7):** **find the title** first (one box over TVmaze and TMDB, `/api/find`; each
@@ -402,7 +407,7 @@ copies searched for, or by link. (`catalogue/requests.txt` and `request` still w
 - **A listed show or film:** "Add TV/Film information to the database and search for copies?" saves the title as a
   name request (`requested_via = name`, kept with no copy) and runs the request search for it
   (`services/request.request_one`, the same `retrieve`/`save_title` as the command) as a **background job**
-  (`backoffice/jobs.py`: one at a time, the write lock for its whole run; the page asks `/api/jobs` once a second and
+  (`backoffice/jobs.py`: one at a time, under the `back office search` guard; the page asks `/api/jobs` once a second and
   shows its progress, then the episodes now with a copy by series). Nothing found: "Unable to find copies, do you
   have a link you would like to attach to this programme data?" opens the link box for the now-held title.
 - **The link is part of the form** for an event, a title added by hand (any kind: an unlisted show is
@@ -427,7 +432,7 @@ The owner's requests are rows in `owner_requests`, not files in git, so the whol
 
 - Backups go in `REWIND_BACKUP_DIR`, else `%OneDrive%\Rewind TV backups`, named `rewind-<UTC yyyymmddThhmmssZ>.db`.
   With neither, it stops and says to set `REWIND_BACKUP_DIR`.
-- SQLite's online backup (`store/connect.copy_to`), so it takes no write lock and other commands carry on; the copy
+- SQLite's online backup (`store/connect.copy_to`), so it takes no guard and other commands carry on; the copy
   is checked (`PRAGMA integrity_check`) as a `.partial` and only renamed once sound. The newest N (7) are kept.
 - The back office shows when the last backup was made and how many saves have been made since.
 - **To restore:** stop everything that uses the database (the back office, any command), copy a backup over

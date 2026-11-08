@@ -95,7 +95,7 @@ class Jobs:
             error = str(e) or e.__class__.__name__
         finally:
             try:
-                lock.release()
+                lock.release(LOCK_NAME)
             finally:
                 connect.close()   # (this thread's connection)
                 # (only now does the page see it end: the lock is back and another job may start)

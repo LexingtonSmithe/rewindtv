@@ -68,6 +68,8 @@ Answer these, briefly, in the plan or the reply:
 - A new loop over the whole catalogue where a list would do.
 - A new field with a bare, ambiguous name (`confidence`, `score`, `status`) that another measure could share.
 - Code that only works because it runs after another command.
+- Network (a source, archive.org, ffmpeg) inside a database transaction, or a save that writes back a title read
+  before a wait without reading it again: the write lock is per command now, so another writer may have changed it.
 
 When the target shape and a quick fix disagree, say so and offer both: the quick fix's cost to the architecture,
 and what doing it properly takes. The owner decides; don't silently take the shortcut.

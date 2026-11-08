@@ -10,7 +10,7 @@ import re
 import sys
 from collections import Counter
 
-from ...store import archive, copies, lookups, owner_requests, titles
+from ...store import archive, connect, copies, lookups, owner_requests, titles
 from .. import listed, lists
 from ..corrections import film_hand, hand_corrections
 from ..films import archive_subjects, old_genres
@@ -1000,22 +1000,28 @@ def tag_stored(key, gathered=None, hand_map=None):
     """Tag one stored title and save its labels and renown through the store's owners (one `titles.save`): the labels
     worked out by the rules, the renown ranked among the stored titles' sources, both stamped with their rules
     versions. `gathered` is gather()'s answer if the caller already asked outside (so the network work can be done
-    before a transaction). Returns the saved Title."""
-    title = titles.title(key)
-    found = copies.of_title(key)
+    before a transaction). Returns the saved Title.
+
+    The network part (`gather`) comes first; then, in one transaction, the title and its copies are read again and
+    that fresh Title is tagged and saved, so a change another writer made while TMDB or TVmaze was being asked (an
+    episode added, a copy placed) is kept, never overwritten by the title as it was before the wait (write-lock
+    R3)."""
     hand_map = hand_corrections() if hand_map is None else hand_map
-    gathered = gathered or gather(title)
-    shows = tape = None
-    if title["kind"] == "segment":
-        if not found:   # its genres come from the tape: with no tape placed on it there is nothing to work them from
-            print(f"  {key}: no tape placed on this segment, left as it was", file=sys.stderr)
-            return title
-        tape, shows = tape_of(found), {norm(n): g for n, g in titles.show_genres().items()}
-    tag_title(title, gathered, found, hand_map, shows, tape, requested_values(owner_requests.of_title(key)))
-    raw = title.pop("raw_renown")
-    title["renown"] = renown.score(raw, titles.renown_sources(exclude_key=key))
-    title["stamps"] = {**title["stamps"], "tag": TAG_VERSION, "renown": RENOWN_VERSION}
-    titles.save(title)
+    gathered = gathered or gather(titles.title(key))
+    with connect.transaction():
+        title = titles.title(key)
+        found = copies.of_title(key)
+        shows = tape = None
+        if title["kind"] == "segment":
+            if not found:   # its genres come from the tape: with no tape placed on it there is nothing to work them from
+                print(f"  {key}: no tape placed on this segment, left as it was", file=sys.stderr)
+                return title
+            tape, shows = tape_of(found), {norm(n): g for n, g in titles.show_genres().items()}
+        tag_title(title, gathered, found, hand_map, shows, tape, requested_values(owner_requests.of_title(key)))
+        raw = title.pop("raw_renown")
+        title["renown"] = renown.score(raw, titles.renown_sources(exclude_key=key))
+        title["stamps"] = {**title["stamps"], "tag": TAG_VERSION, "renown": RENOWN_VERSION}
+        titles.save(title)
     return title
 
 

@@ -8,6 +8,7 @@ from . import __doc__ as PACKAGE_DOC
 from .config import DATABASE, ROOT
 from .library.channels import ON_AIR
 from .library.profiles import all_profile_ids
+from .store.connect import Busy
 from .store.migrations import SchemaBehind
 
 
@@ -92,7 +93,7 @@ def main(argv=None):
     from .library.lists import BadList
     try:
         run_command(args)
-    except (SchemaBehind, BadCorrections, BadList) as e:   # migrate-schema first; or fix the hand file named
+    except (SchemaBehind, Busy, BadCorrections, BadList) as e:   # migrate-schema first; busy; or fix the hand file
         sys.exit(str(e))
 
 

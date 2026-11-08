@@ -14,7 +14,7 @@ import time
 import urllib.error
 import urllib.parse
 
-from ...store import caches
+from ...store import caches, connect
 from .archive import fetch_json
 
 TVMAZE = "https://api.tvmaze.com"
@@ -52,6 +52,7 @@ def get(source, path, params=None, trim=lambda r: r, refresh=False):
         cached = caches.web_cache_get(cache_key)
         if cached is not caches.MISSING:
             return cached
+    connect.no_transaction(f"asking {source} for {path}")
     if source == "tmdb":
         key = tmdb_key()
         if not key:
@@ -90,6 +91,7 @@ def cached(key, fn):
     value = caches.web_cache_get(key)
     if value is not caches.MISSING:
         return value
+    connect.no_transaction(f"fetching {key}")
     time.sleep(0.5)  # be polite to free APIs
     try:
         value = fn()

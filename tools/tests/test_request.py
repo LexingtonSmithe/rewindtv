@@ -291,11 +291,11 @@ def test_one_names_failure_does_not_lose_the_earlier_titles(world, monkeypatch, 
 
 
 def test_a_second_writer_is_refused_naming_the_holder(world, tmp_path, capsys):
-    lock.acquire("loudness")
+    lock.acquire("request")
     with pytest.raises(SystemExit) as stop:
         request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
-    lock.release()
-    assert "loudness" in str(stop.value) and titles.title_keys() == []
+    lock.release("request")
+    assert "request" in str(stop.value) and titles.title_keys() == []
 
 
 def test_the_lock_is_given_back_when_the_run_ends(world, tmp_path):

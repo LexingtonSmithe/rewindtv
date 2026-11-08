@@ -8,6 +8,7 @@ import urllib.request
 
 from ...config import UA
 from ...store import archive as archive_store
+from ...store import connect
 
 METADATA_AT_ONCE = threading.BoundedSemaphore(4)   # asked for 4 at a time at most...
 METADATA_PAUSE = 0.25                              # ...each with a moment's pause after
@@ -29,6 +30,7 @@ def item_metadata(identifier):
     mustn't leave an item behind."""
     meta = archive_store.raw_metadata(identifier)
     if meta is None:
+        connect.no_transaction(f"archive.org's metadata for {identifier}")
         with METADATA_AT_ONCE:
             meta = fetch_json("https://archive.org/metadata/" + identifier)
             time.sleep(METADATA_PAUSE)
@@ -50,6 +52,7 @@ def video_url(t):
 def probe_link(identifier, file_name):
     """Fetch the first KB of the video: "ok" if it loads, "gone" if archive.org answers with a 4xx (it's not there),
     "failed" for anything else (a 5xx, a timeout: archive.org has the odd bad day, so one doesn't condemn it)."""
+    connect.no_transaction(f"checking {identifier}/{file_name} plays")
     try:
         req = urllib.request.Request(download_url(identifier, file_name), headers={**UA, "Range": "bytes=0-1023"})
         with urllib.request.urlopen(req, timeout=45) as r:

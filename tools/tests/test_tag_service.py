@@ -128,10 +128,10 @@ def test_a_wrong_hand_correction_stops_it_before_anything_is_saved(catalogue):
 
 
 def test_a_second_writer_is_refused(catalogue):
-    lock.acquire("request")
-    with pytest.raises(SystemExit, match="request"):
+    lock.acquire("tag")
+    with pytest.raises(SystemExit, match="tag"):
         service.run(catalogue)
-    lock.release()
+    lock.release("tag")
 
 
 def test_copies_are_left_alone(catalogue):

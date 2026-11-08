@@ -14,6 +14,15 @@ def prog():
 
 
 @pytest.fixture(scope="session", autouse=True)
+def no_network_inside_a_transaction():
+    """write-lock R2.1: a source asked (or ffmpeg run) inside a database transaction fails the test."""
+    from rewind.store import connect
+    connect.GUARD_NETWORK = True
+    yield
+    connect.GUARD_NETWORK = False
+
+
+@pytest.fixture(scope="session", autouse=True)
 def catalogue_unchanged():
     """catalogue/ is byte-for-byte the same after the whole run as before it (R5.1)."""
     from catalogue_guard import snapshot

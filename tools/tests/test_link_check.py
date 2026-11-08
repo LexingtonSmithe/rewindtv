@@ -81,10 +81,10 @@ def test_titles_left_with_nothing_to_play_are_listed(held):
 
 
 def test_a_second_writer_is_refused(held):
-    lock.acquire("request")
-    with pytest.raises(SystemExit, match="request"):
+    lock.acquire("link-check")
+    with pytest.raises(SystemExit, match="link-check"):
         service.run(probe=Probe(), now=NOW)
-    lock.release()
+    lock.release("link-check")
 
 
 def test_the_step_decides_each_outcome():

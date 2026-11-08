@@ -35,7 +35,7 @@ def test_nothing_outside_the_store_opens_the_database():
 F2 = STORE
 # Which F2 owner writes which tables (the architecture doc's "who writes what"; plan phase A). Nothing else may.
 F2_OWNERS = {
-    "lock.py": {"write_lock"},
+    "lock.py": {"run_locks"},
     "archive.py": {"archive_items", "media_files", "adverts"},
     "loudness.py": {"loudness"},
     "titles.py": {"titles", "shows", "films", "segments", "events", "episodes", "title_genres", "title_countries",

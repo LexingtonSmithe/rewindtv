@@ -332,23 +332,30 @@ def _checked(form):
     return request, None
 
 
+def _schema_command_running():
+    """A 409 answer if `migrate-schema` or `import-legacy` is running (they run alone: write-lock R1.3), else None."""
+    busy = next((h for h in lock.holders() if h["command"] in lock.EXCLUSIVE), None)
+    if busy is None:
+        return None
+    return 409, {"error": f"`{busy['command']}` is running (pid {busy['pid']} on {busy['host']}, since "
+                          f"{busy['since']}): wait for it to finish.",
+                 "holder": {"command": busy["command"], "since": busy["since"]}}
+
+
 def _locked_save(request, replacing=None):
-    """save_one under the write lock, taken for this save only (R1.3). 409 with the holder if another command has it;
-    the page keeps the form."""
+    """save_one, one save at a time in this server. No run guard: the save is one short transaction, and other
+    commands running alongside don't stop it (write-lock R2.3); only a schema command does (409). The page keeps the
+    form."""
     hand = hand_corrections()
     wrong = check_all_hand(hand)
     if wrong:
         return problem("corrections", "catalogue/corrections/titles.json has a wrong value (" + ", ".join(
             sorted(wrong)) + "): fix it first")
+    refused = _schema_command_running()
+    if refused:
+        return refused
     with _saving:
-        try:
-            lock.acquire("back office")
-        except lock.Locked as e:
-            return 409, {"error": str(e), "holder": {"command": e.holder["command"], "since": e.holder["since"]}}
-        try:
-            saved = link_request.save_one(request, hand, replacing=replacing)
-        finally:
-            lock.release()
+        saved = link_request.save_one(request, hand, replacing=replacing)
     if isinstance(saved, Divert):
         return problem("save", saved.reason)
     with _previews_lock:

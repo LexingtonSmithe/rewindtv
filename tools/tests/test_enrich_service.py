@@ -160,10 +160,10 @@ def test_an_unknown_field_is_refused(catalogue):
 
 
 def test_a_second_writer_is_refused(catalogue):
-    lock.acquire("request")
-    with pytest.raises(SystemExit, match="request"):
+    lock.acquire("enrich")
+    with pytest.raises(SystemExit, match="enrich"):
         service.run(catalogue[0], "title-summary")
-    lock.release()
+    lock.release("enrich")
 
 
 def test_it_writes_nothing_beside_its_own_reports(catalogue, tmp_path):

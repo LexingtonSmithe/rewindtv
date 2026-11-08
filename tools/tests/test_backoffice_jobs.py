@@ -80,12 +80,13 @@ def test_while_it_runs_its_progress_can_be_asked_and_a_second_is_refused(web):
     assert searched == ["tvmaze:368"] and api.get_jobs({})[1]["job"] is None
 
 
-def test_the_write_lock_held_elsewhere_is_refused_and_nothing_starts(web):
+def test_a_schema_command_running_refuses_a_search_and_nothing_starts(web):
+    """Another command running doesn't stop a search now (write-lock R1.1); a schema command does (R1.3)."""
     with connect.transaction() as conn:
-        conn.execute("INSERT INTO write_lock (id, command, pid, host, since) VALUES (1, 'loudness', 1, ?, 'then')",
+        conn.execute("INSERT INTO run_locks (command, pid, host, since) VALUES ('migrate-schema', 1, ?, 'then')",
                      (socket.gethostname() + "-elsewhere",))
     status, got = api.post_request(SHOW)
-    assert status == 409 and got["holder"]["command"] == "loudness"
+    assert status == 409 and got["holder"]["command"] == "migrate-schema"
     assert api.JOBS.running() is None
 
 
@@ -126,3 +127,14 @@ def test_an_unknown_job_is_a_404(web):
 def test_the_search_is_routed():
     assert api.ROUTES[("POST", "/api/request")] is api.post_request
     assert api.ROUTES[("GET", "/api/jobs")] is api.get_jobs
+
+
+def test_a_search_runs_alongside_another_command(web):
+    """A `request` run elsewhere doesn't stop a back-office search (write-lock R1.1): each holds its own guard."""
+    with connect.transaction() as conn:
+        conn.execute("INSERT INTO run_locks (command, pid, host, since) VALUES ('request', 1, ?, 'then')",
+                     (socket.gethostname() + "-elsewhere",))
+    status, got = api.post_request(SHOW)
+    assert status == 202
+    assert finished(got["job"])["state"] == "done"
+    assert [h["command"] for h in lock.holders()] == ["request"]

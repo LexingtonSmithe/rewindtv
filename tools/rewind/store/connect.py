@@ -13,6 +13,46 @@ from ..config import DATABASE
 from .migrations import LATEST, CannotMigrate, SchemaBehind  # noqa: F401 (LATEST: the schema the code expects)
 
 _local = threading.local()
+BUSY_TIMEOUT = 60       # seconds a save waits for another writer's transaction before giving up (R2.2)
+GUARD_NETWORK = False   # the test suite turns this on: a source asked inside a transaction is then an error (R2.1)
+
+
+class Busy(RuntimeError):
+    """A save waited the connection's timeout for another writer's transaction and gave up (write-lock R2.2)."""
+
+
+class InTransaction(RuntimeError):
+    """Network (or another long wait) inside a database transaction: do it before the save (write-lock R2.1)."""
+
+
+def no_transaction(what):
+    """Called by the sources before they reach the network (and by loudness before ffmpeg): with GUARD_NETWORK on,
+    refuses when this thread is inside a transaction. Production pays one attribute look-up."""
+    if GUARD_NETWORK:
+        conn = getattr(_local, "conn", None)
+        if conn is not None and conn.in_transaction:
+            raise InTransaction(f"{what} inside a database transaction: do it before the save")
+
+
+def _running_commands():
+    """The commands holding a run guard (read here, not through store/lock.py, which imports this module)."""
+    import socket
+
+    from .processes import alive
+    try:
+        rows = connection().execute("SELECT command, pid, host FROM run_locks ORDER BY since").fetchall()
+    except sqlite3.Error:
+        return []
+    host = socket.gethostname()
+    return [c for c, pid, h in rows if h != host or alive(pid)]
+
+
+def _busy(error):
+    """The Busy for a save that timed out, naming the commands running."""
+    running = _running_commands()
+    named = " and ".join(f"`{c}`" for c in running)
+    return Busy(f"The database stayed busy for {BUSY_TIMEOUT:g}s" + (f" ({named} {'is' if len(running) == 1 else 'are'} running)"
+                                                       if running else "") + f": try again. ({error})")
 _checked = {}   # path -> the file's mtime when it was last verified, so a connection per thread isn't a check each
 
 
@@ -31,7 +71,8 @@ def chunks(items, size=500):
 def check(conn, path):
     """Refuse a file that isn't an F2 database (CannotMigrate) or is behind the code (SchemaBehind)."""
     tables = {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    if "schema_migrations" not in tables or "write_lock" not in tables or "media_files" not in tables:
+    if "schema_migrations" not in tables or "media_files" not in tables or not (
+            "run_locks" in tables or "write_lock" in tables):   # (write_lock before migration 16)
         raise CannotMigrate(f"{path} is not an F2 database (the new schema is made by `import-legacy`)")
     latest = conn.execute("SELECT MAX(number) FROM schema_migrations").fetchone()[0] or 0
     if latest < LATEST:
@@ -47,7 +88,7 @@ def connection():
         close()
         if not path.exists():
             raise FileNotFoundError(f"No F2 database at {path} (build one with `import-legacy`)")
-        conn = sqlite3.connect(path, timeout=60, isolation_level=None)   # autocommit unless in transaction()
+        conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT, isolation_level=None)   # autocommit unless in transaction()
         try:
             conn.execute("PRAGMA foreign_keys=ON")
             if _checked.get(path) != path.stat().st_mtime_ns:
@@ -106,7 +147,12 @@ def transaction():
             conn.execute("RELEASE nested")
             raise
         return
-    conn.execute("BEGIN IMMEDIATE")
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+    except sqlite3.OperationalError as e:
+        if "locked" in str(e) or "busy" in str(e):
+            raise _busy(e) from e
+        raise
     try:
         yield conn
         conn.execute("COMMIT")

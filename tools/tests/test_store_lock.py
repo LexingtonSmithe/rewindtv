@@ -1,4 +1,5 @@
-"""The write lock (foundations R4) and the F2 connection (plan A1)."""
+"""The run guards (write-lock spec: one run per command, different commands together, the schema commands
+alone) and the F2 connection (plan A1)."""
 import os
 import shutil
 import socket
@@ -12,9 +13,9 @@ from rewind.store.migrations import CannotMigrate, SchemaBehind
 
 
 def plant(command="request", pid=999999, host=None, since="2026-01-01T00:00:00+00:00"):
-    """A lock row as another process would have left it."""
+    """A guard as another process would have left it."""
     with connect.transaction() as conn:
-        conn.execute("INSERT OR REPLACE INTO write_lock (id, command, pid, host, since) VALUES (1, ?, ?, ?, ?)",
+        conn.execute("INSERT OR REPLACE INTO run_locks (command, pid, host, since) VALUES (?, ?, ?, ?)",
                      (command, pid, host or socket.gethostname(), since))
 
 
@@ -27,43 +28,80 @@ def test_acquire_records_the_holder_and_release_clears_it(f2):
     assert lock.holder() is None
 
 
-def test_a_second_acquire_is_refused_naming_the_holder(f2):
+def test_a_second_run_of_the_same_command_is_refused_naming_the_holder(f2):
     lock.acquire("request")
     with pytest.raises(lock.Locked) as refused:
-        lock.acquire("tag")
+        lock.acquire("request")
     message = str(refused.value)
     assert "`request`" in message and f"pid {os.getpid()}" in message and refused.value.holder["since"] in message
     lock.release()
 
 
 def test_a_dead_holder_is_taken_over_and_it_says_so(f2, monkeypatch, capsys):
-    plant("loudness", pid=424242)
-    monkeypatch.setattr(lock, "_alive", lambda pid: False)
+    plant("request", pid=424242)
+    monkeypatch.setattr(lock, "_alive", lambda pid: pid != 424242)   # (only the planted one is gone)
     lock.acquire("request")
-    assert lock.holder()["command"] == "request"
-    assert "Taking over the write lock from `loudness` (pid 424242" in capsys.readouterr().err
+    assert lock.holder()["pid"] == os.getpid()
+    assert "Taking over the write lock from `request` (pid 424242" in capsys.readouterr().err
     lock.release()
 
 
 def test_a_live_holder_is_not_taken_over(f2, monkeypatch):
-    plant("loudness", pid=424242)
+    plant("request", pid=424242)
     monkeypatch.setattr(lock, "_alive", lambda pid: True)
     with pytest.raises(lock.Locked):
         lock.acquire("request")
-    assert lock.holder()["command"] == "loudness"
+    assert lock.holder("request")["pid"] == 424242
 
 
 def test_a_holder_on_another_machine_is_never_taken_over(f2, monkeypatch):
-    plant("loudness", pid=424242, host="some-other-machine")
+    plant("request", pid=424242, host="some-other-machine")
     monkeypatch.setattr(lock, "_alive", lambda pid: False)   # (can't be known from here, so not asked)
     with pytest.raises(lock.Locked):
         lock.acquire("request")
 
 
-def test_release_leaves_someone_elses_lock_alone(f2):
+def test_release_leaves_someone_elses_lock_alone(f2, monkeypatch):
     plant("loudness", pid=424242)
+    monkeypatch.setattr(lock, "_alive", lambda pid: True)
     lock.release()
     assert lock.holder()["command"] == "loudness"
+
+
+def test_different_commands_run_at_the_same_time(f2, monkeypatch):
+    """A long `loudness` run no longer keeps a `request` (or anything else) out: write-lock R1.1."""
+    plant("loudness", pid=424242)
+    monkeypatch.setattr(lock, "_alive", lambda pid: True)
+    lock.acquire("request")
+    lock.acquire("tag")
+    assert sorted(h["command"] for h in lock.holders()) == ["loudness", "request", "tag"]
+    lock.release("request")
+    assert sorted(h["command"] for h in lock.holders()) == ["loudness", "tag"]
+    lock.release()
+    assert [h["command"] for h in lock.holders()] == ["loudness"]
+
+
+def test_a_schema_command_runs_alone(f2, monkeypatch):
+    """migrate-schema and import-legacy change the database's shape: refused while anything runs, and holding everything
+    else off while they run (R1.3)."""
+    monkeypatch.setattr(lock, "_alive", lambda pid: True)
+    plant("loudness", pid=424242)
+    with pytest.raises(lock.Locked, match="`import-legacy` must run alone: `loudness`"):
+        lock.acquire("import-legacy")
+    with connect.transaction() as conn:
+        conn.execute("DELETE FROM run_locks")
+    plant("migrate-schema", pid=424242)
+    with pytest.raises(lock.Locked, match="`migrate-schema`"):
+        lock.acquire("request")
+
+
+def test_a_dead_process_of_another_command_is_cleared_without_a_word(f2, monkeypatch, capsys):
+    plant("loudness", pid=424242)
+    monkeypatch.setattr(lock, "_alive", lambda pid: pid != 424242)
+    lock.acquire("request")
+    assert [h["command"] for h in lock.holders()] == ["request"]
+    assert "Taking over" not in capsys.readouterr().err
+    lock.release()
 
 
 def test_the_lock_is_released_when_the_run_fails(f2):

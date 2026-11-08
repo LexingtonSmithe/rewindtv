@@ -3,6 +3,7 @@ whatever needs it and keeps the levels; viewers' reports measure again around th
 import re
 import subprocess
 
+from ...store import connect
 from ..sources.archive import video_url
 
 LOUDNESS_SAMPLE = 30
@@ -17,6 +18,7 @@ def measure_loudness(t, around=None):
         at = min(300, max(0, t["duration"] / 3 - LOUDNESS_SAMPLE / 2))
     else:
         at = max(0, min(around, t["duration"] - LOUDNESS_SAMPLE) - LOUDNESS_SAMPLE / 2)
+    connect.no_transaction("measuring loudness")
     try:
         out = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-ss", str(int(at)), "-t", str(LOUDNESS_SAMPLE), "-i", url,
                               "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-"],

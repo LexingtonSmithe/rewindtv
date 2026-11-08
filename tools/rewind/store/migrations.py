@@ -8,7 +8,9 @@ then `--yes`): steering historic-data-changes.
 
 Nothing is ever dropped when a database is opened.
 """
+import os
 import re
+import socket
 import sqlite3
 import sys
 import unicodedata
@@ -27,7 +29,8 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 )"""
 
 # What marks a file as this schema's (any one missing: it isn't, and isn't migrated).
-SCHEMA_TABLES = {"schema_migrations", "write_lock", "media_files", "copies", "titles"}
+SCHEMA_TABLES = {"schema_migrations", "media_files", "copies", "titles"}   # and a lock table: LOCK_TABLES
+LOCK_TABLES = ("run_locks", "write_lock")   # run_locks from migration 16 (write-lock spec); write_lock before it
 
 
 class SchemaBehind(RuntimeError):
@@ -195,6 +198,15 @@ def _link_matches(conn):
 def _seed_links(conn):
     for tid, _name, link in _link_matches(conn):
         conn.execute("UPDATE titles SET wikipedia_link = ? WHERE id = ?", (link, tid))
+
+
+def _run_locks(conn):
+    """write-lock spec, design 1: a run guard per command (different commands run together; one run per command), in
+    place of the one database-wide write_lock row. Nothing is copied: migrate-schema runs only when nothing else
+    does."""
+    conn.execute("CREATE TABLE run_locks (command TEXT PRIMARY KEY, pid INTEGER NOT NULL, host TEXT NOT NULL, "
+                 "since TEXT NOT NULL) STRICT")
+    conn.execute("DROP TABLE IF EXISTS write_lock")
 
 
 def _seed_links_plan(conn):
@@ -389,7 +401,8 @@ MIGRATIONS = [
     # events extension, owner_requests, and the episodes_kind trigger recreated to allow episodes on an event.
     Migration(15, "link requests: event kind and table, hand-link, request_sources, requested_via, owner_requests",
               _link_requests),
-    # Migration(16, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(16, "run guards: run_locks, a row per running command, in place of the one write_lock", _run_locks),
+    # Migration(17, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"
@@ -400,7 +413,22 @@ def tables(conn):
 
 
 def is_this_schema(conn):
-    return SCHEMA_TABLES <= tables(conn)
+    have = tables(conn)
+    return SCHEMA_TABLES <= have and any(t in have for t in LOCK_TABLES)
+
+
+def _running(conn):
+    """The commands running on this database right now ({command, pid, host, since}, a dead process's left out): the
+    run guards (`run_locks`), or before migration 16 the one write lock. migrate-schema runs alone (write-lock R1.3).
+    (Read here, not through store/lock.py, which imports this module.)"""
+    from .processes import alive
+    have, host = tables(conn), socket.gethostname()
+    table = next((t for t in LOCK_TABLES if t in have), None)
+    if table is None:
+        return []
+    rows = [dict(zip(("command", "pid", "host", "since"), r))
+            for r in conn.execute(f"SELECT command, pid, host, since FROM {table}")]
+    return [r for r in rows if r["host"] != host or alive(r["pid"])]
 
 
 def applied(conn):
@@ -461,6 +489,22 @@ def bring_new_up_to_date(conn):
                          (m.number, m.name, datetime.now(timezone.utc).replace(microsecond=0).isoformat()))
 
 
+def _guard(conn):
+    """migrate-schema's own run guard, where the table for it exists (a database already at migration 16 or later):
+    every writing command is refused while it's there. Returns whether it was taken."""
+    if "run_locks" not in tables(conn):
+        return False
+    conn.execute("INSERT OR REPLACE INTO run_locks (command, pid, host, since) VALUES ('migrate-schema', ?, ?, ?)",
+                 (os.getpid(), socket.gethostname(), datetime.now(timezone.utc).replace(microsecond=0).isoformat()))
+    return True
+
+
+def _unguard(conn, guarded):
+    """Give migrate-schema's guard back (migration 16 may have just made the table, so it's looked for again)."""
+    if "run_locks" in tables(conn):
+        conn.execute("DELETE FROM run_locks WHERE command = 'migrate-schema' AND pid = ?", (os.getpid(),))
+
+
 def backup(path):
     """A consistent copy of the database beside it, dated (SQLite's backup, so the WAL is taken in too). Returns
     where it went. Never overwrites an earlier backup."""
@@ -498,6 +542,11 @@ def migrate_schema(path, show_plan=False, yes=False, out=sys.stderr, hooks=None)
         if not waiting:
             print(f"Schema up to date (migration {LATEST}): {path}", file=out)
             return []
+        running = [r for r in _running(conn) if not (r["pid"] == os.getpid() and r["host"] == socket.gethostname())]
+        if running:   # (it runs alone: write-lock R1.3)
+            raise CannotMigrate("`migrate-schema` must run alone: " + ", ".join(
+                f"`{r['command']}` (pid {r['pid']} on {r['host']}, since {r['since']})" for r in running)
+                + (" is" if len(running) == 1 else " are") + " running. Wait for them to finish, or stop them.")
         print(f"{len(waiting)} migration{'s' if len(waiting) > 1 else ''} to run on {path}:", file=out)
         for m in waiting:
             print(f"  {m.number}. {m.name}" + ("  [changes stored data]" if m.changes_data else ""), file=out)
@@ -510,7 +559,11 @@ def migrate_schema(path, show_plan=False, yes=False, out=sys.stderr, hooks=None)
                 print("\nThese change stored data: review the plan above, then run again with --yes.", file=out)
             return []
         print(f"Backed up to {backup(path)}", file=out)
-        run(conn, waiting, hooks)
+        guarded = _guard(conn)   # (everything else refused while it runs: write-lock R1.3)
+        try:
+            run(conn, waiting, hooks)
+        finally:
+            _unguard(conn, guarded)
         print(f"Done: now at migration {LATEST}.", file=out)
         return [m.number for m in waiting]
     finally:

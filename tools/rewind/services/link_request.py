@@ -107,6 +107,22 @@ def current_lookups():
     return {name: lookups.names(name) for name in CHECKED_LOOKUPS}
 
 
+def _with_stored(title):
+    """A show built before the network wait, laid onto the show as stored now (write-lock R3): an episode another
+    writer added meanwhile is kept, since saving a show's episode list drops the episodes left out of it that have no
+    copy. Labels and renown stay the build's (worked out from the same inputs). An event needs nothing: its episodes
+    are found by who and the date, and never dropped by a save."""
+    if title["kind"] != "show":
+        return title
+    stored = titles.title(title["key"])
+    if stored is None:
+        return title
+    built = {(e["season_number"], e["episode_number"]): e for e in title.get("episodes") or []}
+    for e in stored.get("episodes") or []:
+        built.setdefault((e["season_number"], e["episode_number"]), e)
+    return {**title, "episodes": sorted(built.values(), key=lambda e: (e["season_number"], e["episode_number"]))}
+
+
 def save_one(request, hand_map, lookup_values=None, replacing=None):
     """Save one request by link: `Saved`, or a `Divert` with the reason (nothing written). `hand_map` is
     corrections/titles.json; `lookup_values` {lookup name: [names]} for the checks (the store's, if not given).
@@ -148,7 +164,7 @@ def save_one(request, hand_map, lookup_values=None, replacing=None):
             archive.save_classified(item_row, [file_row])
         archive.set_link_state(file_key, state["playable"], state["checked_at"], state["fail_count"])
         copies.record_link(file_key, state["playable"])
-        titles.save(built.title)
+        titles.save(_with_stored(built.title))   # (read again here: nothing another writer added is lost)
         key = built.title["key"]
         if built.episode is not None:   # an event's episode: numbered by the store, found by who and the date
             season, number = titles.event_episode(key, built.episode["title"], built.episode["aired"])
