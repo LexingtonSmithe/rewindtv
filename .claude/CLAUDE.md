@@ -381,21 +381,35 @@ nothing.
 
 ## The back office (`tools/rewind/backoffice/`, `web/backoffice/`; spec `.kiro/specs/back-office/`)
 
-A small website on the owner's machine for managing the catalogue. Its first page adds a title by link.
+A small website on the owner's machine for managing the catalogue. Its first page adds a title: by name, with its
+copies searched for, or by link. (`catalogue/requests.txt` and `request` still work for any request, single or bulk.)
 
 - **Start it when needed:** `python -I tools/catalogue.py backoffice` (`--no-browser` to just print the address). It
   builds the page if its build is missing or stale (`npm run build:backoffice` in `web/`, into `web/backoffice-dist/`,
   gitignored and never deployed), serves on 127.0.0.1 at any free port, and opens the browser. Ctrl+C stops it.
 - **Safe on this machine only:** it binds to the loopback address; every request's `Host`, and every POST's `Origin`,
   must be its own address, and POSTs must be JSON. No login.
-- **The write lock is taken for each save only**, so `schedule`, `loudness` and the rest can run while it's open. A
-  save that finds the lock held is refused with who holds it (409), and the form keeps what was typed.
+- **The write lock is taken for each save only** (and for a copy search's whole run), so `schedule`, `loudness` and
+  the rest can run while it's open. A save or search that finds the lock held is refused with who holds it (409), and
+  the form keeps what was typed.
 - **Every choice comes from the database** (`/api/lookups`); the server checks every value again (the page's
   `rules.ts` and the server's `forms.py` share `web/backoffice/rules-cases.json`, so they can't drift).
-- **The page's steps:** the link (videos, a player, "Plays" and "Language") → the kind → the listing (search as you
-  type; held titles marked; "No listing" for an event; "Wrong title?") → the labels → where the copy goes → review
-  (what's missing, linked to its field; every profile's channels and why each that won't take it says no; Save off
-  while anything is missing).
+- **The page's steps (back-office R7):** **find the title** first (one box over TVmaze and TMDB, `/api/find`; each
+  candidate with its kind; held titles and events marked; "No results for your title, would you like to add
+  manually?" only after a search that found nothing) → the form (the kind from the listing, which the owner may change;
+  the labels worked out) → review (what's missing, linked to its field; every profile's channels and why each that
+  won't take it says no, its films setting included; the button off while anything is missing).
+- **A listed show or film:** "Add TV/Film information to the database and search for copies?" saves the title as a
+  name request (`requested_via = name`, kept with no copy) and runs the request search for it
+  (`services/request.request_one`, the same `retrieve`/`save_title` as the command) as a **background job**
+  (`backoffice/jobs.py`: one at a time, the write lock for its whole run; the page asks `/api/jobs` once a second and
+  shows its progress, then the episodes now with a copy by series). Nothing found: "Unable to find copies, do you
+  have a link you would like to attach to this programme data?" opens the link box for the now-held title.
+- **The link is part of the form** for an event, a title added by hand (any kind: an unlisted show is
+  `name:<name_key>` with its series and episode typed, a film `film:<slug>-<year>`), and a replace: the item, its
+  videos, a player, "Plays" and "Language", then where the copy goes. One save through `save_one`.
+- **A held title** opens "Already held": "Search for more copies?" (`request.recheck_one` as a job, as `--source
+  recheck` does) and, for one from a listing, "Wrong title?".
 - **Overrides:** a changed worked-out field is marked, with "worked out: …" and "Put back". Save with overrides opens
   a prompt listing each ("Rating has been overridden: 15, worked out as PG."): **Y** saves; **N** or Escape sends
   nothing and puts every overridden field back. For a listed title only the overridden labels are sent, so the
