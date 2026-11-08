@@ -38,24 +38,37 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _kept_checks(it, chosen):
-    """It plays (a file the store confirmed lately isn't probed again) and it's in English (the item's language
-    field, title and description; nothing said passes). Returns (link state, language, None) or a Divert."""
-    key = (it.identifier, chosen["file"])
+def file_checks(it, file_name):
+    """The kept checks on one file of an item, nothing saved (link-request design 6; the back office shows them as
+    soon as the file is chosen): `{plays, why, language, mismatch, state, known}`. `plays` is True, False (archive.org
+    says it isn't there) or None (couldn't tell); a file the store confirmed lately isn't probed again. `language` is
+    what the item's language field, title and description say (None: nothing does)."""
+    key = (it.identifier, file_name)
     known = archive.files([key]).get(key)
     if known and not link_check.is_due(known, link_check.stale_before()):
         state = {"playable": known["playable"], "checked_at": known["checked_at"], "fail_count": known["fail_count"]}
     else:
         f = known or {"identifier": key[0], "file_name": key[1], "playable": None, "fail_count": 0}
         state = link_check.check(f, _now())
-    if state["playable"] is not True:
-        if state.get("dropped") or state["playable"] is False:
-            return Divert(f"{chosen['file']} doesn't play (archive.org says it isn't there)")
-        return Divert(f"couldn't tell whether {chosen['file']} plays: archive.org isn't answering, try again later")
+    plays = True if state["playable"] is True else False if state.get("dropped") or state["playable"] is False \
+        else None
     language, mismatch = detect_language(it.metadata.get("language"), it.title, it.description)
-    if language and language != "English":
-        return Divert(f"{it.identifier} is in {language}, not English")
-    return state, language, mismatch, known
+    why = None
+    if plays is False:
+        why = f"{file_name} doesn't play (archive.org says it isn't there)"
+    elif plays is None:
+        why = f"couldn't tell whether {file_name} plays: archive.org isn't answering, try again later"
+    elif language and language != "English":
+        why = f"{it.identifier} is in {language}, not English"
+    return {"plays": plays, "why": why, "language": language, "mismatch": mismatch, "state": state, "known": known}
+
+
+def _kept_checks(it, chosen):
+    """It plays and it's in English: (link state, language, mismatch, the stored file or None), or a Divert."""
+    found = file_checks(it, chosen["file"])
+    if found["why"]:
+        return Divert(found["why"])
+    return found["state"], found["language"], found["mismatch"], found["known"]
 
 
 def _entry(it, chosen, language, built):
