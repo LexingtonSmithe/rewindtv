@@ -317,9 +317,13 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         film_day = (DAY / film_gap) * (sum(length_with_breaks(f) for f in films) / len(films) if films else 0)
         programme_day = max(on_air - film_day, on_air / 2)
         # A double bill's second episode doesn't count against the share, so an eligible show gets through its run in
-        # about 1 / (1 + chance) of the counted airtime. The total stays real: every episode takes real airtime.
+        # about 1 / (1 + chance) of the counted airtime. But those free episodes take real airtime: the eligible shows
+        # take their shares of the counted airtime, each bringing `chance` free on top, so a day holds that much less
+        # counted airtime. The total stays real: every episode takes real airtime.
         counted = {n: run[n] / (1 + double_chance) if n in eligible else run[n] for n in run}
-        need = max([sum(run.values())] + [counted[n] / weight[n] for n in run if weight[n]]) / programme_day if run else 1
+        counted_day = programme_day / (1 + double_chance * sum(weight[n] for n in eligible))
+        need = (max([sum(run.values()) / programme_day] + [counted[n] / weight[n] / counted_day for n in run if weight[n]])
+                if run else 1)
     days = min(max_loop_days, max(1, math.ceil(need)))
     # Lay the loop out; if any run isn't seen through (children's shows only get the daytime, say),
     # lengthen the loop and lay it out again, up to MAX_LOOP_DAYS.
@@ -454,7 +458,9 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
             aired_total += with_breaks(tape["duration"])
             # A double bill: the next episode straight after, within this pass of the run (never the finale with
             # episode 1), at most once a show a day, if it fits and may go out now. It counts as the same showing
-            # (shown_on and last_shown are left alone) and is free under the share: channel time, not the show's.
+            # (shown_on and last_shown are left alone) and is free under the share: out of the show's airtime and the
+            # total alike. (Counting it in the total alone left every show behind its share by a growing amount,
+            # most of all the big ones, which then took the picks and starved the smallest shows.)
             if name in eligible and (name, today) not in doubled_on and pos[name] % len(queues[name]):
                 second = next_up(name)
                 tod = clock % DAY
@@ -468,7 +474,6 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
                     add_break(second.get("year") or 1997, second.get("region"))
                     last_file[file_of(second)] = clock
                     add(slot(second, loudness=loudness))
-                    aired_total += with_breaks(second["duration"])
 
         if end - clock >= 1:
             items.append(closedown(end - clock, closed_text))
