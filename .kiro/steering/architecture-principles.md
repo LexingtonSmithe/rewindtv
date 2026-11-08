@@ -22,10 +22,12 @@ easy place to put something is usually the wrong one.
 6. **Inputs and outputs are kept apart.** Hand-owned inputs live in `catalogue/` (in git) and are never written by
    tools. Generated outputs go to `web/public/`, `reports/user_reports/` (what the owner asked for through
    `data-reports`) or `reports/function_reports/` (what a service writes after it acts).
-   The owner's requests are moving from files in `catalogue/` to the database: the back office records each in
-   `owner_requests` through its store owner, and the whole database is backed up by the `backup` command. Requests
-   by link are made only in the back office; name requests (`catalogue/requests.txt`, `request`) stay until a later
-   page replaces them.
+   The owner's own data is moving from files in `catalogue/` to the database, through its store owners, and the whole
+   database is backed up by the `backup` command: requests are rows in `owner_requests`, and a title's values (its
+   labels set by hand, which listing a name means) are rows in `title_values` and `name_pins`, set in the back office
+   (title-values spec). `catalogue/corrections/titles.json` is retired; `uploads.json` stays. Requests by link are
+   made only in the back office; name requests (`catalogue/requests.txt`, `request`) stay until a later page replaces
+   them.
 7. **Services import the shared library, never each other.** Sources (archive.org, TVmaze, TMDB, Wikipedia), the
    retrieval steps, the store, and text/progress/timings helpers are the library. A helper lives in the module its
    subject belongs to, not the one that first needed it. Only the **front doors** import services: the command line

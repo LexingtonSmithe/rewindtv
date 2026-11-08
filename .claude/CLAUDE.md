@@ -225,7 +225,7 @@ uploads are **copies** found of it, one source among others. Don't go back to bu
   `episodes` has its own `title`). A title's labels live in its JSON `data`.
 - **Wanted** (`match.wanted_programmes`, retired with `match`): Classic's list (the popular-programme list, now
   `wikipedia_entries`, with the news, soap and hand lists) and every profile's lists. Every wanted programme gets a title, uploads or not; a programme
-  with uploads on no list keeps one too. `"wanted": false` in `corrections/titles.json` takes one off. A title is deleted only
+  with uploads on no list keeps one too. A title is deleted only
   when neither wanted nor uploaded: losing its uploads never deletes it.
 - **Copies** (`copies.py`): a title's uploads by episode, from `matches` and the items (source, link, playable,
   checked, fails, nsfw). An episode is **available** when a copy isn't known to be unplayable. Completeness counts
@@ -238,8 +238,8 @@ uploads are **copies** found of it, one source among others. Don't go back to bu
   and runs `tag` at the end.
 
 `python -I tools/catalogue.py tag` (about 4 seconds; no requests beyond details not yet fetched) works everything
-out again each time and saves it on the titles, seasons and episodes. It stops first if `corrections/titles.json` has a wrong
-value, listing every one.
+out again each time and saves it on the titles, seasons and episodes, with the owner's values (below) laid over what
+the rules work out.
 
 - **Genres** (`tags.py`): one two-level table, `GENRES` (17 genres, each with its sub-genres and the summary words
   for each) and `TAKES_SUBJECT` (Quiz, Panel Show). **To add a genre or sub-genre**, add one line to `GENRES`;
@@ -270,10 +270,19 @@ value, listing every one.
   (`tags.ESTIMATE_MARK`) and the user's note `tags.ESTIMATE_NOTE`, wherever ratings or guessed completeness are
   shown; keep that when tags and ratings go into the site's descriptions. Viewers' NSFW reports rate the matched
   episode 18.
-- **Hand corrections** in `catalogue/corrections/titles.json`, by the title's name (a film's as "Title (Year)"): `tvmaze`,
-  `tmdb`, `wanted`, `genres` (replaces), `genres+`, `genres-`, `subjects`, `rating`, `seasons`
-  (`{"3": {"rating": "15"}}`), `special` (`{"0x2": true}`), `first_shown_on`, `countries`, `format`, `animated`,
-  `audience`. Each is checked. `_why` is a note to self.
+- **The owner's values** (title-values spec, `.kiro/specs/title-values/`): rows in `title_values` (owner
+  `store/title_values.py`), one per title and field: `genres` (replaces), `genres+`, `genres-`, `subjects`, `rating`,
+  `seasons` (`{"3": {"rating": "15"}}`), `special` (`{"0x2": true}`), `first_shown_on`, `countries`, `format`,
+  `animated`, `audience`, each with its source (`hand`, or `hand-link` for an unlisted title's or event's own values),
+  when it was set, the request it came with and a note. Every value is checked (`library/title_values.check`) before
+  it's written. They're set on the back office's **Title values** page, or by a request's labels (`save_one`,
+  `request_one`). Tag reads only this table (`tag_stored` inside its transaction; `tag.worked_out` tags a title in
+  memory with none, for what clearing a value puts back).
+- **Name pins** (`name_pins`): which TVmaze or TMDB listing a **name** means (or that it's on neither), read by
+  `request`'s resolve before any title exists (`title_values.pins(name_key)`).
+- **titles.json is retired.** Migration 18 (`library/steps/title_values_import.py`, the only code that reads it) moves
+  its entries and the earlier requests' values into these tables (a request's value wins, as it did; `tvmaze`/`tmdb`
+  become pins; `wanted` is dropped), then the owner deletes the file. A test keeps anything else from naming it.
 - **Reports** (gitignored `reports/`): `matches.md` (from match), `tags.md` (genre counts, the "To check" lists,
   every show and film, ✋ for hand values, ↕ for "as rated today"), and `missing.md` (wanted and not found, missing
   episodes by series, only broken copies).
@@ -291,7 +300,7 @@ value, listing every one.
   and `tag`. `save_items` leaves these tables alone. `--show NAME` does one show, `--refresh` asks the listings
   again, and `--report-only` just rewrites `reports/user_reports/matches.md`. A full run with new programmes takes a couple of
   hours, one request at a time; afterwards it's minutes, from the cache.
-- It only re-matches a show when its uploads, its `catalogue/corrections/titles.json` entry or `RULES_VERSION` change. Bump
+- It only re-matches a show when its uploads, its hand entry or `RULES_VERSION` change. Bump
   `RULES_VERSION` after changing the matching rules.
 - Names compare folded, without apostrophes ("The Queens Nose" is The Queen's Nose), with "The" optional, and
   without what uploaders add and the listings leave off (": The Animated Series").
@@ -301,7 +310,7 @@ value, listing every one.
   - the version whose run covers most upload years wins, then a British one for Classic programmes, then the one
     that began nearest the earliest upload;
   - no version covering any upload year means no match.
-  - Hand fixes go in `corrections/titles.json` (`{"tvmaze": id}` or `null`).
+  - Hand fixes are name pins (`name_pins`: a TVmaze or TMDB id, or none).
 - Matching uploads, the first rule that gives one answer: numbers, then date, then title, then order (an absolute
   number or a "101"-style production code, checked against the upload's own title), then none.
   - Dates aren't title words: TVmaze titles soap episodes by date.
@@ -379,9 +388,9 @@ nothing.
 - **One transaction:** item and file, link state, title, one copy with method `hand-link`, `loudness_check =
   false`, and an `owner_requests` row (the request as made, its labels as stored, its overrides). A repeat is `held`
   and changes nothing; a second upload of the same match adds a copy, not an episode.
-- **The owner's values win:** tag reads them back from `owner_requests` and lays them over
-  `corrections/titles.json` field by field, so a later `tag` keeps them; a clash is listed in the tag report's "To
-  check". Values are stored as `hand-link` on an unlisted event, `hand` for an override.
+- **The owner's values win:** the request's labels are written to `title_values` in the same transaction, naming the
+  request (`hand-link` for an unlisted title's or event's own values, `hand` for an override), so a later `tag` keeps
+  them.
 - It never runs `retire`, `request`, `schedule` or `site`; the next `schedule` picks the title up.
 
 ## The back office (`tools/rewind/backoffice/`, `web/backoffice/`; spec `.kiro/specs/back-office/`)
@@ -424,6 +433,16 @@ copies searched for, or by link. (`catalogue/requests.txt` and `request` still w
   delete and the save are one transaction (`save_one(..., replacing=key)`).
 - **The import rule:** the back office is a second front door: it may import services (it calls `save_one`), and
   only `cli.py` imports it (`test_import_graph`).
+
+### Title values (`values.html`; title-values spec)
+
+The back office's second page, reached from the add page's header and each held title's "Values" link
+(`values.html?key=…`). Find a held title; each label shows the rules' value, the owner's (with when it was set and
+"Clear") and a note box; series ratings, and specials marked by episode (`1x3`). Save opens the same prompt, a line per
+change ("Rating: cleared, back to PG as worked out."): **Y** sends, **N** or Escape puts every change back.
+`GET /api/title` gives the labels, the worked-out ones and the values; `POST /api/title-values` (`{key, set, clear,
+notes}`) checks each value (422 by field), then writes and tags the title again in one transaction
+(`services/title_values.save`). Like a save it takes no run guard, refused only while a schema command runs.
 
 ### Backups (`tools/rewind/services/backup.py`)
 

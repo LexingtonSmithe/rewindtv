@@ -28,7 +28,7 @@ tools/          Python: builds the catalogue from archive.org and Wikipedia, and
                   library and the store, never each other; only the front doors (cli, backoffice) import services
   tests/          pytest tests (no network)
 catalogue/      in git, hand-owned inputs only (tools never write here): corrections/uploads.json (hand corrections
-                to uploads), corrections/titles.json (to titles: matches, tags, ratings), lists/ (soaps, news,
+                to uploads), lists/ (soaps, news,
                 favourites and the other content hand lists), profiles/ (each profile's version 2 channels: preset_0_profile.json … preset_5_profile.json, preset_0
                 being Classic), requests.txt and request_recurring.txt (the request command's acquisition lists)
 reports/        (not committed) function_reports/ (what a service wrote after it acted: reports.html, the request
@@ -86,7 +86,8 @@ held marked, and "No results for your title, would you like to add manually?" on
   nothing, it asks for a link to attach.
 - **An event** (a match, a fight, a stand-up special, a concert), or anything added by hand: the archive.org link is
   part of the form; the page shows the item's videos, plays the chosen one and checks it plays and is in English.
-- **A title already held:** "Search for more copies?", or "Wrong title?" to replace it with the right one.
+- **A title already held:** "Search for more copies?", or "Wrong title?" to replace it with the right one, and
+  "Values" to correct its labels.
 
 Before saving, the page shows what the schedule still lacks and which channels of every profile would take the
 title (and why the rest wouldn't). Every choice comes from the database, and every value is checked again by the
@@ -242,24 +243,15 @@ show and film) and `reports/user_reports/missing.md` (what's wanted and not foun
 writes the catalogue page's data, `web/public/catalogue.json` and `web/public/titles/`, which go out with the next
 deploy.
 
-Corrections go in `catalogue/corrections/titles.json`, under the title's name (a film's as "Title (Year)"):
+Corrections are made on the back office's **Title values** page (`values.html`, linked from its header and from
+each held title). Each label shows what the rules work out beside your value, if you've set one: change it, clear it
+(the worked-out value comes back) or add a note saying why. A series can be rated as a whole, and an episode made a
+special or a regular. Save lists each change and asks first; the title is tagged again as it's saved. Your values are
+rows in the database (`title_values`), backed up with it, and every one is checked against its list.
 
-```json
-{
- "Sherlock Holmes": {"tvmaze": 3255, "_why": "Granada's series, which TVmaze calls The Adventures of Sherlock Holmes"},
- "Wish You Were Here...?": {"wanted": false},
- "Antiques Roadshow": {"genres": ["Antiques"]},
- "Gladiators": {"genres+": ["Game Show"], "genres-": ["Sport"]},
- "Have I Got News for You": {"subjects": ["Current Affairs"]},
- "Carry On Camping (1969)": {"rating": "15"},
- "Red Dwarf": {"seasons": {"3": {"rating": "15"}}, "special": {"0x2": true}},
- "Pokémon": {"first_shown_on": "Fox Kids", "countries": ["JP"], "format": "series", "animated": true, "audience": "children"}
-}
-```
-
-`tvmaze`/`tmdb` fix a match (`null`: not listed there); `wanted: false` takes a programme off; `genres` replaces,
-`genres+` and `genres-` add and take away; every value is checked against its list, and `tag` stops and lists any
-that aren't. Then run `match --show NAME` (for a match) or `tag` (for anything else).
+Which listing a name means (when TVmaze or TMDB has the wrong show first) is a **name pin** (`name_pins`), read when
+the name is requested. `catalogue/corrections/titles.json` is retired: migration 18 moves its values and pins into
+the database.
 
 ## Running the site
 
