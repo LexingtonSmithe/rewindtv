@@ -1,0 +1,150 @@
+"""Saving one request by link (link-request design 9): the back office's way in. There is no command and no list
+file: the back office calls `save_one` for each request the owner makes, holding the write lock for the one save.
+
+    1. `link_requests.check` (no network): any problem diverts.
+    2. The network, nothing written: the item and its one file (`find_links`), the kept checks (it plays, it's in
+       English), the title (`link_titles.build`: labels, renown, Wikipedia), the schedulability check.
+    3. One transaction: the archive item and file (a file the store already has keeps what it knows), the link
+       state, the title (`titles.save`), the copy with its checks (method `hand-link`), `loudness_check = false` on an
+       added or moved copy's file, and the `owner_requests` row.
+
+It never runs `retire`, `request`, `schedule` or `site` (R3.6): the schedule picks the title up on its next build.
+"""
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+
+from ..library.language import detect as detect_language
+from ..library.link_requests import check
+from ..library.link_titles import Built, build, stored_labels
+from ..library.schedulable import describe
+from ..library.steps import link_check, place, tag
+from ..library.steps.find_links import Divert, item, linked_file
+from ..store import archive, connect, copies, lookups, owner_requests, titles
+
+CHECKED_LOOKUPS = ("title_kinds", "first_shown_on_channels", "countries", "ratings", "audiences", "formats")
+
+HOW = "hand-link"   # the copy's match method: placed by the owner's link, not by a search (owner, 8 Nov 2026)
+
+
+@dataclass(frozen=True)
+class Saved:
+    title_key: str
+    spot: tuple            # (season, number) of the copy; (None, None) for a film
+    copy_id: int
+    outcome: str           # "added": a new copy (or one moved to this spot); "held": it was already there
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _kept_checks(it, chosen):
+    """It plays (a file the store confirmed lately isn't probed again) and it's in English (the item's language
+    field, title and description; nothing said passes). Returns (link state, language, None) or a Divert."""
+    key = (it.identifier, chosen["file"])
+    known = archive.files([key]).get(key)
+    if known and not link_check.is_due(known, link_check.stale_before()):
+        state = {"playable": known["playable"], "checked_at": known["checked_at"], "fail_count": known["fail_count"]}
+    else:
+        f = known or {"identifier": key[0], "file_name": key[1], "playable": None, "fail_count": 0}
+        state = link_check.check(f, _now())
+    if state["playable"] is not True:
+        if state.get("dropped") or state["playable"] is False:
+            return Divert(f"{chosen['file']} doesn't play (archive.org says it isn't there)")
+        return Divert(f"couldn't tell whether {chosen['file']} plays: archive.org isn't answering, try again later")
+    language, mismatch = detect_language(it.metadata.get("language"), it.title, it.description)
+    if language and language != "English":
+        return Divert(f"{it.identifier} is in {language}, not English")
+    return state, language, mismatch, known
+
+
+def _entry(it, chosen, language, built):
+    """The upload as the copy checks read it (place.checks_for)."""
+    return {"id": it.identifier, "file": chosen["file"], "title": it.title, "description": it.description,
+            "duration": chosen["length"] or None, "kind": "film" if built.title["kind"] == "film" else "episode",
+            "year": built.title.get("year"), "language": language, "chapters": []}
+
+
+def _stored_item(it, chosen, built, language, mismatch):
+    """The store's ArchiveItem and MediaFile for the linked upload (for a file the store doesn't have yet)."""
+    md = it.metadata
+    year = built.title.get("year")
+    item_row = {"identifier": it.identifier, "title": it.title, "description": it.description,
+                "date": None, "year": year if isinstance(year, int) else None, "region": None,
+                "added_at": (md.get("addeddate") or "")[:10] or None, "status": "ok", "reason": None,
+                "recorded_from": None}
+    file_row = {"identifier": it.identifier, "file_name": chosen["file"],
+                "kind": "film" if built.title["kind"] == "film" else "episode", "title": None,
+                "year": item_row["year"], "duration": chosen["length"] or None, "chapters": [], "timing": None,
+                "nudity": None, "language": language, "language_mismatch": mismatch}
+    return item_row, file_row
+
+
+def _record(request, built):
+    """The request as kept in owner_requests: as made, its labels as stored (what tag reads back), and its year."""
+    out = asdict(request)
+    year = (request.labels or {}).get("year")
+    out["labels"] = {**stored_labels(request.labels), **({"year": year} if year else {})}
+    return out
+
+
+def current_lookups():
+    """The lookups a request is checked against, as the store holds them now (genres are checked against the genre
+    table by tag's rules)."""
+    return {name: lookups.names(name) for name in CHECKED_LOOKUPS}
+
+
+def save_one(request, hand_map, lookup_values=None):
+    """Save one request by link: `Saved`, or a `Divert` with the reason (nothing written). `hand_map` is
+    corrections/titles.json; `lookup_values` {lookup name: [names]} for the checks (the store's, if not given)."""
+    problems = check(request, lookup_values if lookup_values is not None else current_lookups())
+    if problems:
+        return Divert("; ".join(f"{p.field}: {p.message}" for p in problems))
+    wrong = tag.check_all_hand(hand_map)
+    if wrong:
+        return Divert("catalogue/corrections/titles.json has a wrong value (" + ", ".join(sorted(wrong)) + "): fix it first")
+    it = item(request.identifier)
+    if isinstance(it, Divert):
+        return it
+    chosen = linked_file(it, request.file)
+    if isinstance(chosen, Divert):
+        return chosen
+    kept = _kept_checks(it, chosen)
+    if isinstance(kept, Divert):
+        return kept
+    state, language, mismatch, known = kept
+    built = build(request, hand_map)
+    if isinstance(built, Divert):
+        return built
+    assert isinstance(built, Built)
+    if built.missing:
+        return Divert(describe(built.missing))
+    file_key = (it.identifier, chosen["file"])
+    entry = _entry(it, chosen, language, built)
+
+    with connect.transaction():
+        if known is None:   # (a file the store already has keeps its description, marks and loudness)
+            item_row, file_row = _stored_item(it, chosen, built, language, mismatch)
+            archive.save_classified(item_row, [file_row])
+        archive.set_link_state(file_key, state["playable"], state["checked_at"], state["fail_count"])
+        copies.record_link(file_key, state["playable"])
+        titles.save(built.title)
+        key = built.title["key"]
+        if built.episode is not None:   # an event's episode: numbered by the store, found by who and the date
+            season, number = titles.event_episode(key, built.episode["title"], built.episode["aired"])
+        else:
+            season, number = built.spot or (None, None)
+        held = copies.of_title(key)
+        here = next((c for c in held if c["file_key"] == file_key), None)
+        if here and (here["season_number"], here["episode_number"]) == (season, number):
+            outcome, copy_id = "held", here["id"]   # a repeat: nothing changes (R3.3)
+        else:
+            copy = place.new_copy(key, entry, season, number, HOW, _now())
+            checks = place.checks_for(built.title, entry, season, number, HOW, None, state["playable"])
+            # The owner's link is their word: it adds a copy even where the episode has one (a second upload of the
+            # same match), and moves the file's copy if it sat at another spot of this title.
+            copy_id = copies.replace(here["id"], copy, checks) if here else copies.add(copy, checks)
+            archive.set_loudness_check(file_key, False)   # loudness is measured by its own command
+            outcome = "added"
+        owner_requests.record(_now(), "link", _record(request, built), key, copy_id, outcome)
+    return Saved(key, (season, number), copy_id, outcome)
