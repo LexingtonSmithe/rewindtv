@@ -1,633 +1,565 @@
-# Flat request list for the requestor: one programme per line.
-# Built by picking (roughly) the top 3 per year per genre/audience across the themed channels of
-# presets 1-5, plus every explicit `include`, then deduped. Long-running staples recur across years and
-# collapse to one line here. The requestor pulls data, tags, and searches archive.org for each; it skips
-# anything already in the catalogue. Umbrella wishes (channels, recurring competitions) are in request_recurring.txt.
-#
-# Alternate names after a "|". Nothing here is scheduled; this is acquisition input.
-
-# ---- Sport (preset_1, British, 1965-2005) ----
-Grandstand
-Match of the Day
-World of Sport
-A Question of Sport
-Ski Sunday
-Sportsnight
-Rugby Special
-Test Match Special
-Pot Black
-The Big Match
-Match of the Day 2
-Final Score
-They Think It's All Over
-Gladiators
-Fight Night
-
-# ---- Crime & Action / Detective (preset_1, 1960-2005) ----
-The Sweeney
-The Professionals
-Minder
-Inspector Morse
-Taggart
-A Touch of Frost
-Bergerac
-The Bill
-Prime Suspect
-Cracker
-Between the Lines
-Z-Cars
-Dixon of Dock Green
-The Saint
-The Avengers
-Danger Man
-The Persuaders!
-Lovejoy
-Hamish Macbeth
-Midsomer Murders
-Dalziel and Pascoe
-Jonathan Creek
-Agatha Christie's Poirot | Poirot
-Miss Marple
-The A-Team
-Magnum, P.I. | Magnum PI
-Kojak
-
-# ---- History & Documentaries (preset_1, 1960-2005) ----
-Horizon
-Panorama
-World in Action
-The World at War
-Timewatch
-Arena
-Omnibus
-Tomorrow's World
-QED
-Michael Palin's Pole to Pole | Pole to Pole
-Around the World in 80 Days with Michael Palin
-The Blue Planet
-The Private Life of Plants
-Life on Earth
-The Living Planet
-Walking with Dinosaurs
-Simon Schama's A History of Britain | A History of Britain
-The Ascent of Man
-Cosmos | Cosmos: A Personal Voyage
-Seven Up! | 7 Up
-
-# ---- Comedy (preset_1 & preset_2, British, 1960-2005) ----
-Steptoe and Son
-Dad's Army
-Monty Python's Flying Circus
-Fawlty Towers
-Porridge
-The Good Life
-Yes Minister
-Yes, Prime Minister
-Only Fools and Horses
-Blackadder
-'Allo 'Allo!
-Open All Hours
-Last of the Summer Wine
-Red Dwarf
-One Foot in the Grave
-Keeping Up Appearances
-Men Behaving Badly
-Absolutely Fabulous
-The Vicar of Dibley
-Father Ted
-I'm Alan Partridge
-The Fast Show
-The Royle Family
-The Office
-Peep Show
-The Thin Blue Line
-dinnerladies
-Birds of a Feather
-2point4 Children
-Bottom
-The Young Ones
-
-# ---- Drama (preset_2, British, 1970-2005) ----
-Play for Today
-Brideshead Revisited
-The Jewel in the Crown
-Tinker Tailor Soldier Spy
-Pride and Prejudice
-Our Friends in the North
-This Life
-Cold Feet
-Band of Gold
-Casualty
-Holby City
-Heartbeat
-Peak Practice
-Where the Heart Is
-Ballykissangel
-Soldier Soldier
-London's Burning | Londons Burning
-Middlemarch
-Our Mutual Friend
-Tipping the Velvet
-The Forsyte Saga
-Wives and Daughters
-Clocking Off
-At Home with the Braithwaites
-
-# ---- Soaps (preset_2, 1985-2005) ----
-EastEnders
-Coronation Street
-Brookside
-Emmerdale | Emmerdale Farm
-Hollyoaks
-Family Affairs
-Crossroads
-
-# ---- Lifestyle / Reality / Music (preset_2, 1975-2005) ----
-Changing Rooms
-Ground Force
-Ready Steady Cook
-Can't Cook, Won't Cook
-Food and Drink
-Gardeners' World
-Antiques Roadshow
-The Antiques Show
-A Place in the Sun
-Location, Location, Location
-Grand Designs
-What Not to Wear
-Wife Swap
-Big Brother
-Airport
-Driving School
-The Clothes Show
-Top of the Pops
-The Chart Show
-Later... with Jools Holland
-The Tube
-The Word
-TFI Friday
-CD:UK
-Never Mind the Buzzcocks
-
-# ---- Primetime (preset_3 includes, verbatim) ----
-The Fresh Prince of Bel-Air
-Friends
-ER
-The Simpsons
-Married With Children
-3rd Rock from the Sun | 3rd Rock From The Sun
-Due South
-Alias
-24
-Chuck
-Spooks
-Seinfeld
-Everybody Loves Raymond
-Spin City
-Just Shoot Me!
-Dharma & Greg
-Will & Grace | Will and Grace
-That '70s Show
-The Sopranos
-The Wire
-Desperate Housewives
-Lost
-Prison Break
-Dexter
-Footballers' Wives
-Shameless
-Home Improvement
-The King of Queens
-Have I Got News for You
-Shooting Stars
-QI
-Mock the Week
-Trigger Happy TV
-Brass Eye
-The Day Today
-Nip/Tuck
-Smallville
-The Crystal Maze
-Fort Boyard
-Robot Wars
-Scrapheap Challenge
-Noel's House Party
-
-# ---- Comedy (preset_3 includes, verbatim) ----
-Green Wing
-Spaced
-Coupling
-Black Books
-The League of Gentlemen
-Frasier
-Knowing Me, Knowing You
-The I.T. Crowd
-Arrested Development
-Curb Your Enthusiasm
-Scrubs
-Futurama
-Richard Pryor
-Bill Hicks
-Eddie Izzard
-Billy Connolly
-Stewart Lee
-Lee Evans
-Dave Allen
-Smack the Pony
-Big Train
-That Mitchell and Webb Look
-Goodness Gracious Me
-Harry Enfield and Chums
-Harry Enfield's Television Programme
-A Bit of Fry and Laurie
-French and Saunders
-Not the Nine O'Clock News
-The Armstrong and Miller Show
-At Last the 1938 Show
-
-# ---- Sci-Fi (preset_3 includes, verbatim) ----
-Stargate SG-1
-Star Trek: The Next Generation
-Star Trek: Deep Space Nine
-Star Trek: Voyager
-The X-Files
-Sliders
-Quantum Leap
-Babylon 5
-Space Precinct
-The Outer Limits
-The Twilight Zone
-Farscape
-Doctor Who
-Hercules: The Legendary Journeys
-Xena: Warrior Princess
-Merlin
-The New Adventures of Robin Hood
-Charmed
-Buffy the Vampire Slayer
-Angel
-The Storyteller
-Tales from the Crypt
-Knight Rider
-Miami Vice
-Twin Peaks
-Tales from the Darkside
-Lois & Clark: The New Adventures of Superman
-Lexx
-Andromeda
-Early Edition
-Life on Mars
-Ashes to Ashes
-Eureka
-FlashForward
-Jericho
-
-# ---- Brother's Corner (preset_4 includes, verbatim; wrestling + action) ----
-Dragon Ball Z
-Beyblade
-Yu-Gi-Oh! | Yu-Gi-Oh
-Power Rangers
-Digimon
-
-# ---- Children's (preset_3/4/5 kids, UK + US mix) ----
-# preset_3 children's includes (verbatim)
-Teenage Mutant Ninja Turtles | TMNT
-The Real Ghostbusters
-The Pirates of Dark Water
-Captain Planet
-Earthworm Jim
-The Adventures of Sonic the Hedgehog
-The Magic School Bus
-Doug
-Hey Arnold!
-Dexter's Laboratory
-Johnny Bravo
-Animaniacs
-Tiny Toon Adventures
-Pinky and the Brain
-DuckTales
-Darkwing Duck
-Chip 'n Dale: Rescue Rangers
-Biker Mice from Mars
-X-Men
-Spider-Man: The Animated Series
-Batman: The Animated Series
-Gargoyles
-Street Sharks
-Mighty Max
-The Mask
-Rocko's Modern Life
-Aaahh!!! Real Monsters
-The Angry Beavers
-Cow and Chicken
-I Am Weasel
-The Dreamstone
-The Animals of Farthing Wood
-Count Duckula
-Danger Mouse
-Sharky & George
-SuperTed
-Bucky O'Hare
-Mummies Alive!
-Skeleton Warriors
-Conan the Adventurer
-The Tick
-Freakazoid!
-The Sylvester & Tweety Mysteries
-The New Adventures of Winnie the Pooh
-He-Man and the Masters of the Universe | He-Man
-Thundercats
-Transformers
-Inspector Gadget
-Dogtanian and the Three Muskehounds
-CatDog
-Recess
-The Powerpuff Girls
-Ed, Edd n Eddy
-Pokémon | Pokemon
-The Wild Thornberrys
-Round the Twist
-ZZZap!
-The Queen's Nose
-Bernard's Watch
-The Demon Headmaster
-Aquila
-Finders Keepers
-Fun House
-Art Attack
-Sabrina the Teenage Witch
-Sister, Sister
-Clarissa Explains It All
-Kenan & Kel
-How 2
-The Really Wild Show
-Bodger & Badger
-Wizadora
-Blue Peter
-Newsround
-Record Breakers
-Saved by the Bell
-Goosebumps
-Are You Afraid of the Dark?
-The Sooty Show
-
-# preset_5 kids/teen/toddler, top-by-year UK + US mix 1980-2005
-# Kids live action (UK)
-Grange Hill
-Byker Grove
-Press Gang
-Woof!
-Children's Ward
-Maid Marian and Her Merry Men
-Mike and Angelo
-T-Bag
-Knightmare
-The Girl from Tomorrow
-# Teen / YA
-My So-Called Life
-Dawson's Creek
-As If
-Teenage Health Freak
-# Kids cartoons (US mix, not already above)
-SpongeBob SquarePants
-Rugrats
-The Ren & Stimpy Show
-Rocket Power
-The Fairly OddParents
-Courage the Cowardly Dog
-Samurai Jack
-Scooby-Doo, Where Are You!
-The Flintstones
-Tom and Jerry
-Looney Tunes
-# Kids classics (1950-1979, UK)
-Watch with Mother
-Camberwick Green
-Trumpton
-Bagpuss
-The Clangers
-Mr Benn
-Ivor the Engine
-The Magic Roundabout
-The Wombles
-Rainbow
-Play School
-Jackanory
-Mr Men | The Mr Men Show
-Paddington
-# Toddler / pre-school
-Teletubbies
-Tweenies
-Brum
-Rosie and Jim
-Tots TV
-Fireman Sam
-Postman Pat
-Bob the Builder
-Thomas the Tank Engine | Thomas & Friends
-Pingu
-Noddy | Noddy's Toyland Adventures
-Button Moon
-Bananas in Pyjamas
-Sesame Street
-Barney & Friends
-
-# ---- Films (preset_1/2/4/5 film channels). Two parts:
-#   (A) Iconic films, weighted to older ones that may have lapsed/PD copies on archive.org: ALL of the 60s,
-#       MOST of the 70s, SOME of the 80s. The 90s/2000s blockbusters are omitted - commercially locked,
-#       not on archive.org.
-#   (B) A full 1960-2005 run of more plausibly-available titles: public-domain classics, lapsed-copyright
-#       B-movies, cult/exploitation, old horror and sci-fi, the cheap films that filled late-night/daytime
-#       TV slots. These are what archive.org actually tends to hold. Deduped. ----
-
-# (A) Iconic, older-weighted
-# 1960s (all)
-Psycho
-Spartacus
-Lawrence of Arabia
-The Magnificent Seven
-Dr. No
-From Russia with Love
-Goldfinger
-The Great Escape
-Zulu
-A Hard Day's Night
-The Italian Job
-Bullitt
-2001: A Space Odyssey
-Once Upon a Time in the West
-Butch Cassidy and the Sundance Kid
-The Dirty Dozen
-Where Eagles Dare
-Night of the Living Dead
-Rosemary's Baby
-Planet of the Apes
-Easy Rider
-The Good, the Bad and the Ugly
-Cool Hand Luke
-# 1970s (most)
-Dirty Harry
-The French Connection
-A Clockwork Orange
-The Exorcist
-Rocky
-Taxi Driver
-Alien
-Monty Python and the Holy Grail
-Monty Python's Life of Brian
-Get Carter
-Enter the Dragon
-Carrie
-Close Encounters of the Third Kind
-The Omen
-Live and Let Die
-The Spy Who Loved Me
-# 1980s (some)
-The Shining
-Mad Max 2 | The Road Warrior
-The Terminator
-First Blood
-Withnail and I
-Airplane!
-This Is Spinal Tap
-
-# (B) Plausibly available: public-domain / cult / B-movie / lapsed-copyright, 1960-2005
-# Public-domain classics (many on archive.org)
-Carnival of Souls
-Little Shop of Horrors
-Plan 9 from Outer Space
-The Last Man on Earth
-The Terror
-Dementia 13
-Charade
-His Girl Friday
-D.O.A.
-Detour
-The Hitch-Hiker
-Scarlet Street
-Beat the Devil
-Santa Claus Conquers the Martians
-Reefer Madness
-# Hammer / British horror
-The Curse of Frankenstein
-Horror of Dracula | Dracula
-The Mummy
-The Devil Rides Out
-Quatermass and the Pit
-The Abominable Snowman
-Peeping Tom
-Village of the Damned
-Theatre of Blood
-Witchfinder General
-The Blood on Satan's Claw
-# Corman / AIP / 50s sci-fi / cult
-The Masque of the Red Death
-The Pit and the Pendulum
-The Fall of the House of Usher
-House on Haunted Hill
-The Tingler
-Attack of the 50 Foot Woman
-The Blob
-It Came from Outer Space
-The Incredible Shrinking Man
-Them!
-Forbidden Planet
-The Day the Earth Stood Still
-Invasion of the Body Snatchers
-Godzilla | Gojira
-The Beast from 20,000 Fathoms
-# Cult / midnight / B-movie (60s-80s)
-Faster, Pussycat! Kill! Kill!
-The Omega Man
-Soylent Green
-Phantasm
-Basket Case
-Re-Animator
-The Toxic Avenger
-Death Race 2000
-Rolling Thunder
-Vanishing Point
-Duel
-Dark Star
-Silent Running
-The Last House on the Left
-Shivers
-Scanners
-Zombie Flesh Eaters
-Suspiria
-# British second-feature / cheap home product
-The Blue Lamp
-Hell Drivers
-Sapphire
-Victim
-The Long Good Friday
-Mona Lisa
-Scum
-Quadrophenia
-# Later cult / lower-budget that circulate freely (70s-00s)
-The Rocky Horror Picture Show
-Eraserhead
-Pink Flamingos
-Repo Man
-The Return of the Living Dead
-Street Trash
-The Evil Dead
-Bad Taste
-Braindead | Dead Alive
-Tromeo and Juliet
-Cube
-Pi
-Clerks
-El Mariachi
-Primer
-
-# ---- Family films (preset_4/5): top family/animated films per year, 1960-2005 ----
-One Hundred and One Dalmatians | 101 Dalmatians
-The Jungle Book
-Mary Poppins
-Chitty Chitty Bang Bang
-Bedknobs and Broomsticks
-Willy Wonka & the Chocolate Factory
-Watership Down
-The Many Adventures of Winnie the Pooh
-The Fox and the Hound
-The Dark Crystal
-The Secret of NIMH
-The NeverEnding Story
-The Care Bears Movie
-An American Tail
-The Land Before Time
-Who Framed Roger Rabbit
-The Little Mermaid
-Home Alone
-Beauty and the Beast
-Aladdin
-The Muppet Christmas Carol
-The Nightmare Before Christmas
-The Lion King
-Babe
-Toy Story
-James and the Giant Peach
-The Hunchback of Notre Dame
-Matilda
-Hercules
-Flubber
-Mulan
-A Bug's Life
-The Iron Giant
-Tarzan
-Toy Story 2
-Stuart Little
-Chicken Run
-The Emperor's New Groove
-Shrek
-Monsters, Inc.
-Harry Potter and the Philosopher's Stone
-Ice Age
-Lilo & Stitch
-Finding Nemo
-Shrek 2
-The Incredibles
-Wallace & Gromit: The Curse of the Were-Rabbit
-Chicken Little
-Madagascar
+Grandstand (1958) [TV]
+Match of the Day (1964) [TV]
+World of Sport (1965) [TV]
+A Question of Sport (1970) [TV]
+Ski Sunday (1978) [TV]
+Sportsnight (1968) [TV]
+Rugby Special (1966) [TV]
+Test Match Special (1957) [TV]
+Pot Black (1969) [TV]
+The Big Match (1968) [TV]
+Match of the Day 2 (2004) [TV]
+Final Score (1958) [TV]
+They Think It's All Over (1995) [TV]
+Gladiators (1992) [TV]
+Fight Night (1998) [TV]
+The Sweeney (1975) [TV]
+The Professionals (1977) [TV]
+Minder (1979) [TV]
+Inspector Morse (1987) [TV]
+Taggart (1983) [TV]
+A Touch of Frost (1992) [TV]
+Bergerac (1981) [TV]
+The Bill (1984) [TV]
+Prime Suspect (1991) [TV]
+Cracker (1993) [TV]
+Between the Lines (1992) [TV]
+Z-Cars (1962) [TV]
+Dixon of Dock Green (1955) [TV]
+The Saint (1962) [TV]
+The Avengers (1961) [TV]
+Danger Man (1960) [TV]
+The Persuaders! (1971) [TV]
+Lovejoy (1986) [TV]
+Hamish Macbeth (1995) [TV]
+Midsomer Murders (1997) [TV]
+Dalziel and Pascoe (1996) [TV]
+Jonathan Creek (1997) [TV]
+Agatha Christie's Poirot (1989) [TV]
+Miss Marple (1984) [TV]
+The A-Team (1983) [TV]
+Magnum, P.I. (1980) [TV]
+Kojak (1973) [TV]
+Horizon (1964) [TV]
+Panorama (1953) [TV]
+World in Action (1963) [TV]
+The World at War (1973) [TV]
+Timewatch (1982) [TV]
+Arena (1975) [TV]
+Omnibus (1967) [TV]
+Tomorrow's World (1965) [TV]
+QED (1982) [TV]
+Michael Palin's Pole to Pole (1992) [TV]
+Around the World in 80 Days with Michael Palin (1989) [TV]
+The Blue Planet (2001) [TV]
+The Private Life of Plants (1995) [TV]
+Life on Earth (1979) [TV]
+The Living Planet (1984) [TV]
+Walking with Dinosaurs (1999) [TV]
+Simon Schama's A History of Britain (2000) [TV]
+The Ascent of Man (1973) [TV]
+Cosmos (1980) [TV]
+Seven Up! (1964) [TV]
+Steptoe and Son (1962) [TV]
+Dad's Army (1968) [TV]
+Monty Python's Flying Circus (1969) [TV]
+Fawlty Towers (1975) [TV]
+Porridge (1974) [TV]
+The Good Life (1975) [TV]
+Yes Minister (1980) [TV]
+Yes, Prime Minister (1986) [TV]
+Only Fools and Horses (1981) [TV]
+Blackadder (1983) [TV]
+'Allo 'Allo! (1982) [TV]
+Open All Hours (1976) [TV]
+Last of the Summer Wine (1973) [TV]
+Red Dwarf (1988) [TV]
+One Foot in the Grave (1990) [TV]
+Keeping Up Appearances (1990) [TV]
+Men Behaving Badly (1992) [TV]
+Absolutely Fabulous (1992) [TV]
+The Vicar of Dibley (1994) [TV]
+Father Ted (1995) [TV]
+I'm Alan Partridge (1997) [TV]
+The Fast Show (1994) [TV]
+The Royle Family (1998) [TV]
+The Office (2001) [TV]
+Peep Show (2003) [TV]
+The Thin Blue Line (1995) [TV]
+dinnerladies (1998) [TV]
+Birds of a Feather (1989) [TV]
+2point4 Children (1991) [TV]
+Bottom (1991) [TV]
+The Young Ones (1982) [TV]
+Play for Today (1970) [TV]
+Brideshead Revisited (1981) [TV]
+The Jewel in the Crown (1984) [TV]
+Tinker Tailor Soldier Spy (1979) [TV]
+Pride and Prejudice (1995) [TV]
+Our Friends in the North (1996) [TV]
+This Life (1996) [TV]
+Cold Feet (1997) [TV]
+Band of Gold (1995) [TV]
+Casualty (1986) [TV]
+Holby City (1999) [TV]
+Heartbeat (1992) [TV]
+Peak Practice (1993) [TV]
+Where the Heart Is (1997) [TV]
+Ballykissangel (1996) [TV]
+Soldier Soldier (1991) [TV]
+London's Burning (1986) [TV]
+Middlemarch (1994) [TV]
+Our Mutual Friend (1998) [TV]
+Tipping the Velvet (2002) [TV]
+The Forsyte Saga (1967) [TV]
+Wives and Daughters (1999) [TV]
+Clocking Off (2000) [TV]
+At Home with the Braithwaites (2000) [TV]
+EastEnders (1985) [TV]
+Coronation Street (1960) [TV]
+Brookside (1982) [TV]
+Emmerdale (1972) [TV]
+Hollyoaks (1995) [TV]
+Family Affairs (1997) [TV]
+Crossroads (1964) [TV]
+Changing Rooms (1996) [TV]
+Ground Force (1997) [TV]
+Ready Steady Cook (1994) [TV]
+Can't Cook, Won't Cook (1995) [TV]
+Food and Drink (1982) [TV]
+Gardeners' World (1968) [TV]
+Antiques Roadshow (1979) [TV]
+The Antiques Show (1997) [TV]
+A Place in the Sun (2000) [TV]
+Location, Location, Location (2000) [TV]
+Grand Designs (1999) [TV]
+What Not to Wear (2001) [TV]
+Wife Swap (2003) [TV]
+Big Brother (2000) [TV]
+Airport (1996) [TV]
+Driving School (1997) [TV]
+The Clothes Show (1986) [TV]
+Top of the Pops (1964) [TV]
+The Chart Show (1986) [TV]
+Later... with Jools Holland (1992) [TV]
+The Tube (1982) [TV]
+The Word (1990) [TV]
+TFI Friday (1996) [TV]
+CD:UK (1998) [TV]
+Never Mind the Buzzcocks (1996) [TV]
+The Fresh Prince of Bel-Air (1990) [TV]
+Friends (1994) [TV]
+ER (1994) [TV]
+The Simpsons (1989) [TV]
+Married With Children (1987) [TV]
+3rd Rock from the Sun (1996) [TV]
+Due South (1994) [TV]
+Alias (2001) [TV]
+Chuck (2007) [TV]
+Spooks (2002) [TV]
+Seinfeld (1989) [TV]
+Everybody Loves Raymond (1996) [TV]
+Spin City (1996) [TV]
+Just Shoot Me! (1997) [TV]
+Dharma & Greg (1997) [TV]
+Will & Grace (1998) [TV]
+That '70s Show (1998) [TV]
+The Sopranos (1999) [TV]
+The Wire (2002) [TV]
+Desperate Housewives (2004) [TV]
+Lost (2004) [TV]
+Prison Break (2005) [TV]
+Dexter (2006) [TV]
+Footballers' Wives (2002) [TV]
+Shameless (2004) [TV]
+Home Improvement (1991) [TV]
+The King of Queens (1998) [TV]
+Have I Got News for You (1990) [TV]
+Shooting Stars (1993) [TV]
+QI (2003) [TV]
+Mock the Week (2005) [TV]
+Trigger Happy TV (2000) [TV]
+Brass Eye (1997) [TV]
+The Day Today (1994) [TV]
+Nip/Tuck (2003) [TV]
+Smallville (2001) [TV]
+The Crystal Maze (1990) [TV]
+Fort Boyard (1990) [TV]
+Robot Wars (1998) [TV]
+Scrapheap Challenge (1998) [TV]
+Noel's House Party (1991) [TV]
+Green Wing (2004) [TV]
+Spaced (1999) [TV]
+Coupling (2000) [TV]
+Black Books (2000) [TV]
+The League of Gentlemen (1999) [TV]
+Frasier (1993) [TV]
+Knowing Me, Knowing You (1994) [TV]
+The I.T. Crowd (2006) [TV]
+Arrested Development (2003) [TV]
+Curb Your Enthusiasm (2000) [TV]
+Scrubs (2001) [TV]
+Futurama (1999) [TV]
+Smack the Pony (1999) [TV]
+Big Train (1998) [TV]
+That Mitchell and Webb Look (2006) [TV]
+Goodness Gracious Me (1998) [TV]
+Harry Enfield and Chums (1994) [TV]
+Harry Enfield's Television Programme (1990) [TV]
+A Bit of Fry and Laurie (1987) [TV]
+French and Saunders (1987) [TV]
+Not the Nine O'Clock News (1979) [TV]
+The Armstrong and Miller Show (1997) [TV]
+At Last the 1938 Show (1967) [TV]
+Stargate SG-1 (1997) [TV]
+Star Trek: The Next Generation (1987) [TV]
+Star Trek: Deep Space Nine (1993) [TV]
+Star Trek: Voyager (1995) [TV]
+The X-Files (1993) [TV]
+Sliders (1995) [TV]
+Quantum Leap (1989) [TV]
+Babylon 5 (1994) [TV]
+Space Precinct (1994) [TV]
+The Outer Limits (1995) [TV]
+The Twilight Zone (1959) [TV]
+Farscape (1999) [TV]
+Doctor Who (1963) [TV]
+Hercules: The Legendary Journeys (1995) [TV]
+Xena: Warrior Princess (1995) [TV]
+Merlin (1998) [TV]
+The New Adventures of Robin Hood (1997) [TV]
+Charmed (1998) [TV]
+Buffy the Vampire Slayer (1997) [TV]
+Angel (1999) [TV]
+The Storyteller (1987) [TV]
+Tales from the Crypt (1989) [TV]
+Knight Rider (1982) [TV]
+Miami Vice (1984) [TV]
+Twin Peaks (1990) [TV]
+Tales from the Darkside (1983) [TV]
+Lois & Clark: The New Adventures of Superman (1993) [TV]
+Lexx (1997) [TV]
+Andromeda (2000) [TV]
+Early Edition (1996) [TV]
+Life on Mars (2006) [TV]
+Ashes to Ashes (2008) [TV]
+Eureka (2006) [TV]
+FlashForward (2009) [TV]
+Jericho (2006) [TV]
+Dragon Ball Z (1989) [TV]
+Beyblade (2001) [TV]
+Yu-Gi-Oh! (2000) [TV]
+Power Rangers (1993) [TV]
+Digimon (1999) [TV]
+Teenage Mutant Ninja Turtles (1987) [TV]
+The Real Ghostbusters (1986) [TV]
+The Pirates of Dark Water (1991) [TV]
+Captain Planet (1990) [TV]
+Earthworm Jim (1995) [TV]
+The Adventures of Sonic the Hedgehog (1993) [TV]
+The Magic School Bus (1994) [TV]
+Doug (1991) [TV]
+Hey Arnold! (1996) [TV]
+Dexter's Laboratory (1996) [TV]
+Johnny Bravo (1997) [TV]
+Animaniacs (1993) [TV]
+Tiny Toon Adventures (1990) [TV]
+Pinky and the Brain (1995) [TV]
+DuckTales (1987) [TV]
+Darkwing Duck (1991) [TV]
+Chip 'n Dale: Rescue Rangers (1989) [TV]
+Biker Mice from Mars (1993) [TV]
+X-Men (1992) [TV]
+Spider-Man: The Animated Series (1994) [TV]
+Batman: The Animated Series (1992) [TV]
+Gargoyles (1994) [TV]
+Street Sharks (1994) [TV]
+Mighty Max (1993) [TV]
+The Mask (1995) [TV]
+Rocko's Modern Life (1993) [TV]
+Aaahh!!! Real Monsters (1994) [TV]
+The Angry Beavers (1997) [TV]
+Cow and Chicken (1997) [TV]
+I Am Weasel (1997) [TV]
+The Dreamstone (1990) [TV]
+The Animals of Farthing Wood (1993) [TV]
+Count Duckula (1988) [TV]
+Danger Mouse (1981) [TV]
+Sharky & George (1990) [TV]
+SuperTed (1983) [TV]
+Bucky O'Hare (1991) [TV]
+Mummies Alive! (1997) [TV]
+Skeleton Warriors (1994) [TV]
+Conan the Adventurer (1992) [TV]
+The Tick (1994) [TV]
+Freakazoid! (1995) [TV]
+The Sylvester & Tweety Mysteries (1995) [TV]
+The New Adventures of Winnie the Pooh (1988) [TV]
+He-Man and the Masters of the Universe (1983) [TV]
+Thundercats (1985) [TV]
+Transformers (1984) [TV]
+Inspector Gadget (1983) [TV]
+Dogtanian and the Three Muskehounds (1981) [TV]
+CatDog (1998) [TV]
+Recess (1997) [TV]
+The Powerpuff Girls (1998) [TV]
+Ed, Edd n Eddy (1999) [TV]
+Pokémon (1997) [TV]
+The Wild Thornberrys (1998) [TV]
+Round the Twist (1990) [TV]
+ZZZap! (1993) [TV]
+The Queen's Nose (1995) [TV]
+Bernard's Watch (1997) [TV]
+The Demon Headmaster (1996) [TV]
+Aquila (1997) [TV]
+Finders Keepers (1996) [TV]
+Fun House (1989) [TV]
+Art Attack (1990) [TV]
+Sabrina the Teenage Witch (1996) [TV]
+Sister, Sister (1994) [TV]
+Clarissa Explains It All (1991) [TV]
+Kenan & Kel (1996) [TV]
+How 2 (1990) [TV]
+The Really Wild Show (1986) [TV]
+Bodger & Badger (1989) [TV]
+Wizadora (1993) [TV]
+Blue Peter (1958) [TV]
+Newsround (1972) [TV]
+Record Breakers (1972) [TV]
+Saved by the Bell (1989) [TV]
+Goosebumps (1995) [TV]
+Are You Afraid of the Dark? (1990) [TV]
+The Sooty Show (1955) [TV]
+Grange Hill (1978) [TV]
+Byker Grove (1989) [TV]
+Press Gang (1989) [TV]
+Woof! (1989) [TV]
+Children's Ward (1989) [TV]
+Maid Marian and Her Merry Men (1989) [TV]
+Mike and Angelo (1989) [TV]
+T-Bag (1985) [TV]
+Knightmare (1987) [TV]
+The Girl from Tomorrow (1991) [TV]
+My So-Called Life (1994) [TV]
+Dawson's Creek (1998) [TV]
+As If (2001) [TV]
+Teenage Health Freak (1991) [TV]
+SpongeBob SquarePants (1999) [TV]
+Rugrats (1991) [TV]
+The Ren & Stimpy Show (1991) [TV]
+Rocket Power (1999) [TV]
+The Fairly OddParents (2001) [TV]
+Courage the Cowardly Dog (1999) [TV]
+Samurai Jack (2001) [TV]
+Scooby-Doo, Where Are You! (1969) [TV]
+The Flintstones (1960) [TV]
+Tom and Jerry (1940) [TV]
+Looney Tunes (1930) [TV]
+Watch with Mother (1952) [TV]
+Camberwick Green (1966) [TV]
+Trumpton (1967) [TV]
+Bagpuss (1974) [TV]
+The Clangers (1969) [TV]
+Mr Benn (1971) [TV]
+Ivor the Engine (1959) [TV]
+The Magic Roundabout (1965) [TV]
+The Wombles (1973) [TV]
+Rainbow (1972) [TV]
+Play School (1964) [TV]
+Jackanory (1965) [TV]
+Mr Men (1974) [TV]
+Paddington (1976) [TV]
+Teletubbies (1997) [TV]
+Tweenies (1999) [TV]
+Brum (1991) [TV]
+Rosie and Jim (1990) [TV]
+Tots TV (1993) [TV]
+Fireman Sam (1987) [TV]
+Postman Pat (1981) [TV]
+Bob the Builder (1998) [TV]
+Thomas the Tank Engine (1984) [TV]
+Pingu (1986) [TV]
+Noddy (1998) [TV]
+Button Moon (1980) [TV]
+Bananas in Pyjamas (1992) [TV]
+Sesame Street (1969) [TV]
+Barney & Friends (1992) [TV]
+Psycho (1960) [FILM]
+Spartacus (1960) [FILM]
+Lawrence of Arabia (1962) [FILM]
+The Magnificent Seven (1960) [FILM]
+Dr. No (1962) [FILM]
+From Russia with Love (1963) [FILM]
+Goldfinger (1964) [FILM]
+The Great Escape (1963) [FILM]
+Zulu (1964) [FILM]
+A Hard Day's Night (1964) [FILM]
+The Italian Job (1969) [FILM]
+Bullitt (1968) [FILM]
+2001: A Space Odyssey (1968) [FILM]
+Once Upon a Time in the West (1968) [FILM]
+Butch Cassidy and the Sundance Kid (1969) [FILM]
+The Dirty Dozen (1967) [FILM]
+Where Eagles Dare (1968) [FILM]
+Night of the Living Dead (1968) [FILM]
+Rosemary's Baby (1968) [FILM]
+Planet of the Apes (1968) [FILM]
+Easy Rider (1969) [FILM]
+The Good, the Bad and the Ugly (1966) [FILM]
+Cool Hand Luke (1967) [FILM]
+Dirty Harry (1971) [FILM]
+The French Connection (1971) [FILM]
+A Clockwork Orange (1971) [FILM]
+The Exorcist (1973) [FILM]
+Rocky (1976) [FILM]
+Taxi Driver (1976) [FILM]
+Alien (1979) [FILM]
+Monty Python and the Holy Grail (1975) [FILM]
+Monty Python's Life of Brian (1979) [FILM]
+Get Carter (1971) [FILM]
+Enter the Dragon (1973) [FILM]
+Carrie (1976) [FILM]
+Close Encounters of the Third Kind (1977) [FILM]
+The Omen (1976) [FILM]
+Live and Let Die (1973) [FILM]
+The Spy Who Loved Me (1977) [FILM]
+The Shining (1980) [FILM]
+Mad Max 2 (1981) [FILM]
+The Terminator (1984) [FILM]
+First Blood (1982) [FILM]
+Withnail and I (1987) [FILM]
+Airplane! (1980) [FILM]
+This Is Spinal Tap (1984) [FILM]
+Carnival of Souls (1962) [FILM]
+Little Shop of Horrors (1960) [FILM]
+Plan 9 from Outer Space (1957) [FILM]
+The Last Man on Earth (1964) [FILM]
+The Terror (1963) [FILM]
+Dementia 13 (1963) [FILM]
+Charade (1963) [FILM]
+His Girl Friday (1940) [FILM]
+D.O.A. (1950) [FILM]
+Detour (1945) [FILM]
+The Hitch-Hiker (1953) [FILM]
+Scarlet Street (1945) [FILM]
+Beat the Devil (1953) [FILM]
+Santa Claus Conquers the Martians (1964) [FILM]
+Reefer Madness (1936) [FILM]
+The Curse of Frankenstein (1957) [FILM]
+Horror of Dracula (1958) [FILM]
+The Mummy (1959) [FILM]
+The Devil Rides Out (1968) [FILM]
+Quatermass and the Pit (1967) [FILM]
+The Abominable Snowman (1957) [FILM]
+Peeping Tom (1960) [FILM]
+Village of the Damned (1960) [FILM]
+Theatre of Blood (1973) [FILM]
+Witchfinder General (1968) [FILM]
+The Blood on Satan's Claw (1971) [FILM]
+The Masque of the Red Death (1964) [FILM]
+The Pit and the Pendulum (1961) [FILM]
+The Fall of the House of Usher (1960) [FILM]
+House on Haunted Hill (1959) [FILM]
+The Tingler (1959) [FILM]
+Attack of the 50 Foot Woman (1958) [FILM]
+The Blob (1958) [FILM]
+It Came from Outer Space (1953) [FILM]
+The Incredible Shrinking Man (1957) [FILM]
+Them! (1954) [FILM]
+Forbidden Planet (1956) [FILM]
+The Day the Earth Stood Still (1951) [FILM]
+Invasion of the Body Snatchers (1956) [FILM]
+Godzilla (1954) [FILM]
+The Beast from 20,000 Fathoms (1953) [FILM]
+Faster, Pussycat! Kill! Kill! (1965) [FILM]
+The Omega Man (1971) [FILM]
+Soylent Green (1973) [FILM]
+Phantasm (1979) [FILM]
+Basket Case (1982) [FILM]
+Re-Animator (1985) [FILM]
+The Toxic Avenger (1984) [FILM]
+Death Race 2000 (1975) [FILM]
+Rolling Thunder (1977) [FILM]
+Vanishing Point (1971) [FILM]
+Duel (1971) [FILM]
+Dark Star (1974) [FILM]
+Silent Running (1972) [FILM]
+The Last House on the Left (1972) [FILM]
+Shivers (1975) [FILM]
+Scanners (1981) [FILM]
+Zombie Flesh Eaters (1979) [FILM]
+Suspiria (1977) [FILM]
+The Blue Lamp (1950) [FILM]
+Hell Drivers (1957) [FILM]
+Sapphire (1959) [FILM]
+Victim (1961) [FILM]
+The Long Good Friday (1980) [FILM]
+Mona Lisa (1986) [FILM]
+Scum (1979) [FILM]
+Quadrophenia (1979) [FILM]
+The Rocky Horror Picture Show (1975) [FILM]
+Eraserhead (1977) [FILM]
+Pink Flamingos (1972) [FILM]
+Repo Man (1984) [FILM]
+The Return of the Living Dead (1985) [FILM]
+Street Trash (1987) [FILM]
+The Evil Dead (1981) [FILM]
+Bad Taste (1987) [FILM]
+Braindead (1992) [FILM]
+Tromeo and Juliet (1996) [FILM]
+Cube (1997) [FILM]
+Pi (1998) [FILM]
+Clerks (1994) [FILM]
+El Mariachi (1992) [FILM]
+Primer (2004) [FILM]
+One Hundred and One Dalmatians (1961) [FILM]
+The Jungle Book (1967) [FILM]
+Mary Poppins (1964) [FILM]
+Chitty Chitty Bang Bang (1968) [FILM]
+Bedknobs and Broomsticks (1971) [FILM]
+Willy Wonka & the Chocolate Factory (1971) [FILM]
+Watership Down (1978) [FILM]
+The Many Adventures of Winnie the Pooh (1977) [FILM]
+The Fox and the Hound (1981) [FILM]
+The Dark Crystal (1982) [FILM]
+The Secret of NIMH (1982) [FILM]
+The NeverEnding Story (1984) [FILM]
+The Care Bears Movie (1985) [FILM]
+An American Tail (1986) [FILM]
+The Land Before Time (1988) [FILM]
+Who Framed Roger Rabbit (1988) [FILM]
+The Little Mermaid (1989) [FILM]
+Home Alone (1990) [FILM]
+Beauty and the Beast (1991) [FILM]
+Aladdin (1992) [FILM]
+The Muppet Christmas Carol (1992) [FILM]
+The Nightmare Before Christmas (1993) [FILM]
+The Lion King (1994) [FILM]
+Babe (1995) [FILM]
+Toy Story (1995) [FILM]
+James and the Giant Peach (1996) [FILM]
+The Hunchback of Notre Dame (1996) [FILM]
+Matilda (1996) [FILM]
+Hercules (1997) [FILM]
+Flubber (1997) [FILM]
+Mulan (1998) [FILM]
+A Bug's Life (1998) [FILM]
+The Iron Giant (1999) [FILM]
+Tarzan (1999) [FILM]
+Toy Story 2 (1999) [FILM]
+Stuart Little (1999) [FILM]
+Chicken Run (2000) [FILM]
+The Emperor's New Groove (2000) [FILM]
+Shrek (2001) [FILM]
+Monsters, Inc. (2001) [FILM]
+Harry Potter and the Philosopher's Stone (2001) [FILM]
+Ice Age (2002) [FILM]
+Lilo & Stitch (2002) [FILM]
+Finding Nemo (2003) [FILM]
+Shrek 2 (2004) [FILM]
+The Incredibles (2004) [FILM]
+Wallace & Gromit: The Curse of the Were-Rabbit (2005) [FILM]
+Chicken Little (2005) [FILM]
+Madagascar (2005) [FILM]
+The Flowerpot Men (1952) [TV]
+The Mask (1994) [FILM]
