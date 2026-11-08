@@ -45,7 +45,7 @@ export class LabelsStep {
     });
     this.titleRow = el(
       'div',
-      { class: 'field' },
+      { class: 'field wide' },
       el('label', { for: 'field-title' }, 'Title (for an event: the tournament or tour; a held one can be chosen)'),
       this.title,
       this.heldEvents,
@@ -56,7 +56,7 @@ export class LabelsStep {
       placeholder: 'https://en.wikipedia.org/wiki/…',
       onchange: () => app.setWikipedia(this.wikipedia.value),
     });
-    this.root = el('section', { class: 'step', id: 'step-labels' }, el('h2', {}, 'Labels'));
+    this.root = el('section', { class: 'step fields', id: 'step-labels' }, el('h2', {}, 'Labels'));
   }
 
   private build(view: View): void {
@@ -119,7 +119,7 @@ export class LabelsStep {
       ...this.rows.map((r) => r.root),
       el(
         'div',
-        { class: 'field' },
+        { class: 'field wide' },
         el('label', { for: 'field-wikipedia' }, 'Wikipedia article (if you know it)'),
         this.wikipedia,
       ),

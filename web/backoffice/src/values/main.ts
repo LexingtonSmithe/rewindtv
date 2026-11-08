@@ -2,24 +2,15 @@
 // and its held titles. `?key=` opens a title; opening another puts its key in the address.
 import * as api from '../api';
 import { el, fill } from '../dom';
+import { pageHeader } from '../header';
 import '../style.css';
 import { ValuesApp } from './app';
 import { ValuesPage } from './page';
 
 const app = new ValuesApp(api);
 const page = new ValuesPage(app);
-fill(
-  document.getElementById('app')!,
-  el(
-    'nav',
-    { class: 'pages' },
-    el('a', { href: './index.html' }, 'Add a title'),
-    ' · ',
-    el('strong', {}, 'Title values'),
-  ),
-  el('h1', {}, 'Back office: title values'),
-  page.root,
-);
+fill(document.getElementById('app')!, el('h1', {}, 'Title values'), page.root);
+document.body.prepend(pageHeader('values'));
 let shownKey: string | null = null;
 app.subscribe((view) => {
   page.update(view);

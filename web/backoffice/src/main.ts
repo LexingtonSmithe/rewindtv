@@ -4,6 +4,7 @@
 import { App, type StepName, type View } from './app';
 import { BackupNotice } from './backup';
 import { el, fill, show } from './dom';
+import { pageHeader } from './header';
 import { FindStep } from './steps/find';
 import { HeldView } from './steps/held';
 import { JobPanel } from './steps/job';
@@ -34,22 +35,8 @@ const message = el('p', { class: 'warning', 'aria-live': 'assertive' });
 const again = el('p', {}, el('button', { type: 'button', onclick: () => app.addAnother() }, 'Start again'));
 
 const root = document.getElementById('app')!;
-fill(
-  root,
-  el(
-    'nav',
-    { class: 'pages' },
-    el('strong', {}, 'Add a title'),
-    ' · ',
-    el('a', { href: './values.html' }, 'Title values'),
-  ),
-  el('h1', {}, 'Back office: add a title'),
-  backup.root,
-  message,
-  ...steps.map(([, step]) => step.root),
-  saved.root,
-  again,
-);
+fill(root, el('h1', {}, 'Add a title'), backup.root, message, ...steps.map(([, step]) => step.root), saved.root, again);
+document.body.prepend(pageHeader('add'));
 document.body.append(prompt.root);
 
 app.subscribe((view) => {

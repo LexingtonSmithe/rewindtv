@@ -80,7 +80,7 @@ export class ValuesPage {
     this.status = el('p', { class: 'note', 'aria-live': 'polite' });
     this.found = el('ul', { class: 'candidates' });
     this.heading = el('h2', {});
-    this.fields = el('div', {});
+    this.fields = el('div', { class: 'fields' });
     this.seasons = el('div', {});
     this.specialsList = el('ul', { class: 'candidates' });
     const se = el('input', { type: 'text', placeholder: '1x3', size: 6, 'aria-label': 'Series x episode' });
