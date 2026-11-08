@@ -182,6 +182,10 @@ export class Screen {
 
   private updateHiss(): void {
     if (this.noise && this.audio)
-      this.noise.gain.setTargetAtTime(this.snowing ? 0.04 * EFFECTS_VOLUME * this.hissLevel : 0, this.audio.currentTime, 0.05);
+      this.noise.gain.setTargetAtTime(
+        this.snowing ? 0.04 * EFFECTS_VOLUME * this.hissLevel : 0,
+        this.audio.currentTime,
+        0.05,
+      );
   }
 }
