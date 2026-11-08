@@ -379,6 +379,47 @@ nothing.
   check". Values are stored as `hand-link` on an unlisted event, `hand` for an override.
 - It never runs `retire`, `request`, `schedule` or `site`; the next `schedule` picks the title up.
 
+## The back office (`tools/rewind/backoffice/`, `web/backoffice/`; spec `.kiro/specs/back-office/`)
+
+A small website on the owner's machine for managing the catalogue. Its first page adds a title by link.
+
+- **Start it when needed:** `python -I tools/catalogue.py backoffice` (`--no-browser` to just print the address). It
+  builds the page if its build is missing or stale (`npm run build:backoffice` in `web/`, into `web/backoffice-dist/`,
+  gitignored and never deployed), serves on 127.0.0.1 at any free port, and opens the browser. Ctrl+C stops it.
+- **Safe on this machine only:** it binds to the loopback address; every request's `Host`, and every POST's `Origin`,
+  must be its own address, and POSTs must be JSON. No login.
+- **The write lock is taken for each save only**, so `schedule`, `loudness` and the rest can run while it's open. A
+  save that finds the lock held is refused with who holds it (409), and the form keeps what was typed.
+- **Every choice comes from the database** (`/api/lookups`); the server checks every value again (the page's
+  `rules.ts` and the server's `forms.py` share `web/backoffice/rules-cases.json`, so they can't drift).
+- **The page's steps:** the link (videos, a player, "Plays" and "Language") → the kind → the listing (search as you
+  type; held titles marked; "No listing" for an event; "Wrong title?") → the labels → where the copy goes → review
+  (what's missing, linked to its field; every profile's channels and why each that won't take it says no; Save off
+  while anything is missing).
+- **Overrides:** a changed worked-out field is marked, with "worked out: …" and "Put back". Save with overrides opens
+  a prompt listing each ("Rating has been overridden: 15, worked out as PG."): **Y** saves; **N** or Escape sends
+  nothing and puts every overridden field back. For a listed title only the overridden labels are sent, so the
+  listing's values are never stored as the owner's.
+- **Replacing a wrong title:** "Wrong title?" on a held candidate, then pick the right listing; Save becomes "Replace
+  and save" and its prompt says what goes (the title, its episodes and copies; files and archive items stay). The
+  delete and the save are one transaction (`save_one(..., replacing=key)`).
+- **The import rule:** the back office is a second front door: it may import services (it calls `save_one`), and
+  only `cli.py` imports it (`test_import_graph`).
+
+### Backups (`tools/rewind/services/backup.py`)
+
+The owner's requests are rows in `owner_requests`, not files in git, so the whole database is backed up:
+`python -I tools/catalogue.py backup [--keep N]`.
+
+- Backups go in `REWIND_BACKUP_DIR`, else `%OneDrive%\Rewind TV backups`, named `rewind-<UTC yyyymmddThhmmssZ>.db`.
+  With neither, it stops and says to set `REWIND_BACKUP_DIR`.
+- SQLite's online backup (`store/connect.copy_to`), so it takes no write lock and other commands carry on; the copy
+  is checked (`PRAGMA integrity_check`) as a `.partial` and only renamed once sound. The newest N (7) are kept.
+- The back office shows when the last backup was made and how many saves have been made since.
+- **To restore:** stop everything that uses the database (the back office, any command), copy a backup over
+  `%LOCALAPPDATA%\rewind-tv\rewind.db` (delete any `rewind.db-wal` and `rewind.db-shm` beside it first), or point
+  `REWIND_DATABASE` at the backup. Then `migrate-schema` if the code has moved on since.
+
 ## Viewer reports (`web/src/tv/report.ts`, `web/functions/api/report.ts`, `tools/rewind/reports.py`)
 
 - "Report Issue" sits at the foot of P301 with a fixed list (`REASONS` in `web/src/lib/reports.ts`, mirrored in

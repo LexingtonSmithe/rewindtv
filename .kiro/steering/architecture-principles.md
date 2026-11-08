@@ -22,9 +22,14 @@ easy place to put something is usually the wrong one.
 6. **Inputs and outputs are kept apart.** Hand-owned inputs live in `catalogue/` (in git) and are never written by
    tools. Generated outputs go to `web/public/`, `reports/user_reports/` (what the owner asked for through
    `data-reports`) or `reports/function_reports/` (what a service writes after it acts).
+   The owner's requests are moving from files in `catalogue/` to the database: the back office records each in
+   `owner_requests` through its store owner, and the whole database is backed up by the `backup` command. Requests
+   by link are made only in the back office; name requests (`catalogue/requests.txt`, `request`) stay until a later
+   page replaces them.
 7. **Services import the shared library, never each other.** Sources (archive.org, TVmaze, TMDB, Wikipedia), the
    retrieval steps, the store, and text/progress/timings helpers are the library. A helper lives in the module its
-   subject belongs to, not the one that first needed it.
+   subject belongs to, not the one that first needed it. Only the **front doors** import services: the command line
+   (`cli.py`) and the back office (`tools/rewind/backoffice/`), which only `cli.py` imports.
 8. **One owner per table.** Every write to a table goes through the store module that owns it (see the
    "who writes what" table in the architecture doc).
 
