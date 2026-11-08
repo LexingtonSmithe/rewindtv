@@ -24,14 +24,17 @@ def fetch_json(url, timeout=60):
 
 
 def item_metadata(identifier):
-    """archive.org's metadata for an upload: kept for good with the item (it doesn't change), asked for once."""
+    """archive.org's metadata for an upload: kept for good with the item (it doesn't change), asked for once. An
+    empty answer (archive.org's for an identifier it doesn't have) is returned but not kept: a mistyped link
+    mustn't leave an item behind."""
     meta = archive_store.raw_metadata(identifier)
     if meta is None:
         with METADATA_AT_ONCE:
             meta = fetch_json("https://archive.org/metadata/" + identifier)
             time.sleep(METADATA_PAUSE)
         meta = {"metadata": meta.get("metadata", {}), "files": meta.get("files", [])}
-        archive_store.save_raw_metadata(identifier, meta)
+        if meta["metadata"] or meta["files"]:
+            archive_store.save_raw_metadata(identifier, meta)
     return meta
 
 
