@@ -2,11 +2,11 @@
 import '../styles/base.css';
 import '../styles/guide.css';
 import { type Block, programmeBlocks } from '../lib/blocks';
-import { byId, el, headerMenu, starButton, startClock } from '../lib/dom';
+import { byId, channelTabs, el, headerMenu, isNarrow, onNarrowChange, starButton, startClock } from '../lib/dom';
 import { fmtDay, fmtDur, fmtTime } from '../lib/format';
 import { type Details, boxLine, descriptionNode, programmeDetails } from '../lib/programmeDetails';
 import { currentProfile, fetchBuildStamp } from '../lib/profile';
-import { CHANNELS, EPOCH, type Schedule, loadSchedule, nowSec } from '../lib/schedule';
+import { CHANNELS, EPOCH, type Schedule, isChannel, loadSchedule, nowSec } from '../lib/schedule';
 import { type FavTarget, chapterEpKey, ensureFreshFavs, isFav, onFavChange, titleKeyOf } from '../lib/stars';
 
 const presetId = currentProfile().id;
@@ -27,6 +27,9 @@ let picked: string | null = null;
 let shown: [number, Block] | null = null; // the programme in the details box
 let showEarlier = false; // today's programmes that have finished are folded away unless asked for
 let viewTop: number | null = null; // the time of day at the top of the listings (seconds after midnight)
+/** At phone width, the one channel listed: ?ch=N if given, else channel 1. */
+const asked = Number(new URLSearchParams(location.search).get('ch'));
+let listed: number = isChannel(asked) ? asked : 1;
 
 onFavChange(() => {
   render();
@@ -63,13 +66,23 @@ function showDay(start: number, scrollToNow = false): void {
     .forEach((b) => b.setAttribute('aria-selected', String(Number(b.dataset.start) === start)));
   render();
   // Open on now; when changing day the page stays where it is, at the same time of day.
-  if (scrollToNow) {
+  if (scrollToNow && isNarrow()) {
+    scrollToLive();
+  } else if (scrollToNow) {
     const grid = byId('grid');
     const head = document.querySelector('.guide-head')?.getBoundingClientRect().bottom ?? 0;
     const top = grid.getBoundingClientRect().top + window.scrollY;
     const at = ((nowSec() - (dayStart - EPOCH) / 1000 - (viewTop ?? 0)) / 3600) * hourPx();
     window.scrollTo({ top: Math.max(0, top + at - head - 40) });
   }
+}
+
+/** At phone width, brings what's on now into view under the sticky head (today's list opens on it). */
+function scrollToLive(): void {
+  const live = document.querySelector('#grid .item.live');
+  if (!live) return;
+  const head = document.querySelector('.guide-head')?.getBoundingClientRect().bottom ?? 0;
+  window.scrollTo({ top: Math.max(0, live.getBoundingClientRect().top + window.scrollY - head - 8) });
 }
 
 /** The channel numbers along the top, kept in view with the day tabs as the listings scroll. */
@@ -150,6 +163,15 @@ function render(): void {
   const earlier = byId('earlier');
   earlier.hidden = !today || !onNow.length;
   earlier.textContent = showEarlier ? '▼ Hide earlier programmes' : '▲ Show earlier programmes';
+  const narrow = isNarrow();
+  grid.classList.toggle('glist', narrow);
+  byId('chans').hidden = narrow;
+  byId('listTabs').hidden = !narrow;
+  if (narrow) {
+    renderList(grid, blocks, top, now);
+    viewTop = null;
+    return;
+  }
   const y = (sec: number) => ((sec - top) / 3600) * hourPx();
   const until = Math.min(
     t1 + MAX_OVERRUN,
@@ -242,6 +264,59 @@ function render(): void {
   }
 }
 
+/**
+ * At phone width: one channel down the day as a list, a row a programme, each as tall as its text needs (the time
+ * grid's fixed heights cut short programmes off), with tabs above to list another channel. Breaks are left out.
+ */
+function renderList(grid: HTMLElement, blocks: Block[][], top: number, now: number): void {
+  grid.style.height = '';
+  byId('listTabs').replaceChildren(
+    channelTabs(CHANNELS, listed, null, (n) => {
+      listed = n;
+      render();
+    }),
+  );
+  const n = CHANNELS.find((c) => c === listed) ?? CHANNELS[0];
+  const t0 = (dayStart - EPOCH) / 1000;
+  let rows = 0;
+  for (const b of blocks[CHANNELS.indexOf(n)] ?? []) {
+    if (b.brk || b.end <= top) continue;
+    const key = airingKey(n, b);
+    const live = b.start <= now && now < b.end;
+    const item = el(
+      'div',
+      ['item', b.off && 'off', b.film && 'film', b.end <= now && 'past', live && 'live', key === picked && 'sel']
+        .filter(Boolean)
+        .join(' '),
+    );
+    const est = b.approx ? '≈' : '';
+    const d = b.off ? null : programmeDetails(b);
+    const body = el('div', 'body');
+    body.append(el('div', 't', b.title));
+    if (d) body.append(el('div', 'e', boxLine(d)));
+    // Past midnight the next day's times are dimmed, as on the ruler
+    const time = el('span', `s${b.start >= t0 + DAY_MS / 1000 ? ' after' : ''}`, `${est}${fmtTime(b.start)}`);
+    item.append(time, body);
+    if (live) time.append(el('b', '', 'NOW'));
+    if (!b.off) {
+      if (isFav(presetId, titleKeyOf(b), chapterEpKey(b.chapter))) item.classList.add('starred');
+      if (b.end > now) item.append(starButton(favTarget(b)));
+      item.tabIndex = 0;
+      item.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' && ev.target === item) item.click();
+      });
+      item.addEventListener('click', () => {
+        picked = key;
+        showDetail(n, b);
+        render();
+      });
+    }
+    grid.append(item);
+    rows++;
+  }
+  if (!rows) grid.append(el('div', 'empty', 'Nothing listed.'));
+}
+
 function showDetail(n: number, b: Block): void {
   const now = nowSec();
   const live = b.start <= now && now < b.end;
@@ -326,6 +401,7 @@ function showAlsoOn(n: number, b: Block): void {
         const day = new Date(when);
         day.setHours(0, 0, 0, 0);
         picked = airingKey(c, x);
+        listed = c; // (at phone width, list the channel it's on)
         showDay(day.getTime());
         showDetail(c, x);
       });
@@ -370,7 +446,10 @@ void Promise.all(CHANNELS.map((n) => loadSchedule(n).then((s) => schedules.set(n
     revealGrid();
     showDay(today, true);
     setInterval(render, 60_000); // keep the now line and the greyed-out past moving
-    addEventListener('resize', () => markCut(byId('grid'))); // wider or narrower columns fit more or less
+    addEventListener('resize', () => {
+      if (!isNarrow()) markCut(byId('grid')); // wider or narrower columns fit more or less
+    });
+    onNarrowChange(() => showDay(dayStart, true)); // between the time grid and the one-channel list
   })
   .catch((err) => {
     // Defence in depth: mirror loadSchedule's fall back to off-air. Never leave the viewer on a blank page.

@@ -1099,3 +1099,8 @@ body:has(.player.fill) {
   font: var(--fs-small)/1.4 var(--font-body);
   text-align: center;
 }
+
+/* P302 at phone width lists one channel (see .glist in base.css): the time scale goes */
+.guide .grow[hidden] {
+  display: none;
+}

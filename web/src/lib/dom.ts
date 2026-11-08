@@ -17,6 +17,38 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''
   return e;
 }
 
+/** Phone width, where the guides list one channel at a time (the 600px breakpoint the stylesheets use). */
+const NARROW = '(max-width: 600px)';
+
+export function isNarrow(): boolean {
+  return typeof matchMedia === 'function' && matchMedia(NARROW).matches;
+}
+
+/** Calls `then` whenever the page crosses into or out of phone width. */
+export function onNarrowChange(then: () => void): void {
+  if (typeof matchMedia === 'function') matchMedia(NARROW).addEventListener('change', then);
+}
+
+/** The channel tabs over a one-channel list: `chosen` highlighted, `watching` marked, `pick` called on a click. */
+export function channelTabs(
+  channels: readonly number[],
+  chosen: number,
+  watching: number | null,
+  pick: (n: number) => void,
+): HTMLElement {
+  const tabs = el('div', 'chtabs');
+  tabs.setAttribute('role', 'tablist');
+  for (const n of channels) {
+    const tab = el('button', n === watching ? 'watching' : '', String(n));
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', String(n === chosen));
+    tab.title = `Channel ${n}'s listings`;
+    tab.addEventListener('click', () => pick(n));
+    tabs.append(tab);
+  }
+  return tabs;
+}
+
 /** A programme summary, with "— via Wikipedia" linking to where it came from. */
 export function setSummary(target: HTMLElement, c: Partial<Chapter>, fallback = ''): void {
   target.textContent = c.summary || fallback;

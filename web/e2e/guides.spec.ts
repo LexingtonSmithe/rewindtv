@@ -216,3 +216,95 @@ test.describe('the full TV guide', () => {
     await expect(page.locator('#grid .col').first().locator('.prog.film')).toHaveCount(9);
   });
 });
+
+// Phone width: each guide lists one channel at a time, picked from tabs, a row a programme (no time scale).
+const PHONE = { width: 375, height: 800 };
+const tab = (page: Page, n: number) => page.locator('.chtabs button').nth(n - 1);
+const item = (page: Page, list: string, title: string) => page.locator(`${list} .item`, { hasText: title });
+
+test.describe('P302 at phone width', () => {
+  test.use({ viewport: PHONE });
+
+  test('lists the channel watched, with what is on now, and no time scale or breaks', async ({ page }) => {
+    await openTv(page);
+    await expect(page.locator('.chtabs button')).toHaveCount(5);
+    await expect(tab(page, 3)).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 3)).toHaveClass(/\bwatching\b/);
+    await expect(page.locator('#scale')).toBeHidden();
+    await expect(page.locator('#lanes .grow')).toHaveCount(0);
+    const bill = item(page, '#lanes', 'The Bill');
+    await expect(bill).toHaveClass(/\blive\b/);
+    await expect(bill.locator('.s')).toHaveText('Now');
+    await expect(page.locator('#lanes .item.brk')).toHaveCount(0);
+  });
+
+  test('a tab lists another channel; picking from it and watching follows the channel', async ({ page }) => {
+    await openTv(page);
+    await tab(page, 1).click();
+    await expect(tab(page, 1)).toHaveAttribute('aria-selected', 'true');
+    await expect(item(page, '#lanes', 'The Bill')).toHaveCount(0);
+    await item(page, '#lanes', 'Bergerac').click();
+    await expect(page.locator('#pickTitle')).toHaveText('Bergerac');
+    await expect(item(page, '#lanes', 'Bergerac')).toHaveClass(/\bsel\b/);
+    await page.locator('#pickWatch').click();
+    await expect(now(page).channel).toHaveText('Channel 1');
+    await expect(tab(page, 1)).toHaveClass(/\bwatching\b/);
+  });
+});
+
+test.describe('the full TV guide at phone width', () => {
+  test.use({ viewport: PHONE });
+
+  test('lists channel 1 from what is on now, in rows that fit their text', async ({ page }) => {
+    await page.goto('/guide.html');
+    await expect(page.locator('#grid')).toHaveClass(/\bglist\b/);
+    await expect(page.locator('#chans')).toBeHidden();
+    await expect(page.locator('#grid .col')).toHaveCount(0);
+    await expect(tab(page, 1)).toHaveAttribute('aria-selected', 'true');
+    const bergerac = item(page, '#grid', 'Bergerac');
+    await expect(bergerac).toHaveClass(/\blive\b/);
+    await expect(bergerac.locator('.s')).toHaveText('20:02NOW');
+    await expect(bergerac.locator('.e')).toHaveText('S09 E02 · Fires in the Fall');
+    // Nothing is cut: each row is as tall as its text
+    const cut = await page
+      .locator('#grid .item')
+      .evaluateAll((rows) => rows.filter((r) => r.scrollHeight > r.clientHeight + 1).length);
+    expect(cut).toBe(0);
+    await expect(page.locator('#grid .item', { hasText: /^Ads|^Continuity/ })).toHaveCount(0);
+    await expect(item(page, '#grid', 'EastEnders')).toHaveCount(0);
+    await page.locator('#earlier').click();
+    await expect(item(page, '#grid', 'EastEnders')).toHaveCount(1);
+  });
+
+  test('a tab lists another channel, and ?ch= opens on one', async ({ page }) => {
+    await page.goto('/guide.html');
+    await tab(page, 2).click();
+    await expect(tab(page, 2)).toHaveAttribute('aria-selected', 'true');
+    await expect(item(page, '#grid', 'Have I Got News')).toBeVisible();
+    await expect(item(page, '#grid', 'Bergerac')).toHaveCount(0);
+    await page.goto('/guide.html?ch=3');
+    await expect(tab(page, 3)).toHaveAttribute('aria-selected', 'true');
+    await expect(item(page, '#grid', 'The Bill')).toBeVisible();
+  });
+
+  test('a row opens its details, and "Also on" moves to that day and channel', async ({ page }) => {
+    await page.goto('/guide.html');
+    await tab(page, 2).click();
+    await item(page, '#grid', 'Red Dwarf').last().click();
+    await expect(page.locator('#dMeta')).toHaveText('Channel 2 · Thursday 22:38–23:08 · 30m');
+    await expect(item(page, '#grid', 'Red Dwarf').last()).toHaveClass(/\bsel\b/);
+    await page.locator('#dAlso a').first().click();
+    await expect(page.locator('#tabs button').nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 2)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#dEp')).toHaveText('S03 E01 · Backwards');
+  });
+
+  test('widening the window brings back the time grid', async ({ page }) => {
+    await page.goto('/guide.html');
+    await expect(page.locator('#grid .item').first()).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator('#grid .col')).toHaveCount(5);
+    await expect(page.locator('#chans')).toBeVisible();
+    await expect(page.locator('.chtabs')).toBeHidden();
+  });
+});

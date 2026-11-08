@@ -370,3 +370,101 @@ footer p {
   background: var(--menu-hover-bg);
   color: var(--menu-hover-text);
 }
+
+/* The guides at phone width (P302 and P303): one channel at a time, picked from these tabs, listed a row a programme
+   with each row as tall as its text (guide/main.ts and tv/miniGuide.ts, renderList) */
+.chtabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 8px 0 4px;
+}
+.chtabs button {
+  font: var(--fs-head)/1.2 var(--font-display);
+  color: #fff;
+  background: var(--tt-blue-dark);
+  border: none;
+  padding: 2px 0;
+  cursor: pointer;
+}
+/* The channel being watched, on P302 */
+.chtabs button.watching {
+  box-shadow: inset 0 -3px 0 var(--tt-red);
+}
+.chtabs button[aria-selected='true'] {
+  background: var(--tt-yellow);
+  color: #000;
+}
+.glist .item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 8px;
+  margin-bottom: 3px;
+  background: var(--tt-blue);
+  font-size: var(--fs-body);
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+}
+.glist .item:nth-child(even) {
+  background: var(--tt-blue-dark);
+}
+.glist .item.film {
+  background: #6a006a;
+}
+.glist .item.off {
+  background: #111;
+  color: #666;
+  cursor: default;
+}
+.glist .item.past {
+  filter: brightness(0.6);
+}
+.glist .item.live {
+  box-shadow: inset 4px 0 0 var(--tt-red);
+}
+.glist .item.sel {
+  outline: 3px solid var(--tt-yellow);
+  outline-offset: -3px;
+}
+.glist .item .s {
+  flex: 0 0 5ch;
+  color: var(--tt-yellow);
+  text-align: left;
+}
+.glist .item .s.after {
+  color: #889;
+}
+.glist .item .s b {
+  display: block;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 0 4px;
+  font-weight: normal;
+  font-size: var(--fs-tiny);
+  background: var(--tt-red);
+  color: #fff;
+}
+.glist .item .body {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.glist .item .t {
+  overflow-wrap: anywhere;
+}
+.glist .item .e {
+  color: var(--tt-cyan);
+  font-size: var(--fs-small);
+}
+.glist .item .star {
+  flex: none;
+  align-self: center;
+}
+.glist .empty {
+  padding: 10px 8px;
+  color: #555;
+  font-size: var(--fs-small);
+  text-align: left;
+}

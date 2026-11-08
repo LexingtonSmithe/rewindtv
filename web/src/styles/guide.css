@@ -449,3 +449,14 @@ a.lbl:hover {
     font-size: var(--fs-tiny);
   }
 }
+
+/* Phone width: one channel listed rather than the time grid (see .glist in base.css) */
+#listTabs {
+  margin: 0 4px;
+}
+#listTabs[hidden] {
+  display: none;
+}
+.grid.glist {
+  display: block;
+}
