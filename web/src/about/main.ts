@@ -13,6 +13,8 @@ interface Rules {
     repeat_gap_hours: number;
     film_gap_hours: number;
     max_loop_days: number;
+    /** The chance a long-runner goes out as a double bill; absent in stats written before the setting. */
+    double_bills?: number;
   };
 }
 
@@ -22,6 +24,7 @@ function showRules(s: Rules): void {
   byId('rGap').textContent = String(s.rules.repeat_gap_hours);
   byId('rLoop').textContent = String(s.rules.max_loop_days);
   byId('rFilm').textContent = String(s.rules.film_gap_hours);
+  byId('rDouble').hidden = !s.rules.double_bills;
 }
 
 fetch(dataUrl('stats.json'))

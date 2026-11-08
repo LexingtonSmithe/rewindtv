@@ -335,6 +335,22 @@ def test_double_bills_shorten_the_loop(monkeypatch, tmp_path):
     assert on["loop_days"] < off["loop_days"]
 
 
+def test_double_bills_starve_no_small_show(monkeypatch, tmp_path):
+    """The free second episode stays out of the total as well as the show's airtime. Counting it in the total alone
+    put every show behind its share by a growing amount, the big ones most, so they took every pick and small shows
+    never aired. Many long-runners here, so the free airtime is large."""
+    queues = {f"Long {i}": _show_queue(f"Long {i}", 100) for i in range(12)}
+    queues.update({f"Short {i}": _show_queue(f"Short {i}", 2) for i in range(16)})
+    built = _plan("no", queues=queues)
+    built["knobs"]["double_bills"] = 1.0
+    off = dict(built, knobs={**built["knobs"], "double_bills": 0.0})
+    result_off, _ = _run_schedule(monkeypatch, tmp_path, off)
+    result, loop = _run_schedule(monkeypatch, tmp_path, built)
+    aired = {(show, n) for _, show, n in _running_order(loop)}
+    assert all((f"Short {i}", n) in aired for i in range(16) for n in range(2))
+    assert result["double_bills"] > 0 and result["loop_days"] <= result_off["loop_days"]
+
+
 def test_a_soap_is_never_doubled(monkeypatch, tmp_path):
     # (a soap already runs back to back in its evening slot when nothing else suits; that's today's layout, not a
     # double bill, so the count is what's checked)

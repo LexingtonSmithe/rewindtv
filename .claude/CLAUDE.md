@@ -74,7 +74,8 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 - The layout knobs are per-profile settings now (`profile_v2.GLOBAL_SETTINGS`, in the profile's `settings` block,
   inherited per channel): `max_share` (0.06; airtime per show, floored at an equal split), `max_per_day` (4),
   `repeat_gap` (3h), `films_per_day` (1.5) with `min_film_gap` (the hard floor; the gap wins over the target),
-  `news_every` (36h), `max_loop_days` (365, a ceiling — the loop length is an output). `schedule.FILM_GAP` (16h)
+  `news_every` (36h), `max_loop_days` (365, a ceiling — the loop length is an output), `double_bills` (0; the
+  chance, see below). `schedule.FILM_GAP` (16h)
   is only a fallback when a channel sets no `films_per_day`.
 - Dayparts (UTC): night, morning, lunch, afternoon, evening. Each title's tagged dayparts (`tag.dayparts`, hand
   corrections included) are carried onto the plan's media and read by `schedule.parts_for`; `PART_RULES` on the
@@ -103,6 +104,13 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   breaks (`is_break_reel`): no shows in the title and no programme-length chapters.
 - The guides show breaks as pink "Ads" (or "Continuity") blocks. Breaks inside a film fold into the film.
 - Each loop runs until the longest show's run finishes, up to the profile's `max_loop_days` (365).
+- Double bills (spec `.kiro/specs/double-bills/`): a show with at least twice the channel's median episode count
+  (`DOUBLE_BILL_FROM`; never a soap, tape, film or news) goes out as two episodes back to back by the `double_bills`
+  chance. The second is the next in run order (never the finale then episode 1), at most one a show a day, only if it
+  fits and may air then. The pair is one showing for `max_per_day`/`repeat_gap`, and the second episode is free under
+  the share: left out of the show's airtime **and** the total (counting it in the total alone starved small shows).
+  The loop estimate allows for both sides: long-runners finish sooner, and the free episodes take real airtime.
+  Long-runner-driven loops shorten (ITV 357 → 282 days at 0.4); loops set by total airtime don't, and grow a little.
 - archive.org politeness: item metadata is fetched 4 at a time with a 0.25s pause (`METADATA_AT_ONCE`), and
   programme searches pause 1s between requests.
 
