@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The Title values page (title-values design 5, task 9): the model's changes, the prompt's lines, N sending nothing,
+// The Titles page (title-values design 5, task 9): the model's changes, the prompt's lines, N sending nothing,
 // clearing a value showing the worked-out one, and the page drawn from it.
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api';
@@ -15,7 +15,14 @@ import {
   setNote,
   setSeasonRating,
   setSpecial,
+  seriesLine,
+  seriesName,
+  seriesOf,
   toBody,
+  blankWarnings,
+  deleteLines,
+  looseCopies,
+  type CopyRow,
   type SavedAnswer,
   type TitleAnswer,
   type ValuesBody,
@@ -33,8 +40,32 @@ import {
   type SortKey,
 } from './report';
 
+function copy(id: number, season: number | null, episode: number | null, identifier = `rd-${id}`): CopyRow {
+  return {
+    id,
+    season,
+    episode,
+    identifier,
+    file: `${identifier}.mp4`,
+    item_url: `https://archive.org/details/${identifier}`,
+    file_url: `https://archive.org/download/${identifier}/${identifier}.mp4`,
+    playable: true,
+    wrong: null,
+    replaced_by: null,
+    how: 'numbers',
+  };
+}
+
 const RED_DWARF: TitleAnswer = {
-  title: { key: 'tvmaze:368', kind: 'show', name: 'Red Dwarf', year: 1988, copies: 52 },
+  title: {
+    key: 'tvmaze:368',
+    kind: 'show',
+    name: 'Red Dwarf',
+    year: 1988,
+    copies: 3,
+    wikipedia_link: 'https://en.wikipedia.org/wiki/Red_Dwarf',
+  },
+  copies: [copy(1, 1, 1), copy(2, 1, 2), copy(3, 0, null, 'smeg-outs')],
   labels: { ...WORKED, rating: '15', rating_shown: '15', rating_guessed: false },
   worked_out: { ...WORKED, rating: 'PG' },
   values: {
@@ -85,7 +116,35 @@ const ROWS: ReportRow[] = [
 
 function fake(over: Partial<ValuesApi> = {}) {
   const sent: ValuesBody[] = [];
+  const calls: unknown[][] = [];
   const api: ValuesApi = {
+    getItem: (link) =>
+      Promise.resolve({
+        identifier: 'new',
+        title: 'New',
+        description: '',
+        date: null,
+        videos: link.includes('two')
+          ? [
+              { file: 'a.mp4', original: 'a.mp4', length: 1800, link: '' },
+              { file: 'b.mp4', original: 'b.mp4', length: 1700, link: '' },
+            ]
+          : [{ file: 'a.mp4', original: 'a.mp4', length: 1800, link: '' }],
+        selected: link.includes('two') ? null : 'a.mp4',
+        why_not_selected: null,
+      }),
+    postCopyWrong: (key, copyId) => {
+      calls.push(['wrong', key, copyId]);
+      return Promise.resolve({
+        copies: RED_DWARF.copies.map((c) =>
+          c.id === copyId ? { ...c, wrong: 'hand: deleted on the Titles page' } : c,
+        ),
+      });
+    },
+    postCopyReplace: (key, copyId, link, file) => {
+      calls.push(['replace', key, copyId, link, file]);
+      return Promise.resolve({ copy_id: 9, copies: [...RED_DWARF.copies, copy(9, 1, 2, 'new')] });
+    },
     getLookups: () => Promise.resolve(LOOKUPS),
     getTitles: () => Promise.resolve({ rows: structuredClone(ROWS) }),
     getTitle: () => Promise.resolve(structuredClone(RED_DWARF)),
@@ -95,12 +154,14 @@ function fake(over: Partial<ValuesApi> = {}) {
         labels: { ...RED_DWARF.labels, audience: 'family' },
         values: { audience: { value: 'family', source: 'hand', set_at: 'now', note: null, from_request: false } },
         episodes: RED_DWARF.episodes,
+        copies: RED_DWARF.copies,
+        wikipedia_link: (body.set.wikipedia_link as string | undefined) ?? RED_DWARF.title.wikipedia_link,
       };
       return Promise.resolve(saved);
     },
     ...over,
   };
-  return { api, sent };
+  return { api, sent, calls };
 }
 
 describe('the report (after the catalogue page)', () => {
@@ -198,6 +259,56 @@ describe('the model', () => {
   });
 });
 
+describe('the episodes, by series', () => {
+  it('groups them by series in order, specials last', () => {
+    const eps = [
+      { season: 0, number: 1, title: 'Smeg Ups', aired: '1994-12-23', special: true, rating: 'PG' },
+      ...RED_DWARF.episodes,
+    ];
+    const series = seriesOf(eps);
+    expect(series.map((x) => seriesName(x.season))).toEqual(['Series 1', 'Series 2', 'Specials']);
+    expect(series[0]!.episodes.map((e) => e.number)).toEqual([1, 2]);
+  });
+
+  it('sums a series up for its heading, with what the owner changed', () => {
+    let s = fromAnswer(RED_DWARF);
+    const one = (): string => seriesLine(s, seriesOf(s.answer.episodes)[0]!);
+    expect(one()).toBe('2 episodes · rated PG');
+    s = setSpecial(setSeasonRating(s, 1, '15'), 1, 2, true);
+    expect(one()).toBe('2 episodes · rated 15 by you · 1 special · 1 marked by you');
+  });
+});
+
+describe('links', () => {
+  it('a Wikipedia link left empty is a change, listed, and warned of', () => {
+    const s = setField(fromAnswer(RED_DWARF), 'wikipedia_link', '');
+    expect(toBody(s).set).toEqual({ wikipedia_link: '' });
+    expect(changeLines(s)).toEqual(['Wikipedia link: none (left empty).']);
+    expect(blankWarnings(s)).toEqual(['⚠ Wikipedia link will be blank.']);
+    expect(blankWarnings(fromAnswer(RED_DWARF))).toEqual([]);
+  });
+
+  it('any field left blank is warned of at the prompt', () => {
+    const blank = { ...RED_DWARF, worked_out: { ...WORKED, rating: null } };
+    const s = clearField(fromAnswer(blank), 'rating');
+    expect(blankWarnings(s)).toEqual(['⚠ Rating will be blank.']);
+  });
+
+  it('the stored link is what enrich found until the owner sets one', () => {
+    const s = fromAnswer(RED_DWARF);
+    expect(current(s, 'wikipedia_link')).toEqual({ value: 'https://en.wikipedia.org/wiki/Red_Dwarf', owner: false });
+    const none = { ...RED_DWARF, title: { ...RED_DWARF.title, wikipedia_link: null } };
+    expect(hasChanges(setField(fromAnswer(none), 'wikipedia_link', ''))).toBe(false); // (nothing there: nothing to empty)
+  });
+
+  it('deleting a spot’s last copy that plays is warned of; copies on no episode are listed apart', () => {
+    const s = fromAnswer(RED_DWARF);
+    expect(deleteLines(s, 2).warnings).toEqual(['⚠ 1x2 will have no copy to play.']);
+    expect(deleteLines(s, 2).lines[0]).toBe('Delete the copy of 1x2: rd-2 / rd-2.mp4?');
+    expect(looseCopies(s).map((c) => c.id)).toEqual([3]);
+  });
+});
+
 describe('the controller', () => {
   it('loads every held title, then filters and sorts them in the page', async () => {
     const app = new ValuesApp(fake().api);
@@ -229,6 +340,52 @@ describe('the controller', () => {
     expect(asked).toBe(2);
   });
 
+  it('deletes a copy after asking, keeping unsaved changes', async () => {
+    const { api, calls } = fake();
+    const app = new ValuesApp(api);
+    await app.start('tvmaze:368');
+    app.setField('audience', 'family');
+    app.askDelete(2);
+    expect(app.view.prompt?.warnings).toEqual(['⚠ 1x2 will have no copy to play.']);
+    await app.answerPrompt(true);
+    expect(calls).toEqual([['wrong', 'tvmaze:368', 2]]);
+    expect(app.view.state!.answer.copies.find((c) => c.id === 2)?.wrong).toBe('hand: deleted on the Titles page');
+    expect(toBody(app.view.state!).set).toEqual({ audience: 'family' });
+  });
+
+  it('N on a delete does nothing', async () => {
+    const { api, calls } = fake();
+    const app = new ValuesApp(api);
+    await app.start('tvmaze:368');
+    app.askDelete(2);
+    await app.answerPrompt(false);
+    expect(calls).toEqual([]);
+  });
+
+  it('replaces a copy with a link, the file chosen when the item has several videos', async () => {
+    const { api, calls } = fake();
+    const app = new ValuesApp(api);
+    await app.start('tvmaze:368');
+    app.startReplace(2);
+    await app.setReplaceLink('https://archive.org/details/two');
+    expect(app.view.replacing?.videos?.length).toBe(2);
+    app.setReplaceFile('b.mp4');
+    await app.submitReplace();
+    expect(calls).toEqual([['replace', 'tvmaze:368', 2, 'https://archive.org/details/two', 'b.mp4']]);
+    expect(app.view.replacing).toBeNull();
+    expect(app.view.state!.answer.copies.map((c) => c.id)).toContain(9);
+  });
+
+  it('a refused replace keeps the form with its reason', async () => {
+    const refuse = () => Promise.reject(new ApiError(422, 'no', [{ field: 'save', message: "it doesn't play" }]));
+    const app = new ValuesApp(fake({ postCopyReplace: refuse }).api);
+    await app.start('tvmaze:368');
+    app.startReplace(2);
+    await app.setReplaceLink('https://archive.org/details/one');
+    await app.submitReplace();
+    expect(app.view.replacing?.problems).toEqual([{ field: 'save', message: "it doesn't play" }]);
+  });
+
   it('opens the title named in the address', async () => {
     const app = new ValuesApp(fake().api);
     await app.start('tvmaze:368');
@@ -242,7 +399,7 @@ describe('the controller', () => {
     await app.start('tvmaze:368');
     app.setField('audience', 'family');
     app.save();
-    expect(app.view.prompt).toEqual(['Audience: family, worked out as adult.']);
+    expect(app.view.prompt).toEqual({ kind: 'save', lines: ['Audience: family, worked out as adult.'], warnings: [] });
     await app.answerPrompt(false);
     expect(sent).toEqual([]);
     expect(app.view.prompt).toBeNull();
@@ -283,6 +440,49 @@ describe('the controller', () => {
 });
 
 describe('the page', () => {
+  it('shows each episode’s copies with Delete and Replace, and the Wikipedia link', async () => {
+    const app = new ValuesApp(fake().api);
+    const page = new ValuesPage(app);
+    document.body.replaceChildren(page.root);
+    app.subscribe((v) => page.update(v));
+    await app.start('tvmaze:368');
+    expect((document.getElementById('field-wikipedia_link') as HTMLInputElement).value).toBe(
+      'https://en.wikipedia.org/wiki/Red_Dwarf',
+    );
+    const details = document.querySelector<HTMLDetailsElement>('details.series')!;
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
+    const cell = details.querySelectorAll('tbody tr')[1]!.querySelector('td.copy-cell')!;
+    expect(cell.querySelector('a')?.getAttribute('href')).toBe('https://archive.org/details/rd-2');
+    expect(Array.from(cell.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Delete', 'Replace']);
+    expect(document.querySelector('.copies')?.textContent).toContain('smeg-outs.mp4'); // (on no episode)
+  });
+
+  it('opens a series to rate it and mark each episode special or regular', async () => {
+    const app = new ValuesApp(fake().api);
+    const page = new ValuesPage(app);
+    document.body.replaceChildren(page.root);
+    app.subscribe((v) => page.update(v));
+    await app.start('tvmaze:368');
+    const series = (): HTMLDetailsElement[] =>
+      Array.from(document.querySelectorAll<HTMLDetailsElement>('details.series'));
+    expect(series().map((d) => d.querySelector('summary strong')?.textContent)).toEqual(['Series 1', 'Series 2']);
+    expect(series()[0]!.querySelector('table')).toBeNull(); // (drawn only when opened)
+    series()[0]!.open = true;
+    series()[0]!.dispatchEvent(new Event('toggle'));
+    const rows = series()[0]!.querySelectorAll('tbody tr');
+    expect(Array.from(rows).map((r) => r.querySelector('td.name')?.textContent)).toEqual(['The End', 'Future Echoes']);
+    const mark = rows[1]!.querySelector('select')!;
+    mark.value = 'true';
+    mark.dispatchEvent(new Event('change'));
+    expect(toBody(app.view.state!).set).toEqual({ special: { '1x2': true } });
+    expect(series()[0]!.open).toBe(true); // (still open after the redraw)
+    const rate = series()[0]!.querySelector<HTMLSelectElement>('.series-rating select')!;
+    rate.value = '12';
+    rate.dispatchEvent(new Event('change'));
+    expect(toBody(app.view.state!).set).toEqual({ special: { '1x2': true }, seasons: { '1': { rating: '12' } } });
+  });
+
   it('draws the report with sortable columns and chips, and Edit opens the title', async () => {
     const app = new ValuesApp(fake().api);
     const page = new ValuesPage(app);

@@ -1,5 +1,5 @@
 """reports/user_reports/tags.md: what `tag` worked out for every show, film and off-air tape, for the owner to check and correct
-on the back office's Title values page (task 21)."""
+on the back office's Titles page (task 21)."""
 from collections import Counter
 
 from ..config import USER_REPORTS as REPORTS
@@ -70,7 +70,7 @@ def names_to_check(titles):
 def to_check(titles):
     """The lists to go through: what the rules are least sure of."""
     lines = ["## To check", "",
-             "Correct any of these on the back office's Title values page (the title is tagged again as it's saved).",
+             "Correct any of these on the back office's Titles page (the title is tagged again as it's saved).",
              ""]
     for heading, found in check_groups(titles):
         lines += [f"### {heading} ({len(found)})", ""]
@@ -113,7 +113,7 @@ def write_report(titles, out=None):
     lines = ["# Tags", "",
              f"{len(shows)} shows, {len(films)} films, {sum(t['kind'] == 'event' for t in titles)} events and "
              f"{sum(t['kind'] == 'segment' for t in titles)} off-air tapes, "
-             "as `tag` worked them out. ✋ marks a value the owner set (the back office's Title values); ↕ a rating "
+             "as `tag` worked them out. ✋ marks a value the owner set (the back office's Titles page); ↕ a rating "
              "changed to how it would be rated today (horror before 2000 an 18 then, a 15 now; nudity outside horror, 18).", "",
              f"{ESTIMATE_MARK} {ESTIMATE_NOTE} (A rating worked out here rather than given by TMDB or by hand.)", "",
              "## Genres", "", *genre_table(titles), "",

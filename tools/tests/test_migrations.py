@@ -186,7 +186,7 @@ def test_a_database_at_migration_8_gains_the_wrong_reason_column(tmp_path):
     assert "wrong_reason" not in columns(raw, "copies")
     raw.close()
     # 9, 10 and 15 change no data; 14 (the views rebuilt) waits for --yes after its plan
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [9, 10, 14, 15, 16, 17, 18]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [9, 10, 14, 15, 16, 17, 18, 19]
     with sqlite3.connect(old) as conn:
         assert "wrong_reason" in columns(conn, "copies")
         assert 9 in migrations.applied(conn)
@@ -238,7 +238,7 @@ def test_a_database_built_before_migration_9_stops_counting_copies_marked_wrong(
     with sqlite3.connect(old) as conn:   # the plan changed nothing
         assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (1,)
 
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [14, 15, 16, 17, 18]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [14, 15, 16, 17, 18, 19]
     with sqlite3.connect(old) as conn:
         assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (0,)
         assert conn.execute("SELECT episodes_available FROM season_figures").fetchall() == [(0,)]
@@ -273,7 +273,7 @@ def test_migration_15_adds_the_link_request_schema_and_changes_nothing_stored(tm
     events table, owner_requests, and episodes allowed on an event. Additive (only 18, the move after it, waits for
     --yes)."""
     old = at_migration_14(tmp_path)
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [15, 16, 17, 18]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [15, 16, 17, 18, 19]
     with sqlite3.connect(old) as conn:
         assert 15 in migrations.applied(conn)
         assert conn.execute("SELECT 1 FROM title_kinds WHERE name = 'event'").fetchone()

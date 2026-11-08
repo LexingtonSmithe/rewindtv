@@ -1,4 +1,4 @@
-"""Setting and clearing the owner's values on a held title (title-values R4.2), for the back office's Title values page:
+"""Setting and clearing the owner's values on a held title (title-values R4.2), for the back office's Titles page:
 each value checked, then, in one transaction, written or taken away and the title tagged again, so the labels saved
 are the labels shown. What tag reads from the outside (`gather`) is asked first, outside the transaction."""
 from ..library.steps import tag
@@ -38,6 +38,8 @@ def save(key, set_values=None, clear=(), notes=None):
         write_values(key, set_values, "hand", notes={f: n or None for f, n in notes.items() if f in set_values})
         for field in clear:
             store.clear(key, field)
+        if "wikipedia_link" in set_values:   # (the title's own column, as the owner set it: "" empties it)
+            titles.set_wikipedia_link(key, set_values["wikipedia_link"] or None)
         for field, note in notes.items():
             if field not in set_values and field not in clear:
                 d = held[field]

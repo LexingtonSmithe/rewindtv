@@ -1,4 +1,4 @@
-// The Title values page (title-values R4.2): a second page of the back office, reached from the add page's header
+// The Titles page (title-values R4.2): a second page of the back office, reached from the add page's header
 // and its held titles. `?key=` opens a title; opening another puts its key in the address.
 import * as api from '../api';
 import { el, fill } from '../dom';
@@ -9,8 +9,8 @@ import { ValuesPage } from './page';
 
 const app = new ValuesApp(api);
 const page = new ValuesPage(app);
-fill(document.getElementById('app')!, el('h1', {}, 'Title values'), page.root);
-document.body.prepend(pageHeader('values'));
+fill(document.getElementById('app')!, el('h1', {}, 'Titles'), page.root);
+document.body.prepend(pageHeader('titles'));
 let shownKey: string | null = null;
 app.subscribe((view) => {
   page.update(view);

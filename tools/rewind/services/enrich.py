@@ -23,7 +23,7 @@ from ..library.progress import clock, say, step
 from ..library.request_list import keys_for, read_list
 from ..library.steps import enrich
 from ..library.timings import Timings
-from ..store import gaps, titles
+from ..store import gaps, title_values, titles
 from ._run import writing
 
 NOT_FOUND_FILE = FUNCTION_REPORTS / "enrich_not_found.txt"
@@ -60,6 +60,9 @@ def save_field(field, key, title, found, replace):
         return "saved", None, counts
     column = COLUMN[field]
     stored = title.get(column)
+    if field == gaps.WIKIPEDIA_LINK and "wikipedia_link" in title_values.of_title(key):   # (the owner's word stands)
+        return "held", {"stored": one_line(stored or "none, set by the owner"), "found": one_line(found.value or
+                                                                                                    "(nothing found)")}, None
     if not found.value:
         return ("held", {"stored": one_line(stored), "found": "(nothing found)"}, None) if stored and not replace \
             else ("none", None, None)

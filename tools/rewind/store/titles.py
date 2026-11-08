@@ -590,6 +590,14 @@ def save_enrichment(key, field, value, replace=False):
     return "saved", None
 
 
+def set_wikipedia_link(key, link):
+    """Set (or, with None, empty) a title's Wikipedia link: the owner's word, from the Titles page. `save_enrichment`
+    only fills; this replaces."""
+    with transaction() as conn:
+        tid, _ = _need(conn, key)
+        conn.execute("UPDATE titles SET wikipedia_link = ? WHERE id = ?", (link or None, tid))
+
+
 def save_episode_summaries(key, summaries, replace=False):
     """Fill a show's episode summaries, `{tvmaze episode id: text}`, matching `episodes.tvmaze_id`; only that column,
     in one transaction. An episode that already has a summary is "held" (kept) unless `replace`; an id the show has

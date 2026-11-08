@@ -273,7 +273,7 @@ h3 {
   max-width: 30rem;
 }
 
-/* The Title values report, after the site's catalogue page: a search, chips, a tab per letter, sortable columns. */
+/* The Titles report, after the site's catalogue page: a search, chips, a tab per letter, sortable columns. */
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -391,4 +391,77 @@ table.report td.genres {
 
 table.report td.mine {
   color: var(--good);
+}
+
+/* A title's episodes in the Titles page's editor: a block per series, opened to edit. */
+details.series {
+  border: 1px solid rgb(0 208 255 / 0.25);
+  margin: 0.4rem 0;
+  padding: 0.3rem 0.7rem;
+}
+
+details.series[open] {
+  background: rgb(0 0 0 / 0.15);
+}
+
+details.series summary {
+  cursor: pointer;
+  padding: 0.2rem 0;
+}
+
+.series-rating {
+  margin: 0.4rem 0 0.6rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.series-rating select {
+  width: auto;
+}
+
+table.episodes select {
+  width: auto;
+}
+
+table.episodes select.mine {
+  outline: 2px solid var(--good);
+}
+
+table.episodes tr.special td.name::after {
+  content: ' ★';
+  color: var(--warn);
+}
+
+/* Links on the Titles page: the Wikipedia link, and each copy's archive.org upload with Delete and Replace. */
+input.link-box {
+  width: 100%;
+  max-width: 40rem;
+  box-sizing: border-box;
+}
+
+.copy {
+  margin: 0.15rem 0;
+}
+
+.copy.gone a {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.copy-cell {
+  min-width: 18rem;
+}
+
+.replace {
+  margin: 0.3rem 0 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--warn);
+  background: rgb(255 208 64 / 0.06);
+}
+
+.copy-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  flex-wrap: wrap;
 }

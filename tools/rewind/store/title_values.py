@@ -16,7 +16,9 @@ from .connect import connection, now, transaction
 from .lookups import id_of
 
 FIELDS = ("genres", "genres+", "genres-", "subjects", "rating", "first_shown_on", "countries", "format", "animated",
-          "audience", "seasons", "special")
+          "audience", "seasons", "special", "wikipedia_link")
+# The values tag lays over what its rules work out (the Wikipedia link isn't a label: it's the title's column).
+LABEL_FIELDS = FIELDS[:-1]
 SOURCES = ("hand", "hand-link")
 SERVICES = ("tvmaze", "tmdb")
 
@@ -38,6 +40,11 @@ def _rows(conn, where, args):
 def of_title(key):
     """A title's values: {field: value} ({} if it has none)."""
     return {field: json.loads(value) for _, field, value, *_ in _rows(connection(), "WHERE t.key = ?", (key,))}
+
+
+def labels_of(key):
+    """A title's values that are labels, for tag: {field: value}."""
+    return {f: v for f, v in of_title(key).items() if f in LABEL_FIELDS}
 
 
 def details_of(key):

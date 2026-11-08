@@ -17,7 +17,7 @@ import type {
   SaveAnswer,
   WouldDelete,
 } from './types';
-import type { SavedAnswer, TitleAnswer, ValuesBody } from './values/model';
+import type { CopyRow, SavedAnswer, TitleAnswer, ValuesBody } from './values/model';
 import type { ReportRow } from './values/report';
 
 export class ApiError extends Error {
@@ -86,9 +86,19 @@ export const postRequest = (form: FormJson): Promise<{ job: string }> => call('/
 /** Search again for a held title's copies (R7.8). */
 export const postRecheck = (key: string): Promise<{ job: string }> => call('/api/recheck', { key });
 export const getJob = (id: string): Promise<{ job: JobView }> => call(`/api/jobs?${query({ id })}`);
-/** A held title for the Title values page: labels, worked out, the owner's values, episodes (title-values R4.2). */
+/** A held title for the Titles page: labels, worked out, the owner's values, episodes (title-values R4.2). */
 export const getTitle = (key: string): Promise<TitleAnswer> => call(`/api/title?${query({ key })}`);
 /** Set, clear and note the owner's values; the title is tagged again. */
 export const postTitleValues = (body: ValuesBody): Promise<SavedAnswer> => call('/api/title-values', body);
-/** Every held title as a row of the Title values report: the page filters and sorts them. */
+/** Every held title as a row of the Titles report: the page filters and sorts them. */
 export const getTitles = (): Promise<{ rows: ReportRow[] }> => call('/api/titles');
+/** Mark one of a title's copies wrong (it stops playing; reversible). */
+export const postCopyWrong = (key: string, copyId: number, reason?: string): Promise<{ copies: CopyRow[] }> =>
+  call('/api/copy-wrong', { key, copy_id: copyId, reason: reason ?? null });
+/** Put another archive.org link where a copy is: checked, saved, the old copy marked wrong. */
+export const postCopyReplace = (
+  key: string,
+  copyId: number,
+  link: string,
+  file: string | null,
+): Promise<{ copy_id: number; copies: CopyRow[] }> => call('/api/copy-replace', { key, copy_id: copyId, link, file });

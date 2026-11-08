@@ -4,6 +4,7 @@ then takes only what passed.
 """
 from ..store import lookups as store_lookups
 from ..store import title_values as store
+from .link_requests import WIKIPEDIA
 from .steps.tag import check_hand
 
 FIELDS = store.FIELDS
@@ -25,6 +26,9 @@ def check(field, value, lookups=None):
     not given."""
     if field not in FIELDS:
         return f"{field} isn't a value the owner can set (one of {', '.join(FIELDS)})"
+    if field == "wikipedia_link":   # (an English Wikipedia article, or "" for none)
+        ok = value == "" or (isinstance(value, str) and WIKIPEDIA.match(value))
+        return None if ok else "the Wikipedia link should be an English Wikipedia article, or empty for none"
     if field in ("genres", "genres+", "genres-", "subjects", "countries") and (
             not isinstance(value, list) or not value and field not in EMPTY_ALLOWED):
         return f"{field.replace('_', ' ')} should be a list"

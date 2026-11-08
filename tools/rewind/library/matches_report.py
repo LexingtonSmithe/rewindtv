@@ -28,7 +28,7 @@ def segment_lines(segments):
     years = sorted({s["year"] for s in segments if s["year"]})
     lines = ["", "## Segments", "",
              f"{len(segments)} off-air tapes: {roles['programme']} shown whole, {roles['breaks']} cut into ad breaks, "
-             f"{roles['junctions']} into BBC junctions. A wrong channel is fixed on the back office's Title values page.", "",
+             f"{roles['junctions']} into BBC junctions. A wrong channel is fixed on the back office's Titles page.", "",
              "| Year | " + " | ".join(channels) + " |", "|---:|" + "---:|" * len(channels)]
     lines += [f"| {y} | " + " | ".join(str(by.get((y, c), "")) for c in channels) + " |" for y in years]
     undated = sorted((s for s in segments if not s["year"]), key=lambda s: s["name"].lower())

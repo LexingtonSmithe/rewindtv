@@ -1,20 +1,30 @@
-// The Title values page's view (title-values R4.2, R4.3): every held title as a report, after the site's catalogue
+// The Titles page's view (title-values R4.2, R4.3): every held title as a report, after the site's catalogue
 // page (a search, kind and filter chips, sortable columns, a tab per letter when long), Edit on each; then each label
-// with what the rules worked out, the owner's value (with "Clear") and a note; series ratings; specials; Save and its
+// with what the rules worked out, the owner's value (with "Clear") and a note; the episodes by series (a series'
+// rating, each episode special or regular); Save and its
 // prompt.
 import { chosen, el, fill, setChosen, setValue, show } from '../dom';
 import { shown, type Choice, type ChoiceGroup } from '../form';
 import { fieldName } from '../text';
-import type { ValuesApp, ValuesView } from './app';
+import type { Replacing, ValuesApp, ValuesView } from './app';
 import {
   current,
   FIELDS,
   LABEL_FIELDS,
   NAMES,
+  copiesOf,
+  looseCopies,
   seasonRating,
+  seriesLine,
+  seriesName,
+  seriesOf,
   specialMark,
+  spotName,
+  usable,
   workedOut,
   type LabelField,
+  type CopyRow,
+  type Series,
   type ValueField,
   type ValuesState,
 } from './model';
@@ -73,9 +83,10 @@ export class ValuesPage {
   private readonly reportSection: HTMLElement;
   private readonly heading: HTMLElement;
   private readonly fields: HTMLElement;
-  private readonly seasons: HTMLElement;
-  private readonly specials: HTMLElement;
-  private readonly specialsList: HTMLElement;
+  private readonly episodes: HTMLElement;
+  private readonly copiesBlock: HTMLElement;
+  /** The series whose episodes are open (kept across redraws). */
+  private readonly openSeries = new Set<string>();
   private readonly titleSection: HTMLElement;
   private readonly message: HTMLElement;
   private readonly problems: HTMLElement;
@@ -84,6 +95,8 @@ export class ValuesPage {
   private readonly promptLines: HTMLElement;
   private readonly promptYes: HTMLButtonElement;
   private rows: Row[] = [];
+  /** The view being drawn (the copy lines read what's being replaced from it). */
+  private view: ValuesView | null = null;
   private builtFor: unknown = null;
 
   constructor(private readonly app: ValuesApp) {
@@ -113,29 +126,8 @@ export class ValuesPage {
     );
     this.heading = el('h2', {});
     this.fields = el('div', { class: 'fields' });
-    this.seasons = el('div', {});
-    this.specialsList = el('ul', { class: 'candidates' });
-    const se = el('input', { type: 'text', placeholder: '1x3', size: 6, 'aria-label': 'Series x episode' });
-    const mark = el(
-      'select',
-      { 'aria-label': 'Special or regular' },
-      el('option', { value: 'true' }, 'special'),
-      el('option', { value: 'false' }, 'regular'),
-    );
-    const addMark = (): void => {
-      const m = /^\s*(\d+)\s*x\s*(\d+)\s*$/i.exec(se.value);
-      if (!m) return;
-      app.setSpecial(Number(m[1]), Number(m[2]), mark.value === 'true');
-      se.value = '';
-    };
-    this.specials = el(
-      'div',
-      {},
-      el('h3', {}, 'Specials'),
-      el('p', { class: 'note' }, 'An episode made a special (or a special made regular) by hand.'),
-      this.specialsList,
-      el('div', { class: 'row' }, se, mark, el('button', { type: 'button', class: 'small', onclick: addMark }, 'Mark')),
-    );
+    this.episodes = el('div', { class: 'episodes' });
+    this.copiesBlock = el('div', { class: 'copies' });
     this.message = el('p', { class: 'warning', 'aria-live': 'assertive' });
     this.problems = el('ul', { class: 'problems' });
     this.saveButton = el('button', { type: 'button', onclick: () => app.save() }, 'Save');
@@ -149,8 +141,8 @@ export class ValuesPage {
       ),
       this.heading,
       this.fields,
-      this.seasons,
-      this.specials,
+      this.episodes,
+      this.copiesBlock,
       this.problems,
       el('p', {}, this.saveButton),
     );
@@ -189,7 +181,9 @@ export class ValuesPage {
     if (!c || this.builtFor === state.answer.title.key) return;
     this.builtFor = state.answer.title.key;
     const app = this.app;
-    const controls: Record<LabelField, () => HTMLSelectElement | HTMLInputElement> = {
+    const controls: Record<LabelField | 'wikipedia_link', () => HTMLSelectElement | HTMLInputElement> = {
+      wikipedia_link: () =>
+        el('input', { type: 'url', placeholder: 'https://en.wikipedia.org/wiki/…', class: 'link-box' }),
       genres: () => el('select', { multiple: true, size: 8 }, ...groups(c.genres)),
       subjects: () => el('select', { multiple: true, size: 5 }, ...groups(c.genres)),
       first_shown_on: () => el('select', {}, ...options(c.firstShownOn)),
@@ -200,7 +194,8 @@ export class ValuesPage {
       animated: () => el('input', { type: 'checkbox' }),
     };
     this.rows = FIELDS.filter((f) => f !== 'seasons' && f !== 'special').map((field) => {
-      const make = controls[field as LabelField] as (() => HTMLSelectElement | HTMLInputElement) | undefined;
+      const make = controls[field as LabelField | 'wikipedia_link'] as
+        (() => HTMLSelectElement | HTMLInputElement) | undefined;
       const control = make ? make() : null;
       if (control) {
         control.id = `field-${field}`;
@@ -208,6 +203,7 @@ export class ValuesPage {
           if (control instanceof HTMLSelectElement && control.multiple) app.setField(field, chosen(control));
           else if (control instanceof HTMLInputElement && control.type === 'checkbox')
             app.setField(field, control.checked);
+          else if (field === 'wikipedia_link') app.setField(field, control.value.trim());
           else app.setField(field, control.value || null);
         });
       }
@@ -222,7 +218,7 @@ export class ValuesPage {
       });
       const root = el(
         'div',
-        { class: 'field' },
+        { class: field === 'wikipedia_link' ? 'field wide' : 'field' },
         el('label', { for: `field-${field}` }, NAMES[field]),
         control ?? shownValue,
         owner,
@@ -237,7 +233,8 @@ export class ValuesPage {
     const { value, owner } = current(state, row.field);
     const held = state.answer.values[row.field];
     const isLabel = (LABEL_FIELDS as readonly string[]).includes(row.field);
-    show(row.root, isLabel || !!held);
+    const link = row.field === 'wikipedia_link';
+    show(row.root, isLabel || link || !!held);
     if (row.control instanceof HTMLSelectElement && row.control.multiple) {
       setChosen(row.control, Array.isArray(value) ? (value as string[]) : []);
     } else if (row.control instanceof HTMLInputElement && row.control.type === 'checkbox') {
@@ -248,9 +245,22 @@ export class ValuesPage {
       fill(row.shownValue, shown(value));
     }
     const canClear = (!!held && !state.clears.has(row.field)) || row.field in state.edits;
+    const linked = link && typeof value === 'string' && value ? value : null;
     fill(
       row.owner,
       isLabel ? `${owner ? '' : 'worked out · '}rules give: ${shown(workedOut(state, row.field))} ` : '',
+      link && !owner ? (value ? 'found by enrich ' : 'none found yet ') : '',
+      link && owner && value === '' ? 'none: kept empty ' : '',
+      linked ? el('a', { href: linked, target: '_blank', rel: 'noopener' }, 'open') : null,
+      linked ? ' ' : null,
+      link && value !== ''
+        ? el(
+            'button',
+            { type: 'button', class: 'small', onclick: () => this.app.setField('wikipedia_link', '') },
+            'Remove',
+          )
+        : null,
+      link ? ' ' : null,
       ownerLine(state, row.field),
       canClear ? ' ' : null,
       canClear
@@ -265,58 +275,211 @@ export class ValuesPage {
     setValue(row.note, state.notes[row.field] ?? held?.note ?? '');
   }
 
-  private updateSeasons(view: ValuesView, state: ValuesState): void {
-    const numbers = [...new Set(state.answer.episodes.map((e) => e.season).filter((s): s is number => !!s))].sort(
-      (a, b) => a - b,
-    );
-    show(this.seasons, numbers.length > 0);
-    if (!numbers.length || !view.choices) return;
+  private updateEpisodes(view: ValuesView, state: ValuesState): void {
+    const all = seriesOf(state.answer.episodes);
+    show(this.episodes, all.length > 0);
+    if (!all.length || !view.choices) return;
     const ratings = view.choices.ratings;
     fill(
-      this.seasons,
-      el('h3', {}, 'Series ratings'),
-      el('p', { class: 'note' }, 'A whole series rated by hand; “—” leaves each episode’s own rating.'),
-      ...numbers.map((n) => {
-        const own = [...new Set(state.answer.episodes.filter((e) => e.season === n).map((e) => e.rating ?? '?'))];
-        const select = el(
-          'select',
-          {
-            'aria-label': `Series ${n} rating`,
-            onchange: (e: Event) => this.app.setSeasonRating(n, (e.target as HTMLSelectElement).value || null),
-          },
-          ...options(ratings),
+      this.episodes,
+      el('h3', {}, 'Episodes'),
+      el(
+        'p',
+        { class: 'note' },
+        'Open a series to rate it as a whole or mark its episodes special or regular. “—” and “as listed” leave ' +
+          'what the listing and the rules say.',
+      ),
+      ...all.map((series) => {
+        const id = String(series.season);
+        const details = el(
+          'details',
+          { class: 'series', open: this.openSeries.has(id) },
+          el(
+            'summary',
+            {},
+            el('strong', {}, seriesName(series.season)),
+            el('span', { class: 'note' }, ` · ${seriesLine(state, series)}`),
+          ),
         );
-        select.value = seasonRating(state, n) ?? '';
-        return el(
-          'div',
-          { class: 'row' },
-          `Series ${n} `,
-          select,
-          el('span', { class: 'note' }, ` now ${own.join(', ')}`),
-        );
+        details.addEventListener('toggle', () => {
+          if (details.open) this.openSeries.add(id);
+          else this.openSeries.delete(id);
+          this.fillSeries(details, state, series, ratings);
+        });
+        this.fillSeries(details, state, series, ratings);
+        return details;
       }),
     );
   }
 
-  private updateSpecials(state: ValuesState): void {
-    show(this.specials, state.answer.episodes.length > 0);
-    const marks = state.answer.episodes
-      .filter((e) => e.season !== null && e.number !== null && specialMark(state, e.season, e.number) !== null)
-      .map((e) => ({ e, mark: specialMark(state, e.season!, e.number!)! }));
-    fill(
-      this.specialsList,
-      ...marks.map(({ e, mark }) =>
+  /** A series' body, drawn only while it's open (a soap has thousands of episodes). */
+  private fillSeries(details: HTMLDetailsElement, state: ValuesState, series: Series, ratings: Choice[]): void {
+    const summary = details.querySelector('summary')!;
+    if (!details.open) {
+      details.replaceChildren(summary);
+      return;
+    }
+    const season = series.season;
+    const rating =
+      season === null
+        ? null
+        : el(
+            'select',
+            {
+              'aria-label': `${seriesName(season)} rating`,
+              onchange: (e: Event) => this.app.setSeasonRating(season, (e.target as HTMLSelectElement).value || null),
+            },
+            ...options(ratings),
+          );
+    if (rating) rating.value = seasonRating(state, season!) ?? '';
+    const rows = series.episodes.map((e) => {
+      const copies = copiesOf(state, e.season, e.number);
+      const mark = e.season !== null && e.number !== null ? specialMark(state, e.season, e.number) : null;
+      const special =
+        e.season === null || e.number === null
+          ? el('span', { class: 'note' }, e.special ? 'special' : 'regular')
+          : el(
+              'select',
+              {
+                'aria-label': `${e.season}x${e.number} special or regular`,
+                class: mark === null ? '' : 'mine',
+                onchange: (ev: Event) => {
+                  const v = (ev.target as HTMLSelectElement).value;
+                  this.app.setSpecial(e.season!, e.number!, v === '' ? null : v === 'true');
+                },
+              },
+              el('option', { value: '' }, 'as listed'),
+              el('option', { value: 'true' }, 'special'),
+              el('option', { value: 'false' }, 'regular'),
+            );
+      if (special instanceof HTMLSelectElement) special.value = mark === null ? '' : String(mark);
+      return el(
+        'tr',
+        { class: (mark ?? e.special) ? 'special' : '' },
+        el('td', { class: 'n' }, e.number ?? ''),
+        el('td', { class: 'name' }, e.title ?? '—'),
+        el('td', {}, e.aired ?? ''),
+        el('td', {}, e.rating ?? '—'),
+        el('td', {}, special),
         el(
-          'li',
-          {},
-          `${e.season}x${e.number}${e.title ? ` ${e.title}` : ''}: ${mark ? 'special' : 'regular'} `,
+          'td',
+          { class: 'copy-cell' },
+          ...(copies.length ? copies.map((c) => this.copyLine(c)) : [el('span', { class: 'warning' }, 'none')]),
+        ),
+      );
+    });
+    details.replaceChildren(
+      summary,
+      ...(rating ? [el('div', { class: 'row series-rating' }, 'Rate the whole series ', rating)] : []),
+      el(
+        'div',
+        { class: 'table-wrap' },
+        el(
+          'table',
+          { class: 'report episodes' },
           el(
-            'button',
-            { type: 'button', class: 'small', onclick: () => this.app.setSpecial(e.season!, e.number!, null) },
-            'As listed',
+            'thead',
+            {},
+            el(
+              'tr',
+              {},
+              ...['No.', 'Title', 'Aired', 'Rating', 'Special', 'Copies'].map((h) => el('th', { scope: 'col' }, h)),
+            ),
           ),
+          el('tbody', {}, ...rows),
         ),
       ),
+    );
+  }
+
+  /** One copy: its file, linked to its archive.org item, its state, and Delete and Replace (with the replace form
+   * when it's the one being replaced). */
+  private copyLine(c: CopyRow): HTMLElement {
+    const view = this.view;
+    const state = c.wrong
+      ? `marked wrong (${c.wrong.replace(/^hand: /, '')})`
+      : c.playable === false
+        ? "doesn't play"
+        : c.replaced_by
+          ? `displaced by copy ${c.replaced_by}`
+          : '';
+    const r = view?.replacing?.copyId === c.id ? view.replacing : null;
+    return el(
+      'div',
+      { class: `copy${usable(c) ? '' : ' gone'}` },
+      el('a', { href: c.item_url, target: '_blank', rel: 'noopener', title: c.identifier }, c.file),
+      state ? el('span', { class: 'note' }, ` · ${state}`) : null,
+      ' ',
+      c.wrong
+        ? null
+        : el('button', { type: 'button', class: 'small', onclick: () => this.app.askDelete(c.id) }, 'Delete'),
+      ' ',
+      r
+        ? null
+        : el('button', { type: 'button', class: 'small', onclick: () => this.app.startReplace(c.id) }, 'Replace'),
+      r ? this.replaceForm(r) : null,
+    );
+  }
+
+  private replaceForm(r: Replacing): HTMLElement {
+    const link = el('input', {
+      type: 'url',
+      class: 'link-box',
+      placeholder: 'https://archive.org/details/…',
+      'aria-label': 'The new archive.org link',
+      value: r.link,
+      onchange: (e: Event) => void this.app.setReplaceLink((e.target as HTMLInputElement).value),
+    });
+    const videos = r.videos ?? [];
+    const file =
+      videos.length > 1
+        ? el(
+            'select',
+            {
+              'aria-label': 'Which video',
+              onchange: (e: Event) => this.app.setReplaceFile((e.target as HTMLSelectElement).value || null),
+            },
+            el('option', { value: '' }, 'choose the video…'),
+            ...videos.map((v) => el('option', { value: v.file }, `${v.file} (${Math.round(v.length / 60)} min)`)),
+          )
+        : null;
+    if (file) file.value = r.file ?? '';
+    return el(
+      'div',
+      { class: 'replace' },
+      link,
+      r.checking ? el('span', { class: 'note' }, ' looking it up…') : null,
+      videos.length === 1 ? el('span', { class: 'note' }, ` ${videos[0]!.file}`) : null,
+      file,
+      ' ',
+      el(
+        'button',
+        {
+          type: 'button',
+          class: 'small',
+          disabled: !r.link.trim() || r.checking || (videos.length > 1 && !r.file),
+          onclick: () => void this.app.submitReplace(),
+        },
+        'Put this link in its place',
+      ),
+      ' ',
+      el('button', { type: 'button', class: 'small', onclick: () => this.app.cancelReplace() }, 'Cancel'),
+      ...r.problems.map((p) => el('p', { class: 'problem' }, p.message)),
+    );
+  }
+
+  private updateCopies(state: ValuesState): void {
+    const loose = looseCopies(state);
+    const episodic = state.answer.episodes.length > 0;
+    show(this.copiesBlock, loose.length > 0 || !episodic);
+    fill(
+      this.copiesBlock,
+      el('h3', {}, episodic ? 'Copies on no episode' : 'Copies'),
+      ...(loose.length
+        ? loose.map((c) =>
+            el('div', { class: 'copy-row' }, el('span', { class: 'note' }, `${spotName(c)}: `), this.copyLine(c)),
+          )
+        : [el('p', { class: 'warning' }, 'No copies held.')]),
     );
   }
 
@@ -433,15 +596,21 @@ export class ValuesPage {
           t.copies === 1 ? 'copy' : 'copies'
         }`,
       );
+      if (this.builtFor !== state.answer.title.key) this.openSeries.clear();
       this.build(view, state);
       for (const row of this.rows) this.updateRow(row, state);
-      this.updateSeasons(view, state);
-      this.updateSpecials(state);
+      this.view = view;
+      this.updateEpisodes(view, state);
+      this.updateCopies(state);
       this.saveButton.disabled = view.busy;
       if (!state.answer.worked_out) fill(this.message, 'This tape has no copy placed: its labels can’t be worked out.');
     }
     show(this.prompt, !!view.prompt);
-    fill(this.promptLines, ...(view.prompt ?? []).map((l) => el('p', {}, l)));
+    fill(
+      this.promptLines,
+      ...(view.prompt?.lines ?? []).map((l) => el('p', {}, l)),
+      ...(view.prompt?.warnings ?? []).map((w) => el('p', { class: 'warning' }, w)),
+    );
     if (view.prompt) this.promptYes.focus();
   }
 }

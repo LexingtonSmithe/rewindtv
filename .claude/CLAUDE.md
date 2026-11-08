@@ -275,7 +275,7 @@ the rules work out.
   `seasons` (`{"3": {"rating": "15"}}`), `special` (`{"0x2": true}`), `first_shown_on`, `countries`, `format`,
   `animated`, `audience`, each with its source (`hand`, or `hand-link` for an unlisted title's or event's own values),
   when it was set, the request it came with and a note. Every value is checked (`library/title_values.check`) before
-  it's written. They're set on the back office's **Title values** page, or by a request's labels (`save_one`,
+  it's written. They're set on the back office's **Titles** page, or by a request's labels (`save_one`,
   `request_one`). Tag reads only this table (`tag_stored` inside its transaction; `tag.worked_out` tags a title in
   memory with none, for what clearing a value puts back).
 - **Name pins** (`name_pins`): which TVmaze or TMDB listing a **name** means (or that it's on neither), read by
@@ -434,10 +434,10 @@ copies searched for, or by link. (`catalogue/requests.txt` and `request` still w
 - **The import rule:** the back office is a second front door: it may import services (it calls `save_one`), and
   only `cli.py` imports it (`test_import_graph`).
 
-### Title values (`values.html`; title-values spec)
+### Titles (`titles.html`; title-values spec)
 
 The back office's second page, reached from the add page's header and each held title's "Values" link
-(`values.html?key=…`). It opens on a report of every held title, after the site's catalogue page
+(`titles.html?key=…`). It opens on a report of every held title, after the site's catalogue page
 (`values/report.ts`: one `GET /api/titles` load, then a search over names, genres and subjects, kind chips, "With your
 values", "Guessed ratings" and "No first channel" chips, sortable columns, a tab per letter over 150 rows); Edit opens a
 title, "Back to results" returns. Each label shows the rules' value, the owner's (with when it was set and "Clear") and
@@ -446,6 +446,19 @@ change ("Rating: cleared, back to PG as worked out."): **Y** sends, **N** or Esc
 `GET /api/title` gives the labels, the worked-out ones and the values; `POST /api/title-values` (`{key, set, clear,
 notes}`) checks each value (422 by field), then writes and tags the title again in one transaction
 (`services/title_values.save`). Like a save it takes no run guard, refused only while a schema command runs.
+
+- **Episodes** are one collapsible block per series (drawn only when opened: soaps): the series rated as a whole, and
+  each episode special, regular or as listed, with its **copies** (each archive.org upload, linked, with its state).
+  **Delete** marks a copy wrong after a prompt (warning when it's the spot's last copy that plays; reversible, and a
+  displaced sibling is revived: `viewer_reports.mark_copy_wrong`, via `POST /api/copy-wrong`). **Replace** takes
+  another archive.org link (its item looked up, the video chosen if several), saves it through `save_one` to the same
+  spot (`POST /api/copy-replace`: `replacement_form` builds the request from the held title), then marks the old copy
+  wrong; a refusal changes nothing. Copies on no episode (and a film's) are listed apart.
+- **The Wikipedia link** is a value too (`wikipedia_link`, migration 19 widened the table's CHECK): set, or `""` for
+  none, it's written onto `titles.wikipedia_link` (`titles.set_wikipedia_link`) and `enrich` leaves the title alone;
+  cleared, it goes back to what enrich finds. Not a label: tag reads `title_values.labels_of`.
+- **The save prompt warns** of every field left blank (genres, first shown on, countries, rating, audience, format,
+  Wikipedia link: `blankWarnings`).
 
 ### Backups (`tools/rewind/services/backup.py`)
 

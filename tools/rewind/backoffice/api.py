@@ -11,7 +11,7 @@ import time
 from dataclasses import replace
 
 from ..library import link_titles, select
-from ..library.link_requests import KINDS, check, parse_link
+from ..library.link_requests import KINDS, Problem, check, parse_link
 from ..library.profiles import all_profile_ids, read_profile
 from ..library.schedulable import describe, view
 from ..library.sources.archive import download_url
@@ -23,7 +23,7 @@ from ..library.steps.find_links import Divert, item, linked_file
 from ..library.tags import ESTIMATE_MARK, expand
 from ..library.text import name_key
 from ..library.title_values import BadValues
-from ..services import backup, link_request
+from ..services import backup, link_request, viewer_reports
 from ..services import request as request_service
 from ..services import title_values as values_service
 from ..store import copies, lock, lookups, owner_requests, title_values, titles
@@ -489,7 +489,7 @@ def _rated_episodes(title):
 
 
 def get_titles(query):
-    """Every held title as a row of the Title values report (title-values R4.2), sorted by name: the page filters and
+    """Every held title as a row of the Titles report (title-values R4.2), sorted by name: the page filters and
     sorts them itself, as the site's catalogue page does. Each row: key, name, kind, year, copies, rating (`*` when
     guessed), first shown on, genres and subjects, and the fields the owner has set."""
     names = titles.names()
@@ -508,6 +508,22 @@ def get_titles(query):
     return 200, {"rows": rows}
 
 
+def _copies_of(key):
+    """A title's copies for the Titles page: each one's id, where it goes (series and episode, or none), its
+    archive.org item and file with their links, and its state (plays, marked wrong, displaced by a better copy)."""
+    out = []
+    for c in copies.of_title(key):
+        identifier, file_name = c["file_key"]
+        f = c.get("file") or {}
+        out.append({"id": c["id"], "season": c.get("season_number"), "episode": c.get("episode_number"),
+                    "identifier": identifier, "file": file_name,
+                    "item_url": f"https://archive.org/details/{identifier}", "file_url": download_url(identifier,
+                                                                                                       file_name),
+                    "playable": f.get("playable"), "wrong": c.get("wrong_reason"),
+                    "replaced_by": c.get("replaced_by"), "how": c.get("how")})
+    return out
+
+
 def get_title(query):
     """A held title for the values page: its name, kind and year; each label as stored now and as the rules alone
     work it out (clearing a value puts that back); the owner's values with their source, note and when set; its
@@ -518,7 +534,8 @@ def get_title(query):
         return problem("key", f"no title {key!r} held", 404)
     worked = tag.worked_out(key)
     return 200, {"title": {"key": key, "kind": t["kind"], "name": t["name"], "year": t.get("year"),
-                           "copies": len(copies.of_title(key))},
+                           "copies": len(copies.of_title(key)), "wikipedia_link": t.get("wikipedia_link")},
+                 "copies": _copies_of(key),
                  "labels": _labels_of(t), "worked_out": _labels_of(worked) if worked else None,
                  "values": _values_of(key), "episodes": _rated_episodes(t)}
 
@@ -543,7 +560,100 @@ def post_title_values(body):
         return 422, {"problems": [{"field": f, "message": m} for f, m in e.problems]}
     with _previews_lock:
         _previews.clear()
-    return 200, {"labels": _labels_of(saved), "values": _values_of(key), "episodes": _rated_episodes(saved)}
+    return 200, {"labels": _labels_of(saved), "values": _values_of(key), "episodes": _rated_episodes(saved),
+                 "wikipedia_link": saved.get("wikipedia_link"), "copies": _copies_of(key)}
+
+
+# ---------- POST /api/copy-wrong and /api/copy-replace (the Titles page's copies) ----------
+
+def _copy_of(key, copy_id):
+    return next((c for c in copies.of_title(key) if c["id"] == copy_id), None) if isinstance(key, str) else None
+
+
+def _mark_wrong(copy_id, why):
+    """Mark a copy wrong and revive its spot's displaced siblings, in one transaction (the mark-wrong path); logged."""
+    spot, revived = viewer_reports.mark_copy_wrong(copy_id, why)
+    viewer_reports.log_revive(copy_id, why, spot, revived)
+    return revived
+
+
+def post_copy_wrong(body):
+    """`{key, copy_id, reason}`: mark one of a title's copies wrong (it stops playing; reversible), reviving any copy
+    of the same spot it displaced. Answers the title's copies as they are now."""
+    key, copy_id = body.get("key"), body.get("copy_id")
+    copy = _copy_of(key, copy_id)
+    if copy is None:
+        return problem("copy", f"no copy {copy_id!r} of {key!r}", 404)
+    if copy.get("wrong_reason"):
+        return problem("copy", f"copy {copy_id} is already marked wrong ({copy['wrong_reason']})")
+    refused = _schema_command_running()
+    if refused:
+        return refused
+    reason = (body.get("reason") or "").strip()
+    with _saving:
+        revived = _mark_wrong(copy_id, f"hand: {reason or 'deleted on the Titles page'}")
+    with _previews_lock:
+        _previews.clear()
+    return 200, {"revived": revived, "copies": _copies_of(key)}
+
+
+def replacement_form(title, copy, link, file_name):
+    """The save-by-link form that puts `link` where `copy` is: the held title's listing (or, unlisted, its name and the
+    labels it was given), and the copy's series and episode (an event's who and date). A list of Problems for a copy
+    that can't be replaced here."""
+    kind = title["kind"]
+    if kind == "segment":
+        return None, [Problem("copy", "an off-air tape's copy can't be replaced here")]
+    form = {"link": link, "file": file_name or None, "kind": kind, "labels": {}, "overrides": {}}
+    season, number = copy.get("season_number"), copy.get("episode_number")
+    episode = next((e for e in title.get("episodes") or []
+                    if e.get("season_number") == season and e.get("episode_number") == number), None)
+    if kind == "show":
+        if season is None or number is None:
+            return None, [Problem("copy", "this copy isn't on an episode: delete it, then add the right link")]
+        form["spot"] = {"season": season, "episode": number}
+        listing = {"source": "tvmaze", "id": title["tvmaze_id"]} if title.get("tvmaze_id") else None
+    elif kind == "film":
+        listing = {"source": "tmdb-movie", "id": title["tmdb_id"]} if title.get("tmdb_id") else None
+    else:
+        if episode is None:
+            return None, [Problem("copy", "this copy isn't on a match or night: delete it, then add the right link")]
+        form["spot"] = {"who": episode.get("title"), "date": episode.get("aired")}
+        listing = ({"source": "tmdb-movie", "id": title["tmdb_movie_id"]} if title.get("tmdb_movie_id") else
+                   {"source": "tmdb-tv", "id": title["tmdb_tv_id"]} if title.get("tmdb_tv_id") else
+                   {"source": "tvmaze", "id": title["tvmaze_id"]} if title.get("tvmaze_id") else None)
+    form["listing"] = listing
+    if listing is None:   # (added by hand: its name, and the labels an unlisted title needs, as it holds them)
+        labels = _labels_of(title)
+        form["title"] = title["name"]
+        form["labels"] = {k: v for k, v in {"genres": labels.get("genres"), "first_shown_on": labels.get("first_shown_on"),
+                                            "countries": labels.get("countries"), "year": title.get("year")}.items()
+                          if v not in (None, [], "")}
+    return form, []
+
+
+def post_copy_replace(body):
+    """`{key, copy_id, link, file}`: put another archive.org link where a copy is. The link is checked as the add page's
+    are (plays, in English, the right file) and saved as a copy of the same spot, then the old copy is marked wrong.
+    A refusal writes nothing and leaves the old copy as it was."""
+    key, copy_id = body.get("key"), body.get("copy_id")
+    copy = _copy_of(key, copy_id)
+    if copy is None:
+        return problem("copy", f"no copy {copy_id!r} of {key!r}", 404)
+    title = titles.title(key)
+    form, problems = replacement_form(title, copy, body.get("link"), body.get("file"))
+    if problems:
+        return 422, {"problems": problems_json(problems)}
+    request, refused = _checked(form)
+    if refused:
+        return refused
+    status, answer = _locked_save(request)
+    if status != 200:
+        return status, answer
+    if answer["copy_id"] != copy_id:
+        with _saving:
+            _mark_wrong(copy_id, f"hand: replaced on the Titles page by copy {answer['copy_id']}")
+    return 200, {"copy_id": answer["copy_id"], "outcome": answer["outcome"], "copies": _copies_of(key)}
 
 
 ROUTES = {
@@ -563,4 +673,6 @@ ROUTES = {
     ("GET", "/api/title"): get_title,
     ("GET", "/api/titles"): get_titles,
     ("POST", "/api/title-values"): post_title_values,
+    ("POST", "/api/copy-wrong"): post_copy_wrong,
+    ("POST", "/api/copy-replace"): post_copy_replace,
 }

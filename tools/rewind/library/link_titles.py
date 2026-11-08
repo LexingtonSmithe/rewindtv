@@ -251,7 +251,7 @@ def owner_values(title, request, held):
     """The owner's values to tag the title with, in memory (the save writes them: title-values R4.1): a held title's
     stored values with this request's laid over them (its genres replacing any `genres+`/`genres-`), and which of them
     are `hand-link` (an unlisted title's or event's own values; an override on a listed one is `hand`)."""
-    stored = stored_values.of_title(title["key"]) if held else {}
+    stored = stored_values.labels_of(title["key"]) if held else {}
     link = tag.link_fields_of(title["key"]) if held else set()
     mine = stored_labels(request.labels)
     if "genres" in mine:

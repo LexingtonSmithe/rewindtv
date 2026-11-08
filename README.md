@@ -243,7 +243,7 @@ show and film) and `reports/user_reports/missing.md` (what's wanted and not foun
 writes the catalogue page's data, `web/public/catalogue.json` and `web/public/titles/`, which go out with the next
 deploy.
 
-Corrections are made on the back office's **Title values** page (`values.html`, linked from its header and from
+Corrections are made on the back office's **Titles** page (`titles.html`, linked from its header and from
 each held title). Each label shows what the rules work out beside your value, if you've set one: change it, clear it
 (the worked-out value comes back) or add a note saying why. A series can be rated as a whole, and an episode made a
 special or a regular. Save lists each change and asks first; the title is tagged again as it's saved. Your values are

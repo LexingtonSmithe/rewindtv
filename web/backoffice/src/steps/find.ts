@@ -7,9 +7,9 @@ import { candidateLine, heldNote } from '../text';
 
 const KIND_NAMES: Record<string, string> = { show: 'TV show', film: 'Film', event: 'Event' };
 
-/** A link to a held title's values (title-values R4.2). */
+/** A link to edit a held title on the Titles page (title-values R4.2). */
 export function valuesLink(key: string): HTMLAnchorElement {
-  return el('a', { href: `./values.html?${new URLSearchParams({ key }).toString()}` }, 'Values');
+  return el('a', { href: `./titles.html?${new URLSearchParams({ key }).toString()}` }, 'Edit');
 }
 
 export class FindStep {

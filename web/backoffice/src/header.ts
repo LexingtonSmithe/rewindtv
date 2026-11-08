@@ -1,11 +1,11 @@
 // The back office's header bar, on both pages: its name, and a button for each page (the one shown marked).
 import { el } from './dom';
 
-export type Page = 'add' | 'values';
+export type Page = 'add' | 'titles';
 
 const PAGES: [Page, string, string][] = [
   ['add', './index.html', 'Add a title'],
-  ['values', './values.html', 'Title values'],
+  ['titles', './titles.html', 'Titles'],
 ];
 
 export function pageHeader(current: Page): HTMLElement {

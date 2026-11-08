@@ -1,4 +1,4 @@
-// The Title values report (title-values R4.2), after the site's catalogue page: every held title loaded once, then
+// The Titles report (title-values R4.2), after the site's catalogue page: every held title loaded once, then
 // searched, filtered by kind and chips, sorted by any column, and split into a tab per letter when long. Pure, so the
 // page and the tests share it.
 

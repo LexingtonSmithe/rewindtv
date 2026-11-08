@@ -231,6 +231,27 @@ def _title_values(conn):
         PRIMARY KEY (name_key, service)) STRICT""")
 
 
+def _wikipedia_value(conn):
+    """The owner's Wikipedia link as one of a title's values (title-values, the Titles page): set (or "" for none) it
+    stays, and `enrich` leaves the title alone. SQLite can't change a CHECK, so the table is rebuilt with the wider
+    list and its rows copied across unchanged."""
+    fields = "', '".join(("genres", "genres+", "genres-", "subjects", "rating", "first_shown_on", "countries", "format",
+                          "animated", "audience", "seasons", "special", "wikipedia_link"))
+    conn.execute(f"""CREATE TABLE title_values_new (
+        title_id   INTEGER NOT NULL REFERENCES titles(id),
+        field      TEXT NOT NULL CHECK (field IN ('{fields}')),
+        value      TEXT NOT NULL CHECK (json_valid(value)),
+        source_id  INTEGER NOT NULL REFERENCES value_sources(id),
+        set_at     TEXT NOT NULL,
+        request_id INTEGER REFERENCES owner_requests(id),
+        note       TEXT,
+        PRIMARY KEY (title_id, field)) STRICT""")
+    conn.execute("INSERT INTO title_values_new SELECT title_id, field, value, source_id, set_at, request_id, note "
+                 "FROM title_values")
+    conn.execute("DROP TABLE title_values")
+    conn.execute("ALTER TABLE title_values_new RENAME TO title_values")
+
+
 def _seed_links_plan(conn):
     if "wikipedia_link" not in {r[1] for r in conn.execute("PRAGMA table_info(titles)")}:
         # Shown before migration 4 (which adds the column) has run: it will add it empty, then this fills it.
@@ -430,7 +451,9 @@ MIGRATIONS = [
     # 6). Finding each entry's titles needs library.text.name_key and the value checks the library's, so its apply/plan
     # live in the library (library.steps.title_values_import), supplied as a hook.
     Migration(18, "move titles.json and the requests' values into title_values and name_pins", changes_data=True),
-    # Migration(19, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(19, "title_values takes wikipedia_link: the owner's Wikipedia link, kept from enrich",
+              _wikipedia_value),
+    # Migration(20, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

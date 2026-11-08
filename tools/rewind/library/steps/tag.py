@@ -985,7 +985,7 @@ def tag_stored(key, gathered=None):
     R3). The owner's values are read in the same transaction (`store.title_values`)."""
     gathered = gathered or gather(titles.title(key))
     with connect.transaction():
-        title = _tagged(key, gathered, title_values.of_title(key), link_fields_of(key))
+        title = _tagged(key, gathered, title_values.labels_of(key), link_fields_of(key))
         if title is None:   # (a segment's genres come from its tape: with none placed there is nothing to work from)
             print(f"  {key}: no tape placed on this segment, left as it was", file=sys.stderr)
             return titles.title(key)

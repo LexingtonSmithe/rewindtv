@@ -1,12 +1,14 @@
-// The Title values page's controller (title-values R4.2, R4.3): find a held title, open it, change its values, and
+// The Titles page's controller (title-values R4.2, R4.3): find a held title, open it, change its values, and
 // save through the "are you sure?" prompt. Y saves (the title tagged again); N sends nothing and puts every change
 // back. One view, given to subscribers after each change.
 import { ApiError } from '../api';
 import { choicesFrom, type Choices } from '../form';
-import type { Lookups, Problem } from '../types';
+import type { ItemAnswer, Lookups, Problem, Video } from '../types';
 import {
   afterSave,
+  blankWarnings,
   changeLines,
+  deleteLines,
   clearField,
   fromAnswer,
   hasChanges,
@@ -15,6 +17,8 @@ import {
   setSeasonRating,
   setSpecial,
   toBody,
+  withCopies,
+  type CopyRow,
   type SavedAnswer,
   type TitleAnswer,
   type ValueField,
@@ -28,6 +32,32 @@ export interface ValuesApi {
   getTitles(): Promise<{ rows: ReportRow[] }>;
   getTitle(key: string): Promise<TitleAnswer>;
   postTitleValues(body: ValuesBody): Promise<SavedAnswer>;
+  getItem(link: string): Promise<ItemAnswer>;
+  postCopyWrong(key: string, copyId: number, reason?: string): Promise<{ copies: CopyRow[] }>;
+  postCopyReplace(
+    key: string,
+    copyId: number,
+    link: string,
+    file: string | null,
+  ): Promise<{ copy_id: number; copies: CopyRow[] }>;
+}
+
+/** The "are you sure?" prompt: saving the changes, or deleting one copy. */
+export interface Prompt {
+  kind: 'save' | 'delete';
+  lines: string[];
+  warnings: string[];
+  copyId?: number;
+}
+
+/** A copy being replaced by another archive.org link: the link, its item's videos once looked up, the file chosen. */
+export interface Replacing {
+  copyId: number;
+  link: string;
+  videos: Video[] | null;
+  file: string | null;
+  checking: boolean;
+  problems: Problem[];
 }
 
 export interface ValuesView {
@@ -38,7 +68,8 @@ export interface ValuesView {
   report: ReportView;
   /** The title being edited (the report is hidden meanwhile). */
   state: ValuesState | null;
-  prompt: string[] | null;
+  prompt: Prompt | null;
+  replacing: Replacing | null;
   busy: boolean;
   problems: Problem[];
   message: string | null;
@@ -51,6 +82,7 @@ export class ValuesApp {
     report: { filters: NO_FILTERS, sort: 'name', desc: false, letter: 'A' },
     state: null,
     prompt: null,
+    replacing: null,
     busy: false,
     problems: [],
     message: null,
@@ -110,12 +142,12 @@ export class ValuesApp {
 
   /** Back to the report from editing, where it was; unsaved changes go. */
   async back(): Promise<void> {
-    this.set({ state: null, prompt: null, problems: [], message: null });
+    this.set({ state: null, prompt: null, replacing: null, problems: [], message: null });
     await this.load();
   }
 
   async open(key: string): Promise<void> {
-    this.set({ busy: true, message: null, problems: [], prompt: null });
+    this.set({ busy: true, message: null, problems: [], prompt: null, replacing: null });
     try {
       this.set({ state: fromAnswer(await this.api.getTitle(key)), busy: false });
     } catch (e) {
@@ -147,24 +179,104 @@ export class ValuesApp {
     this.change((s) => setSpecial(s, season, episode, special));
   }
 
-  /** Save: the prompt lists each change first (R4.3). With nothing changed, nothing is asked or sent. */
+  /** Save: the prompt lists each change first (R4.3), and warns of every field that would be left blank. With
+   * nothing changed, nothing is asked or sent. */
   save(): void {
     const s = this.view.state;
     if (!s || !hasChanges(s)) return this.set({ message: 'Nothing has changed.' });
-    this.set({ prompt: changeLines(s) });
+    this.set({ prompt: { kind: 'save', lines: changeLines(s), warnings: blankWarnings(s) } });
   }
 
-  /** Y sends the changes; N (or Escape) sends nothing and puts every change back. */
+  /** Delete a copy: asked first, with a warning when it's the last of its episode that plays. */
+  askDelete(copyId: number): void {
+    const s = this.view.state;
+    if (s) this.set({ prompt: { kind: 'delete', copyId, ...deleteLines(s, copyId) } });
+  }
+
+  /** Y does what was asked; N (or Escape) does nothing (for a save, it also puts every change back). */
   async answerPrompt(yes: boolean): Promise<void> {
     const s = this.view.state;
-    if (!this.view.prompt || !s) return;
-    if (!yes) return this.set({ prompt: null, state: fromAnswer(s.answer) });
+    const prompt = this.view.prompt;
+    if (!prompt || !s) return;
+    if (!yes) return this.set({ prompt: null, state: prompt.kind === 'save' ? fromAnswer(s.answer) : s });
     this.set({ prompt: null, busy: true, problems: [], message: null });
     try {
+      if (prompt.kind === 'delete') {
+        const { copies } = await this.api.postCopyWrong(s.answer.title.key, prompt.copyId!);
+        this.set({
+          state: withCopies(this.view.state ?? s, copies),
+          busy: false,
+          message: 'Copy deleted (marked wrong).',
+        });
+        return;
+      }
       const saved = await this.api.postTitleValues(toBody(s));
       this.set({ state: afterSave(s, saved), busy: false, message: `Saved: ${s.answer.title.name} tagged again.` });
     } catch (e) {
       this.failed(e);
+    }
+  }
+
+  // ---------- replacing a copy with another link ----------
+
+  startReplace(copyId: number): void {
+    this.set({ replacing: { copyId, link: '', videos: null, file: null, checking: false, problems: [] } });
+  }
+
+  cancelReplace(): void {
+    this.set({ replacing: null });
+  }
+
+  /** The new link: its item looked up, so a link to an item of several videos can have its file chosen. */
+  async setReplaceLink(link: string): Promise<void> {
+    const r = this.view.replacing;
+    if (!r) return;
+    this.set({ replacing: { ...r, link, videos: null, file: null, problems: [], checking: !!link.trim() } });
+    if (!link.trim()) return;
+    try {
+      const item = await this.api.getItem(link);
+      const now = this.view.replacing;
+      if (now?.link === link)
+        this.set({ replacing: { ...now, videos: item.videos, file: item.selected, checking: false } });
+    } catch (e) {
+      const now = this.view.replacing;
+      if (now?.link === link)
+        this.set({
+          replacing: {
+            ...now,
+            checking: false,
+            problems: e instanceof ApiError ? e.problems : [{ field: 'link', message: String(e) }],
+          },
+        });
+    }
+  }
+
+  setReplaceFile(file: string | null): void {
+    const r = this.view.replacing;
+    if (r) this.set({ replacing: { ...r, file } });
+  }
+
+  /** Put the new link where the copy is: checked on the server as the add page's links are; the old copy is marked
+   * wrong once the new one is saved. A refusal shows its reason and changes nothing. */
+  async submitReplace(): Promise<void> {
+    const s = this.view.state;
+    const r = this.view.replacing;
+    if (!s || !r || !r.link.trim()) return;
+    this.set({ busy: true, replacing: { ...r, problems: [] }, message: null });
+    try {
+      const got = await this.api.postCopyReplace(s.answer.title.key, r.copyId, r.link.trim(), r.file);
+      this.set({
+        state: withCopies(this.view.state ?? s, got.copies),
+        replacing: null,
+        busy: false,
+        message: `Copy replaced: the new copy is ${got.copy_id}, the old one marked wrong.`,
+      });
+    } catch (e) {
+      const problems = e instanceof ApiError ? e.problems : [];
+      this.set({
+        busy: false,
+        replacing: { ...r, problems: problems.length ? problems : [{ field: 'link', message: String(e) }] },
+      });
     }
   }
 }
