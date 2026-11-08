@@ -19,7 +19,13 @@ SOURCES = ("tvmaze", "tmdb-movie", "tmdb-tv")
 LISTING_FOR = {"show": ("tvmaze",), "film": ("tmdb-movie",), "event": SOURCES}   # the listings each kind can take
 LABEL_FIELDS = ("genres", "first_shown_on", "countries", "rating", "audience", "format", "animated", "year")
 OVERRIDABLE = ("kind",) + LABEL_FIELDS
-UNLISTED_EVENT_NEEDS = ("genres", "first_shown_on", "countries")   # rating and audience are guessed if not set
+# What a title with no listing must be given (rating and audience are guessed if not set): an event's own fields
+# (link-request design 4); an unlisted show or film (back-office R7.7, design 11.3) its year too, since nothing else
+# gives one, and a film no channel (it was shown in cinemas).
+UNLISTED_NEEDS = {"event": ("genres", "first_shown_on", "countries"),
+                  "show": ("genres", "first_shown_on", "countries", "year"),
+                  "film": ("genres", "countries", "year")}
+UNLISTED_EVENT_NEEDS = UNLISTED_NEEDS["event"]
 YEARS = (1900, 2030)
 LOOKUP_OF = {"genres": "genres", "first_shown_on": "first_shown_on_channels", "countries": "countries",
              "rating": "ratings", "audience": "audiences", "format": "formats"}
@@ -179,11 +185,11 @@ def _check_spot(r):
 
 
 def _check_listing(r):
-    if r.listing is None:
-        if r.kind in ("show", "film"):
-            return [Problem("listing", f"a {r.kind} needs its listing ({'TVmaze' if r.kind == 'show' else 'TMDB'})")]
+    if r.listing is None:   # (a show or film with none is added by hand: back-office R7.7)
         if not (r.title or "").strip():
-            return [Problem("title", "an event with no listing needs its title (the tournament, the tour)")]
+            what = "an event" if r.kind == "event" else f"a {r.kind}"
+            return [Problem("title", f"{what} with no listing needs its title"
+                                     + (" (the tournament, the tour)" if r.kind == "event" else ""))]
         return []
     l = r.listing   # noqa: E741
     if l.source not in SOURCES or not isinstance(l.id, int) or isinstance(l.id, bool) or l.id < 1:
@@ -224,9 +230,10 @@ def check(request, lookups):
             out.append(Problem(key, f"{key} isn't a label a request can set"))
         else:
             out += check_label(key, value, lookups)
-    if r.kind == "event" and r.listing is None:
-        out += [Problem(k, f"an event with no listing needs its {k.replace('_', ' ')}")
-                for k in UNLISTED_EVENT_NEEDS if k not in (r.labels or {})]
+    if r.listing is None:
+        what = "an event" if r.kind == "event" else f"a {r.kind}"
+        out += [Problem(k, f"{what} with no listing needs its {k.replace('_', ' ')}")
+                for k in UNLISTED_NEEDS[r.kind] if k not in (r.labels or {})]
     if r.kind == "film" and "format" in (r.labels or {}):
         out.append(Problem("format", "a film has no format: it's for shows and events"))
     out += _check_overrides(r)

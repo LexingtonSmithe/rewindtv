@@ -1,23 +1,269 @@
 {
   "_help": "The field rules' shared cases: tools/tests/test_backoffice_forms.py runs them through forms.rules and web/backoffice/src/rules.test.ts through rules.ts, so the page and the server can't drift. `fields` are the problems' fields, sorted; `messages` (optional) the problems' messages, in order.",
   "cases": [
-    {"name": "a show episode", "form": {"link": "https://archive.org/details/rd", "kind": "show", "listing": {"source": "tvmaze", "id": "368"}, "spot": {"season": "1", "episode": "2"}}, "fields": []},
-    {"name": "a film by its download link", "form": {"link": "https://archive.org/download/hook/Hook.mp4", "kind": "film", "listing": {"source": "tmdb-movie", "id": 879}}, "fields": []},
-    {"name": "a listed event with no spot", "form": {"link": "0708-1_202607", "kind": "event", "listing": {"source": "tmdb-movie", "id": 24491}}, "fields": []},
-    {"name": "an unlisted match", "form": {"link": "archive.org/details/holyfield-lewis-i", "kind": "event", "title": "Holyfield v Lewis", "spot": {"who": "Holyfield v Lewis I", "date": "1999-03-13"}, "labels": {"year": "1999"}}, "fields": []},
-    {"name": "no link", "form": {"link": "  ", "kind": "film", "listing": {"source": "tmdb-movie", "id": 1}}, "fields": ["link"], "messages": ["paste an archive.org link"]},
-    {"name": "not archive.org", "form": {"link": "https://youtube.com/watch?v=x", "kind": "film", "listing": {"source": "tmdb-movie", "id": 1}}, "fields": ["link"], "messages": ["not an archive.org link"]},
-    {"name": "an archive.org search", "form": {"link": "https://archive.org/search?query=f1", "kind": "film", "listing": {"source": "tmdb-movie", "id": 1}}, "fields": ["link"]},
-    {"name": "no kind", "form": {"link": "rd", "kind": ""}, "fields": ["kind"], "messages": ["choose TV show, film or event"]},
-    {"name": "nothing at all", "form": {}, "fields": ["kind", "link"]},
-    {"name": "a show with no listing", "form": {"link": "rd", "kind": "show", "spot": {"season": 1, "episode": 2}}, "fields": ["listing"], "messages": ["choose a listing"]},
-    {"name": "a listing with no number", "form": {"link": "rd", "kind": "film", "listing": {"source": "tmdb-movie", "id": "abc"}}, "fields": ["listing"]},
-    {"name": "a show with no episode", "form": {"link": "rd", "kind": "show", "listing": {"source": "tvmaze", "id": 1}, "spot": {"season": "1"}}, "fields": ["episode"], "messages": ["choose the episode"]},
-    {"name": "a series in words", "form": {"link": "rd", "kind": "show", "listing": {"source": "tvmaze", "id": 1}, "spot": {"season": "one", "episode": "2"}}, "fields": ["season"], "messages": ["the series should be a number"]},
-    {"name": "an unlisted event with nothing", "form": {"link": "rd", "kind": "event"}, "fields": ["date", "title", "who"], "messages": ["give the event's title (the tournament, the tour)", "say who played", "give the date"]},
-    {"name": "a date written the British way", "form": {"link": "rd", "kind": "event", "title": "x", "spot": {"who": "x", "date": "13/03/1999"}}, "fields": ["date"], "messages": ["the date should be a real date, as 1998-06-30"]},
-    {"name": "a date that never was", "form": {"link": "rd", "kind": "event", "title": "x", "spot": {"who": "x", "date": "1999-02-30"}}, "fields": ["date"]},
-    {"name": "a year too early", "form": {"link": "rd", "kind": "film", "listing": {"source": "tmdb-movie", "id": 1}, "labels": {"year": "1850"}}, "fields": ["year"], "messages": ["the year should be from 1900 to 2030"]},
-    {"name": "a year in words", "form": {"link": "rd", "kind": "film", "listing": {"source": "tmdb-movie", "id": 1}, "labels": {"year": "nineteen"}}, "fields": ["year"]}
+    {
+      "name": "a show episode",
+      "form": {
+        "link": "https://archive.org/details/rd",
+        "kind": "show",
+        "listing": {
+          "source": "tvmaze",
+          "id": "368"
+        },
+        "spot": {
+          "season": "1",
+          "episode": "2"
+        }
+      },
+      "fields": []
+    },
+    {
+      "name": "a film by its download link",
+      "form": {
+        "link": "https://archive.org/download/hook/Hook.mp4",
+        "kind": "film",
+        "listing": {
+          "source": "tmdb-movie",
+          "id": 879
+        }
+      },
+      "fields": []
+    },
+    {
+      "name": "a listed event with no spot",
+      "form": {
+        "link": "0708-1_202607",
+        "kind": "event",
+        "listing": {
+          "source": "tmdb-movie",
+          "id": 24491
+        }
+      },
+      "fields": []
+    },
+    {
+      "name": "an unlisted match",
+      "form": {
+        "link": "archive.org/details/holyfield-lewis-i",
+        "kind": "event",
+        "title": "Holyfield v Lewis",
+        "spot": {
+          "who": "Holyfield v Lewis I",
+          "date": "1999-03-13"
+        },
+        "labels": {
+          "year": "1999"
+        }
+      },
+      "fields": []
+    },
+    {
+      "name": "no link",
+      "form": {
+        "link": "  ",
+        "kind": "film",
+        "listing": {
+          "source": "tmdb-movie",
+          "id": 1
+        }
+      },
+      "fields": ["link"],
+      "messages": ["paste an archive.org link"]
+    },
+    {
+      "name": "not archive.org",
+      "form": {
+        "link": "https://youtube.com/watch?v=x",
+        "kind": "film",
+        "listing": {
+          "source": "tmdb-movie",
+          "id": 1
+        }
+      },
+      "fields": ["link"],
+      "messages": ["not an archive.org link"]
+    },
+    {
+      "name": "an archive.org search",
+      "form": {
+        "link": "https://archive.org/search?query=f1",
+        "kind": "film",
+        "listing": {
+          "source": "tmdb-movie",
+          "id": 1
+        }
+      },
+      "fields": ["link"]
+    },
+    {
+      "name": "no kind",
+      "form": {
+        "link": "rd",
+        "kind": ""
+      },
+      "fields": ["kind"],
+      "messages": ["choose TV show, film or event"]
+    },
+    {
+      "name": "nothing at all",
+      "form": {},
+      "fields": ["kind", "link"]
+    },
+    {
+      "name": "a show with no listing",
+      "form": {
+        "link": "rd",
+        "kind": "show",
+        "spot": {
+          "season": 1,
+          "episode": 2
+        }
+      },
+      "fields": ["listing"],
+      "messages": ["choose a listing"]
+    },
+    {
+      "name": "a listing with no number",
+      "form": {
+        "link": "rd",
+        "kind": "film",
+        "listing": {
+          "source": "tmdb-movie",
+          "id": "abc"
+        }
+      },
+      "fields": ["listing"]
+    },
+    {
+      "name": "a show with no episode",
+      "form": {
+        "link": "rd",
+        "kind": "show",
+        "listing": {
+          "source": "tvmaze",
+          "id": 1
+        },
+        "spot": {
+          "season": "1"
+        }
+      },
+      "fields": ["episode"],
+      "messages": ["choose the episode"]
+    },
+    {
+      "name": "a series in words",
+      "form": {
+        "link": "rd",
+        "kind": "show",
+        "listing": {
+          "source": "tvmaze",
+          "id": 1
+        },
+        "spot": {
+          "season": "one",
+          "episode": "2"
+        }
+      },
+      "fields": ["season"],
+      "messages": ["the series should be a number"]
+    },
+    {
+      "name": "an unlisted event with nothing",
+      "form": {
+        "link": "rd",
+        "kind": "event"
+      },
+      "fields": ["date", "title", "who"],
+      "messages": ["give the event's title (the tournament, the tour)", "say who played", "give the date"]
+    },
+    {
+      "name": "a date written the British way",
+      "form": {
+        "link": "rd",
+        "kind": "event",
+        "title": "x",
+        "spot": {
+          "who": "x",
+          "date": "13/03/1999"
+        }
+      },
+      "fields": ["date"],
+      "messages": ["the date should be a real date, as 1998-06-30"]
+    },
+    {
+      "name": "a date that never was",
+      "form": {
+        "link": "rd",
+        "kind": "event",
+        "title": "x",
+        "spot": {
+          "who": "x",
+          "date": "1999-02-30"
+        }
+      },
+      "fields": ["date"]
+    },
+    {
+      "name": "a year too early",
+      "form": {
+        "link": "rd",
+        "kind": "film",
+        "listing": {
+          "source": "tmdb-movie",
+          "id": 1
+        },
+        "labels": {
+          "year": "1850"
+        }
+      },
+      "fields": ["year"],
+      "messages": ["the year should be from 1900 to 2030"]
+    },
+    {
+      "name": "a year in words",
+      "form": {
+        "link": "rd",
+        "kind": "film",
+        "listing": {
+          "source": "tmdb-movie",
+          "id": 1
+        },
+        "labels": {
+          "year": "nineteen"
+        }
+      },
+      "fields": ["year"]
+    },
+    {
+      "name": "a show added by hand",
+      "form": {
+        "link": "rd",
+        "kind": "show",
+        "title": "Crystal Tipps and Alistair",
+        "spot": {
+          "season": 1,
+          "episode": 3
+        }
+      },
+      "fields": []
+    },
+    {
+      "name": "a film added by hand",
+      "form": {
+        "link": "rd",
+        "kind": "film",
+        "title": "Nowhere Film"
+      },
+      "fields": []
+    },
+    {
+      "name": "a show added by hand with no episode",
+      "form": {
+        "link": "rd",
+        "kind": "show",
+        "title": "x"
+      },
+      "fields": ["episode", "season"]
+    }
   ]
 }

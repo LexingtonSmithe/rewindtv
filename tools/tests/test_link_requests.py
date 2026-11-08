@@ -80,7 +80,8 @@ def test_a_complete_request_of_each_kind_passes(request_):
 
 
 def test_a_show_needs_its_tvmaze_listing_and_its_episode():
-    assert fields(check(show(listing=None), LOOKUPS)) == ["listing"]
+    # (with no listing, it's added by hand: its title and labels are needed instead, back-office R7.7)
+    assert fields(check(show(listing=None), LOOKUPS)) == ["countries", "first_shown_on", "genres", "title", "year"]
     assert fields(check(show(listing=Listing("tmdb-movie", 3)), LOOKUPS)) == ["listing"]
     assert fields(check(show(spot=None), LOOKUPS)) == ["spot"]
     assert fields(check(show(spot=Spot(season=1)), LOOKUPS)) == ["spot"]
@@ -89,7 +90,7 @@ def test_a_show_needs_its_tvmaze_listing_and_its_episode():
 
 
 def test_a_film_needs_its_tmdb_listing_and_names_no_episode():
-    assert fields(check(film(listing=None), LOOKUPS)) == ["listing"]
+    assert fields(check(film(listing=None), LOOKUPS)) == ["countries", "genres", "title", "year"]
     assert fields(check(film(listing=Listing("tvmaze", 3)), LOOKUPS)) == ["listing"]
     assert fields(check(film(spot=Spot(season=1, episode=1)), LOOKUPS)) == ["spot"]
     assert fields(check(film(labels={"format": "one-off"}), LOOKUPS)) == ["format"]
@@ -202,3 +203,13 @@ def test_a_kind_override_must_still_fit_the_listing():
     r = listed_event(kind="show", spot=Spot(season=1, episode=1),
                      overrides={"kind": {"worked_out": "film", "owner": "show"}})
     assert fields(check(r, LOOKUPS)) == ["listing"]
+
+
+def test_a_show_or_film_added_by_hand_needs_its_title_labels_and_year():
+    """back-office R7.7: no listing, so the owner gives what a listing would; a film no channel (it was in cinemas)."""
+    hand = {"genres": ["Comedy"], "first_shown_on": "BBC One", "countries": ["GB"], "year": 1974}
+    assert check(show(listing=None, title="Crystal Tipps and Alistair", labels=hand), LOOKUPS) == []
+    no_channel = {k: v for k, v in hand.items() if k != "first_shown_on"}
+    assert check(film(listing=None, title="Nowhere Film", labels=no_channel), LOOKUPS) == []
+    assert fields(check(show(listing=None, title="x", labels=no_channel), LOOKUPS)) == ["first_shown_on"]
+    assert fields(check(show(listing=None, title="x", labels=hand, spot=None), LOOKUPS)) == ["spot"]

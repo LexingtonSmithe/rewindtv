@@ -27,7 +27,7 @@ from .sources.tvmaze import tvmaze_show
 from .sources.wikipedia import wikipedia
 from .steps import renown, tag
 from .steps.find_links import Divert
-from .steps.resolve import RESOLVE_VERSION, match_one, to_title
+from .steps.resolve import RESOLVE_VERSION, match_one, to_title, unmatched_show
 from .text import name_key, strip_html
 
 
@@ -79,7 +79,44 @@ def _provenance(title, name):
 
 # ---------- each kind ----------
 
+def _with_episode(title, spot):
+    """A show's episodes with the typed one added if it isn't there (an unlisted show's, back-office R7.7)."""
+    episodes = list(title.get("episodes") or [])
+    if not any((e["season_number"], e["episode_number"]) == spot for e in episodes):
+        episodes.append({"season_number": spot[0], "episode_number": spot[1], "title": None, "aired": None,
+                         "tvmaze_id": None, "special": spot[0] == 0, "special_listed": False})
+    return episodes
+
+
+def _unlisted_show(request):
+    """A show added by hand (back-office R7.7, design 11.3): keyed `name:<name_key>` as resolve keys a show TVmaze
+    doesn't list, its episode the series and number typed (added to it if it's already held)."""
+    name = request.title.strip()
+    year = (request.labels or {}).get("year")
+    row, _, _ = unmatched_show(name, {year} if year else set())
+    held = titles.title(row["key"])
+    title = held or _provenance(to_title(row, [], name, RESOLVE_VERSION), name)
+    spot = (request.spot.season, request.spot.episode)
+    title["episodes"] = _with_episode(title, spot)
+    return title, bool(held), spot, None
+
+
+def _unlisted_film(request):
+    """A film added by hand (back-office R7.7, design 11.3): keyed `film:<slug>-<year>`."""
+    name = request.title.strip()
+    year = (request.labels or {}).get("year")
+    key = f"film:{slugged(name)}-{year}"
+    held = titles.title(key)
+    if held:
+        return held, True, None, None
+    row = {"key": key, "kind": "film", "name": name, "year": year, "tmdb": None, "matched": "none",
+           "summary": None, "runtime": None, "language": "English"}
+    return _provenance(to_title(row, [], name, RESOLVE_VERSION), name), False, None, None
+
+
 def _show(request):
+    if request.listing is None:
+        return _unlisted_show(request)
     listing = request.listing
     key = f"tvmaze:{listing.id}"
     held = titles.title(key)
@@ -100,6 +137,8 @@ def _show(request):
 
 
 def _film(request):
+    if request.listing is None:
+        return _unlisted_film(request)
     tmdb = request.listing.id
     key = f"tmdb-film:{tmdb}"
     held = titles.title(key)

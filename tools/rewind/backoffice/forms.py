@@ -19,10 +19,12 @@ from ..library.link_requests import YEARS, LinkRequest, Listing, Problem, Spot, 
 
 KINDS = ("show", "film", "event")
 REQUIRED = {   # what each kind needs from the form, beyond the link and the kind (link-request design 4)
-    "show": ("listing", "season", "episode"),
-    "film": ("listing",),
+    "show": ("season", "episode"),
+    "film": (),
     "event": (),   # a listed event needs its listing; an unlisted one its title, who and date (below)
 }
+# A show or film needs a listing, or (added by hand: back-office R7.7) its title; an unlisted one's labels are the
+# lookup checks' (link_requests.UNLISTED_NEEDS).
 UNLISTED_EVENT = ("title", "who", "date")
 
 
@@ -72,6 +74,8 @@ def rules(form):
             "season": not _blank(spot.get("season")), "episode": not _blank(spot.get("episode")),
             "who": not _blank(spot.get("who")), "date": not _blank(spot.get("date"))}
     needed = REQUIRED[kind] + (UNLISTED_EVENT if kind == "event" and listing is None else ())
+    if kind in ("show", "film") and listing is None and not have["title"]:
+        needed = ("listing",) + needed
     words = {"listing": "choose a listing", "title": "give the event's title (the tournament, the tour)",
              "season": "choose the series", "episode": "choose the episode", "who": "say who played",
              "date": "give the date"}

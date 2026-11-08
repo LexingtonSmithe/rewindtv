@@ -7,10 +7,11 @@ export const KINDS: readonly Kind[] = ['show', 'film', 'event'];
 export const YEARS = [1900, 2030] as const;
 
 const REQUIRED: Record<Kind, readonly string[]> = {
-  show: ['listing', 'season', 'episode'],
-  film: ['listing'],
+  show: ['season', 'episode'],
+  film: [],
   event: [],
 };
+// A show or film needs a listing, or (added by hand: back-office R7.7) its title.
 const UNLISTED_EVENT = ['title', 'who', 'date'] as const;
 const WORDS: Record<string, string> = {
   listing: 'choose a listing',
@@ -92,7 +93,11 @@ export function rules(form: Partial<FormJson> | null | undefined): Problem[] {
     who: !blank(spot.who),
     date: !blank(spot.date),
   };
-  const needed = [...REQUIRED[kind], ...(kind === 'event' && listing === null ? UNLISTED_EVENT : [])];
+  const needed = [
+    ...(kind !== 'event' && listing === null && !have['title'] ? ['listing'] : []),
+    ...REQUIRED[kind],
+    ...(kind === 'event' && listing === null ? UNLISTED_EVENT : []),
+  ];
   for (const field of needed) if (!have[field]) out.push({ field, message: WORDS[field]! });
   for (const field of ['season', 'episode'] as const) {
     if (!blank(spot[field]) && wholeNumber(spot[field]) === null) {

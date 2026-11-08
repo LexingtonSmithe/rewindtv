@@ -190,3 +190,45 @@ def test_it_never_reaches_for_retire_request_schedule_or_site():
                 for a in n.names}
     assert not [i for i in imported if any(w in i for w in ("retire", "schedule", "site", "services"))
                 or i.endswith(":request")], imported
+
+
+# ---------- added by hand: an unlisted show or film (back-office R7.7, design 11.3) ----------
+
+HAND = {"genres": ["Comedy"], "first_shown_on": "BBC One", "countries": ["GB"], "year": 1974}
+
+
+def test_an_unlisted_show_episode_is_saved_with_its_link_and_a_second_adds_an_episode(web):
+    got = save(req("red-dwarf-s01e02", kind="show", title="Crystal Tipps and Alistair",
+                   spot=Spot(season=1, episode=3), labels=HAND))
+    assert got == Saved("name:crystal tipps and alistair", (1, 3), got.copy_id, "added")
+    t = titles.title(got.title_key)
+    assert (t["kind"], t["tvmaze_id"], t["matched"], t["year"], t["origin"]) == ("show", None, "none", 1974,
+                                                                                 "requested")
+    assert [(e["season_number"], e["episode_number"]) for e in t["episodes"]] == [(1, 3)]
+    assert t["labels"]["first_shown_on"] == "BBC One" and [g["name"] for g in t["labels"]["genres"]] == ["Comedy"]
+    again = save(req("hook-1991", kind="show", title="Crystal Tipps and Alistair", spot=Spot(season=1, episode=4),
+                     labels=HAND))
+    assert again.spot == (1, 4)
+    assert [(e["season_number"], e["episode_number"]) for e in titles.title(got.title_key)["episodes"]] == [(1, 3),
+                                                                                                         (1, 4)]
+    assert len(copies.of_title(got.title_key)) == 2
+
+
+def test_an_unlisted_film_is_saved_with_its_link(web):
+    labels = {k: v for k, v in HAND.items() if k != "first_shown_on"}
+    got = save(req("hook-1991", kind="film", title="Nowhere Film", labels={**labels, "year": 1999}))
+    assert got == Saved("film:nowhere-film-1999", (None, None), got.copy_id, "added")
+    t = titles.title(got.title_key)
+    assert (t["kind"], t["tmdb_id"], t["year"]) == ("film", None, 1999)
+
+
+@pytest.mark.parametrize("request_, why", [
+    (req("hook-1991", kind="show", spot=Spot(season=1, episode=3), labels=HAND), "title"),
+    (req("hook-1991", kind="show", title="x", labels=HAND), "spot"),
+    (req("hook-1991", kind="film", title="x", labels={"genres": ["Comedy"], "countries": ["GB"]}), "year"),
+])
+def test_an_unlisted_show_or_film_without_its_title_episode_or_year_writes_nothing(web, request_, why):
+    before = rows()
+    got = save(request_)
+    assert isinstance(got, Divert) and why in got.reason
+    assert rows() == before
