@@ -83,16 +83,19 @@ def slot(t, title=None, start=0.0, length=None, loudness=None):
     it = {k: t[k] for k in SCHEDULE_FIELDS if k in t}
     if it.get("description"):
         it["description"] = it["description"][:800]   # long loops: keep the schedule files a sensible size
-    info = t.get("info")
-    if info is not None and it.get("chapters"):
-        # Stamp the programme's PanelInfo onto each of its chapters, so the web panel reads `c.info` directly
-        # (scheduler-rebuild R1.1). The chapters are copied so the shared crawl item is left untouched.
-        it["chapters"] = [{**c, "info": info} for c in it["chapters"]]
     lufs = (loudness or {}).get(f"{t['id']}/{t['file']}")
     if lufs is not None:
         it["lufs"] = lufs
     if title:
         it["title"] = title
+    info = t.get("info")
+    if info is not None:
+        # Stamp the programme's PanelInfo onto each of its chapters, so the web panel reads `c.info` directly
+        # (scheduler-rebuild R1.1). The chapters are copied so the shared crawl item is left untouched. A file with
+        # no chapter listing (most films) gets one chapter for the whole file: without it the info was lost and the
+        # panel showed it as a break, with no archive.org link.
+        chapters = it.get("chapters") or [{"at": 0, "title": it.get("title") or ""}]
+        it["chapters"] = [{**c, "info": info} for c in chapters]
     if start:
         it["start"] = round(start, 2)
     if length is not None:

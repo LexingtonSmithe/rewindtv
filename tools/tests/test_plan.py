@@ -510,3 +510,16 @@ def test_slot_stamps_the_panelinfo_onto_each_chapter():
     assert it["chapters"] == [{"at": 0, "title": "Red Dwarf", "info": {"show": "Red Dwarf", "archive": {"id": "rd1"}}}]
     assert media["chapters"] == [{"at": 0, "title": "Red Dwarf"}]   # the source chapters untouched
     assert "info" not in it   # info lives on the chapters, not as a top-level media key
+
+
+def test_slot_without_chapters_still_carries_its_panelinfo():
+    # A film with no chapter listing: the info goes on one whole-file chapter, so the panel shows it (and its
+    # archive.org link) rather than treating it as a break. Every part of a film in parts gets it.
+    info = {"show": "The Indian in the Cupboard", "kind": "film", "archive": {"id": "indian"}}
+    media = {"id": "indian", "file": "indian.mp4", "title": "The Indian in the Cupboard", "duration": 5760,
+             "chapters": [], "info": info}
+    parts = schedule.film_slots(media, commercial=True)
+    assert len(parts) > 1
+    for p in parts:
+        assert p["chapters"] == [{"at": 0, "title": "Film: The Indian in the Cupboard", "info": info}]
+    assert media["chapters"] == []
