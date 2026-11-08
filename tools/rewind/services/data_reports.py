@@ -31,9 +31,8 @@ import sys
 
 from ..config import USER_REPORTS
 from ..library import change_report, enrichment_report, low_confidence_report, matches_report, missing_report, tag_report
-from ..library.corrections import hand_corrections
-from ..library.steps.tag import completeness, request_clashes
-from ..store import archive, bridge, connect, copies, gaps, owner_requests, titles
+from ..library.steps.tag import completeness
+from ..store import archive, bridge, connect, copies, gaps, titles
 
 LIST_HEADER = "# Re-feedable list (one name per line, the request-list format). Written with {md}.\n"
 
@@ -49,10 +48,7 @@ def _matches(out, **options):
 
 def _tags(out, **options):
     titles = _titles()
-    rows_by_key = {}
-    for row in owner_requests.since(""):   # every request kept: what the owner asked each title to be
-        rows_by_key.setdefault(row["title_key"], []).append(row)
-    tag_report.write_report(titles, out, request_clashes(titles, hand_corrections(), rows_by_key))
+    tag_report.write_report(titles, out)
     return tag_report.names_to_check(titles)
 
 

@@ -26,12 +26,11 @@ def web(f2, monkeypatch):
     monkeypatch.setattr(resolve, "tvmaze_search", lambda name, refresh=False: [])
     monkeypatch.setattr(resolve, "choose_tmdb", lambda *a, **k: None)
     monkeypatch.setattr(link_titles, "wikipedia", lambda *a, **k: None)
-    monkeypatch.setattr(api, "hand_corrections", lambda: {})
     gate = threading.Event()
     gate.set()
     searched = []
 
-    def request_one(title, hand, request=None, s=None):
+    def request_one(title, request=None, s=None):
         searched.append(title["key"])
         s.count(40, "uploads")
         s.uploads = 40

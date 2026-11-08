@@ -33,8 +33,8 @@ The catalogue keeps every upload archive.org has given us (accepted or not, with
 an SQLite database (see store). Accepted tapes carry their programme listing (exact from timestamps, or
 estimated from a running order). The schedule slots films in roughly every 16 hours.
 Inputs and outputs are kept apart. catalogue/ holds only hand-owned inputs, which tools read and never write: the
-profiles, the popular-programme list, request lists, hand corrections (corrections/uploads.json for uploads,
-corrections/titles.json for titles) and the content hand lists (lists/: soaps, news, favourites…). What the tools
+profiles, the popular-programme list, request lists, hand corrections for uploads
+(corrections/uploads.json) and the content hand lists (lists/: soaps, news, favourites…). What the tools
 write goes to web/public/ (the site), reports/function_reports/ (what a service wrote after it acted) and
 reports/user_reports/ (what the owner asked for).
 

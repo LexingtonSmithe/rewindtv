@@ -55,7 +55,7 @@ MATCH = dict(kind="event", title="1998 FIFA World Cup", spot=Spot(who="Argentina
 
 
 def test_a_listed_show_is_built_from_tvmaze_with_its_episodes_and_the_spot(web):
-    built = link_titles.build(request(**SHOW), {})
+    built = link_titles.build(request(**SHOW))
     t = built.title
     assert (t["key"], t["kind"], t["name"], t["tvmaze_id"]) == ("tvmaze:368", "show", "Red Dwarf", 368)
     assert built.spot == (1, 2) and not built.held and built.episode is None
@@ -67,7 +67,7 @@ def test_a_listed_show_is_built_from_tvmaze_with_its_episodes_and_the_spot(web):
 
 
 def test_a_spot_the_show_doesnt_list_is_refused(web):
-    assert link_titles.build(request(**{**SHOW, "spot": Spot(season=9, episode=99)}), {}) == Divert(
+    assert link_titles.build(request(**{**SHOW, "spot": Spot(season=9, episode=99)})) == Divert(
         "Red Dwarf has no episode 9x99 listed")
 
 
@@ -77,20 +77,20 @@ def test_a_held_show_is_loaded_not_rebuilt(web, f2, monkeypatch):
     def rebuilt(*a, **k):
         raise AssertionError("a held show is loaded, not resolved again")
     monkeypatch.setattr(link_titles, "match_one", rebuilt)
-    built = link_titles.build(request(**SHOW), {})
+    built = link_titles.build(request(**SHOW))
     assert built.held and built.title["origin"] == "discovered"   # keeps its own provenance (R3.4)
     assert len(built.title["episodes"]) == 2   # the held listing, not TVmaze's 70-odd
 
 
 def test_a_film_is_pinned_on_its_tmdb_id(web):
-    built = link_titles.build(request(kind="film", listing=Listing("tmdb-movie", 879)), {})
+    built = link_titles.build(request(kind="film", listing=Listing("tmdb-movie", 879)))
     t = built.title
     assert (t["key"], t["kind"], t["name"], t["year"], t["tmdb_id"]) == ("tmdb-film:879", "film", "Hook", 1991, 879)
     assert t["labels"]["rating"] == "U" and built.spot is None and built.missing == []
 
 
 def test_a_listed_stand_up_special_is_an_event_with_the_special_as_its_episode(web):
-    built = link_titles.build(request(**CONNOLLY), {})
+    built = link_titles.build(request(**CONNOLLY))
     t = built.title
     assert (t["key"], t["kind"], t["tmdb_movie_id"]) == ("event:billy-connolly-live-in-dublin-2002", "event",
                                                           24491)
@@ -100,7 +100,7 @@ def test_a_listed_stand_up_special_is_an_event_with_the_special_as_its_episode(w
 
 
 def test_an_unlisted_event_takes_the_requests_labels_and_is_found_by_its_name_next_time(web, f2):
-    built = link_titles.build(request(**MATCH), {})
+    built = link_titles.build(request(**MATCH))
     t = built.title
     assert (t["key"], t["year"]) == ("event:1998-fifa-world-cup", 1998)
     assert [g["name"] for g in t["labels"]["genres"]] == ["Football"]
@@ -108,16 +108,16 @@ def test_an_unlisted_event_takes_the_requests_labels_and_is_found_by_its_name_ne
     assert (t["labels"]["rating"], t["labels"]["rating_source"]) == ("U", "guess")
     titles.save(t)   # (what the service does)
     again = link_titles.build(request(**{**MATCH, "spot": Spot(who="England v Tunisia (group G)",
-                                                               date="1998-06-15")}), {})
+                                                               date="1998-06-15")}))
     assert again.held and again.title["key"] == "event:1998-fifa-world-cup"
     assert [e["title"] for e in again.title["episodes"]] == ["Argentina v England (round of 16)",
                                                              "England v Tunisia (group G)"]
 
 
 def test_a_second_request_for_the_same_match_is_the_same_episode(web):
-    titles.save(link_titles.build(request(**MATCH), {}).title)
+    titles.save(link_titles.build(request(**MATCH)).title)
     same = link_titles.build(request(**{**MATCH, "spot": Spot(who="argentina v ENGLAND (Round of 16)",
-                                                              date="1998-06-30")}), {})
+                                                              date="1998-06-30")}))
     assert len(same.title["episodes"]) == 1
 
 
@@ -125,25 +125,25 @@ def test_wikipedia_not_found_refuses_nothing(web, monkeypatch):
     def down(*a, **k):
         raise OSError("no connection")
     monkeypatch.setattr(link_titles, "wikipedia", down)
-    built = link_titles.build(request(**SHOW), {})
+    built = link_titles.build(request(**SHOW))
     assert isinstance(built, link_titles.Built) and "wikipedia_link" not in built.title
 
 
 def test_an_article_named_in_the_form_is_the_link(web):
-    built = link_titles.build(request(**CONNOLLY, wikipedia="https://en.wikipedia.org/wiki/Billy_Connolly"), {})
+    built = link_titles.build(request(**CONNOLLY, wikipedia="https://en.wikipedia.org/wiki/Billy_Connolly"))
     assert built.title["wikipedia_link"] == "https://en.wikipedia.org/wiki/Billy_Connolly"
 
 
 def test_what_the_schedule_lacks_is_said(web):
     lacking = {**MATCH, "labels": {"genres": ["Football"], "first_shown_on": "ITV"}}   # no countries
-    assert link_titles.build(request(**lacking), {}).missing == ["countries"]
+    assert link_titles.build(request(**lacking)).missing == ["countries"]
 
 
 def test_a_listing_service_not_answering_is_a_divert(web, monkeypatch):
     def down(i):
         raise link_titles.Unavailable("TMDB is down")
     monkeypatch.setattr(link_titles, "tmdb_movie", down)
-    got = link_titles.build(request(kind="film", listing=Listing("tmdb-movie", 879)), {})
+    got = link_titles.build(request(kind="film", listing=Listing("tmdb-movie", 879)))
     assert isinstance(got, Divert) and "isn't answering" in got.reason
 
 

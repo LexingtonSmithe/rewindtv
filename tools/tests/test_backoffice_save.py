@@ -44,7 +44,6 @@ def web(f2, monkeypatch):
         monkeypatch.setattr(module, "tmdb_movie", lambda i: movies.get(str(i)))
     monkeypatch.setattr(tag, "details", lambda t: movies.get(str(t["tmdb"])) if t["kind"] == "film" else None)
     monkeypatch.setattr(link_titles, "wikipedia", lambda *a, **k: None)
-    monkeypatch.setattr(api, "hand_corrections", lambda: {})
 
 
 SHOW = {"link": "https://archive.org/details/red-dwarf-s01e02", "kind": "show",
@@ -102,12 +101,6 @@ def test_the_lock_held_by_another_command_gives_409_and_writes_nothing(web):
     status, got = api.post_save(HOOK)
     assert status == 409 and got["holder"] == {"command": "migrate-schema", "since": "then"}
     assert rows() == before and lock.holder()["command"] == "migrate-schema"   # (not taken over, not released)
-
-
-def test_a_wrong_titles_json_refuses_the_save(web, monkeypatch):
-    monkeypatch.setattr(api, "hand_corrections", lambda: {"hook": {"rating": "R"}})
-    status, got = api.post_save(HOOK)
-    assert status == 422 and got["problems"][0]["field"] == "corrections"
 
 
 def test_a_refusal_from_the_service_is_a_problem_to_show(web, monkeypatch):

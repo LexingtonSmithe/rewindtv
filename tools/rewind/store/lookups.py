@@ -18,10 +18,10 @@ def _check(lookup):
         raise ValueError(f"{lookup!r} is not a lookup")
 
 
-def names(lookup):
-    """The names of a lookup's rows, in `sort` order."""
+def names(lookup, conn=None):
+    """The names of a lookup's rows, in `sort` order. `conn` for a read inside a migration."""
     _check(lookup)
-    return [n for (n,) in connection().execute(f"SELECT name FROM {lookup} ORDER BY sort, id")]
+    return [n for (n,) in (conn or connection()).execute(f"SELECT name FROM {lookup} ORDER BY sort, id")]
 
 
 def id_of(conn, lookup, name):

@@ -9,7 +9,7 @@ import pytest
 from rewind.library.request_list import BadLine, parse_line, tag_of
 from rewind.library.steps import resolve as resolver
 from rewind.services import data_reports, request
-from rewind.store import archive, availability, connect, copies, lock, titles
+from rewind.store import archive, availability, connect, copies, lock, title_values, titles
 
 DATA = Path(__file__).parent / "data"
 SEARCHES = json.loads((DATA / "tvmaze_searches.json").read_text(encoding="utf-8"))
@@ -103,7 +103,6 @@ def world(f2, monkeypatch):
     monkeypatch.setattr(resolver, "choose_tmdb", lambda *a, **k: None)
     monkeypatch.setattr(resolver, "choose_tmdb_film", lambda *a, **k: (None, "none"))
     monkeypatch.setattr(resolver, "tmdb_search_movie", lambda title, year=None: [])
-    monkeypatch.setattr(request, "hand_corrections", lambda: {})
     monkeypatch.setattr(request.tag, "gather", lambda title: {
         "details": DETAILS, "tvmaze": {"genres": ["Comedy", "Science-Fiction"], "country": "GB"}, "programme": {}})
     return World(monkeypatch)
@@ -457,8 +456,8 @@ def test_a_hand_tmdb_id_names_the_film_over_namesakes_or_a_different_tmdb_name(w
                  {"id": 612176, "title": "Taxi Driver", "original_title": "Taxi Driver", "release_date": "1976-01-01"}]
     monkeypatch.setattr(resolver, "tmdb_search_movie",
                         lambda title, year=None: namesakes if title == "Taxi Driver" else [])
-    monkeypatch.setattr(request, "hand_corrections",
-                        lambda: {"taxi driver": {"tmdb": 103}, "horror of dracula": {"tmdb": 11868}})
+    title_values.set_pin("taxi driver", "tmdb", 103)
+    title_values.set_pin("horror of dracula", "tmdb", 11868)
     request.run(write_list(tmp_path, "Taxi Driver (1976-1976)\nHorror of Dracula (1958-1958)\n"), "human")
     got = {t["tmdb_id"]: t for t in map(titles.title, titles.title_keys())}
     assert set(got) == {103, 11868} and not request.DIVERT_FILE.exists()
@@ -593,13 +592,6 @@ def test_a_show_found_only_by_its_names_start_is_never_resolved_quietly(world, m
         {"id": 900, "name": "Bargain Hunt", "premiered": "2000-03-13", "ended": None, "country": "GB"}])
     nothing_saved(world, monkeypatch)
     assert request.run(write_list(tmp_path, "Bargain\n"), "human") == {"ambiguous": 1}
-
-
-def test_a_wrong_hand_correction_stops_the_run_before_anything_is_saved(world, monkeypatch, tmp_path):
-    monkeypatch.setattr(request, "hand_corrections", lambda: {"red dwarf": {"rating": "99"}})
-    with pytest.raises(SystemExit):
-        request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
-    assert titles.title_keys() == []
 
 
 # ---------- find and screen by the family (title-matching R2) ----------
@@ -1113,7 +1105,7 @@ def test_a_tagged_film_with_sibling_films_still_diverts(world, monkeypatch, tmp_
 
 def test_a_hand_id_of_the_other_kind_is_ignored_for_a_tagged_line(world, monkeypatch, tmp_path, capsys):
     doctor_who(monkeypatch)
-    monkeypatch.setattr(request, "hand_corrections", lambda: {"doctor who": {"tvmaze": 920}})
+    title_values.set_pin("doctor who", "tvmaze", 920)
     request.run(write_list(tmp_path, "Doctor Who [FILM]\n"), "human")
     assert only_title()["key"] == "tmdb-film:620"
     assert "Doctor Who [FILM]: hand tvmaze id ignored" in capsys.readouterr().err

@@ -7,7 +7,7 @@ from test_request import entry, fill, world  # noqa: F401
 from rewind.library.progress import step
 from rewind.library.steps import resolve as resolver
 from rewind.services import request
-from rewind.store import copies, owner_requests, titles
+from rewind.store import copies, owner_requests, title_values, titles
 
 FORM = {"link": "", "kind": "show", "listing": {"source": "tvmaze", "id": 368}, "labels": {}, "overrides": {}}
 
@@ -24,7 +24,7 @@ def spots(key):
 
 def test_it_searches_saves_what_it_found_and_records_the_request(world):
     world.uploads("Red Dwarf", entry("rd-s01e01", "Red Dwarf S01E01"), entry("rd-s01e02", "Red Dwarf S01E02"))
-    got = request.request_one(red_dwarf(), {}, FORM)
+    got = request.request_one(red_dwarf(), FORM)
     assert (got["status"], got["title_key"], got["copies_added"]) == ("found", "tvmaze:368", 2)
     assert got["coverage"]["with_copy"] == 2 and got["coverage"]["listed"] > 30
     assert got["coverage"]["by_series"][0] == {"series": 1, "listed": 6, "with_copy": 2}
@@ -37,23 +37,27 @@ def test_it_searches_saves_what_it_found_and_records_the_request(world):
 
 
 def test_a_title_with_no_copies_found_is_kept(world):
-    got = request.request_one(red_dwarf(), {}, FORM)
+    got = request.request_one(red_dwarf(), FORM)
     assert (got["status"], got["copies_added"], got["coverage"]["with_copy"]) == ("resolved", 0, 0)
     assert titles.title("tvmaze:368")["origin"] == "requested"
 
 
 def test_the_owners_values_are_tagged_on_the_title(world):
-    request.request_one(red_dwarf(), {}, {**FORM, "labels": {"rating": "15"},
+    request.request_one(red_dwarf(), {**FORM, "labels": {"rating": "15"},
                                           "overrides": {"rating": {"worked_out": "12", "owner": "15"}}})
     labels = titles.title("tvmaze:368")["labels"]
     assert (labels["rating"], labels["rating_source"]) == ("15", "hand")
+    [kept] = owner_requests.of_title("tvmaze:368")
+    got = title_values.details_of("tvmaze:368")   # (title-values R4.1: written with the request that set it)
+    assert set(got) == {"rating"} and (got["rating"]["value"], got["rating"]["source"], got["rating"]["request_id"]) == (
+        "15", "hand", kept["id"])
 
 
 def test_an_already_held_title_isnt_searched(world, f2):
-    request.request_one(red_dwarf(), {}, FORM)
+    request.request_one(red_dwarf(), FORM)
     fill(f2, "tvmaze:368")
     world.searched.clear()
-    got = request.request_one(red_dwarf(), {}, FORM)
+    got = request.request_one(red_dwarf(), FORM)
     assert got["status"] == "held" and world.searched == []
     assert [r["outcome"] for r in owner_requests.of_title("tvmaze:368")] == ["added", "held"]
 
@@ -65,7 +69,7 @@ def test_it_saves_the_same_title_and_copies_the_command_does(world):
     by_command = titles.title("tvmaze:368")
     command_spots = spots("tvmaze:368")
     titles.delete("tvmaze:368", force=True)   # (its files and archive items stay)
-    request.request_one(red_dwarf(), {}, FORM)
+    request.request_one(red_dwarf(), FORM)
     by_page = titles.title("tvmaze:368")
     assert spots("tvmaze:368") == command_spots
     for field in ("name", "year", "tvmaze_id", "origin"):
@@ -77,6 +81,6 @@ def test_it_saves_the_same_title_and_copies_the_command_does(world):
 def test_it_reports_through_a_progress_step(world):
     world.uploads("Red Dwarf", entry("rd-s01e01", "Red Dwarf S01E01"))
     with step("Searching", quiet=True) as s:
-        request.request_one(red_dwarf(), {}, FORM, s)
+        request.request_one(red_dwarf(), FORM, s)
         seen = s.snapshot()
     assert seen["uploads"] == 1 and seen["what"] and seen["seconds"] >= 0

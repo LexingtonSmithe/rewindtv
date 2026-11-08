@@ -209,6 +209,28 @@ def _run_locks(conn):
     conn.execute("DROP TABLE IF EXISTS write_lock")
 
 
+def _title_values(conn):
+    """title-values spec, design 1: the owner's values on a title (one row per title and field), and listing pins by
+    name. Empty: migration 18 fills them."""
+    fields = "', '".join(("genres", "genres+", "genres-", "subjects", "rating", "first_shown_on", "countries", "format",
+                          "animated", "audience", "seasons", "special"))
+    conn.execute(f"""CREATE TABLE title_values (
+        title_id   INTEGER NOT NULL REFERENCES titles(id),
+        field      TEXT NOT NULL CHECK (field IN ('{fields}')),
+        value      TEXT NOT NULL CHECK (json_valid(value)),
+        source_id  INTEGER NOT NULL REFERENCES value_sources(id),
+        set_at     TEXT NOT NULL,
+        request_id INTEGER REFERENCES owner_requests(id),
+        note       TEXT,
+        PRIMARY KEY (title_id, field)) STRICT""")
+    conn.execute("""CREATE TABLE name_pins (
+        name_key   TEXT NOT NULL,
+        service    TEXT NOT NULL CHECK (service IN ('tvmaze', 'tmdb')),
+        listing_id INTEGER,
+        note       TEXT,
+        PRIMARY KEY (name_key, service)) STRICT""")
+
+
 def _seed_links_plan(conn):
     if "wikipedia_link" not in {r[1] for r in conn.execute("PRAGMA table_info(titles)")}:
         # Shown before migration 4 (which adds the column) has run: it will add it empty, then this fills it.
@@ -402,7 +424,13 @@ MIGRATIONS = [
     Migration(15, "link requests: event kind and table, hand-link, request_sources, requested_via, owner_requests",
               _link_requests),
     Migration(16, "run guards: run_locks, a row per running command, in place of the one write_lock", _run_locks),
-    # Migration(17, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(17, "title_values and name_pins: the owner's own values on a title, and which listing a name means",
+              _title_values),
+    # 18 moves catalogue/corrections/titles.json and the owner's request values into 17's tables (title-values design
+    # 6). Finding each entry's titles needs library.text.name_key and the value checks the library's, so its apply/plan
+    # live in the library (library.steps.title_values_import), supplied as a hook.
+    Migration(18, "move titles.json and the requests' values into title_values and name_pins", changes_data=True),
+    # Migration(19, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

@@ -17,8 +17,9 @@ from ..library.language import detect as detect_language
 from ..library.link_requests import check
 from ..library.link_titles import Built, build, stored_labels
 from ..library.schedulable import describe
-from ..library.steps import link_check, place, tag
+from ..library.steps import link_check, place
 from ..library.steps.find_links import Divert, item, linked_file
+from ..library.title_values import write as write_values
 from ..store import archive, connect, copies, lookups, owner_requests, titles
 
 CHECKED_LOOKUPS = ("title_kinds", "first_shown_on_channels", "countries", "ratings", "audiences", "formats")
@@ -123,18 +124,16 @@ def _with_stored(title):
     return {**title, "episodes": sorted(built.values(), key=lambda e: (e["season_number"], e["episode_number"]))}
 
 
-def save_one(request, hand_map, lookup_values=None, replacing=None):
-    """Save one request by link: `Saved`, or a `Divert` with the reason (nothing written). `hand_map` is
-    corrections/titles.json; `lookup_values` {lookup name: [names]} for the checks (the store's, if not given).
+def save_one(request, lookup_values=None, replacing=None):
+    """Save one request by link: `Saved`, or a `Divert` with the reason (nothing written). `lookup_values` {lookup
+    name: [names]} for the checks (the store's, if not given). The request's labels are written to `title_values`
+    with the save (title-values R4.1): an unlisted title's or event's own values as `hand-link`, overrides as `hand`.
     `replacing` is the key of a wrong title the owner confirmed should go (back-office R5.2): it's deleted (title,
     episodes, labels, copies; files and archive items stay) in the same transaction as this save, after the network
     work; it can't be the title this request makes."""
     problems = check(request, lookup_values if lookup_values is not None else current_lookups())
     if problems:
         return Divert("; ".join(f"{p.field}: {p.message}" for p in problems))
-    wrong = tag.check_all_hand(hand_map)
-    if wrong:
-        return Divert("catalogue/corrections/titles.json has a wrong value (" + ", ".join(sorted(wrong)) + "): fix it first")
     it = item(request.identifier)
     if isinstance(it, Divert):
         return it
@@ -145,7 +144,7 @@ def save_one(request, hand_map, lookup_values=None, replacing=None):
     if isinstance(kept, Divert):
         return kept
     state, language, mismatch, known = kept
-    built = build(request, hand_map)
+    built = build(request)
     if isinstance(built, Divert):
         return built
     assert isinstance(built, Built)
@@ -182,5 +181,8 @@ def save_one(request, hand_map, lookup_values=None, replacing=None):
             copy_id = copies.replace(here["id"], copy, checks) if here else copies.add(copy, checks)
             archive.set_loudness_check(file_key, False)   # loudness is measured by its own command
             outcome = "added"
-        owner_requests.record(_now(), "link", _record(request, built), key, copy_id, outcome)
+        request_id = owner_requests.record(_now(), "link", _record(request, built), key, copy_id, outcome)
+        mine = stored_labels(request.labels)
+        if mine and outcome == "added":
+            write_values(key, mine, "hand-link" if request.listing is None else "hand", request_id)
     return Saved(key, (season, number), copy_id, outcome)

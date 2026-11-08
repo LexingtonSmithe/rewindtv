@@ -11,7 +11,6 @@ import time
 from dataclasses import replace
 
 from ..library import link_titles, select
-from ..library.corrections import hand_corrections
 from ..library.link_requests import KINDS, check, parse_link
 from ..library.profiles import all_profile_ids, read_profile
 from ..library.schedulable import describe, view
@@ -21,7 +20,6 @@ from ..library.sources.tmdb import tmdb_search_movie
 from ..library.sources.tvmaze import tvmaze_search
 from ..library.steps import resolve
 from ..library.steps.find_links import Divert, item, linked_file
-from ..library.steps.tag import check_all_hand
 from ..library.tags import ESTIMATE_MARK, expand
 from ..services import backup, link_request
 from ..services import request as request_service
@@ -291,13 +289,12 @@ def post_preview(body):
         hit = _previews.get(cache_key)
         if hit and time.monotonic() - hit[0] < PREVIEW_FOR:
             return 200, hit[1]
-    hand = hand_corrections()
-    built = link_titles.build(request, hand)
+    built = link_titles.build(request)
     if isinstance(built, Divert):
         return problem("listing" if request.listing else "title", built.reason)
     worked = _labels_of(built.title)
     if request.listing and request.labels:   # the values before the owner's changes, for "worked out: …"
-        plain = link_titles.build(replace(request, labels={}, overrides={}), hand)
+        plain = link_titles.build(replace(request, labels={}, overrides={}))
         if not isinstance(plain, Divert):
             worked = _labels_of(plain.title)
     kind, why = suggested_kind(request, worked)
@@ -346,16 +343,11 @@ def _locked_save(request, replacing=None):
     """save_one, one save at a time in this server. No run guard: the save is one short transaction, and other
     commands running alongside don't stop it (write-lock R2.3); only a schema command does (409). The page keeps the
     form."""
-    hand = hand_corrections()
-    wrong = check_all_hand(hand)
-    if wrong:
-        return problem("corrections", "catalogue/corrections/titles.json has a wrong value (" + ", ".join(
-            sorted(wrong)) + "): fix it first")
     refused = _schema_command_running()
     if refused:
         return refused
     with _saving:
-        saved = link_request.save_one(request, hand, replacing=replacing)
+        saved = link_request.save_one(request, replacing=replacing)
     if isinstance(saved, Divert):
         return problem("save", saved.reason)
     with _previews_lock:
@@ -408,31 +400,26 @@ def _search_problems(request):
 
 def post_request(body):
     """Save a show's or film's information and search archive.org for its copies, as a background job (R7.4): the
-    form checked (422 by field), corrections/titles.json checked, then the job started and its id answered. 409 when
+    form checked (422 by field), then the job started and its id answered. 409 when
     a search is already running, or another command holds the write lock."""
     request, problems = to_search_request(body)
     if not problems:
         problems = _search_problems(request)
     if problems:
         return 422, {"problems": problems_json(problems)}
-    hand = hand_corrections()
-    wrong = check_all_hand(hand)
-    if wrong:
-        return problem("corrections", "catalogue/corrections/titles.json has a wrong value (" + ", ".join(
-            sorted(wrong)) + "): fix it first")
     record = {**from_request(request), "labels": {**link_titles.stored_labels(request.labels),
                                                   **({"year": request.labels["year"]} if "year" in request.labels
                                                      else {})}}
 
     def work(job):
         job.say("Getting the listing")
-        built = link_titles.build(request, hand)
+        built = link_titles.build(request)
         if isinstance(built, Divert):
             raise Refused(built.reason)
         if built.missing:
             raise Refused(describe(built.missing))
         job.say(f"Saving {built.title['name']} and searching archive.org for its copies")
-        out = request_service.request_one(built.title, hand, record, job.step)
+        out = request_service.request_one(built.title, record, job.step)
         with _previews_lock:
             _previews.clear()   # (what's held has changed)
         job.say("Done")

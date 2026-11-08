@@ -37,7 +37,6 @@ def web(f2, monkeypatch):
         monkeypatch.setattr(module, "tmdb_movie", lambda i: movies.get(str(i)))
     monkeypatch.setattr(tag, "details", lambda t: movies.get(str(t["tmdb"])) if t["kind"] == "film" else None)
     monkeypatch.setattr(link_titles, "wikipedia", lambda *a, **k: None)
-    monkeypatch.setattr(api, "hand_corrections", lambda: {})
 
 
 SHOW = {"link": "https://archive.org/details/rd", "kind": "show", "listing": {"source": "tvmaze", "id": 368},
@@ -117,7 +116,7 @@ def test_the_same_form_again_comes_from_the_cache(web, monkeypatch):
 
 
 def test_a_held_title_is_marked_held(web):
-    titles.save(link_titles.build(api.to_request(HOOK)[0], {}).title)
+    titles.save(link_titles.build(api.to_request(HOOK)[0]).title)
     assert api.post_preview(HOOK)[1]["title"]["held"] is True
 
 

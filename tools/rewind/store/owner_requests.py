@@ -42,10 +42,10 @@ def of_title(key):
     return _rows(conn, "WHERE t.key = ?", (key,))
 
 
-def since(when):
-    """The requests recorded after `when` (an ISO timestamp), oldest first: what a backup made before then misses."""
-    conn = connection()
-    return _rows(conn, "WHERE r.made_at > ?", (when,))
+def since(when, conn=None):
+    """The requests recorded after `when` (an ISO timestamp), oldest first: what a backup made before then misses.
+    `conn` for a read inside a migration."""
+    return _rows(conn or connection(), "WHERE r.made_at > ?", (when,))
 
 
 def detach_title(conn, title_id):

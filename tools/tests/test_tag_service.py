@@ -3,15 +3,13 @@ import pytest
 
 from rewind.library.steps import tag as tag_step
 from rewind.services import tag as service
-from rewind.store import archive, copies, lock, titles, wikipedia
+from rewind.store import archive, copies, lock, title_values, titles, wikipedia
 from rewind.store.connect import transaction
 
 TMDB = {326: {"genres": ["Comedy", "Sci-Fi & Fantasy"], "ratings": {"GB": "12"}, "vote_count": 468,
               "networks": ["BBC Two"], "origin_country": ["GB"], "keywords": ["sitcom"], "overview": "A sitcom."},
         14433: {"genres": ["War", "History"], "ratings": {"GB": "PG"}, "vote_count": 592, "origin_country": ["GB"],
                 "keywords": [], "overview": None}}
-HAND = {}
-
 
 @pytest.fixture
 def catalogue(f2, monkeypatch, tmp_path):
@@ -38,9 +36,8 @@ def catalogue(f2, monkeypatch, tmp_path):
     with transaction() as conn:   # its entry in Wikipedia's popular-programme list (retire-programmes-json)
         rd = conn.execute("SELECT id FROM titles WHERE key = 'tvmaze:368'").fetchone()[0]
         wikipedia.put(conn, rd, {"channel": "BBC Two", "views": 9000}, "then")
-    monkeypatch.setattr(service, "hand_corrections", lambda: HAND)
-    HAND.clear()
-    HAND["red dwarf"] = {"special": {"1x3": True}, "seasons": {"1": {"rating": "15"}}}
+    title_values.set("tvmaze:368", "special", {"1x3": True})
+    title_values.set("tvmaze:368", "seasons", {"1": {"rating": "15"}})
     lst = tmp_path / "list.txt"
     lst.write_text("Red Dwarf\nZulu\nBBC Two 1993 evening\n", encoding="utf-8")
     return lst
@@ -76,7 +73,8 @@ def test_tagging_again_changes_nothing_and_a_hand_correction_taken_away_goes_bac
     service.run(catalogue)
     service.run(catalogue)   # (a renown score ranks a title among those stored, so the first title's moves once the rest are)
     assert service.run(catalogue) == []                                               # the same rules: the same answer
-    HAND.clear()
+    title_values.clear("tvmaze:368", "special")
+    title_values.clear("tvmaze:368", "seasons")
     assert "tvmaze:368" in service.run(catalogue)
     assert not episodes_of("tvmaze:368")[(1, 3)]["special"]
     assert episodes_of("tvmaze:368")[(1, 1)]["rating"] is None
@@ -118,13 +116,6 @@ def test_it_needs_exactly_one_way_to_say_what_to_tag(catalogue):
         service.run()
     with pytest.raises(SystemExit):
         service.run(catalogue, keys=["tvmaze:368"])
-
-
-def test_a_wrong_hand_correction_stops_it_before_anything_is_saved(catalogue):
-    HAND["red dwarf"] = {"genres": ["Sitcm"]}
-    with pytest.raises(SystemExit, match="titles.json"):
-        service.run(catalogue)
-    assert titles.title("tvmaze:368")["stamps"]["tag"] is None
 
 
 def test_a_second_writer_is_refused(catalogue):

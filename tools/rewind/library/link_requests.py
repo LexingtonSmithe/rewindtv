@@ -99,9 +99,9 @@ def _full_date(text):
 
 
 def _hand_problem(key, value):
-    """What tag.check_hand says of one label value, without its "titles.json: " prefix (None if fine)."""
+    """What tag.check_hand says of one label value, (None if fine)."""
     found = check_hand({key: value})
-    return found[0].removeprefix("titles.json: ") if found else None
+    return found[0] if found else None
 
 
 def fold_channel(value):

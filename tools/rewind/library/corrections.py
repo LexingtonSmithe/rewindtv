@@ -1,18 +1,16 @@
 """Hand corrections, in catalogue/corrections/: `uploads.json` (an archive.org upload's excludes, includes, field and
-chapter fixes) and `titles.json` (a show's or film's matches, genres, ratings and other labels). Each is read through
-one loader that checks it and fails the run on a bad value, naming the file and the entry. Tools only read them: they
-are hand-owned inputs (steering: architecture-principles).
+chapter fixes), read through one loader that checks it and fails the run on a bad value, naming the file and the
+entry. Tools only read it: it is a hand-owned input (steering: architecture-principles). A title's own values are the
+owner's, in the database (`store.title_values`, title-values spec).
 
 A key starting with an underscore (`_help`, a `_why` note on an entry) is a note for whoever edits the file.
 """
 import json
 
 from ..config import ROOT
-from .text import name_key
 
 DIRECTORY = ROOT / "catalogue" / "corrections"
 UPLOADS = DIRECTORY / "uploads.json"
-TITLES = DIRECTORY / "titles.json"
 
 
 class BadCorrections(ValueError):
@@ -25,10 +23,6 @@ def _is_str(v):
 
 def _is_bool(v):
     return isinstance(v, bool)
-
-
-def _is_int(v):
-    return isinstance(v, int) and not isinstance(v, bool)
 
 
 def _str_list(v):
@@ -55,26 +49,7 @@ UPLOAD_KEYS = {
     "broken": (_broken, "an object of file name: reason"),
     "chapters": (_chapters, "a list of chapters, or an object of chapter number: fields"),
 }
-# ...and a title's (tag reads these; match reads tvmaze, tmdb and wanted).
-TITLE_KEYS = {
-    "wanted": (_is_bool, "true or false"),
-    "tvmaze": (lambda v: v is None or _is_int(v), "a TVmaze show number, or null"),
-    "tmdb": (lambda v: v is None or _is_int(v), "a TMDB number, or null"),
-    "genres": (_str_list, "a list of genre names"), "genres+": (_str_list, "a list of genre names"),
-    "genres-": (_str_list, "a list of genre names"), "subjects": (_str_list, "a list of genre names"),
-    "rating": (_is_str, "a rating"),
-    "seasons": (lambda v: isinstance(v, dict) and all(isinstance(f, dict) for f in v.values()),
-                "an object of season number: {\"rating\": ...}"),
-    "special": (lambda v: isinstance(v, dict), "an object of <season>x<episode>: true or false"),
-    "first_shown_on": (_is_str, "a channel name"),
-    "countries": (lambda v: _is_str(v) or _str_list(v), "a country code, or a list of them"),
-    "format": (_is_str, "a format name"),
-    "animated": (_is_bool, "true or false"),
-    "audience": (_is_str, "an audience name"),
-}
-
-
-def _read(path):
+def read_entries(path):
     if not path.exists():
         return {}
     try:
@@ -86,7 +61,7 @@ def _read(path):
     return data
 
 
-def _check(path, data, allowed):
+def check_entries(path, data, allowed):
     """The entries without the notes, each checked against `allowed` ({key: (test, what it should be)})."""
     out = {}
     for name, entry in data.items():
@@ -108,29 +83,4 @@ def _check(path, data, allowed):
 def uploads(path=None):
     """catalogue/corrections/uploads.json, keyed by archive.org identifier. Raises BadCorrections."""
     path = path or UPLOADS
-    return _check(path, _read(path), UPLOAD_KEYS)
-
-
-def titles(path=None):
-    """catalogue/corrections/titles.json, keyed by name_key (case, accents and punctuation don't matter). Raises
-    BadCorrections for an unknown key or a value of the wrong kind; whether a genre or rating exists is for `tag`."""
-    path = path or TITLES
-    checked = _check(path, _read(path), TITLE_KEYS)
-    out = {}
-    for name, entry in checked.items():
-        key = name_key(name)
-        if key in out:
-            raise BadCorrections(f"{path.name}: {name!r} is listed twice (names are compared without case or punctuation)")
-        out[key] = entry
-    return out
-
-
-def hand_corrections():
-    """The title corrections, by name_key (what match, request and tag read)."""
-    return titles()
-
-
-def film_hand(hand, title, year):
-    """A film's entry in titles.json: "Title (Year)" first, then the title alone."""
-    by_year = hand.get(name_key(f"{title} ({year})")) if year else None
-    return by_year or hand.get(name_key(title))
+    return check_entries(path, read_entries(path), UPLOAD_KEYS)

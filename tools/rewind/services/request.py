@@ -17,7 +17,6 @@ from datetime import datetime, timezone
 
 from ..config import FUNCTION_REPORTS
 from ..library import corrections, profiles
-from ..library.corrections import hand_corrections
 from ..library.films import film_reference
 from ..library.progress import done, say, step
 from ..library.request_list import read_list, tag_of
@@ -28,7 +27,8 @@ from ..library.steps.resolve import RESOLVE_VERSION, AutoPick, resolve, to_title
 from ..library.steps.screen import screen
 from ..library.text import name_key
 from ..library.timings import Timings
-from ..store import archive, connect, copies, owner_requests, titles
+from ..library.title_values import write as write_values
+from ..store import archive, connect, copies, owner_requests, title_values, titles
 from ._run import writing
 
 SOURCES = ("human", "recheck")
@@ -412,7 +412,7 @@ def retrieve(title, s=None, family=None, aliases=()):
 
 # ---------- the database work for one title, in one transaction ----------
 
-def save_title(title, found, states, hand, retag, stamp, family=None, retire_keys=(), record=None):
+def save_title(title, found, states, retag, stamp, family=None, retire_keys=(), record=None):
     """Save everything retrieved for one title as one unit: the uploads and their files, the link states, the title,
     its copies (with checks), the loudness flags, (when `retag`) its labels and renown, and — in the same
     transaction, so there is never a moment with neither (D13) — the earlier titles this line now makes mistaken
@@ -454,7 +454,7 @@ def save_title(title, found, states, hand, retag, stamp, family=None, retire_key
         for key in sorted(changed):
             archive.set_loudness_check(key, False)   # loudness is measured by its own command, not here
         if retag:
-            tag.tag_stored(title["key"], gathered, hand)
+            tag.tag_stored(title["key"], gathered)
     when = now_iso()   # (the logs are outside the transaction: files, not the database)
     log_rows(SCREENED_FILE, SCREENED_COLUMNS,
              [{"when": when, "title": title["key"], "name": title["name"], "identifier": e["id"],
@@ -490,7 +490,7 @@ def retire_mistaken(line, title, entry, retire_in_own_transaction, other_line_ke
     return ([] if retire_in_own_transaction else [r["key"] for r in retired]), kept
 
 
-def handle_human(entry, hand, refresh=False, n=None, times=None, other_line_keys=frozenset()):
+def handle_human(entry, refresh=False, n=None, times=None, other_line_keys=frozenset()):
     """`--source human`: resolve the name, find and place its copies, tag and score it, mark it requested (R1.3, R1.5).
     A name that resolves but has no copy is still saved and marked requested — a protected wishlist entry (R1.5).
     A name that doesn't resolve cleanly is diverted and skipped entirely — nothing written, no archive search (R2b).
@@ -507,7 +507,9 @@ def handle_human(entry, hand, refresh=False, n=None, times=None, other_line_keys
     times = {} if times is None else times
     asked = entry.get("kind")   # a [TV]/[FILM] tag's kind, or None (request-kind-tag)
     with step(f"Getting metadata{tag_} {tagged(entry['name'], asked)}", quiet=not n) as s:
-        row, seasons, episodes, kind, divert, confirm = resolve(entry, hand.get(name_key(entry["name"])), refresh)
+        # (a name pinned to a listing resolves to it: title-values R2.1)
+        row, seasons, episodes, kind, divert, confirm = resolve(entry, title_values.pins(name_key(entry["name"])) or None,
+                                                                refresh)
     times["metadata"] = s.seconds
     if divert:   # a divert retires nothing (owner decision 1): the earlier title stays until the line settles
         reason, candidates = divert
@@ -536,7 +538,7 @@ def handle_human(entry, hand, refresh=False, n=None, times=None, other_line_keys
     stamp = now_iso()
     title.update(origin="requested", requested_at=stamp, links_checked_at=stamp)
     retire_keys, kept = retire_mistaken(entry["name"], title, entry, False, other_line_keys)   # saved with it (D13)
-    save_title(title, found, states, hand, True, stamp, fam, retire_keys)
+    save_title(title, found, states, True, stamp, fam, retire_keys)
     if confirm:   # written only now the title is committed: the confirm file logs committed picks, not resolves
         write_passed_over(entry["name"], confirm)
     write_kind_notes(entry, title, row, kept)
@@ -561,13 +563,14 @@ def coverage(key):
             "copies": len(mine)}
 
 
-def request_one(title, hand, request=None, s=None):
+def request_one(title, request=None, s=None):
     """The back office's request by name for one title already pinned to its listing (back-office R7.4, design 11.2):
     `title` is the Title `link_titles.build` made (a show or film, labelled, no spot). The same work `--source human`
     does once a name has resolved: unless every episode is already held, search archive.org for its copies
     (`retrieve`), then save the title and what was found in one transaction (`save_title`), tagging it with the
     owner's values. The title is kept even with no copy (a protected wishlist entry, R1.5): `origin = requested`,
-    `requested_via = name`. `request` (the form, as JSON) is recorded in `owner_requests` with the save. `s` is a
+    `requested_via = name`. `request` (the form, as JSON) is recorded in `owner_requests` with the save, and its
+    labels (the owner's overrides) written to `title_values` naming it, before the title is tagged. `s` is a
     progress step (`library.progress.step`) to report through. Returns {status, title_key, copies_added, coverage}:
     status "found", "resolved" (saved, nothing playable found) or "held" (nothing looked for)."""
     stamp = now_iso()
@@ -576,15 +579,19 @@ def request_one(title, hand, request=None, s=None):
     exists = titles.title(title["key"]) is not None
 
     def record(key, outcome="added"):
-        if request is not None:
-            owner_requests.record(stamp, "name", request, key, None, outcome)
+        if request is None:
+            return
+        request_id = owner_requests.record(stamp, "name", request, key, None, outcome)
+        if outcome == "added":
+            write_values(key, {k: v for k, v in (request.get("labels") or {}).items() if k != "year"}, "hand",
+                         request_id)
 
     if exists and held(title):
         record(title["key"], "held")
         return {"status": "held", "title_key": title["key"], "copies_added": 0, "coverage": coverage(title["key"])}
     found, states = retrieve(title, s)
     title["links_checked_at"] = stamp
-    added = save_title(title, found, states, hand, True, stamp, record=record)
+    added = save_title(title, found, states, True, stamp, record=record)
     return {"status": status_of(states), "title_key": title["key"], "copies_added": added,
             "coverage": coverage(title["key"])}
 
@@ -650,7 +657,7 @@ def recheck_one(key, s=None):
     found, states = retrieve(title, s)
     stamp = now_iso()
     title["links_checked_at"] = stamp
-    added = save_title(title, found, states, None, False, stamp)
+    added = save_title(title, found, states, False, stamp)
     return {"status": "found" if states and status_of(states) == "found" else "checked", "title_key": key,
             "copies_added": added, "files": len(states), "coverage": coverage(key)}
 
@@ -676,12 +683,6 @@ def run(list_path, source, refresh=False):
     entries = read_list(list_path)
     done("Validating")
     say(f"{len(entries)} names from {list_path}")
-    hand = hand_corrections()
-    problems = tag.check_all_hand(hand)
-    if problems:
-        for k, v in problems.items():
-            print(f"catalogue/corrections/titles.json, {k!r}:", *(f"\n  {p}" for p in v), file=sys.stderr)
-        sys.exit("Fix catalogue/corrections/titles.json, then request again")
     counts, diverted = {}, []
     with writing("request"):
         fresh_reports()   # each run's reports reflect that run alone: these files are rewritten, not appended across runs
@@ -693,7 +694,7 @@ def run(list_path, source, refresh=False):
                 own = retire.line_keys_of(entry["name"], entry.get("aliases", []))
                 others = all_keys - own   # the other lines' keys: this line must not retire their titles (R5.4)
                 with timings.timed(entry["name"]) as times:
-                    status, _ = handle_human(entry, hand, refresh, f"{i}/{len(entries)}", times, others)
+                    status, _ = handle_human(entry, refresh, f"{i}/{len(entries)}", times, others)
                     times["status"] = status
                 counts[status] = counts.get(status, 0) + 1
                 if status in ("ambiguous", "versions", "unresolved"):   # diverted, not committed (R2b)

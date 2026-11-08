@@ -13,7 +13,6 @@ needs it comes with a proposal naming the titles (a `data-reports` list), and is
 """
 import sys
 
-from ..library.corrections import hand_corrections
 from ..library.progress import say, step
 from ..library.request_list import keys_for, read_list
 from ..library.steps import tag
@@ -42,18 +41,12 @@ def run(list_path=None, keys=None, everything=False, confirmed=None):
         wanted, missing = keys_for(read_list(list_path), names)
     if missing:
         say(f"Not in the catalogue, skipped ({len(missing)}): " + ", ".join(missing))
-    hand = hand_corrections()
-    problems = tag.check_all_hand(hand)
-    if problems:
-        for k, v in problems.items():
-            print(f"catalogue/corrections/titles.json, {k!r}:", *(f"\n  {p}" for p in v), file=sys.stderr)
-        sys.exit("Fix catalogue/corrections/titles.json, then tag again")
     changed = []
     with writing("tag"):
         for i, key in enumerate(wanted, 1):
             before = titles.title(key)
             with step(f"Tagging {i}/{len(wanted)} {names[key]}", quiet=len(wanted) == 1):
-                tag.tag_stored(key, None, hand)
+                tag.tag_stored(key)
             after = titles.title(key)
             if any(before.get(k) != after.get(k) for k in ("labels", "renown", "episodes", "language")):
                 changed.append(key)

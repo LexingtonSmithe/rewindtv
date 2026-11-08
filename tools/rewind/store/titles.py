@@ -25,7 +25,7 @@ An Episode's `seasonal` is None, a name, or (the one episode that is both Christ
 import re
 import unicodedata
 
-from . import copies, owner_requests
+from . import copies, owner_requests, title_values
 from .connect import chunks, connection, transaction
 from .lookups import id_of
 
@@ -635,6 +635,8 @@ def delete(key, force=False):
         tid = row[0]
         if _has_table(conn, "owner_requests"):
             owner_requests.detach_title(conn, tid)   # (kept as history, before the copies they name go)
+        if _has_table(conn, "title_values"):
+            title_values.delete_for_title(conn, tid)   # (the owner's values go with their title)
         copies.delete_for_title(key)
         conn.execute("DELETE FROM episode_seasonal WHERE episode_id IN (SELECT id FROM episodes WHERE show_id = ?)",
                      (tid,))

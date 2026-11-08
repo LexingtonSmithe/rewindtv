@@ -1,5 +1,5 @@
 """reports/user_reports/tags.md: what `tag` worked out for every show, film and off-air tape, for the owner to check and correct
-in catalogue/corrections/titles.json (task 21)."""
+on the back office's Title values page (task 21)."""
 from collections import Counter
 
 from ..config import USER_REPORTS as REPORTS
@@ -67,26 +67,11 @@ def names_to_check(titles):
     return sorted({t["name"] for _, found in check_groups(titles) for t in found}, key=str.lower)
 
 
-def clash_lines(titles, clashes):
-    """The titles.json entries the owner's own requests contradict (link-request design 8): the request wins, so the
-    file's value does nothing and can come out. `clashes` is tag.request_clashes' {key: [(field, file, request)]}."""
-    by_key = {t["key"]: t for t in titles}
-    found = sorted(((by_key[k], c) for k, c in (clashes or {}).items() if k in by_key),
-                   key=lambda tc: tc[0]["name"].lower())
-    lines = [f"### titles.json values your requests override ({len(found)})", "",
-             "A value you gave when asking for the title (in the back office) wins over `catalogue/corrections/"
-             "titles.json`; the file's value below does nothing, and can be taken out.", ""]
-    for t, cs in found:
-        lines += [f"- {t['name']}" + (f" ({t['year']})" if t.get("year") else "") + ": "
-                  + "; ".join(f"{field} {file!r} in titles.json, {req!r} asked for" for field, file, req in cs)]
-    return lines + (["None."] if not found else []) + [""]
-
-
-def to_check(titles, clashes=None):
-    """The lists to go through: what the rules are least sure of, and the file values a request overrides."""
+def to_check(titles):
+    """The lists to go through: what the rules are least sure of."""
     lines = ["## To check", "",
-             "Correct any of these in `catalogue/corrections/titles.json` under the title's name (a film's as "
-             "\"Title (Year)\"), then `python -I tools/catalogue.py tag LIST` (the list beside this report).", ""]
+             "Correct any of these on the back office's Title values page (the title is tagged again as it's saved).",
+             ""]
     for heading, found in check_groups(titles):
         lines += [f"### {heading} ({len(found)})", ""]
         lines += [f"- {t['name']}" + (f" ({t['year']})" if t.get("year") else "")
@@ -94,7 +79,7 @@ def to_check(titles, clashes=None):
                   + (f"; network {t.get('network')}" if heading.startswith("First shown") else "")
                   for t in sorted(found, key=lambda t: t["name"].lower())] or ["None."]
         lines.append("")
-    return lines + clash_lines(titles, clashes)
+    return lines
 
 
 def every_title(titles, kind, heading):
@@ -119,7 +104,7 @@ def every_title(titles, kind, heading):
     return lines + [""]
 
 
-def write_report(titles, out=None, clashes=None):
+def write_report(titles, out=None):
     out = out or REPORTS / "tags.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     shows = [t for t in titles if t["kind"] == "show"]
@@ -128,7 +113,7 @@ def write_report(titles, out=None, clashes=None):
     lines = ["# Tags", "",
              f"{len(shows)} shows, {len(films)} films, {sum(t['kind'] == 'event' for t in titles)} events and "
              f"{sum(t['kind'] == 'segment' for t in titles)} off-air tapes, "
-             "as `tag` worked them out. ✋ marks a value set by hand in `catalogue/corrections/titles.json`; ↕ a rating "
+             "as `tag` worked them out. ✋ marks a value the owner set (the back office's Title values); ↕ a rating "
              "changed to how it would be rated today (horror before 2000 an 18 then, a 15 now; nudity outside horror, 18).", "",
              f"{ESTIMATE_MARK} {ESTIMATE_NOTE} (A rating worked out here rather than given by TMDB or by hand.)", "",
              "## Genres", "", *genre_table(titles), "",
@@ -148,7 +133,7 @@ def write_report(titles, out=None, clashes=None):
              counts("Seasonal films", [s for t in films for s in t.get("seasonal") or []]),
              f"- **Episodes rated 18 by viewers' reports:** {sum(1 for e in episodes if e.get('rating') == '18')}",
              counts("Re-rated as today (↕)", [t["rerated"] for t in titles if t.get("rerated")]), "",
-             *to_check(titles, clashes),
+             *to_check(titles),
              *every_title(titles, "show", "show"), *every_title(titles, "film", "film"),
              *every_title(titles, "event", "event"),
              f"{ESTIMATE_MARK} {ESTIMATE_NOTE}"]

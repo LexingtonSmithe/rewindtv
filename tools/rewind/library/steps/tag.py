@@ -1,5 +1,5 @@
 """Working out each title's labels (design 4): genres and subjects here, from the listings `match` stored, TMDB's
-cached details, the summaries, today's hand lists, and hand corrections in catalogue/corrections/titles.json.
+cached details, the summaries, today's hand lists, and the owner's own values (`store.title_values`).
 
 Genres go in order, the first that gives an answer: hand, then listings (TVmaze's genres and type, TMDB's genres
 and keywords, and what the summary's lead says the programme *is*), then the summary alone. A sub-genre's words in
@@ -10,9 +10,8 @@ import re
 import sys
 from collections import Counter
 
-from ...store import archive, connect, copies, lookups, owner_requests, titles
+from ...store import archive, connect, copies, lookups, title_values, titles
 from .. import listed, lists
-from ..corrections import film_hand, hand_corrections
 from ..films import archive_subjects, old_genres
 from ..sources.fetch import Unavailable
 from ..sources.tmdb import details, tmdb_movie, tmdb_tv
@@ -34,7 +33,7 @@ from ..tags import (  # noqa: F401 (ESTIMATE_NOTE and shown_rating: for whoever 
     name_of,
     shown_rating,
 )
-from ..text import name_key, norm
+from ..text import norm
 from . import renown
 from .renown import raw_sources
 
@@ -228,14 +227,14 @@ def subjects_of(genres, text, title=""):
 
 
 def apply_hand(genres, subjects, hand):
-    """titles.json: "genres" replaces, "genres+" and "genres-" add and take away, "subjects" replaces. Names are
+    """The owner's values: "genres" replaces, "genres+" and "genres-" add and take away, "subjects" replaces. Names are
     checked against the table; a wrong one raises ValueError."""
     def checked(names):
         out = []
         for n in names:
             e = name_of(n)
             if not e:
-                raise ValueError(f"titles.json: {n!r} isn't in the genre table")
+                raise ValueError(f"{n!r} isn't in the genre table")
             out.append(e)
         return out
 
@@ -463,7 +462,7 @@ def check_rating(r):
     """A hand rating as stored ("12a" -> "12"); raises ValueError for one that isn't British."""
     got = GB_RATINGS.get(str(r).strip().upper())
     if not got:
-        raise ValueError(f"titles.json: rating {r!r} isn't one of {', '.join(RATINGS)}")
+        raise ValueError(f"rating {r!r} isn't one of {', '.join(RATINGS)}")
     return got
 
 
@@ -523,7 +522,7 @@ def as_today(rating, genres, *, year=None, nudity=None):
 
 
 def season_ratings(hand):
-    """A show's seasons rated differently by hand: titles.json {"seasons": {"3": {"rating": "15"}}} -> {3: "15"}.
+    """A show's seasons rated differently by hand: {"seasons": {"3": {"rating": "15"}}} -> {3: "15"}.
     Otherwise a season is its show's rating (R5.1)."""
     out = {}
     for number, fix in ((hand or {}).get("seasons") or {}).items():
@@ -588,7 +587,7 @@ def completeness(episodes, matched, listed=True):
 
 # ---------- hand corrections to labels (task 19) ----------
 
-LABEL_CHECKS = {   # titles.json key -> how a hand value is checked and stored
+LABEL_CHECKS = {   # an owner's value's field -> how it is checked and stored
     "first_shown_on": lambda v: _one_of(v, FIRST_SHOWN_ON, "first_shown_on"),
     "countries": lambda v: _countries(v),
     "format": lambda v: _one_of(v, FORMATS_OF, "format"),
@@ -600,25 +599,25 @@ LABEL_CHECKS = {   # titles.json key -> how a hand value is checked and stored
 def _one_of(v, allowed, key):
     got = next((a for a in allowed if str(v).strip().lower() == a.lower()), None)
     if got is None:
-        raise ValueError(f"titles.json: {key} {v!r} isn't one of {', '.join(allowed)}")
+        raise ValueError(f"{key} {v!r} isn't one of {', '.join(allowed)}")
     return got
 
 
 def _countries(v):
     codes = [v] if isinstance(v, str) else list(v or [])
     if not codes or not all(isinstance(c, str) and re.fullmatch(r"[A-Za-z]{2}", c) for c in codes):
-        raise ValueError(f"titles.json: countries {v!r} should be two-letter codes, as [\"GB\"]")
+        raise ValueError(f"countries {v!r} should be two-letter codes, as [\"GB\"]")
     return [c.upper() for c in codes]
 
 
 def _flag(v, key):
     if not isinstance(v, bool):
-        raise ValueError(f"titles.json: {key} should be true or false, not {v!r}")
+        raise ValueError(f"{key} should be true or false, not {v!r}")
     return v
 
 
 def apply_label_hand(labels, hand):
-    """A title's labels with its titles.json corrections (R1.6, R10.3): each given label replaces the worked-out
+    """A title's labels with the owner's values (R1.6, R10.3): each given label replaces the worked-out
     one, checked. Returns (labels, the keys set by hand), so the report can mark them. Raises ValueError for a
     wrong value."""
     labels, by_hand = dict(labels), []
@@ -633,22 +632,22 @@ EPISODE_KEY = re.compile(r"^(\d+)x(\d+)$")
 
 
 def episode_specials(hand):
-    """Episodes made special or regular by hand: titles.json {"special": {"0x2": true, "3x4": false}} ->
+    """Episodes made special or regular by hand: {"special": {"0x2": true, "3x4": false}} ->
     {(0, 2): True, (3, 4): False}. A special by hand is one exactly as a TVmaze special is (design 4.4)."""
     out = {}
     for k, v in ((hand or {}).get("special") or {}).items():
         m = EPISODE_KEY.match(str(k).strip())
         if not m or not isinstance(v, bool):
-            raise ValueError(f"titles.json: special {k!r}: {v!r} should be \"<season>x<episode>\": true or false")
+            raise ValueError(f"special {k!r}: {v!r} should be \"<season>x<episode>\": true or false")
         out[(int(m.group(1)), int(m.group(2)))] = v
     return out
 
 
 def check_hand(hand):
-    """Every problem with one titles.json entry, so the tag command can list them all at once: [] if it's fine."""
+    """Every problem with one title's owner values, listed all at once: [] if it's fine."""
     problems = []
     if "wanted" in hand and not isinstance(hand["wanted"], bool):
-        problems.append(f"titles.json: wanted should be true or false, not {hand['wanted']!r}")
+        problems.append(f"wanted should be true or false, not {hand['wanted']!r}")
     for check in (lambda: apply_hand([], [], hand), lambda: apply_label_hand({}, hand),
                   lambda: season_ratings(hand), lambda: episode_specials(hand),
                   lambda: check_rating(hand["rating"]) if hand.get("rating") else None):
@@ -704,58 +703,11 @@ def gather_event(title):
     return {"details": d, "tvmaze": tv, "programme": listed.entry_of(title) if d or tv else {}}
 
 
-# ---------- the owner's own values (link-request design 8, back-office R5.3) ----------
-
-REQUEST_FIELDS = ("genres", "first_shown_on", "countries", "rating", "audience", "format", "animated")
-FILE_GENRE_KEYS = ("genres", "genres+", "genres-")
-
-
-def requested_values(rows):
-    """The label values the owner gave in their requests for one title (owner_requests rows, oldest first): each
-    request's `labels`, a later one's winning. Only the label fields titles.json also takes (`year` is the title's
-    own column, set when it's made)."""
-    out = {}
-    for row in rows or []:
-        for k, v in ((row.get("request") or {}).get("labels") or {}).items():
-            if k in REQUEST_FIELDS:
-                out[k] = v
-    return out
-
-
-def with_request(hand, requested):
-    """A title's titles.json entry with the owner's request values laid over it: the request is the later, more
-    specific word, so it wins for each field it sets. Returns (merged entry, clashes): a clash is a field both set
-    to different values, [(field, file's value, request's value)], for the tag report to list."""
-    merged, clashes = dict(hand or {}), []
-    for k, v in (requested or {}).items():
-        if k == "genres":
-            file_genres = {g: merged.pop(g) for g in FILE_GENRE_KEYS if g in merged}
-            if file_genres and file_genres != {"genres": v}:
-                clashes.append(("genres", file_genres, v))
-        elif k in merged and merged[k] != v:
-            clashes.append((k, merged[k], v))
-        merged[k] = v
-    return merged, clashes
-
-
-def file_entry(title, hand_map):
-    """A title's entry in titles.json (a film's as "Title (Year)" first), or None."""
-    if title["kind"] == "film":
-        return film_hand(hand_map, title["name"], title.get("year"))
-    return hand_map.get(name_key(title["name"]))
-
-
-def request_clashes(titles_, hand_map, rows_by_key):
-    """Every title whose titles.json entry the owner's requests contradict: {key: [(field, file, request)]}.
-    `rows_by_key` is {title key: its owner_requests rows}."""
-    out = {}
-    for t in titles_:
-        rows = rows_by_key.get(t["key"])
-        if rows:
-            found = with_request(file_entry(t, hand_map), requested_values(rows))[1]
-            if found:
-                out[t["key"]] = found
-    return out
+# ---------- the owner's own values (title-values spec) ----------
+#
+# A title's owner values come from one place, `store.title_values` (field: value), and are laid
+# over what the rules work out. Values the owner gave for an unlisted title or event are marked `hand-link`, the rest
+# `hand`.
 
 
 def known_countries(codes):
@@ -884,15 +836,15 @@ def tag_film(title, gathered, hand, copies):
     title["raw_renown"] = raw_sources(d or None)
 
 
-def tag_event(title, gathered, hand, copies, requested=None):
+def tag_event(title, gathered, hand, copies):
     """One event's labels and renown, set on the Title (in place) (link-request design 8). A listed event is worked
     out from its details as a film is (a TMDB movie) or a show is (a TV listing); an unlisted one takes its labels
-    from the owner's request values (`requested`, already laid over `hand`), its rating guessed U and its audience
-    family unless given. Either way: format one-off for a single episode, else series; first shown on the owner's
-    (TMDB doesn't know the British channel), else Other. The owner's values on an unlisted event are stored as
-    `hand-link`, an override on a listed one as `hand`."""
+    from the owner's values (`hand`), its rating guessed U and its audience family unless given. Either way: format
+    one-off for a single episode, else series; first shown on the owner's (TMDB doesn't know the British channel),
+    else Other. The owner's values on an unlisted event are stored as `hand-link` (`tag_title`), an override on a
+    listed one as `hand`."""
     d, tv = gathered.get("details") or {}, gathered.get("tvmaze") or {}
-    hand, requested = hand or {}, requested or {}
+    hand = hand or {}
     episodes = title.get("episodes") or []
     regular = sum(1 for e in episodes if e.get("season_number") and not e.get("special"))
     listed_ = bool(d or tv)
@@ -937,13 +889,12 @@ def tag_event(title, gathered, hand, copies, requested=None):
     if not listed_:
         title["labels"]["audience_source"] = title["labels"]["audience_source"] if "audience" in hand else "guess"
         title["labels"]["animated_source"] = title["labels"]["animated_source"] if "animated" in hand else "guess"
-        _as_hand_link(title["labels"], requested)
     title["raw_renown"] = raw_sources(d or None, gathered.get("programme") or None)
 
 
-def _as_hand_link(labels, requested):
-    """On an unlisted event, the values the owner gave in the request are stored as `hand-link` (not `hand`)."""
-    for key in requested:
+def _as_hand_link(labels, link_fields):
+    """The owner's values given for an unlisted title or event are marked `hand-link` (not `hand`)."""
+    for key in link_fields:
         if key in ("genres", "countries"):
             for entry in labels[key]:
                 entry["source"] = "hand-link"
@@ -969,21 +920,28 @@ def tag_segment(title, tape, shows, hand):
     title["raw_renown"] = {"tmdb_votes": None, "wikipedia_views": None}
 
 
-def tag_title(title, gathered, copies, hand_map, shows=None, tape=None, requested=None):
-    """Work out one stored Title's labels and its raw renown sources (`title["raw_renown"]`, for the renown step),
-    in place. `copies` are the title's copies (their files carry viewers' marks and the upload's facts), `hand_map`
-    catalogue/corrections/titles.json, `shows` and `tape` only for a segment. `requested` is the owner's own values
-    from their requests (`requested_values`): laid over the file's entry, winning where both set a field."""
-    hand = with_request(file_entry(title, hand_map), requested)[0] if requested else file_entry(title, hand_map)
+def tag_title(title, gathered, copies, hand=None, shows=None, tape=None, link_fields=()):
+    """Work out one Title's labels and its raw renown sources (`title["raw_renown"]`, for the renown step), in place.
+    `copies` are the title's copies (their files carry viewers' marks and the upload's facts), `hand` the owner's
+    values for it (`store.title_values.of_title`: {field: value}), `link_fields` those of them given
+    for an unlisted title or event (marked `hand-link`), `shows` and `tape` only for a segment."""
+    hand = hand or None
     if title["kind"] == "show":
         tag_show(title, gathered, hand, copies)
     elif title["kind"] == "film":
         tag_film(title, gathered, hand, copies)
     elif title["kind"] == "event":
-        tag_event(title, gathered, hand, copies, requested)
+        tag_event(title, gathered, hand, copies)
     else:
         tag_segment(title, tape or {}, shows or {}, hand)
+    if link_fields:
+        _as_hand_link(title["labels"], link_fields)
     return title
+
+
+def link_fields_of(key):
+    """The fields of a stored title's values that are `hand-link`."""
+    return {f for f, source in title_values.sources_of(key).items() if source == "hand-link"}
 
 
 def tape_of(found):
@@ -996,7 +954,7 @@ def tape_of(found):
             "chapters": f.get("chapters") or [], "nsfw": f.get("nsfw")}
 
 
-def tag_stored(key, gathered=None, hand_map=None):
+def tag_stored(key, gathered=None):
     """Tag one stored title and save its labels and renown through the store's owners (one `titles.save`): the labels
     worked out by the rules, the renown ranked among the stored titles' sources, both stamped with their rules
     versions. `gathered` is gather()'s answer if the caller already asked outside (so the network work can be done
@@ -1005,8 +963,7 @@ def tag_stored(key, gathered=None, hand_map=None):
     The network part (`gather`) comes first; then, in one transaction, the title and its copies are read again and
     that fresh Title is tagged and saved, so a change another writer made while TMDB or TVmaze was being asked (an
     episode added, a copy placed) is kept, never overwritten by the title as it was before the wait (write-lock
-    R3)."""
-    hand_map = hand_corrections() if hand_map is None else hand_map
+    R3). The owner's values are read in the same transaction (`store.title_values`)."""
     gathered = gathered or gather(titles.title(key))
     with connect.transaction():
         title = titles.title(key)
@@ -1017,17 +974,12 @@ def tag_stored(key, gathered=None, hand_map=None):
                 print(f"  {key}: no tape placed on this segment, left as it was", file=sys.stderr)
                 return title
             tape, shows = tape_of(found), {norm(n): g for n, g in titles.show_genres().items()}
-        tag_title(title, gathered, found, hand_map, shows, tape, requested_values(owner_requests.of_title(key)))
+        tag_title(title, gathered, found, title_values.of_title(key), shows, tape, link_fields_of(key))
         raw = title.pop("raw_renown")
         title["renown"] = renown.score(raw, titles.renown_sources(exclude_key=key))
         title["stamps"] = {**title["stamps"], "tag": TAG_VERSION, "renown": RENOWN_VERSION}
         titles.save(title)
     return title
-
-
-def check_all_hand(hand):
-    """Every problem in catalogue/corrections/titles.json, by entry: {key: [problems]}. Empty if it is fine."""
-    return {k: v for k, v in ((k, check_hand(h)) for k, h in hand.items()) if v}
 
 
 # ---------- segments ----------

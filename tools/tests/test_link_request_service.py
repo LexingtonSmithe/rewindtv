@@ -16,7 +16,7 @@ from rewind.library.steps import find_links, link_check, resolve, tag
 from rewind.library.steps.find_links import Divert
 from rewind.services import link_request
 from rewind.services.link_request import Saved, save_one
-from rewind.store import archive, connect, copies, owner_requests, titles
+from rewind.store import archive, connect, copies, owner_requests, title_values, titles
 
 DATA = Path(__file__).parent / "data"
 ITEMS = json.loads((DATA / "archive_link_events.json").read_text(encoding="utf-8"))
@@ -73,8 +73,8 @@ MATCH = dict(kind="event", title="1998 FIFA World Cup", spot=Spot(who="Argentina
              labels={"genres": ["Football"], "first_shown_on": "Central", "countries": ["gb"]})
 
 
-def save(request, hand=None):
-    return save_one(request, hand or {}, LOOKUPS)
+def save(request):
+    return save_one(request, LOOKUPS)
 
 
 def rows():
@@ -157,25 +157,38 @@ def test_a_held_title_keeps_its_provenance(web, f2):
     assert t["origin"] == "discovered" and t["requested_via"] is None
 
 
-@pytest.mark.parametrize("request_, hand, why", [
-    (req("https://www.youtube.com/x", kind="film", listing=Listing("tmdb-movie", 879)), None, "link"),
-    (req(ENGLAND_ARGENTINA, **{**MATCH, "spot": Spot(who="x", date="1998-06")}), None, "date"),
+@pytest.mark.parametrize("request_, why", [
+    (req("https://www.youtube.com/x", kind="film", listing=Listing("tmdb-movie", 879)), "link"),
+    (req(ENGLAND_ARGENTINA, **{**MATCH, "spot": Spot(who="x", date="1998-06")}), "date"),
     (req(ENGLAND_ARGENTINA, **{**MATCH, "labels": {**MATCH["labels"], "first_shown_on": "Pay-per-view Planet"}}),
-     None, "first_shown_on"),
-    (req(F1, kind="film", listing=Listing("tmdb-movie", 879)), None, "link the file"),
-    (req(F1, "S1994E99 - nowhere.mp4", kind="film", listing=Listing("tmdb-movie", 879)), None, "no file"),
-    (req("hook-1991", kind="film", listing=Listing("tmdb-movie", 879)), None, "doesn't play"),
-    (req("das-boot-tv", kind="film", listing=Listing("tmdb-movie", 879)), None, "in German"),
-    (req("nowhere-film", kind="film", listing=Listing("tmdb-movie", 880)), None, "missing for the schedule"),
-    (req("hook-1991", kind="film", listing=Listing("tmdb-movie", 879)), {"hook": {"rating": "R"}}, "titles.json"),
+     "first_shown_on"),
+    (req(F1, kind="film", listing=Listing("tmdb-movie", 879)), "link the file"),
+    (req(F1, "S1994E99 - nowhere.mp4", kind="film", listing=Listing("tmdb-movie", 879)), "no file"),
+    (req("hook-1991", kind="film", listing=Listing("tmdb-movie", 879)), "doesn't play"),
+    (req("das-boot-tv", kind="film", listing=Listing("tmdb-movie", 879)), "in German"),
+    (req("nowhere-film", kind="film", listing=Listing("tmdb-movie", 880)), "missing for the schedule"),
 ])
-def test_each_refusal_writes_nothing(web, request_, hand, why):
+def test_each_refusal_writes_nothing(web, request_, why):
     if why == "doesn't play":
         web["hook-1991.mp4"] = "gone"
     before = rows()
-    got = save(request_, hand)
+    got = save(request_)
     assert isinstance(got, Divert) and why in got.reason, got
     assert rows() == before
+
+
+def test_an_unlisted_events_values_are_written_as_hand_link_with_their_request(web):
+    """Title-values R4.1: the owner's own values for an unlisted title are `hand-link`, naming the request."""
+    got = save(req(ENGLAND_ARGENTINA, **MATCH))
+    [kept] = owner_requests.of_title(got.title_key)
+    values = title_values.details_of(got.title_key)
+    assert set(values) == set(MATCH["labels"]) - {"year"}
+    assert {(v["source"], v["request_id"]) for v in values.values()} == {("hand-link", kept["id"])}
+
+
+def test_a_refused_save_writes_no_values(web):
+    save(req("nowhere-film", kind="film", listing=Listing("tmdb-movie", 880), labels={"rating": "15"}))
+    assert title_values.all_values() == {}
 
 
 def test_a_link_check_that_cant_tell_refuses_and_says_try_again(web):

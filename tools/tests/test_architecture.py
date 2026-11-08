@@ -32,6 +32,15 @@ def test_nothing_outside_the_store_opens_the_database():
         offenders)
 
 
+def test_only_the_move_reads_titles_json():
+    """Title-values R5.4: the owner's values live in the database; titles.json is read only by migration 18's step
+    (and named in the migration list, which records it)."""
+    allowed = {PACKAGE / "library" / "steps" / "title_values_import.py", STORE / "migrations.py"}
+    offenders = [str(p.relative_to(PACKAGE)) for p in PACKAGE.rglob("*.py")
+                 if p not in allowed and "titles.json" in p.read_text(encoding="utf-8")]
+    assert offenders == [], "Nothing reads titles.json any more (title-values R5.4):\n" + "\n".join(offenders)
+
+
 F2 = STORE
 # Which F2 owner writes which tables (the architecture doc's "who writes what"; plan phase A). Nothing else may.
 F2_OWNERS = {
@@ -41,6 +50,7 @@ F2_OWNERS = {
     "titles.py": {"titles", "shows", "films", "segments", "events", "episodes", "title_genres", "title_countries",
                   "title_dayparts", "title_seasonal", "episode_seasonal"},
     "owner_requests.py": {"owner_requests"},
+    "title_values.py": {"title_values", "name_pins"},
     "copies.py": {"copies", "copy_checks"},
     "caches.py": {"web_cache"},
     "viewer_reports.py": {"viewer_reports"},

@@ -11,7 +11,7 @@ from rewind.store import copies, titles
 
 def test_a_held_show_with_an_episode_missing_is_searched_again_and_what_is_new_saved(world):
     world.uploads("Red Dwarf", entry("rd-s01e01", "Red Dwarf S01E01"))
-    request.request_one(red_dwarf(), {}, FORM)
+    request.request_one(red_dwarf(), FORM)
     before = titles.title("tvmaze:368")
     world.uploads("Red Dwarf", entry("rd-s01e01", "Red Dwarf S01E01"), entry("rd-s01e02", "Red Dwarf S01E02"))
     world.searched.clear()
@@ -26,7 +26,7 @@ def test_a_held_show_with_an_episode_missing_is_searched_again_and_what_is_new_s
 
 def test_nothing_new_found_is_said(world):
     world.uploads("Red Dwarf", entry("rd-s01e01", "Red Dwarf S01E01"))
-    request.request_one(red_dwarf(), {}, FORM)
+    request.request_one(red_dwarf(), FORM)
     got = request.recheck_one("tvmaze:368")
     assert (got["status"], got["copies_added"]) == ("found", 0)   # (the same upload: playable, nothing added)
     world.uploads("Red Dwarf")
@@ -36,7 +36,7 @@ def test_nothing_new_found_is_said(world):
 
 
 def test_a_held_title_isnt_searched_again(world, f2):
-    request.request_one(red_dwarf(), {}, FORM)
+    request.request_one(red_dwarf(), FORM)
     fill(f2, "tvmaze:368")
     world.searched.clear()
     assert request.recheck_one("tvmaze:368")["status"] == "held" and world.searched == []

@@ -28,8 +28,7 @@ def segment_lines(segments):
     years = sorted({s["year"] for s in segments if s["year"]})
     lines = ["", "## Segments", "",
              f"{len(segments)} off-air tapes: {roles['programme']} shown whole, {roles['breaks']} cut into ad breaks, "
-             f"{roles['junctions']} into BBC junctions. A wrong year or channel is fixed in `catalogue/corrections/titles.json` "
-             "under the tape's title: `{\"<title>\": {\"year\": 1994, \"channel\": \"BBC Two\"}}`.", "",
+             f"{roles['junctions']} into BBC junctions. A wrong channel is fixed on the back office's Title values page.", "",
              "| Year | " + " | ".join(channels) + " |", "|---:|" + "---:|" * len(channels)]
     lines += [f"| {y} | " + " | ".join(str(by.get((y, c), "")) for c in channels) + " |" for y in years]
     undated = sorted((s for s in segments if not s["year"]), key=lambda s: s["name"].lower())
@@ -92,7 +91,7 @@ def write_report(items, everything, matches, out=None):
              "Rules, in the order tried: **numbers** (S01E02, 1x02…), **date** (an air date), **title** (the episode's "
              "own title), **order** (counted through the run, or a production code like 101), **special** (a "
              "making-of, or a favourite's Smeg Ups: outside the run), **none**. Fix a wrong "
-             "match in `catalogue/corrections/titles.json`, then `request LIST --source recheck` for its copies.", ""]
+             "match by pinning the name to its listing, then `request LIST --source recheck` for its copies.", ""]
     lines += ["## To check", "", "Possibly the wrong version, or a longer name that may be another programme.", ""]
     lines += check or ["Nothing stands out."]
     lines += ["", "## Mostly unmatched uploads", "",
@@ -101,8 +100,8 @@ def write_report(items, everything, matches, out=None):
               "| Programme | Uploads | Not matched to an episode |", "|---|---:|---:|"]
     lines += [f"| {n} | {total} | {none} |" for none, total, n in sorted(mostly_none, key=lambda x: (-x[0], x[2]))]
     lines += ["", "## Not on TVmaze", "",
-              "Kept with seasons and years from their uploads. If one is on TVmaze under another name, put its id in "
-              "`catalogue/corrections/titles.json`.", ""]
+              "Kept with seasons and years from their uploads. If one is on TVmaze under another name, pin its name to "
+              "that listing.", ""]
     lines += [f"- {s['name']} ({len(by_show.get(s['key'], []))} uploads"
               + (f", {span(s)}" if s.get("years") else "") + ")" for s in unmatched] or ["None."]
     matched_films = [f for f in film_rows if f["tmdb"]]
@@ -110,8 +109,8 @@ def write_report(items, everything, matches, out=None):
     lines += ["", "## Films", "",
               f"{len(film_rows)} films: {len(matched_films)} matched to TMDB, {len(film_rows) - len(matched_films)} not. "
               f"{sum(n - 1 for n in uploads_per_film.values() if n > 1)} uploads are copies of a film another is.", "",
-              "Not found on TMDB (by title, within a year), with their uploads. A wrong one is fixed in "
-              "`catalogue/corrections/titles.json` under its title and year: `{\"Zulu (1964)\": {\"tmdb\": 14433}}`.", ""]
+              "Not found on TMDB (by title, within a year), with their uploads. A wrong one is fixed by "
+              "pinning its name to the right TMDB listing.", ""]
     lines += [f"- {f['name']} ({f['year'] or 'no year'}): {uploads_per_film.get(f['key'], 0)} uploads"
               for f in film_rows if not f["tmdb"]] or ["None."]
     lines += ["", "To check: found by the start of the title, or with the year more than one out (**far**).", ""]

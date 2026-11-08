@@ -22,7 +22,7 @@ def catalogue(f2, monkeypatch):
     f2.place("name:lost-show", f2.file("lost", "a.mp4"), how="none")
     for key in ("tvmaze:1", "tvmaze:2", "name:lost-show"):
         tag_step.tag_stored(key, {"details": DETAILS, "tvmaze": {"genres": ["Comedy"], "country": "GB"},
-                                  "programme": {}}, {})
+                                  "programme": {}})
     return f2
 
 

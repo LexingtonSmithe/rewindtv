@@ -14,9 +14,7 @@ def write(path, data):
 
 def test_the_corrections_in_git_load():
     uploads = corrections.uploads(corrections.DIRECTORY / "uploads.json")   # (conftest points UPLOADS at the test's)
-    titles = corrections.titles()
     assert uploads and all(not k.startswith("_") for k in uploads)
-    assert titles and all(not k.startswith("_") for k in titles)
 
 
 def test_upload_corrections_are_keyed_by_identifier_and_notes_are_skipped(tmp_path):
@@ -33,29 +31,9 @@ def test_an_unknown_key_is_named_with_its_file_and_entry(tmp_path):
 
 
 def test_a_value_of_the_wrong_kind_is_named(tmp_path):
-    path = write(tmp_path / "titles.json", {"Red Dwarf": {"tvmaze": "152"}})
-    with pytest.raises(corrections.BadCorrections, match=r"titles.json, 'Red Dwarf': tvmaze should be a TVmaze show"):
-        corrections.titles(path)
     path = write(tmp_path / "uploads.json", {"abc": {"include": "yes"}})
     with pytest.raises(corrections.BadCorrections, match=r"'abc': include should be true or false, not 'yes'"):
         corrections.uploads(path)
-
-
-def test_an_entry_that_is_not_an_object_is_named(tmp_path):
-    path = write(tmp_path / "titles.json", {"Red Dwarf": ["Sitcom"]})
-    with pytest.raises(corrections.BadCorrections, match=r"'Red Dwarf': should be an object, not list"):
-        corrections.titles(path)
-
-
-def test_two_names_that_fold_alike_are_named(tmp_path):
-    path = write(tmp_path / "titles.json", {"Pokémon": {"tvmaze": 558}, "pokemon": {"tvmaze": 1}})
-    with pytest.raises(corrections.BadCorrections, match=r"'pokemon' is listed twice"):
-        corrections.titles(path)
-
-
-def test_title_corrections_match_names_loosely(tmp_path):
-    path = write(tmp_path / "titles.json", {"The Queen's Nose": {"wanted": False}})
-    assert corrections.titles(path) == {"the queens nose": {"wanted": False}}
 
 
 def test_a_bad_file_is_named(tmp_path):

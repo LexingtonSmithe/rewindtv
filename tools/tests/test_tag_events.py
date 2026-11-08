@@ -1,12 +1,12 @@
 """tag learns event (link-request design 8, task 11): a listed stand-up special is tagged from its TMDB details as
-an event; an unlisted match from the owner's values, its rating and audience guessed; the owner's request values
-win over titles.json, are kept through a later tag, and a clash between them is listed in the tag report."""
+an event; an unlisted match from the owner's values, its rating and audience guessed; the owner's values (the
+`title_values` table) are kept through a later tag and tag as a hand entry did."""
 import json
 from pathlib import Path
 
 import pytest
 
-from rewind.library import tag_report
+from rewind.library import title_values
 from rewind.library.steps import tag
 from rewind.store import owner_requests, titles
 
@@ -29,8 +29,11 @@ def event(f2, key, name, year, episodes, **fields):
     return key
 
 
-def asked(key, labels, **request):
-    owner_requests.record("2026-11-08T12:00:00+00:00", "link", {"labels": labels, **request}, key, None, "added")
+def asked(key, labels, source="hand-link", **request):
+    """The owner's request kept, and its values written as the save writes them (title-values R4.1)."""
+    request_id = owner_requests.record("2026-11-08T12:00:00+00:00", "link", {"labels": labels, **request}, key, None,
+                                       "added")
+    title_values.write(key, labels, source, request_id)
 
 
 def sources(labels):
@@ -41,8 +44,8 @@ def sources(labels):
 def test_a_listed_stand_up_special_is_tagged_from_its_tmdb_details_as_an_event(f2, tmdb):
     key = event(f2, "event:billy-connolly-live-in-dublin-2002", "Billy Connolly: Live in Dublin 2002", 2002,
                 [("Billy Connolly: Live in Dublin 2002", "2002-02-10")], tmdb_movie_id=24491, matched="hand")
-    asked(key, {"first_shown_on": "Channel 4"}, overrides={"kind": {"worked_out": "film", "owner": "event"}})
-    got = tag.tag_stored(key, hand_map={})["labels"]
+    asked(key, {"first_shown_on": "Channel 4"}, "hand", overrides={"kind": {"worked_out": "film", "owner": "event"}})
+    got = tag.tag_stored(key)["labels"]
     assert got["format"] == "one-off"
     assert got["first_shown_on"] == "Channel 4" and got["first_shown_on_source"] == "hand"   # an override: hand
     assert [c["name"] for c in got["countries"]] == ["GB"] and sources(got)["countries"] == {"listings"}
@@ -57,7 +60,7 @@ def test_an_unlisted_match_takes_the_owners_values_with_rating_and_audience_gues
     key = event(f2, "event:1998-fifa-world-cup", "1998 FIFA World Cup", 1998,
                 [("England v Tunisia (group G)", "1998-06-15"), ("Argentina v England (round of 16)", "1998-06-30")])
     asked(key, {"genres": ["Football"], "first_shown_on": "ITV", "countries": ["GB"]})
-    got = tag.tag_stored(key, hand_map={})["labels"]
+    got = tag.tag_stored(key)["labels"]
     assert [g["name"] for g in got["genres"]] == ["Football"]
     assert (got["first_shown_on"], [c["name"] for c in got["countries"]]) == ("ITV", ["GB"])
     assert (got["rating"], got["rating_source"], got["audience"], got["audience_source"]) == ("U", "guess", "family",
@@ -71,45 +74,27 @@ def test_a_single_unlisted_night_is_a_one_off_and_a_rating_given_is_kept(f2, tmd
     key = event(f2, "event:holyfield-v-lewis", "Holyfield v Lewis", 1999, [("Holyfield v Lewis I", "1999-03-13")])
     asked(key, {"genres": ["Boxing"], "first_shown_on": "Sky One", "countries": ["GB"], "rating": "15",
                 "audience": "adult"})
-    got = tag.tag_stored(key, hand_map={})["labels"]
+    got = tag.tag_stored(key)["labels"]
     assert got["format"] == "one-off"
     assert (got["rating"], got["rating_source"], got["audience"], got["audience_source"]) == ("15", "hand-link",
                                                                                                 "adult", "hand-link")
 
 
-def test_the_owners_override_is_kept_through_a_later_tag_and_beats_titles_json(f2, tmdb):
+def test_the_owners_values_are_kept_through_a_later_tag(f2, tmdb):
     f2.show()
-    asked("tvmaze:1", {"rating": "15", "first_shown_on": "BBC One"})
-    hand_map = {"red dwarf": {"rating": "PG", "genres": ["Sitcom"]}}
-    for _ in range(2):   # tagged, then tagged again catalogue-wide: the request's values still win
-        got = tag.tag_stored("tvmaze:1", gathered=NOTHING, hand_map=hand_map)["labels"]
+    asked("tvmaze:1", {"rating": "15", "first_shown_on": "BBC One", "genres": ["Sitcom"]}, source="hand")
+    for _ in range(2):   # tagged, then tagged again catalogue-wide: the owner's values still win
+        got = tag.tag_stored("tvmaze:1", gathered=NOTHING)["labels"]
         assert (got["rating"], got["rating_source"]) == ("15", "hand")
         assert got["first_shown_on"] == "BBC One"
-        assert [g["name"] for g in got["genres"]] == ["Sitcom"]   # a field the request didn't set: the file's
+        assert [g["name"] for g in got["genres"]] == ["Sitcom"]
 
 
-def test_a_clash_between_titles_json_and_a_request_is_listed(f2, tmdb, tmp_path):
+def test_a_stored_value_tags_as_the_same_value_given_by_hand_did(f2, tmdb):
+    """Title-values R1.3: the table entry is the shape of the old titles.json entry, and tags the same."""
     f2.show()
-    asked("tvmaze:1", {"rating": "15", "genres": ["Sitcom"]})
-    hand_map = {"red dwarf": {"rating": "PG", "genres": ["Sitcom"], "audience": "adult"}}
-    rows = {"tvmaze:1": owner_requests.of_title("tvmaze:1")}
-    show = {"key": "tvmaze:1", "kind": "show", "name": "Red Dwarf", "year": 1988}
-    assert tag.request_clashes([show], hand_map, rows) == {"tvmaze:1": [("rating", "PG", "15")]}   # same genres: fine
-    tag_report.write_report([{**show, "genres": ["Sitcom"], "episodes": []}], tmp_path / "tags.md",
-                            tag.request_clashes([show], hand_map, rows))
-    text = (tmp_path / "tags.md").read_text(encoding="utf-8")
-    assert "titles.json values your requests override (1)" in text
-    assert "Red Dwarf (1988): rating 'PG' in titles.json, '15' asked for" in text
-
-
-def test_with_request_lays_the_owners_values_over_the_file():
-    merged, clashes = tag.with_request({"genres+": ["Satire"], "rating": "PG", "tvmaze": 7},
-                                       {"genres": ["Stand-up"], "rating": "PG"})
-    assert merged == {"genres": ["Stand-up"], "rating": "PG", "tvmaze": 7}
-    assert clashes == [("genres", {"genres+": ["Satire"]}, ["Stand-up"])]
-
-
-def test_requested_values_takes_the_label_fields_a_later_request_winning():
-    rows = [{"request": {"labels": {"rating": "PG", "year": 1999, "genres": ["Football"]}}},
-            {"request": {"labels": {"rating": "12"}}}]
-    assert tag.requested_values(rows) == {"rating": "12", "genres": ["Football"]}
+    entry = {"rating": "PG", "genres+": ["Satire"], "seasons": {"1": {"rating": "15"}}, "audience": "adult"}
+    by_hand = tag.tag_title(titles.title("tvmaze:1"), NOTHING, [], dict(entry))["labels"]
+    asked("tvmaze:1", entry, source="hand")
+    stored = tag.tag_stored("tvmaze:1", gathered=NOTHING)["labels"]
+    assert stored == by_hand

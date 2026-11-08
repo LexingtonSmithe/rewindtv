@@ -30,30 +30,30 @@ def test_an_episode_added_while_tag_waits_on_the_network_is_kept(f2, monkeypatch
         return {"details": {}, "tvmaze": {}, "programme": {}}
 
     monkeypatch.setattr(tag, "gather", gather)
-    tag.tag_stored("tvmaze:1", hand_map={})
+    tag.tag_stored("tvmaze:1")
     assert episodes("tvmaze:1") == [(1, 1), (1, 2), (1, 3)]
     assert titles.title("tvmaze:1")["labels"] is not None   # (and it was tagged)
 
 
 def test_tag_still_tags_as_before_when_nothing_changes(f2):
     f2.show(episodes=((1, 1),))
-    got = tag.tag_stored("tvmaze:1", gathered={"details": {}, "tvmaze": {}, "programme": {}}, hand_map={})
+    got = tag.tag_stored("tvmaze:1", gathered={"details": {}, "tvmaze": {}, "programme": {}})
     assert got["stamps"]["tag"] == tag.TAG_VERSION and episodes("tvmaze:1") == [(1, 1)]
 
 
 def test_an_episode_added_while_save_one_waits_on_the_network_is_kept(web, monkeypatch):
     first = link_request.save_one(req("red-dwarf-s01e02", kind="show", title="Crystal Tipps and Alistair",
-                                      spot=Spot(season=1, episode=3), labels=HAND), {})
+                                      spot=Spot(season=1, episode=3), labels=HAND))
     key = first.title_key
     real_build = link_request.build
 
-    def build(request, hand):   # (the network wait, then another writer adds an episode)
-        built = real_build(request, hand)
+    def build(request):   # (the network wait, then another writer adds an episode)
+        built = real_build(request)
         add_episode(key, 2, 1)
         return built
 
     monkeypatch.setattr(link_request, "build", build)
     again = link_request.save_one(req("hook-1991", kind="show", title="Crystal Tipps and Alistair",
-                                      spot=Spot(season=1, episode=4), labels=HAND), {})
+                                      spot=Spot(season=1, episode=4), labels=HAND))
     assert again.spot == (1, 4)
     assert episodes(key) == [(1, 3), (1, 4), (2, 1)]

@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from rewind.library import corrections, text
+from rewind.library import text
 from rewind.library.sources import fetch, tmdb, tvmaze
 from rewind.store import connect
 
@@ -70,13 +70,3 @@ def test_names_without_their_apostrophes_are_the_same():
     assert text.name_key("The Queens Nose") == text.name_key("The Queen's Nose") == "the queens nose"
     assert text.name_key("Gardeners’ World") == text.name_key("Gardeners World")
     assert text.name_key("Pokémon") == "pokemon"
-
-
-def test_hand_corrections_match_names_loosely(tmp_path, monkeypatch):
-    path = tmp_path / "titles.json"
-    path.write_text(json.dumps({"_help": [], "Pokémon": {"tvmaze": 558}, "Chip 'n Dale: Rescue Rangers": {"tvmaze": None}}),
-                    encoding="utf-8")
-    monkeypatch.setattr(corrections, "TITLES", path)
-    hand = corrections.hand_corrections()
-    assert hand[text.name_key("POKEMON")] == {"tvmaze": 558}
-    assert hand[text.name_key("Chip n Dale - Rescue Rangers")] == {"tvmaze": None}

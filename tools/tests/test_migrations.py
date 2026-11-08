@@ -9,6 +9,8 @@ import pytest
 from rewind.config import DATABASE
 from rewind.store import connect, migrations, schema, views
 
+MOVE = {18: (lambda conn: None, lambda conn: "nothing")}   # (migration 18, the titles.json move: its own tests)
+
 
 @pytest.fixture
 def built(tmp_path):
@@ -119,7 +121,8 @@ def test_a_database_at_migration_1_migrates_to_what_a_new_one_is(built, tmp_path
     # 5 and 6 add none.
     hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing"),
              8: (lambda conn: None, lambda conn: "nothing"), 11: (lambda conn: None, lambda conn: "nothing"),
-             13: (lambda conn: None, lambda conn: "nothing")}
+             13: (lambda conn: None, lambda conn: "nothing"),
+             18: (lambda conn: None, lambda conn: "nothing")}
     assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
 
     def shape(path):
@@ -144,7 +147,8 @@ def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path, 
     # 7 seeds wikipedia_link from programmes.json: mock the file empty, so A Show matches nothing.
     hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing"),
              8: (lambda conn: None, lambda conn: "nothing"), 11: (lambda conn: None, lambda conn: "nothing"),
-             13: (lambda conn: None, lambda conn: "nothing")}
+             13: (lambda conn: None, lambda conn: "nothing"),
+             18: (lambda conn: None, lambda conn: "nothing")}
     monkeypatch.setattr(migrations, "_programme_links", lambda: {})
     assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
     with sqlite3.connect(old) as conn:
@@ -182,7 +186,7 @@ def test_a_database_at_migration_8_gains_the_wrong_reason_column(tmp_path):
     assert "wrong_reason" not in columns(raw, "copies")
     raw.close()
     # 9, 10 and 15 change no data; 14 (the views rebuilt) waits for --yes after its plan
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO()) == [9, 10, 14, 15, 16]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [9, 10, 14, 15, 16, 17, 18]
     with sqlite3.connect(old) as conn:
         assert "wrong_reason" in columns(conn, "copies")
         assert 9 in migrations.applied(conn)
@@ -234,7 +238,7 @@ def test_a_database_built_before_migration_9_stops_counting_copies_marked_wrong(
     with sqlite3.connect(old) as conn:   # the plan changed nothing
         assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (1,)
 
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO()) == [14, 15, 16]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [14, 15, 16, 17, 18]
     with sqlite3.connect(old) as conn:
         assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (0,)
         assert conn.execute("SELECT episodes_available FROM season_figures").fetchall() == [(0,)]
@@ -266,9 +270,10 @@ def at_migration_14(tmp_path):
 
 def test_migration_15_adds_the_link_request_schema_and_changes_nothing_stored(tmp_path):
     """link-request design 2: lookup rows, request_sources, titles.requested_via (NULL on every existing row), the
-    events table, owner_requests, and episodes allowed on an event. Additive: it runs without --yes."""
+    events table, owner_requests, and episodes allowed on an event. Additive (only 18, the move after it, waits for
+    --yes)."""
     old = at_migration_14(tmp_path)
-    assert migrations.migrate_schema(old, out=io.StringIO()) == [15, 16]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [15, 16, 17, 18]
     with sqlite3.connect(old) as conn:
         assert 15 in migrations.applied(conn)
         assert conn.execute("SELECT 1 FROM title_kinds WHERE name = 'event'").fetchone()

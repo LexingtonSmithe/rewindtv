@@ -1,7 +1,7 @@
 """Making the title a request by link adds a copy to (link-request design 7 and 10): the network may be asked
 (TVmaze, TMDB, Wikipedia, all cached), the store read, nothing written. The service writes what `build` returns.
 
-- A listed show: resolve's hand-id route, as `corrections/titles.json`'s `{"tvmaze": id}` is today: the show, its
+- A listed show: resolve's hand-id route, as a name pinned to its TVmaze listing takes: the show, its
   seasons and episodes. The copy's spot is one of its listed episodes.
 - A film: pinned on its TMDB id.
 - A listed event (a stand-up special, a concert): the listing's details give the name, year and summary; the title
@@ -18,7 +18,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from ..store import copies, owner_requests, titles
+from ..store import copies, titles
+from ..store import title_values as stored_values
 from .link_requests import fold_channel
 from .schedulable import missing as missing_for_schedule
 from .sources.fetch import Unavailable
@@ -221,7 +222,7 @@ def _wikipedia(title, request):
             title["summary"] = found.get("summary")
 
 
-def build(request, hand_map):
+def build(request):
     """The title a checked request adds a copy to, as `Built`, or a Divert (a listing the service doesn't have, a
     spot the show doesn't list, TVmaze or TMDB not answering). Nothing is written."""
     try:
@@ -237,7 +238,8 @@ def build(request, hand_map):
     except Unavailable as e:
         return Divert(f"a listing service isn't answering just now ({e}): try again later")
     found = copies.of_title(title["key"]) if held else []
-    tag.tag_title(title, gathered, found, hand_map, requested=_requested(title, request, held))
+    values, link_fields = owner_values(title, request, held)
+    tag.tag_title(title, gathered, found, values, link_fields=link_fields)
     raw = title.pop("raw_renown")
     title["renown"] = renown.score(raw, titles.renown_sources(exclude_key=title["key"]))
     title["stamps"] = {**(title.get("stamps") or {}), "resolve": (title.get("stamps") or {}).get("resolve")
@@ -245,7 +247,14 @@ def build(request, hand_map):
     return Built(title, spot, episode, gathered, held, missing_for_schedule(title, has_copy=True))
 
 
-def _requested(title, request, held):
-    """The owner's values for this title: those of the requests already kept for it, then this one's on top."""
-    earlier = tag.requested_values(owner_requests.of_title(title["key"])) if held else {}
-    return {**earlier, **stored_labels(request.labels)}
+def owner_values(title, request, held):
+    """The owner's values to tag the title with, in memory (the save writes them: title-values R4.1): a held title's
+    stored values with this request's laid over them (its genres replacing any `genres+`/`genres-`), and which of them
+    are `hand-link` (an unlisted title's or event's own values; an override on a listed one is `hand`)."""
+    stored = stored_values.of_title(title["key"]) if held else {}
+    link = tag.link_fields_of(title["key"]) if held else set()
+    mine = stored_labels(request.labels)
+    if "genres" in mine:
+        stored = {k: v for k, v in stored.items() if k not in ("genres+", "genres-")}
+    link = (link | set(mine)) if request.listing is None else (link - set(mine))
+    return {**stored, **mine}, link
