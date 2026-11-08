@@ -14,7 +14,7 @@ from ..library import link_titles, select
 from ..library.corrections import hand_corrections
 from ..library.link_requests import KINDS, check, parse_link
 from ..library.profiles import all_profile_ids, read_profile
-from ..library.schedulable import view
+from ..library.schedulable import describe, view
 from ..library.sources.archive import download_url
 from ..library.sources.fetch import Unavailable
 from ..library.sources.tmdb import tmdb_search_movie
@@ -24,8 +24,10 @@ from ..library.steps.find_links import Divert, item, linked_file
 from ..library.steps.tag import check_all_hand
 from ..library.tags import ESTIMATE_MARK, expand
 from ..services import backup, link_request
+from ..services import request as request_service
 from ..store import copies, lock, lookups, owner_requests, titles
-from .forms import problems_json, to_request
+from .forms import SEARCH_SKIPS, from_request, problems_json, to_request, to_search_request
+from .jobs import JOBS, Busy, Refused
 
 CHOICES = ("first_shown_on_channels", "countries", "ratings", "audiences", "formats", "seasonal_kinds")
 LISTING_PAGE = {"tvmaze": "https://www.tvmaze.com/shows/{}", "tmdb-movie": "https://www.themoviedb.org/movie/{}",
@@ -346,6 +348,65 @@ def post_replace(body):
     return status, answer
 
 
+# ---------- POST /api/request and GET /api/jobs (R7.4, R7.5) ----------
+
+def _search_problems(request):
+    return [p for p in check(request, {name: lookups.names(name) for name in link_request.CHECKED_LOOKUPS})
+            if p.field not in SEARCH_SKIPS]
+
+
+def post_request(body):
+    """Save a show's or film's information and search archive.org for its copies, as a background job (R7.4): the
+    form checked (422 by field), corrections/titles.json checked, then the job started and its id answered. 409 when
+    a search is already running, or another command holds the write lock."""
+    request, problems = to_search_request(body)
+    if not problems:
+        problems = _search_problems(request)
+    if problems:
+        return 422, {"problems": problems_json(problems)}
+    hand = hand_corrections()
+    wrong = check_all_hand(hand)
+    if wrong:
+        return problem("corrections", "catalogue/corrections/titles.json has a wrong value (" + ", ".join(
+            sorted(wrong)) + "): fix it first")
+    record = {**from_request(request), "labels": {**link_titles.stored_labels(request.labels),
+                                                  **({"year": request.labels["year"]} if "year" in request.labels
+                                                     else {})}}
+
+    def work(job):
+        job.say("Getting the listing")
+        built = link_titles.build(request, hand)
+        if isinstance(built, Divert):
+            raise Refused(built.reason)
+        if built.missing:
+            raise Refused(describe(built.missing))
+        job.say(f"Saving {built.title['name']} and searching archive.org for its copies")
+        out = request_service.request_one(built.title, hand, record, job.step)
+        with _previews_lock:
+            _previews.clear()   # (what's held has changed)
+        job.say("Done")
+        return {**out, "name": built.title["name"], "kind": built.title["kind"]}
+
+    try:
+        job = JOBS.start(f"{request.kind} {request.listing.source} {request.listing.id}", work)
+    except Busy as e:
+        return 409, {"error": str(e), "job": e.job.id}
+    except lock.Locked as e:
+        return 409, {"error": str(e), "holder": {"command": e.holder["command"], "since": e.holder["since"]}}
+    return 202, {"job": job.id}
+
+
+def get_jobs(query):
+    """A job's state, its lines, where it's got to, and its result or error; with no id, the running job (or none)."""
+    if not query.get("id"):
+        running = JOBS.running()
+        return 200, {"job": running.view() if running else None}
+    job = JOBS.get(query["id"])
+    if job is None:
+        return problem("job", f"no job {query['id']}", 404)
+    return 200, {"job": job.view()}
+
+
 ROUTES = {
     ("GET", "/api/lookups"): get_lookups,
     ("GET", "/api/item"): get_item,
@@ -356,4 +417,6 @@ ROUTES = {
     ("POST", "/api/preview"): post_preview,
     ("POST", "/api/save"): post_save,
     ("POST", "/api/replace"): post_replace,
+    ("POST", "/api/request"): post_request,
+    ("GET", "/api/jobs"): get_jobs,
 }

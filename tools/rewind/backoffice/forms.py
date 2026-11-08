@@ -125,6 +125,30 @@ def to_request(form, preview=False):
     return request, []
 
 
+SEARCH_SKIPS = ("link", "file", "spot", "season", "episode", "who", "date")   # what a copy search doesn't take
+
+
+def to_search_request(form):
+    """A request to save a show's or film's information and search for its copies (back-office R7.4): the form
+    without a link or an episode (the search finds the copies), so neither is asked for. Only a show or a film, and
+    only with a listing (nothing can be searched for without one). (LinkRequest, []) or (None, [Problem])."""
+    form = form if isinstance(form, dict) else {}
+    kind = form.get("kind")
+    if kind not in ("show", "film"):
+        return None, [Problem("kind", "only a TV show or a film is searched for: add an event with its link")]
+    if not form.get("listing"):
+        return None, [Problem("listing", "choose a listing to search for its copies")]
+    problems = [p for p in rules({**form, "link": "x", "spot": None}) if p.field not in SEARCH_SKIPS]
+    if problems:
+        return None, problems
+    listing = form["listing"]
+    return LinkRequest(
+        link="", identifier="", file=None, kind=kind, listing=Listing(listing["source"], _int(listing["id"])),
+        title=None if _blank(form.get("title")) else form["title"].strip(), spot=None,
+        labels=_clean_labels(form.get("labels")), overrides=dict(form.get("overrides") or {}),
+        wikipedia=None if _blank(form.get("wikipedia")) else form["wikipedia"].strip()), []
+
+
 def from_request(request):
     """The form's JSON for a request (what the page shows again after a refusal, or a saved request's record)."""
     s = request.spot
