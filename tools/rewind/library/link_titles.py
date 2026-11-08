@@ -91,6 +91,8 @@ def _show(request):
         if not row.get("tvmaze"):
             return Divert(f"TVmaze has no show {listing.id}")
         title = _provenance(to_title(row, episodes, name, RESOLVE_VERSION), name)
+    if request.spot is None:   # (a preview, before the episode is chosen from the list it brings)
+        return title, bool(held), None, None
     spot = (request.spot.season, request.spot.episode)
     if not any((e["season_number"], e["episode_number"]) == spot for e in title.get("episodes") or []):
         return Divert(f"{title['name']} has no episode {spot[0]}x{spot[1]} listed")

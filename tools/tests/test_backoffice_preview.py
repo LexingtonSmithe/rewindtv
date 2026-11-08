@@ -123,3 +123,10 @@ def test_a_held_title_is_marked_held(web):
 
 def test_the_preview_is_routed():
     assert api.ROUTES[("POST", "/api/preview")] is api.post_preview
+
+
+def test_a_show_can_be_previewed_before_its_episode_is_chosen(web):
+    """The page chooses the episode from the list the preview brings; Save still needs one."""
+    status, got = api.post_preview({**SHOW, "spot": None})
+    assert status == 200 and got["spot"] is None and len(got["episodes"]) > 10
+    assert api.post_save({**SHOW, "spot": None})[0] == 422

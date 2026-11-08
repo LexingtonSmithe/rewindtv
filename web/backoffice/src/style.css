@@ -1,0 +1,183 @@
+/* The back office: plain, teletext-flavoured, readable. Not the site's styles: it's a tool on the owner's machine. */
+:root {
+  --ink: #f2f2f2;
+  --paper: #0b0b2a;
+  --panel: #14143d;
+  --accent: #00d0ff;
+  --good: #40e060;
+  --bad: #ff5a5a;
+  --warn: #ffd040;
+  color-scheme: dark;
+  font:
+    16px/1.45 system-ui,
+    sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  max-width: 54rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+h1,
+h2 {
+  font-family: 'Courier New', monospace;
+  color: var(--accent);
+  margin: 0 0 0.5rem;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+}
+
+.step {
+  background: var(--panel);
+  border-left: 4px solid var(--accent);
+  padding: 0.8rem 1rem;
+  margin: 0 0 1rem;
+}
+
+label {
+  display: block;
+  margin: 0.4rem 0 0.15rem;
+  font-weight: 600;
+}
+
+.choice {
+  display: block;
+  font-weight: 400;
+}
+
+input,
+select,
+button {
+  font: inherit;
+}
+
+input[type='url'],
+input[type='search'],
+input:not([type]),
+select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+input.year {
+  width: 6rem;
+}
+
+.row {
+  display: flex;
+  gap: 1rem;
+  align-items: end;
+}
+
+button {
+  background: var(--accent);
+  color: #000;
+  border: 0;
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+button.small {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+button.save {
+  font-size: 1.1rem;
+  padding: 0.5rem 1.5rem;
+  margin-top: 0.5rem;
+}
+
+.player {
+  width: 100%;
+  max-height: 20rem;
+  margin: 0.5rem 0;
+  background: #000;
+}
+
+.checks.bad,
+.problem,
+.problems,
+.not {
+  color: var(--bad);
+}
+
+.takes {
+  color: var(--good);
+}
+
+.warning {
+  color: var(--warn);
+}
+
+.note,
+.override {
+  color: #b8b8d8;
+  font-size: 0.9rem;
+}
+
+.override {
+  margin-left: 0.5rem;
+}
+
+.candidates {
+  list-style: none;
+  padding: 0;
+}
+
+.candidates li {
+  margin: 0.25rem 0;
+}
+
+.candidates li.picked > button:first-child {
+  background: var(--good);
+}
+
+.candidates a {
+  color: var(--accent);
+}
+
+.prompt {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.7);
+  display: grid;
+  place-items: center;
+}
+
+.prompt[hidden] {
+  display: none;
+}
+
+.prompt .box {
+  background: var(--panel);
+  border: 2px solid var(--warn);
+  padding: 1rem 1.5rem;
+  max-width: 34rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+[hidden] {
+  display: none !important;
+}

@@ -97,9 +97,16 @@ def _clean_labels(labels):
     return out
 
 
-def to_request(form):
-    """(LinkRequest, []) for a form that passes the field rules, else (None, [Problem])."""
+WAITS_FOR_PREVIEW = ("season", "episode")   # a show's episode is chosen from the list the preview brings
+
+
+def to_request(form, preview=False):
+    """(LinkRequest, []) for a form that passes the field rules, else (None, [Problem]). For a `preview`, a show may
+    have no episode chosen yet (the preview brings the episode list); Save always needs one."""
     problems = rules(form)
+    if preview and (form or {}).get("kind") == "show" and not any(
+            not _blank(((form or {}).get("spot") or {}).get(f)) for f in WAITS_FOR_PREVIEW):
+        problems = [p for p in problems if p.field not in WAITS_FOR_PREVIEW]
     if problems:
         return None, problems
     identifier, linked_file = parse_link(form["link"])

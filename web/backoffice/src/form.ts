@@ -101,6 +101,26 @@ export function applyWorkedOut(state: FormState, worked: Partial<PreviewLabels>,
   return next;
 }
 
+/** The kind a listing implies (a TMDB film is a film, a TV listing a show), kept as the kind's worked-out value
+ * without changing what the owner chose: an event on a film listing is then an override (R3.5a, R3.5b). */
+export function impliedKind(listing: Listing): Kind {
+  return listing.source === 'tmdb-movie' ? 'film' : 'show';
+}
+
+export function withListingKind(state: FormState, implied: Kind | null): FormState {
+  const workedOut = { ...state.workedOut };
+  const overridden = new Set(state.overridden);
+  if (implied === null) {
+    delete workedOut.kind;
+    overridden.delete('kind');
+  } else {
+    workedOut.kind = implied;
+    if (state.kind !== implied) overridden.add('kind');
+    else overridden.delete('kind');
+  }
+  return { ...state, workedOut, overridden };
+}
+
 /** Put one overridden field back to what was worked out. */
 export function putBack(state: FormState, field: Field): FormState {
   if (!(field in state.workedOut)) return state;

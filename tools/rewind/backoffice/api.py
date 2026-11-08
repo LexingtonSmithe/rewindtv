@@ -232,9 +232,11 @@ def post_preview(body):
     values worked out before the owner changed any), its episodes, what the schedule still lacks, the channels that
     would take it and why the rest wouldn't, and the kind the listing suggests. A form that breaks a rule, or a value
     not in the lookups, is a 422 naming its field."""
-    request, problems = to_request(body)
+    request, problems = to_request(body, preview=True)
     if not problems:
         problems = check(request, {name: lookups.names(name) for name in link_request.CHECKED_LOOKUPS})
+        if request.kind == "show" and request.spot is None:   # (the episode is chosen from this preview's list)
+            problems = [p for p in problems if p.field != "spot"]
     if problems:
         return 422, {"problems": problems_json(problems)}
     cache_key = json.dumps(body, sort_keys=True, default=str)
