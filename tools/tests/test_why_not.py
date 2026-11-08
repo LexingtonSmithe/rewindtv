@@ -77,3 +77,24 @@ def test_why_not_and_passes_filters_agree_on_every_channel_of_every_profile(titl
         assert why is None or isinstance(why, str) and why
         seen += 1
     assert seen > 5
+
+
+@pytest.mark.parametrize("title, films, why", [
+    (EVENT, "only", "films only"),
+    (SHOW, "only", "films only"),
+    (FILM, "only", None),
+    (FILM, "no", "no films"),
+    (EVENT, "no", None),
+    (FILM, "yes", None),
+    (EVENT, "yes", None),
+])
+def test_the_films_setting_is_checked_before_the_labels(title, films, why):
+    """A films-only channel (preset 4's Family Films, no genre filter) passes every label filter, but the plan shows
+    it nothing but films: the review must say so, not claim it would take an event."""
+    assert select.why_not_shown(title, ch(films=films)) == why
+
+
+def test_preset_4s_family_films_channel_wouldnt_take_an_event_but_would_a_film():
+    family = next(c for pid, c in every_channel() if pid == "preset_4" and c["name"] == "Family Films")
+    assert select.why_not_shown(EVENT, family) == "films only"
+    assert select.why_not_shown(FILM, family) != "films only"

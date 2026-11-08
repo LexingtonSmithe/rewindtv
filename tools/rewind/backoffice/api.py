@@ -201,13 +201,14 @@ def selectable(title):
 
 def channels_for(title):
     """Every channel of every profile, and whether it would take the title: [{profile, profile_name, number, name,
-    takes, why}] (R3.9). `why` is select.why_not's phrase for one that wouldn't."""
+    takes, why}] (R3.9). `why` is select.why_not_shown's phrase for one that wouldn't (its films setting, then
+    the label filters)."""
     t = selectable(title)
     out = []
     for pid in all_profile_ids():
         profile = read_profile(pid)
         for ch in profile["channels"]:
-            why = select.why_not(t, ch)
+            why = select.why_not_shown(t, ch)
             out.append({"profile": pid, "profile_name": profile["name"], "number": ch["number"],
                         "name": ch.get("name") or f"Channel {ch['number']}", "takes": why is None, "why": why})
     return out

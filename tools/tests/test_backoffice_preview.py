@@ -130,3 +130,14 @@ def test_a_show_can_be_previewed_before_its_episode_is_chosen(web):
     status, got = api.post_preview({**SHOW, "spot": None})
     assert status == 200 and got["spot"] is None and len(got["episodes"]) > 10
     assert api.post_save({**SHOW, "spot": None})[0] == 422
+
+
+def test_the_channels_follow_their_films_setting(web):
+    """An event never on a films-only channel; a film never on a films-off one."""
+    _, event = api.post_preview(MATCH)
+    _, film = api.post_preview(HOOK)
+    family = lambda got: next(c for c in got["channels"] if c["profile"] == "preset_4" and c["name"] == "Family Films")  # noqa: E731
+    assert (family(event)["takes"], family(event)["why"]) == (False, "films only")
+    assert family(film)["why"] != "films only"
+    corner = next(c for c in film["channels"] if c["profile"] == "preset_4" and c["name"] == "Brother's Corner")
+    assert (corner["takes"], corner["why"]) == (False, "no films")

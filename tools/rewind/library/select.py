@@ -91,6 +91,17 @@ def why_not(title, ch):
     return None
 
 
+def why_not_shown(title, ch):
+    """Why a channel wouldn't show a title, for the back office's review (R3.9): its films setting first, which the
+    plan applies (a `films: only` channel shows nothing but films, a `films: no` one no films), then `why_not`'s label
+    filters. None if the channel would take it. (`select` leaves the films setting to the plan, as it always has.)"""
+    if ch.get("films") == "only" and title["kind"] != "film":
+        return "films only"
+    if ch.get("films") == "no" and title["kind"] == "film":
+        return "no films"
+    return why_not(title, ch)
+
+
 def select(ch, titles):
     """The titles a channel takes (design 6.2, 6.4): every title through the label filters, minus the named
     excludes, plus the named includes whatever the filters. A title with nothing to watch is kept only if it's an
