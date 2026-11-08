@@ -3,8 +3,8 @@
 // `panelView` is the one place the fallbacks live. Each field names the catalogue column it comes from.
 
 export interface PanelInfo {
-  /** titles.kind: a film is labelled as one, and its summary is its own, not "about the show". */
-  kind?: 'show' | 'film' | 'segment';
+  /** titles.kind: a film is labelled as one, and its summary is its own, not "about the show"; an event is shown like a show. */
+  kind?: 'show' | 'film' | 'event' | 'segment';
   /** titles.name */
   show: string;
   /** episodes.season_number, episodes.episode_number: absent for a film or a tape. */

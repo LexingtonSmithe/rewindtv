@@ -13,6 +13,7 @@ import zlib
 from .connect import connection
 
 ARCHIVE = "archive.org"
+EPISODIC = ("show", "event")   # the kinds with episodes (library/kinds.py; the store reaches nothing above it)
 COUNTRY_BACK = {"GB": "uk", "US": "us"}   # adverts kept them lower-case, as "uk"
 
 
@@ -163,19 +164,24 @@ def load_titles(conn, kind=None, completeness=None, items=None, matches=None):
             "fs.name, t.renown_score, t.renown_confidence, t.wikipedia_views, t.tmdb_votes, t.tag_version, "
             "s.tvmaze_id, s.tmdb_id, s.tvmaze_name, s.tvmaze_type, s.network, s.runtime, s.link, s.matched, "
             "fo.name, s.first_year, s.last_year, f.tmdb_id, f.matched, sr.name, sg.recorded_on, sg.region, "
-            "t.first_shown_on_source_id, t.animated_source_id, s.format_source_id, t.wikipedia_link "
+            "t.first_shown_on_source_id, t.animated_source_id, s.format_source_id, t.wikipedia_link, "
+            "ev.tmdb_movie_id, ev.tmdb_tv_id, ev.tvmaze_id, ev.matched, fe.name, ev.format_source_id "
             "FROM titles t JOIN title_kinds k ON k.id = t.kind_id LEFT JOIN ratings r ON r.id = t.rating_id "
             "LEFT JOIN audiences au ON au.id = t.audience_id "
             "LEFT JOIN first_shown_on_channels fs ON fs.id = t.first_shown_on_id "
             "LEFT JOIN shows s ON s.title_id = t.id LEFT JOIN formats fo ON fo.id = s.format_id "
             "LEFT JOIN films f ON f.title_id = t.id LEFT JOIN segments sg ON sg.title_id = t.id "
+            "LEFT JOIN events ev ON ev.title_id = t.id LEFT JOIN formats fe ON fe.id = ev.format_id "
             f"LEFT JOIN segment_roles sr ON sr.id = sg.role_id {where} ORDER BY t.name", args):
         (tid, key, k, name, year, summary, language, origin, checked, requested, rating, rating_src, rerated,
          audience, audience_src, animated, first_shown_on, score, renown_conf, views, votes, tag_version,
          tvmaze, s_tmdb, tvmaze_name, tvmaze_type, network, runtime, link, s_matched, fmt, first_year, last_year,
-         f_tmdb, f_matched, role, recorded_on, region, fso_src, anim_src, fmt_src, wikipedia_link) = row
-        t = {"key": key, "kind": k, "name": name, "year": year,
-             "tvmaze": tvmaze, "tmdb": s_tmdb if k == "show" else f_tmdb,
+         f_tmdb, f_matched, role, recorded_on, region, fso_src, anim_src, fmt_src, wikipedia_link,
+         e_movie, e_tv, e_tvmaze, e_matched, e_fmt, e_fmt_src) = row
+        if k == "event":   # (link-request design 2: an event's listing, if any, and its format are on `events`)
+            tvmaze, fmt, fmt_src = e_tvmaze, e_fmt, e_fmt_src
+        t = {"key": key, "kind": k, "name": name, "year": year, "tvmaze": tvmaze,
+             "tmdb": s_tmdb if k == "show" else (e_movie or e_tv) if k == "event" else f_tmdb,
              "origin": origin, "links_checked_at": checked, "requested_at": requested}
         _put(t, "language", language)
         _put(t, "wikipedia_link", wikipedia_link)   # the panel's "about the show" link (scheduler-rebuild R2)
@@ -187,6 +193,9 @@ def load_titles(conn, kind=None, completeness=None, items=None, matches=None):
                 _put(t, f, v)
         elif k == "film":
             _put(t, "matched", f_matched)
+            _put(t, "summary", summary)
+        elif k == "event":
+            _put(t, "matched", e_matched)
             _put(t, "summary", summary)
         else:
             _put(t, "role", role)
@@ -204,7 +213,7 @@ def load_titles(conn, kind=None, completeness=None, items=None, matches=None):
                              "renown_confidence": renown_conf})
             if animated is not None:
                 t["animated"] = bool(animated)
-            if k == "show":
+            if k in EPISODIC:
                 t.update(format=fmt, dayparts=list(lab.get("dayparts", [])), first_shown_on=first_shown_on)
             elif k == "film":
                 t["seasonal"] = list(lab.get("seasonal", []))
@@ -238,7 +247,7 @@ def load_titles(conn, kind=None, completeness=None, items=None, matches=None):
         titles[show]["episodes"].append(e)
     for t in titles.values():
         del t["_id"]
-        if t["kind"] == "show":
+        if t["kind"] in EPISODIC:
             t["seasons"] = _seasons(t["episodes"])
     out = list(titles.values())
     measure(out, found, completeness)
@@ -271,17 +280,19 @@ def measure(titles, found, completeness):
     for t in titles:
         here = found.get(t["key"], {})
         matched = available(here)
-        if t["kind"] == "show":
+        if t["kind"] in EPISODIC:
             for e in t["episodes"]:
                 e["copies"] = len(here.get((e["season"], e["number"]), []))
                 e["available"] = (e["season"], e["number"]) in matched
-            measured = completeness(t["episodes"], matched, bool(t.get("tvmaze"))) if completeness else None
+            # An event's episode list is the catalogue's own (made from its requests), so it's always measured.
+            listed = bool(t.get("tvmaze")) or t["kind"] == "event"
+            measured = completeness(t["episodes"], matched, listed) if completeness else None
             for s in t["seasons"]:
                 s["completeness"] = (measured or {}).get("seasons", {}).get(s["number"])
             regular = [e for e in t["episodes"] if e["season"] and not e.get("special")]
             if "genres" in t:
                 t.update(completeness=measured["show"] if measured else None,
-                         episodes_listed=len(regular) if t.get("tvmaze") else None,
+                         episodes_listed=len(regular) if listed else None,
                          episodes_available=sum(1 for e in regular if (e["season"], e["number"]) in matched),
                          copies=sum(len(cs) for cs in here.values()), only_broken=len(only_broken(here)))
         elif "genres" in t:

@@ -16,6 +16,7 @@ from . import layout, select
 from .adverts import YEARS as ADVERT_YEARS
 from .adverts import suits as advert_suits
 from .copies import ranked
+from .kinds import episodic
 from .text import strip_html
 
 # The layout counts in seconds; the knobs come in as the units a profile hand-edits (hours, fractions, per-day).
@@ -118,7 +119,7 @@ def _select_plan(cat, ch, titles, copies, seed):
     queues, by_prog = {}, {}
     if films_mode != "only":
         for t in chosen:
-            if t["kind"] != "show" or "News" in (t.get("genres") or []):
+            if not episodic(t["kind"]) or "News" in (t.get("genres") or []):   # a show's or an event's episodes
                 continue
             eps = []
             for e in select.episodes_for(t, ch):
@@ -164,7 +165,7 @@ def _select_plan(cat, ch, titles, copies, seed):
     news = []
     if films_mode != "only":
         for t in chosen:
-            if t["kind"] == "show" and "News" in (t.get("genres") or []):
+            if episodic(t["kind"]) and "News" in (t.get("genres") or []):
                 for e in select.episodes_for(t, ch):
                     media = _media_for((copies.get(t["key"]) or {}).get((e["season"], e["number"]), []), items, floor)
                     if media is not None and not media.get("nsfw"):

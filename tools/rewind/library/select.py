@@ -9,6 +9,7 @@ title was once wanted (that list is the crawl's input, not a property of a title
 """
 import re
 
+from .kinds import episodic
 from .tags import RATINGS
 from .tags import matches as genre_matches
 from .text import fold, norm
@@ -49,27 +50,28 @@ def named_by(title, lines):
 def passes_filters(title, ch):
     """Whether a title passes a channel's label filters (design 6.2): at least one of each chosen label, animated
     either way, and the minimum completeness and renown. Genres use tags.matches, so Sport takes Boxing;
-    exclude_genres rules a title out even if genres let it in. The show-only filters (first_shown_on, format and
-    min_completeness) apply to shows alone: a film or segment carries none of these, so they must not rule it out.
-    Years are task 31."""
+    exclude_genres rules a title out even if genres let it in. first_shown_on, format and min_completeness apply to
+    titles with episodes (shows and events, link-request design 11) alone: a film or segment carries none of these,
+    so they must not rule it out. Years are task 31."""
     if ch["exclude_genres"] and any(genre_matches(title, e) for e in ch["exclude_genres"]):
         return False
     if ch["genres"] and not any(genre_matches(title, e) for e in ch["genres"]):
         return False
     if ch["countries"] and not (set(title.get("countries") or []) & set(ch["countries"])):
         return False
-    # first_shown_on, format and completeness are show-only: a film (or segment) is a cinema/off-air release with no
-    # broadcast channel, no series format and no episode completeness (bridge.load_titles only ever sets them on a
-    # show), so these filters must not rule one out — they'd drop every film, which carries none of them.
-    if ch["first_shown_on"] and title["kind"] == "show" and title.get("first_shown_on") not in ch["first_shown_on"]:
+    # first_shown_on, format and completeness are for titles with episodes (a show or an event): a film (or segment)
+    # is a cinema/off-air release with no broadcast channel, no series format and no episode completeness
+    # (bridge.load_titles only sets them on a show or event), so these filters must not rule one out — they'd drop
+    # every film. An event's first shown on is what the Sport channel filters on (link-request R2b.7).
+    if ch["first_shown_on"] and episodic(title["kind"]) and title.get("first_shown_on") not in ch["first_shown_on"]:
         return False
-    if ch["format"] and title["kind"] == "show" and title.get("format") not in ch["format"]:
+    if ch["format"] and episodic(title["kind"]) and title.get("format") not in ch["format"]:
         return False
     if ch["audience"] and title.get("audience") not in ch["audience"]:
         return False
     if ch["animated"] is not None and bool(title.get("animated")) != ch["animated"]:
         return False
-    if (ch["min_completeness"] is not None and title["kind"] == "show"
+    if (ch["min_completeness"] is not None and episodic(title["kind"])
             and (title.get("completeness") or 0) < ch["min_completeness"]):
         return False
     if ch["min_renown"] is not None and ((title.get("renown") or {}).get("score") or 0) < ch["min_renown"]:
@@ -94,9 +96,10 @@ def select(ch, titles):
 
 
 def watchable(title):
-    """Whether there's a copy of it to play: its show episodes, or a film/segment copy. Measured by `tag` as
-    `available`/`episodes_available`; an include may still be listed with nothing (handled in `select`)."""
-    if title["kind"] == "show":
+    """Whether there's a copy of it to play: its episodes (a show's or an event's), or a film/segment copy.
+    Measured by `tag` as `available`/`episodes_available`; an include may still be listed with nothing (handled in
+    `select`)."""
+    if episodic(title["kind"]):
         return bool(title.get("episodes_available"))
     return bool(title.get("available") or title.get("copies"))
 
@@ -141,22 +144,44 @@ def seasons_in_range(title, years, mode):
 
 
 def qualifies_by_year(title, years, mode):
-    """Whether a title is in a channel's years at all (design 6.3): a show with a season begun in range; a film or
-    segment by its year/date. No range: always."""
+    """Whether a title is in a channel's years at all (design 6.3): a show with a season begun in range; an event
+    with an episode that took place in range (its one season can span decades: World Cup classics, 1966–2002); a
+    film or segment by its year/date. No range: always."""
     if years is None:
         return True
     if title["kind"] == "show":
         return bool(seasons_in_range(title, years, mode))
+    if title["kind"] == "event":
+        return any(in_years(event_year(e, title), years) for e in title.get("episodes", []) if not e.get("special"))
     when = title.get("year") or year_of(title.get("date"))
     return in_years(when, years) if when is not None else False
+
+
+def event_year(episode, title):
+    """The year an event's episode took place: its date, else the event's own year."""
+    return year_of(episode.get("aired")) or title.get("year")
+
+
+def event_episode_in(year, years, mode):
+    """Whether an event's episode of `year` is one a channel takes, by its years mode (as seasons are for a show):
+    exclusive only in range, inclusive-pre also before it, inclusive-post also after it, inclusive any (the event
+    qualifying at all is `qualifies_by_year`'s). An undated episode of an undated event comes only with no range."""
+    if years is None or mode == "inclusive":
+        return True
+    if year is None:
+        return False
+    lo, hi = years
+    return (lo is None or year >= lo or mode == "inclusive-pre") and (hi is None or year <= hi or mode == "inclusive-post")
 
 
 def episodes_for(title, ch):
     """A show's episodes for a channel, in order (design 6.5): each kept season's episodes (TVmaze order, then the
     unmatched in today's order), specials only if `specials`, nothing rated above `max_rating`, and for a soap only
-    the episodes aired in the channel's years whatever the mode (R3.10). Only episodes with a copy to watch."""
+    the episodes aired in the channel's years whatever the mode (R3.10); for an event (one season of matches,
+    races or nights) each episode by its own date and the mode. Only episodes with a copy to watch."""
     soap = "Soap" in (title.get("genres") or [])
-    keep = None if soap else seasons_in_range(title, ch["years"], ch["years_mode"])
+    event = title["kind"] == "event"
+    keep = None if soap or event else seasons_in_range(title, ch["years"], ch["years_mode"])
     cap = RATINGS.index(ch["max_rating"]) if ch.get("max_rating") else None
     floor = RATINGS.index(ch["min_rating"]) if ch.get("min_rating") else None
     out = []
@@ -169,6 +194,8 @@ def episodes_for(title, ch):
             if keep is not None and e["season"] not in keep:
                 continue
             if soap and ch["years"] and not in_years(year_of(e.get("aired")), ch["years"]):
+                continue
+            if event and not event_episode_in(event_year(e, title), ch["years"], ch["years_mode"]):
                 continue
         if cap is not None and _too_strong(e, title, cap):
             continue

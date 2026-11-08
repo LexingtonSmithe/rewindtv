@@ -5,6 +5,7 @@ import random
 from .adverts import AD_REEL, COMMERCIAL, FOR_CHILDREN, is_break_reel, tags
 from .adverts import SHORTEST as ADVERT_SHORTEST
 from .adverts import suits as advert_suits
+from .kinds import episodic
 from .text import norm
 
 BREAK_LEN = 180                      # a typical ITV break of the time: about three minutes
@@ -58,8 +59,9 @@ def might_suit(upload, rule):
 
 
 def programme_names(titles):
-    """The names of the catalogue's shows, as compared (norm), for telling whether a tape's title names one."""
-    return {norm(t["name"]) for t in titles or [] if t.get("kind") == "show" and len(norm(t["name"])) >= SHORTEST_NAME}
+    """The names of the catalogue's shows and events, as compared (norm), for telling whether a tape's title names
+    one."""
+    return {norm(t["name"]) for t in titles or [] if episodic(t.get("kind")) and len(norm(t["name"])) >= SHORTEST_NAME}
 
 
 def names_a_programme(title, names):

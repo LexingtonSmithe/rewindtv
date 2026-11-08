@@ -12,6 +12,7 @@ from ..config import ROOT
 from ..store import wikipedia
 from . import listed
 from .copies import pick, usable
+from .kinds import episodic
 from .tags import ESTIMATE_NOTE, PARENT, shown_rating
 from .text import name_key, strip_html
 
@@ -81,7 +82,7 @@ def index_entry(t, found):
             "tags": [genre_label(g) for g in (t.get("genres") or [])[:TOP_TAGS]], "join": joins(t),
             "completeness": pct, "estimated": estimated, "playable": playable(found),
             "listed": bool(t.get("episodes_listed")), "copies": t.get("copies") or 0,
-            "unplaced": len(found.get((None, None), [])) if t["kind"] == "show" else 0}
+            "unplaced": len(found.get((None, None), [])) if episodic(t["kind"]) else 0}
 
 
 def best_copy(cs):
@@ -157,7 +158,7 @@ def title_page(t, found, programme):
         "listed": t.get("episodes_listed"), "available": t.get("episodes_available"),
         **dict(zip(("completeness", "completeness_estimated"), completeness_pct(t, found))),
     }
-    if t["kind"] == "show":
+    if episodic(t["kind"]):   # a show's or an event's episodes
         page["groups"] = episode_groups(t, found)
         page["unplaced"] = len(found.get((None, None), []))   # copies we couldn't put to an episode
     else:
