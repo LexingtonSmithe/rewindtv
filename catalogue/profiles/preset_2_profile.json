@@ -4,6 +4,7 @@
  "_about": "A generated persona (a UK woman born 1975, stereotypical interests): Drama, Soaps, Comedy, Lifestyle/Reality/Music, Films. British backbone via first_shown_on (the four main adult channels), with a few American classics pulled in by include whatever the filters. Genre-driven like preset_1. Not built for scheduling yet: it is an acquisition wishlist for requests. Soaps are exclusive 1985-2005 (continuing shows, so only that window's seasons, not 1960s Coronation Street); the Films channel welcomes Comedy (rom-coms) unlike preset_1's.",
  "settings": {
   "max_share": 0.06,
+  "double_bills": 0.4,
   "films_per_day": 1.5,
   "min_film_gap": 6,
   "max_loop_days": 365,

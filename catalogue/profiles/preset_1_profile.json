@@ -4,6 +4,7 @@
  "_about": "A generated persona (a UK man born 1965, stereotypical interests): Sport, Crime & Action, Films, History & Documentaries, Comedy. British backbone via first_shown_on (the four main adult channels), with a few American classics pulled in by include whatever the filters. Genre-driven, not a hand list (unlike preset_3). Not built for scheduling yet: much of what it wants has no content, so for now its channels (especially the includes) act as an acquisition wishlist for requests. films is only on the Films channel and the Comedy channel; the Films channel is genre-steered (action/crime/thriller/sci-fi) so it isn't all rom-coms.",
  "settings": {
   "max_share": 0.06,
+  "double_bills": 0.4,
   "films_per_day": 1.5,
   "min_film_gap": 6,
   "max_loop_days": 365,

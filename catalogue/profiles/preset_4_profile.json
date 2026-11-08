@@ -4,6 +4,7 @@
  "_about": "A generated persona (a UK girl born 1996, with an older brother born 1990 who nudges her tastes toward WWF and boys' action shows). Broad blended channels in the Classic style - a wide net over 1992-2005 - but with off-brand genres excluded (news, sport, soaps, factual, horror/thriller, crime), plus an audience lean for the child-facing channels. The brother's influence is a dedicated includes channel (wrestling and action cartoons). Not built for scheduling yet; also an acquisition wishlist. nsfw:false and child-safe adverts on the child-facing channels.",
  "settings": {
   "max_share": 0.06,
+  "double_bills": 0.4,
   "films_per_day": 1.5,
   "min_film_gap": 6,
   "max_loop_days": 365,

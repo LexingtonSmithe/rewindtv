@@ -4,6 +4,7 @@
  "_about": "A hand-curated personal profile (the owner, born 1987), built from include lists rather than genre rules: five channels - Primetime, Comedy, Sci-Fi, Variety, Children's - each an explicit list of programmes from the alex/ notes. Includes come in whatever the filters and are kept even with no content yet, so this doubles as an acquisition wishlist. Only Variety carries a year window (1993-2004); the rest are pure includes. Children's is nsfw:false with child-safe adverts. Not built for scheduling yet.",
  "settings": {
   "max_share": 0.06,
+  "double_bills": 0.4,
   "films_per_day": 1.5,
   "min_film_gap": 6,
   "max_loop_days": 365,

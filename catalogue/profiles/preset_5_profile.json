@@ -4,6 +4,7 @@
  "_about": "A pure children's profile, differentiated by age band and live-action/cartoon rather than genre. Teen/YA, Kids Live Action (animated false), Kids Cartoons (animated true), Kids Classics (an earlier era, 1950-1979 exclusive), and Toddler (pre-school). Keyed off the audience tag, the animated flag and year windows. Every channel is nsfw:false with child-safe adverts. Not built for scheduling yet; also an acquisition wishlist (the 1950-1979 channel will be sparse until older content is crawled).",
  "settings": {
   "max_share": 0.06,
+  "double_bills": 0.4,
   "films_per_day": 1.5,
   "min_film_gap": 6,
   "max_loop_days": 365,
