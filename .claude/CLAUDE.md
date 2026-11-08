@@ -350,6 +350,35 @@ takes a list of already-known titles and does the archive search only, stamping 
 output files and `.agents/` are gitignored. Reuses `match`/`listings_tv`/`programme_search`/`classify` primitives,
 never triggers a crawl.
 
+## Requesting by link (`tools/rewind/services/link_request.py`; spec `.kiro/specs/link-request/`)
+
+The owner can add a title by pasting an archive.org link, **from the back office only**: there's no list file and no
+command (owner, 8 Nov 2026). `save_one(request, hand_map)` saves one request, or refuses it with a reason and writes
+nothing.
+
+- **The request** (`library/link_requests.py`): `LinkRequest(link, identifier, file, kind, listing, title, spot,
+  labels, overrides, wikipedia)`. Kinds are show (a TVmaze listing and a series/episode), film (a TMDB id) and
+  **event** (a match, a fight, a stand-up special, a concert). `check` tests every field offline against the lookups;
+  first shown on folds through tag's network table ("Sky Box Office" is Sky One).
+- **Events** (migration 15): kind `event`, an `events` row (listing ids, format), one season of episodes found by
+  who and the date (`titles.event_fold`), never by number, so an earlier match renumbers the rest and the copies
+  follow. A listed event (TMDB lists most stand-up specials as films: the owner overrides the kind) is tagged from
+  its details; an unlisted one from the owner's values, rating `U*` and audience family guessed unless given.
+  `library/kinds.py` `episodic` is "has episodes" (show or event); `kind == "show"` still means "a TV series with a
+  TVmaze listing".
+- **The file** (`steps/find_links.py`, `steps/files.py`): a link may name the file; an item of one playable video
+  takes it; several ask for the file. It must play and be in English.
+- **The title** (`library/link_titles.py`): built in memory (a held title loaded, not rebuilt, keeping its
+  provenance), labelled by the tag rules, scored, Wikipedia best-effort, and checked by `library/schedulable.py`:
+  anything the scheduler reads that's missing refuses the save.
+- **One transaction:** item and file, link state, title, one copy with method `hand-link`, `loudness_check =
+  false`, and an `owner_requests` row (the request as made, its labels as stored, its overrides). A repeat is `held`
+  and changes nothing; a second upload of the same match adds a copy, not an episode.
+- **The owner's values win:** tag reads them back from `owner_requests` and lays them over
+  `corrections/titles.json` field by field, so a later `tag` keeps them; a clash is listed in the tag report's "To
+  check". Values are stored as `hand-link` on an unlisted event, `hand` for an override.
+- It never runs `retire`, `request`, `schedule` or `site`; the next `schedule` picks the title up.
+
 ## Viewer reports (`web/src/tv/report.ts`, `web/functions/api/report.ts`, `tools/rewind/reports.py`)
 
 - "Report Issue" sits at the foot of P301 with a fixed list (`REASONS` in `web/src/lib/reports.ts`, mirrored in
