@@ -2,16 +2,17 @@ import { fmtTime } from '../lib/format';
 import { type At, type Schedule, type Slot, nowSec, sourceUrl } from '../lib/schedule';
 import { byId } from '../lib/dom';
 import type { Screen } from './screen';
+import { CATCH_UP_RATE, NEAR_ENOUGH, SEEK_IF_BEHIND, bufferedAhead, fixFor, isStruggling } from './drift';
 
 const LOAD_TIMEOUT = 45_000; // archive.org can take 20s to answer and as long again to seek into a big file
 const MIN_SNOW = 700;
 const RETRY_AFTER = 120_000; // archive.org has the odd bad minute: a failed file is tried again after this
 const CUE_AHEAD = 15;
-// Keeping in step with the clock. A seek on archive.org takes seconds, so small gaps are closed by playing a
-// little faster or holding the picture, and only a big one by seeking again.
-const CATCH_UP_RATE = 1.25; // pitch-corrected, so it sounds like a slightly brisk tape rather than chipmunks
-const SEEK_IF_BEHIND = 30;
-const NEAR_ENOUGH = 0.75;
+// Tuning in: keep the snow up until this many seconds have downloaded (or for PREROLL_WAIT at most), so a long
+// file doesn't start on a sliver and stall at once. The file is asked for PREROLL_LEAD further on to allow for it.
+const PREROLL = 4;
+const PREROLL_WAIT = 8_000;
+const PREROLL_LEAD = 2;
 
 /**
  * Plays a channel's schedule in step with the clock. Two video elements: the one on screen, and a hidden standby
@@ -39,6 +40,10 @@ export class Player {
   private seekStarted = 0;
   private holdUntil = 0;
   private lastSeek = 0;
+  /** A jump within what's downloaded: instant, so it mustn't count towards seekLag. */
+  private quickSeek = false;
+  /** When playback stalled for want of data (ms), to tell a connection that can't keep up. */
+  private stalls: number[] = [];
 
   constructor(private readonly screen: Screen) {
     for (const v of [this.video, this.standby]) {
@@ -50,7 +55,14 @@ export class Player {
         else if (left < CUE_AHEAD) this.cueNext();
       });
       v.addEventListener('ended', () => v === this.video && this.tune());
-      v.addEventListener('seeking', () => (this.seekStarted = performance.now()));
+      v.addEventListener('seeking', () => {
+        this.seekStarted = this.quickSeek ? 0 : performance.now();
+        this.quickSeek = false;
+      });
+      v.addEventListener('waiting', () => {
+        if (v !== this.video || v.seeking || this.screen.snowing) return;
+        this.stalls = [...this.stalls, Date.now()].slice(-10);
+      });
       v.addEventListener('seeked', () => {
         if (v !== this.video || !this.seekStarted) return;
         const took = (performance.now() - this.seekStarted) / 1000;
@@ -129,12 +141,12 @@ export class Player {
     this.screen.snow(true);
     const file = `${at.slot.id}/${at.slot.file}`;
     if (video.dataset.file === file && video.readyState >= 1)
-      this.seek(at); // same file: just seek
+      this.seek(at, PREROLL_LEAD); // same file: just seek
     else {
       // Ask for the file from where the clock will be once it arrives (a media fragment), so the browser
       // doesn't start from the beginning and seek afterwards.
       video.dataset.file = file;
-      video.src = `${sourceUrl(at.slot)}#t=${this.aim(at).toFixed(1)}`;
+      video.src = `${sourceUrl(at.slot)}#t=${this.aim(at, PREROLL_LEAD).toFixed(1)}`;
       video.load();
     }
     this.loadTimer = window.setTimeout(() => this.fail('timeout'), LOAD_TIMEOUT);
@@ -145,12 +157,27 @@ export class Player {
       // It can't reach where the clock is, so it gets the test card rather than playing from the beginning.
       if (video.duration + 5 < this.offsetIn(at)) return this.fail('the file is shorter than its listing', true);
       // In case the fragment wasn't honoured, or the load was slow: aim again from now.
-      if (Math.abs(video.currentTime - this.aim(at)) > this.seekLag + 2) this.seek(at);
+      if (Math.abs(video.currentTime - this.aim(at, PREROLL_LEAD)) > this.seekLag + 2) this.seek(at, PREROLL_LEAD);
     };
-    video.oncanplay = video.onseeked = () => {
+    let prerolling = false;
+    let waited = false;
+    const start = () => {
       if (this.current !== at || video.readyState < 3 || video.seeking) return;
+      // A few seconds in hand before the snow lifts (fewer near the file's end), or PREROLL_WAIT, whichever is first.
+      const wanted = Math.min(PREROLL, video.duration - video.currentTime - 0.5);
+      if (!waited && bufferedAhead(video.buffered, video.currentTime) < wanted) {
+        if (!prerolling) {
+          prerolling = true;
+          clearTimeout(this.loadTimer);
+          this.loadTimer = window.setTimeout(() => {
+            waited = true;
+            start();
+          }, PREROLL_WAIT);
+        }
+        return;
+      }
       clearTimeout(this.loadTimer);
-      video.onloadedmetadata = video.oncanplay = video.onseeked = null;
+      video.onloadedmetadata = video.oncanplay = video.onseeked = video.onprogress = null;
       // Landed ahead of the clock: keep the snow up until it catches up, then go. Behind: go now, and
       // keepInStep() plays a little faster until it's level.
       const ahead = video.currentTime - this.offsetIn(at);
@@ -161,6 +188,8 @@ export class Player {
         this.screen.snow(false);
       }, wait);
     };
+    // progress too: while prerolling, each new piece downloaded may be enough.
+    video.oncanplay = video.onseeked = video.onprogress = start;
     video.onerror = () => this.fail('error');
     this.standby.onerror = null;
   }
@@ -170,26 +199,28 @@ export class Player {
     return (at.slot.start ?? 0) + Math.max(0, Math.min(nowSec() + ahead - at.startsAt, at.slot.duration - 1));
   }
 
-  /** Where to seek to: where the clock will be by the time the seek lands. */
-  private aim(at: At): number {
-    return this.offsetIn(at, this.seekLag);
+  /** Where to seek to: where the clock will be by the time the seek lands (plus any lead for prerolling). */
+  private aim(at: At, lead = 0): number {
+    return this.offsetIn(at, this.seekLag + lead);
   }
 
-  private seek(at: At): void {
+  private seek(at: At, lead = 0): void {
     this.lastSeek = Date.now();
-    this.video.currentTime = this.aim(at);
+    this.video.currentTime = this.aim(at, lead);
   }
 
   /**
-   * Once a second: how far the picture is from where the clock says it should be, and the gentlest fix. Ahead:
-   * hold the picture until the clock catches up. A little behind: play a little faster. Far behind (a long stall):
-   * seek again, though not while a seek is still going.
+   * Once a second: how far the picture is from where the clock says it should be, and the gentlest fix (`fixFor`).
+   * Ahead: hold the picture until the clock catches up. Behind: jump if the clock's point has downloaded already;
+   * play a little faster only with plenty in hand; seek only when far behind, and on a connection that keeps stalling
+   * run late instead, since a seek starts the download again.
    */
   private keepInStep(): void {
     const at = this.current;
     const v = this.video;
     if (!at || !this.tunedIn || v.seeking || v.readyState < 2 || this.screen.snowing) return;
-    const drift = v.currentTime - this.offsetIn(at); // + ahead, - behind
+    const target = this.offsetIn(at);
+    const drift = v.currentTime - target; // + ahead, - behind
     if (this.holdUntil) {
       if (Date.now() >= this.holdUntil) {
         this.holdUntil = 0;
@@ -200,9 +231,21 @@ export class Player {
     if (drift > NEAR_ENOUGH * 2 && !v.paused) {
       v.pause();
       this.holdUntil = Date.now() + drift * 1000;
-    } else if (drift < -SEEK_IF_BEHIND && Date.now() - this.lastSeek > SEEK_IF_BEHIND * 1000) this.seek(at);
-    else if (drift < -NEAR_ENOUGH) v.playbackRate = CATCH_UP_RATE;
-    else v.playbackRate = 1;
+      return;
+    }
+    const now = Date.now();
+    const fix = fixFor(
+      drift,
+      bufferedAhead(v.buffered, v.currentTime),
+      bufferedAhead(v.buffered, target),
+      now - this.lastSeek > SEEK_IF_BEHIND * 1000,
+      isStruggling(this.stalls, now),
+    );
+    if (fix === 'jump') {
+      this.quickSeek = true;
+      v.currentTime = target;
+    } else if (fix === 'seek') this.seek(at);
+    v.playbackRate = fix === 'fast' ? CATCH_UP_RATE : 1;
   }
 
   private play(): void {
