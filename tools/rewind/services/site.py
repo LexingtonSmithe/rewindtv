@@ -14,6 +14,7 @@ def run(out=None):
     items = {t.get("key", t["id"]): t for t in bridge.legacy_items()}
     found = copies(bridge.legacy_matches(), items)
     titles = bridge.legacy_titles(completeness=completeness)
-    n = site_catalogue.write(titles, found, out)
+    durations = {k: t.get("duration") for k, t in items.items()}
+    n = site_catalogue.write(titles, found, out, durations=durations)
     print(f"Catalogue page: {n} titles -> {out or site_catalogue.OUT}", file=sys.stderr)
     return n

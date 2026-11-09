@@ -394,3 +394,15 @@ def test_a_tape_with_no_title_is_listed_by_its_key():
     got = listing({}, [], [{"id": "20.12.2005", "title": None, "year": 2005}], [], [], 1)
     assert [(e["key"], e["name"]) for e in got] == [("20.12.2005", "20.12.2005")]
 
+
+
+def test_preset_totals_count_each_thing_once_with_events_and_tapes_as_specials():
+    from rewind.services.schedule import merge_listings, preset_totals
+    show = {"key": "S", "name": "S", "kind": "show", "episodes": 10, "hours": 5.0}
+    event = {"key": "E", "name": "E", "kind": "show", "episodes": 2, "hours": 4.0, "event": True}
+    news = {"key": "N", "name": "N", "kind": "news", "episodes": 3, "hours": 1.5}
+    tape = {"key": "t", "name": "t", "kind": "tape", "episodes": 1, "hours": 1.0}
+    film = {"key": "Film: F", "name": "F", "kind": "film", "episodes": 1, "hours": 2.0}
+    reel = {"key": "r", "name": "r", "kind": "reel", "episodes": 1, "hours": 0.1}
+    entries = merge_listings({1: [show, event, news, tape, film], 2: [show, film, reel]})
+    assert preset_totals(entries) == {"films": 1, "programmes": 2, "episodes": 13, "specials": 3, "hours": 14}

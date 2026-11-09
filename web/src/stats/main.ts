@@ -4,6 +4,7 @@ import '../styles/base.css';
 import '../styles/stats.css';
 import { byId, el, headerMenu, startClock } from '../lib/dom';
 import { dataUrl } from '../lib/profile';
+import { type Totals, tile, totalTiles } from '../lib/tiles';
 
 interface ChannelStats {
   number: number;
@@ -11,6 +12,9 @@ interface ChannelStats {
   programmes: number;
   episodes: number;
   episode_hours: number;
+  /** Events' nights and off-air tapes; absent in stats written before specials, which had only the tapes. */
+  specials?: number;
+  special_hours?: number;
   tapes: number;
   tape_hours: number;
   films: number;
@@ -20,11 +24,8 @@ interface ChannelStats {
 
 interface Stats {
   updated: string;
-  hours: number;
-  episodes: number;
-  programmes: number;
-  films: number;
-  tapes: number;
+  /** What this preset shows, each thing once; absent in stats written before it. */
+  preset?: Totals;
   channels: ChannelStats[];
 }
 
@@ -41,25 +42,13 @@ function row(cells: (string | [string, string])[], header = false): HTMLTableRow
   return tr;
 }
 
-function tile(value: string, label: string): HTMLElement {
-  const t = el('div', 'tile');
-  t.append(el('b', '', value), el('span', '', label));
-  return t;
-}
-
 function show(s: Stats): void {
   byId('updated').textContent =
     `updated ${new Date(s.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
-  byId('tiles').replaceChildren(
-    tile(fmt(s.hours), 'hours of television'),
-    tile(fmt(s.episodes), 'episodes'),
-    tile(fmt(s.programmes), 'programmes'),
-    tile(fmt(s.films), 'films'),
-    tile(fmt(s.tapes), 'off-air tapes'),
-  );
+  byId('tiles').replaceChildren(...(s.preset ? totalTiles(s.preset) : [tile('–', 'run schedule again')]));
 
   byId('channels').replaceChildren(
-    row(['Ch', 'On air', ['Loop', 'n'], ['Shows', 'n'], ['Episodes', 'n'], ['Tapes', 'n'], ['Films', 'n']], true),
+    row(['Ch', 'On air', ['Loop', 'n'], ['Shows', 'n'], ['Episodes', 'n'], ['Specials', 'n'], ['Films', 'n']], true),
     ...s.channels.map((c) =>
       row([
         [String(c.number), 'ch'],
@@ -67,7 +56,7 @@ function show(s: Stats): void {
         [`${c.loop_days} days`, 'n'],
         [fmt(c.programmes), 'n'],
         [`${fmt(c.episodes)} (${fmt(c.episode_hours)}h)`, 'n'],
-        [`${fmt(c.tapes)} (${fmt(c.tape_hours)}h)`, 'n'],
+        [`${fmt(c.specials ?? c.tapes)} (${fmt(c.special_hours ?? c.tape_hours)}h)`, 'n'],
         [fmt(c.films), 'n'],
       ]),
     ),

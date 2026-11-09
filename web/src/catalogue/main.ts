@@ -18,6 +18,7 @@ import {
   nameKey,
   titlesUrl,
 } from '../lib/titles';
+import { type Totals, totalTiles } from '../lib/tiles';
 import { type Entry, type Filter, favKeyOf, passesFilters } from './filters';
 
 /** One line of a profile's listings.json: what its channels show (its own kinds: show, news, film, tape, reel) */
@@ -249,11 +250,14 @@ function join(titles: TitleSummary[], listing: ListingEntry[]): Entry[] {
 
 async function load(): Promise<void> {
   const [titles, listings] = await Promise.all([
-    fetch(titlesUrl('catalogue.json')).then((r) => r.json() as Promise<{ titles: TitleSummary[] }>),
+    fetch(titlesUrl('catalogue.json')).then((r) => r.json() as Promise<{ titles: TitleSummary[]; totals?: Totals }>),
     fetch(dataUrl('listings.json'))
       .then((r) => r.json() as Promise<{ entries: ListingEntry[] }>)
       .catch(() => ({ entries: [] as ListingEntry[] })),
   ]);
+  const totals = byId('totals');
+  if (titles.totals) totals.replaceChildren(...totalTiles(titles.totals));
+  totals.hidden = !titles.totals;
   entries = join(titles.titles, listings.entries);
   render();
   // Then when each is next on: every channel's loop, from now

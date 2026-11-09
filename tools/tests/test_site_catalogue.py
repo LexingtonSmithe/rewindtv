@@ -84,3 +84,20 @@ def test_completeness_agrees_with_what_there_is_to_watch():
     # Nothing to measure against: a point per copy to watch, all of it from 100 up, and a guess
     assert pct(show, {(None, None): [good] * 25 + [broken]}) == (25, True)      # Live & Kicking
     assert pct({"kind": "show", "episodes_listed": None}, {(None, None): [good] * 140}) == (100, True)
+
+
+def test_totals_count_what_there_is_to_watch():
+    film = {"key": "film:a", "kind": "film", "name": "A"}
+    tape = {"key": "seg:t", "kind": "segment", "name": "T"}
+    match = {"key": "event:m", "kind": "event", "name": "M"}
+    nothing = {"key": "film:z", "kind": "film", "name": "Z"}
+    found = {
+        RED_DWARF["key"]: FOUND,   # two episodes that may play, and an unplaced copy left out
+        film["key"]: {(None, None): [{"item": "f", "playable": True}]},
+        tape["key"]: {(None, None): [{"item": "t", "playable": None}]},
+        match["key"]: {(1, 1): [{"item": "m1", "playable": True}], (1, 2): [{"item": "m2", "playable": False}]},
+        nothing["key"]: {(None, None): [{"item": "z", "playable": False}]},
+    }
+    durations = {"a": 1800, "c": 1800, "d": 99999, "f": 5400, "t": 1800, "m1": 3600}
+    got = site_catalogue.totals([RED_DWARF, film, tape, match, nothing], found, durations)
+    assert got == {"films": 1, "programmes": 1, "episodes": 2, "specials": 2, "hours": 4}

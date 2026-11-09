@@ -167,10 +167,42 @@ def title_page(t, found, programme):
     return page
 
 
-def write(titles, found, out=None, stored=None, hand=None):
+def totals(titles, found, durations):
+    """The catalogue page's number cards: what there is to watch across the whole catalogue. Films and programmes
+    with a copy that may play, the programmes' episodes with one, specials (an event's nights with one, and every
+    off-air tape held as a segment) and the hours of all of it, one copy a spot (the one that would play, `pick`;
+    a programme's copies that couldn't be put to an episode left out). `durations`: {item key: seconds}."""
+    films = programmes = episodes = specials = 0
+    seconds = 0.0
+    for t in titles:
+        by_spot = found.get(t["key"], {})
+        kind = page_type(t)
+        spots = {s: cs for s, cs in by_spot.items() if any(usable(c) for c in cs)}
+        if episodic(t["kind"]):
+            spots.pop((None, None), None)
+        if not spots:
+            continue
+        if kind == "film":
+            films += 1
+        elif kind == "segment":
+            specials += 1
+        elif kind == "event":
+            specials += len(spots)
+        else:
+            programmes += 1
+            episodes += len(spots)
+        for cs in spots.values():
+            best = pick(cs)
+            seconds += (durations.get(best["item"]) or 0) if best else 0
+    return {"films": films, "programmes": programmes, "episodes": episodes, "specials": specials,
+            "hours": round(seconds / 3600)}
+
+
+def write(titles, found, out=None, stored=None, hand=None, durations=None):
     """Write the index and every title's page; titles no longer here lose theirs. Returns how many. What the
     programme lists say of each title comes from listed.entry_of, from its Wikipedia-list entries read all at once
-    (`stored`, {key: entry}, read here if None) and the hand lists (`hand`, likewise)."""
+    (`stored`, {key: entry}, read here if None) and the hand lists (`hand`, likewise). The index carries the
+    catalogue's `totals`, its hours from `durations` ({item key: seconds}; none given, 0)."""
     out = out or OUT
     stored = wikipedia.entries() if stored is None else stored
     hand = listed.hand_entries() if hand is None else hand
@@ -188,6 +220,7 @@ def write(titles, found, out=None, stored=None, hand=None):
         if old.name not in keep:
             old.unlink()
     index.sort(key=lambda e: e["name"].lower())
-    (out / "catalogue.json").write_text(json.dumps({"titles": index}, ensure_ascii=False, separators=(",", ":")),
+    (out / "catalogue.json").write_text(json.dumps({"totals": totals(titles, found, durations or {}),
+                                                    "titles": index}, ensure_ascii=False, separators=(",", ":")),
                                         encoding="utf-8")
     return len(index)

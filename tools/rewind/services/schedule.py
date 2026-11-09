@@ -212,7 +212,7 @@ def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_t
         if only in (None, number):
             channels[number] = schedule(cat, ch, seed, loudness, loudness_target, titles=titles, copies=copies)
             by_channel[number] = channels[number].pop("listing")
-    write_listings(listings_path, by_channel)
+    entries = write_listings(listings_path, by_channel)
     # The numbers on the about page
     ok = [t for t in items if t["status"] == "ok" and t.get("playable") is not False]
     years = [y for t in ok for y in [t.get("year")] if isinstance(y, int) and 1950 < y < 2030]
@@ -221,6 +221,8 @@ def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_t
         "updated": cat.get("updated"),
         # When this run rebuilt the loop (R6): the web client wipes a preset's favourites when this changes.
         "built": built,
+        # The stats page's tiles: what this preset shows, each thing once however many channels show it
+        "preset": preset_totals(entries),
         # What the catalogue holds (R7.2): its titles, their copies, and the copies confirmed playable
         "titles": len(titles),
         "copies": len(every_copy),
@@ -518,15 +520,21 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         print("  Warning: more than an hour a day off air beyond the channel's closed hours: it needs more programmes.",
               file=sys.stderr)
 
-    # For the about page
+    # For the stats page. Specials are events (a match, a fight, a stand-up night) and off-air tapes; programmes and
+    # episodes are the rest.
     programme_air = sum(aired[n] for n in by_prog) or 1
+    events = {n for n, q in by_prog.items() if is_event(q)}
+    shows = {n: q for n, q in by_prog.items() if n not in events}
+    special_items = [t for n in events for t in by_prog[n]] + list(tapes)
     return {
         "number": number,
         "loop_days": days,
         "hours_on_air": round((end - off_air) / 3600),
-        "programmes": len(by_prog),
-        "episodes": sum(len(q) for q in by_prog.values()),
-        "episode_hours": round(sum(t["duration"] for q in by_prog.values() for t in q) / 3600),
+        "programmes": len(shows),
+        "episodes": sum(len(q) for q in shows.values()),
+        "episode_hours": round(sum(t["duration"] for q in shows.values() for t in q) / 3600),
+        "specials": len(special_items),
+        "special_hours": round(sum(t["duration"] for t in special_items) / 3600),
         "tapes": len(tapes),
         "tape_hours": round(sum(t["duration"] for t in tapes) / 3600),
         "films": len(films),
@@ -543,17 +551,46 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     }
 
 
-def write_listings(path, by_channel):
-    """listings.json for the catalogue page: every channel's listing, and the same thing shown on several
-    channels (a film, say) merged into one entry with all its channel numbers."""
+def is_event(queue):
+    """Whether a programme's queue is an event's nights (its title's kind, carried on the media's PanelInfo)."""
+    return bool(queue) and (queue[0].get("info") or {}).get("kind") == "event"
+
+
+def merge_listings(by_channel):
+    """Every channel's listing as one list, the same thing shown on several channels (a film, say) merged into one
+    entry with all its channel numbers."""
     merged = {}
     for number in sorted(by_channel):
         for e in by_channel[number]:
             m = merged.setdefault((e["kind"], e["key"]), {**e, "channels": []})
             m["channels"] = sorted(set(m["channels"]) | {number})
+    return sorted(merged.values(), key=lambda e: e["name"].lower())
+
+
+def preset_totals(entries):
+    """The preset's own numbers for the stats page's tiles, from its merged listing so a programme or film on two
+    channels counts once: films, programmes and their episodes, specials (events' nights and off-air tapes) and the
+    hours of all of them (adverts and continuity left out). A listing written before entries carried hours adds 0."""
+    shows = [e for e in entries if e["kind"] in ("show", "news") and not e.get("event")]
+    specials = [e for e in entries if e["kind"] == "tape" or (e["kind"] == "show" and e.get("event"))]
+    films = [e for e in entries if e["kind"] == "film"]
+    return {
+        "films": len(films),
+        "programmes": len(shows),
+        "episodes": sum(e["episodes"] for e in shows),
+        "specials": sum(e["episodes"] for e in specials),
+        "hours": round(sum(e.get("hours", 0) for e in shows + specials + films)),
+    }
+
+
+def write_listings(path, by_channel):
+    """listings.json for the catalogue page: every channel's listing, and the merged entries (`merge_listings`).
+    Returns the merged entries."""
+    entries = merge_listings(by_channel)
     path.write_text(json.dumps({"channels": {str(n): v for n, v in sorted(by_channel.items())},
-                                "entries": sorted(merged.values(), key=lambda e: e["name"].lower())},
+                                "entries": entries},
                                ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return entries
 
 
 def listing(by_prog, news, tapes, films, pieces, number):
@@ -566,11 +603,18 @@ def listing(by_prog, news, tapes, films, pieces, number):
     bulletins = {}
     for t in news:
         bulletins.setdefault(t["programme"], []).append(t)
-    out = [{"key": n, "name": n, "kind": "show", "year": first_year(q), "episodes": len(q)} for n, q in by_prog.items()]
-    out += [{"key": n, "name": n, "kind": "news", "year": first_year(q), "episodes": len(q)} for n, q in bulletins.items()]
-    out += [{"key": t["id"], "name": t["title"], "kind": "tape", "year": t.get("year"), "episodes": 1} for t in tapes]
+    def hours(items):
+        return round(sum(t.get("duration") or 0 for t in items) / 3600, 2)
+
+    # (an event stays kind "show", which the catalogue page finds it by, marked `event` for the stats' specials)
+    out = [{"key": n, "name": n, "kind": "show", "year": first_year(q), "episodes": len(q), "hours": hours(q),
+            **({"event": True} if is_event(q) else {})} for n, q in by_prog.items()]
+    out += [{"key": n, "name": n, "kind": "news", "year": first_year(q), "episodes": len(q), "hours": hours(q)}
+            for n, q in bulletins.items()]
+    out += [{"key": t["id"], "name": t["title"], "kind": "tape", "year": t.get("year"), "episodes": 1,
+             "hours": hours([t])} for t in tapes]
     out += [{"key": f"Film: {film_label(f)}", "name": film_name(f), "kind": "film", "year": f.get("year"),
-             "episodes": 1} for f in films]
+             "episodes": 1, "hours": hours([f])} for f in films]
     reels = {p["reel"]["id"]: p["reel"] for p in pieces}
     out += [{"key": r["id"], "name": r["title"], "kind": "reel", "year": r.get("year"), "episodes": 1} for r in reels.values()]
     for e in out:
