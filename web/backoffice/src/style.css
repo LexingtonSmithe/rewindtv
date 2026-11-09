@@ -225,6 +225,35 @@ button.save {
   margin: 0.25rem 0;
 }
 
+/* Find's results: TV OR Film, side by side (stacked when narrow). */
+.columns {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.columns h3 {
+  margin: 0.5rem 0 0;
+  color: var(--warn);
+}
+
+.columns .or {
+  align-self: center;
+  font-weight: bold;
+  color: var(--accent);
+}
+
+@media (width <= 50rem) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.picked-line {
+  font-weight: bold;
+}
+
 .candidates li.picked > button:first-child {
   background: var(--good);
 }

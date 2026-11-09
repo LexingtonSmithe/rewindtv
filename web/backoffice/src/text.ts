@@ -1,7 +1,6 @@
 // How the back office words things: plain, short, teletext style, British English.
 import type { Candidate, Channel } from './types';
 
-const SOURCE_NAMES: Record<string, string> = { tvmaze: 'TVmaze', 'tmdb-movie': 'TMDB', 'tmdb-tv': 'TMDB' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** A video's length: "28:45", or "1:52:30" from an hour. */
@@ -30,12 +29,6 @@ export function clockText(seconds: number): string {
 export function years(from: number | null, to: number | null): string {
   if (from === null) return '';
   return to === null ? `${from}–` : to === from ? String(from) : `${from}–${to}`;
-}
-
-/** One candidate as the listing step shows it: "Red Dwarf (1988–2020) GB · TVmaze". */
-export function candidateLine(c: Candidate): string {
-  const y = years(c.years[0], c.years[1]);
-  return [c.name + (y ? ` (${y})` : ''), c.country, SOURCE_NAMES[c.source] ?? c.source].filter(Boolean).join(' · ');
 }
 
 export function heldNote(c: Candidate): string {

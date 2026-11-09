@@ -129,17 +129,42 @@ describe('the find step', () => {
     expect(manual.textContent).toContain('No results for your title, would you like to add manually?');
   });
 
-  it('lists each candidate with its kind', async () => {
+  it('lists TV and films in two columns, OR between them', async () => {
     const { api } = fakeApi();
     const app = new App(api, { searchDelay: 0, previewDelay: 0, pollDelay: 0 });
     const find = new FindStep(app);
     await app.search('Red Dwarf', null);
     find.update(app.view);
-    const buttons = [...find.root.querySelectorAll('.candidates button')].map((b) => b.textContent);
-    expect(buttons).toEqual([
-      'Film: Billy Connolly: Live in Dublin 2002 (2002) · TMDB',
-      'TV show: Red Dwarf (1988–2020) · GB · TVmaze',
+    const columns = [...find.root.querySelectorAll('.columns .column')].map((col) => [
+      col.querySelector('h3')!.textContent,
+      ...[...col.querySelectorAll('button')].map((b) => b.textContent),
     ]);
+    expect(columns).toEqual([
+      ['TV', 'Red Dwarf, 1988–2020'],
+      ['Film', 'Billy Connolly: Live in Dublin 2002, 2002'],
+    ]);
+    expect(find.root.querySelector('.columns .or')!.textContent).toBe('OR');
+  });
+
+  it('folds the results away once one is picked, and Change opens them again', async () => {
+    const { api } = fakeApi();
+    const app = new App(api, { searchDelay: 0, previewDelay: 0, pollDelay: 0 });
+    const find = new FindStep(app);
+    app.subscribe((view) => find.update(view));
+    await app.search('Red Dwarf', null);
+    find.update(app.view);
+    const results = find.root.querySelector('.results') as HTMLElement;
+    const picked = find.root.querySelector('.picked-line') as HTMLElement;
+    expect(results.hidden).toBe(false);
+    (find.root.querySelector('.columns .column button') as HTMLButtonElement).click();
+    await Promise.resolve();
+    find.update(app.view);
+    expect(results.hidden).toBe(true);
+    expect(picked.hidden).toBe(false);
+    expect(picked.textContent).toContain('TV: Red Dwarf, 1988–2020');
+    (picked.querySelector('button') as HTMLButtonElement).click();
+    expect(results.hidden).toBe(false);
+    expect(picked.hidden).toBe(true);
   });
 });
 
