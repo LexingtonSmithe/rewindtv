@@ -1,7 +1,8 @@
 /* The themes (P400, customise.html): each is one block of the role tokens in base.css, set by <html data-theme>.
    Theme 1 is the teletext look, the :root values, so it has no block. Each theme also maps the teletext palette
    (--tt-*), which the guides and the TV's controls still draw from, keeping its roles: blue and blue-dark are dark
-   enough for white text on them, cyan, yellow and green bright enough to read on black, red takes white text.
+   enough for white text on them, cyan, yellow and green bright enough to read on black, red and film take white text. Ratings keep their own colours in
+   every theme (title.css).
    The teletext screens (panels) stay dark in every theme; light themes are light around them. */
 
 /* Theme 2: off-white, red and beige */
@@ -13,10 +14,13 @@
   --tt-green: #ff7a6b;
   --tt-red: #e0342c;
   --tt-magenta: #9a6a3a;
+  --tt-film: #6b5530;
   --bg: #e9e4d8;
   --page-text: #5a4a3a;
   --text: #f4efe4;
   --text-muted: #d8c7a5;
+  --text-dim: #b8a98c;
+  --text-faint: #6e6253;
   --accent: #f0dfb8;
   --link: #ff6b5e;
   --header-bg: #c8102e;
@@ -42,10 +46,13 @@
   --tt-green: #39ff14;
   --tt-red: #b8261a;
   --tt-magenta: #2f6b3a;
+  --tt-film: #2d4a12;
   --bg: #040805;
   --page-text: #5fbf3f;
   --text: #c8f5c0;
   --text-muted: #6fdc5a;
+  --text-dim: #7fae78;
+  --text-faint: #3f6a3a;
   --accent: #a8ff1a;
   --link: #7dff4a;
   --header-bg: #0f2a14;
@@ -71,10 +78,13 @@
   --tt-green: #ffe680;
   --tt-red: #e2231a;
   --tt-magenta: #8a4b0f;
+  --tt-film: #8a4b0f;
   --bg: #0a0806;
   --page-text: #f2b705;
   --text: #fff;
   --text-muted: #f5a623;
+  --text-dim: #c9a46a;
+  --text-faint: #6e5a3a;
   --accent: #ffcf00;
   --link: #ff8a3d;
   --header-bg: #c4161c;
@@ -100,10 +110,13 @@
   --tt-green: #ff8fab;
   --tt-red: #e0284f;
   --tt-magenta: #c2185b;
+  --tt-film: #6e1f5c;
   --bg: #f9d5e2;
   --page-text: #8a2c4f;
   --text: #fff0f5;
   --text-muted: #ffb6c8;
+  --text-dim: #d9a3b6;
+  --text-faint: #7a4a5c;
   --accent: #fff;
   --link: #ff8fab;
   --header-bg: #e75480;
@@ -129,11 +142,14 @@
   --tt-green: #9fbf7a;
   --tt-red: #7a1f26;
   --tt-magenta: #5a3a22;
+  --tt-film: #4a2e1a;
   --bg: #2a1a10;
   --bg-image: linear-gradient(100deg, #2a1a10, #3a2414 30%, #2a1a10 55%, #33200f 80%, #2a1a10);
   --page-text: #c9a66b;
   --text: #efe3c8;
   --text-muted: #c9a66b;
+  --text-dim: #a89070;
+  --text-faint: #5e4c38;
   --accent: #d4af6a;
   --link: #b8c98a;
   --header-bg: #1f3d2b;
@@ -159,10 +175,13 @@
   --tt-green: #e8823a;
   --tt-red: #b5462a;
   --tt-magenta: #7a3f1d;
+  --tt-film: #7a3f1d;
   --bg: #3b2414;
   --page-text: #e0a526;
   --text: #f6e7c1;
   --text-muted: #9cc3e6;
+  --text-dim: #c9b48a;
+  --text-faint: #6e5a40;
   --accent: #e3a82b;
   --link: #f08a3c;
   --header-bg: #2f5d8a;
@@ -188,10 +207,13 @@
   --tt-green: #39ff14;
   --tt-red: #ff2e93;
   --tt-magenta: #ff6a00;
+  --tt-film: #c4007a;
   --bg: #1a0638;
   --page-text: #00f0ff;
   --text: #fff;
   --text-muted: #00f0ff;
+  --text-dim: #b9a3e0;
+  --text-faint: #5e4a8a;
   --accent: #fff200;
   --link: #39ff14;
   --header-bg: #ff2e93;
@@ -217,10 +239,13 @@
   --tt-green: #e066ff;
   --tt-red: #ff073a;
   --tt-magenta: #7a00cc;
+  --tt-film: #8a0f3c;
   --bg: #050008;
   --page-text: #c77dff;
   --text: #f3e8ff;
   --text-muted: #c77dff;
+  --text-dim: #a98cc9;
+  --text-faint: #5a3f7a;
   --accent: #ff2a6d;
   --link: #e066ff;
   --header-bg: #3c0a6b;

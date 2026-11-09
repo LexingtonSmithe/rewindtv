@@ -45,15 +45,20 @@ p.tags .tag.subject {
 }
 .facts dd {
   margin: 0;
-  color: #fff;
+  color: var(--text);
 }
+/* A rating in the standard certificate colours, the same in every theme: U green, PG yellow, 12 orange, 15 pink,
+   18 red */
 .rating {
   display: inline-block;
   min-width: 2.4ch;
   text-align: center;
   padding: 0 4px;
   color: #000;
-  background: var(--tt-green);
+  background: #20e020;
+}
+.rating.rPG {
+  background: #f0f000;
 }
 .rating.r12 {
   background: #f09000;
@@ -62,7 +67,7 @@ p.tags .tag.subject {
   background: #f04080;
 }
 .rating.r18 {
-  background: var(--tt-red);
+  background: #e00000;
   color: #fff;
 }
 
@@ -72,7 +77,7 @@ p.tags .tag.subject {
   max-width: 70ch;
 }
 .summary small {
-  color: #aaa;
+  color: var(--text-dim);
 }
 .summary small a {
   color: var(--tt-cyan);
@@ -90,7 +95,7 @@ p.tags .tag.subject {
   font-size: var(--fs-head);
 }
 .note {
-  color: #aaa;
+  color: var(--text-dim);
   font-size: var(--fs-small);
 }
 
@@ -123,7 +128,7 @@ details.group > summary:focus-visible .label {
   color: var(--tt-yellow);
 }
 details.group .label {
-  color: #fff;
+  color: var(--text);
 }
 details.group .have {
   color: var(--tt-cyan);
@@ -160,10 +165,10 @@ table.episodes td.tick a {
   text-decoration: none;
 }
 table.episodes td.date {
-  color: #aaa;
+  color: var(--text-dim);
 }
 table.episodes tr.missing td {
-  color: #777;
+  color: var(--text-faint);
 }
 .seasonal {
   font-size: var(--fs-tiny);

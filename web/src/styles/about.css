@@ -11,7 +11,7 @@
 }
 .prose p b,
 .prose li b {
-  color: #fff;
+  color: var(--text);
   font-weight: normal;
 }
 .prose ul {
@@ -36,7 +36,7 @@
 .prose .donate p {
   margin: 0;
   flex: 1 1 30ch;
-  color: #fff;
+  color: var(--text);
 }
 .button {
   display: inline-block;
@@ -53,7 +53,7 @@
 
 .note {
   font-size: var(--fs-small);
-  color: #888;
+  color: var(--text-dim);
 }
 
 /* The viewer warning band */
@@ -88,7 +88,7 @@
   border-top: 1px dotted var(--tt-magenta);
   border-bottom: 1px dotted var(--tt-magenta);
   font-size: var(--fs-small);
-  color: #aaa;
+  color: var(--text-dim);
   text-decoration: none;
 }
 .donate-strip span {

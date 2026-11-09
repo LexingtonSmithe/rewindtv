@@ -499,7 +499,7 @@ body[data-size='large'] {
 .controls button {
   background: var(--tt-blue);
   border: none;
-  color: #fff;
+  color: var(--text);
   font: var(--fs-lead)/1 var(--font-display);
   letter-spacing: 1px;
   padding: 4px 12px;
@@ -644,7 +644,7 @@ body:has(.player.fill) {
 }
 .tag {
   background: var(--tt-red);
-  color: #fff;
+  color: var(--text);
   font-size: var(--fs-body);
   padding: 0 8px;
   flex: none;
@@ -661,7 +661,7 @@ body:has(.player.fill) {
   font-size: var(--fs-title);
   line-height: 1.05;
   margin: 8px 0 2px;
-  color: #fff;
+  color: var(--text);
   letter-spacing: 0.5px;
 }
 .ep {
@@ -776,7 +776,7 @@ body:has(.player.fill) {
   cursor: pointer;
 }
 #tapeInfo summary b {
-  color: #fff;
+  color: var(--text);
   font-weight: normal;
 }
 .desc {
@@ -785,7 +785,7 @@ body:has(.player.fill) {
   max-height: 280px;
   overflow: auto;
   line-height: 1.15;
-  color: #fff;
+  color: var(--text);
   font-size: var(--fs-small);
 }
 /* "Report Issue" at the foot of P301, and its fixed list of problems */
@@ -834,7 +834,7 @@ body:has(.player.fill) {
   display: none;
 }
 .report-list button {
-  color: #fff;
+  color: var(--text);
   background: var(--tt-blue);
 }
 .report-list button:hover,
@@ -874,7 +874,7 @@ body:has(.player.fill) {
 
 .pick {
   margin-top: 14px;
-  background: #000;
+  background: var(--panel-bg);
   border: 2px solid var(--tt-blue);
   padding: 0 12px 12px;
 }
@@ -914,7 +914,7 @@ body:has(.player.fill) {
 .lane {
   height: 56px;
   overflow: hidden;
-  background: #000;
+  background: var(--panel-bg);
 }
 /* One row per channel: the number down the side, the current channel's in yellow. */
 .grow {
@@ -928,8 +928,8 @@ body:has(.player.fill) {
   align-items: center;
   justify-content: center;
   font-size: var(--fs-head);
-  color: #fff;
-  background: #0000a8;
+  color: var(--text);
+  background: var(--tt-blue-dark);
   cursor: pointer;
 }
 .grow.on .ch {
@@ -951,7 +951,7 @@ body:has(.player.fill) {
   display: flex;
   align-items: center;
   padding-left: 8px;
-  color: #555;
+  color: var(--text-faint);
   font-size: var(--fs-small);
 }
 .prog {
@@ -965,7 +965,7 @@ body:has(.player.fill) {
   line-height: 1.05;
   overflow: hidden;
   cursor: pointer;
-  color: #fff;
+  color: var(--text);
 }
 .prog:hover,
 .prog.sel {
@@ -974,7 +974,7 @@ body:has(.player.fill) {
   z-index: 1;
 }
 .prog:nth-child(even) {
-  background: #0000a8;
+  background: var(--tt-blue-dark);
 }
 .prog.short {
   background: var(--tt-magenta);

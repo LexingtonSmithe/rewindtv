@@ -10,6 +10,7 @@
   --tt-green: #20e020;
   --tt-red: #e00000;
   --tt-magenta: #d000d0;
+  --tt-film: #6a006a; /* a film in the guides */
 
   /* The theme: values named for what they're for, so a theme is one block of these (the default is teletext) */
   --font-display: VT323, monospace;
@@ -18,6 +19,8 @@
   --bg-image: none;
   --text: #fff;
   --text-muted: var(--tt-cyan);
+  --text-dim: #aaa; /* notes, dates, small print */
+  --text-faint: #666; /* off air, missing, nothing listed */
   --page-text: var(--text-muted); /* text straight on the page, outside a panel (the footer, the TV's keys) */
   --accent: var(--tt-yellow);
   --link: var(--tt-green);
@@ -383,7 +386,7 @@ footer p {
 }
 .chtabs button {
   font: var(--fs-head)/1.2 var(--font-display);
-  color: #fff;
+  color: var(--text);
   background: var(--tt-blue-dark);
   border: none;
   padding: 2px 0;
@@ -413,11 +416,11 @@ footer p {
   background: var(--tt-blue-dark);
 }
 .glist .item.film {
-  background: #6a006a;
+  background: var(--tt-film);
 }
 .glist .item.off {
   background: #111;
-  color: #666;
+  color: var(--text-faint);
   cursor: default;
 }
 .glist .item.past {
@@ -436,7 +439,7 @@ footer p {
   text-align: left;
 }
 .glist .item .s.after {
-  color: #889;
+  color: var(--text-faint);
 }
 .glist .item .s b {
   display: block;
@@ -446,7 +449,7 @@ footer p {
   font-weight: normal;
   font-size: var(--fs-tiny);
   background: var(--tt-red);
-  color: #fff;
+  color: var(--text);
 }
 .glist .item .body {
   flex: 1;
@@ -466,7 +469,7 @@ footer p {
 }
 .glist .empty {
   padding: 10px 8px;
-  color: #555;
+  color: var(--text-faint);
   font-size: var(--fs-small);
   text-align: left;
 }

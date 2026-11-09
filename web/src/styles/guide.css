@@ -13,7 +13,7 @@
 }
 .tabs button {
   font: var(--fs-lead)/1.1 var(--font-display);
-  color: #fff;
+  color: var(--text);
   background: var(--tt-blue-dark);
   border: none;
   padding: 6px 4px 4px;
@@ -39,7 +39,7 @@
 .tabs button.today::after {
   content: 'TODAY';
   font-size: var(--fs-tiny);
-  color: #fff;
+  color: var(--text);
   background: var(--tt-red);
   padding: 0 4px;
   margin-top: 2px;
@@ -51,7 +51,7 @@
   position: sticky;
   top: var(--header-h, 0px);
   z-index: 5;
-  background: #000;
+  background: var(--panel-bg);
   padding-bottom: 4px;
 }
 .chans,
@@ -104,7 +104,7 @@
   height: 36px;
   font-size: var(--fs-head);
   background: var(--tt-blue-dark);
-  color: #fff;
+  color: var(--text);
   text-decoration: none;
 }
 .chans .lbl:first-child {
@@ -116,7 +116,7 @@ a.lbl:hover {
 .ruler,
 .col {
   position: relative;
-  background: #000;
+  background: var(--panel-bg);
 }
 .ruler span {
   position: absolute;
@@ -134,7 +134,7 @@ a.lbl:hover {
 }
 /* Past midnight, where the day's last programmes run on: the next day's times, dimmed */
 .ruler span.after {
-  color: #557;
+  color: var(--text-faint);
 }
 .prog {
   position: absolute;
@@ -153,18 +153,18 @@ a.lbl:hover {
   background: var(--tt-blue-dark);
 }
 .prog.film {
-  background: #6a006a;
+  background: var(--tt-film);
 }
 .prog.off {
   background: #111;
-  color: #666;
+  color: var(--text-faint);
   cursor: default;
 }
 /* A break between programmes: a pink bar, as in the TV's guide. It has no black edge of its own, so the gap under a
    programme is the same 3px with a break or without; a short break shows as a pink line, not a thicker gap. */
 .prog.off.brk {
   background: var(--tt-magenta);
-  color: #fff;
+  color: var(--text);
   border-bottom: 0;
 }
 .prog.sel {
@@ -274,7 +274,7 @@ a.lbl:hover {
   text-align: center;
   font: var(--fs-small) var(--font-display);
   background: var(--tt-red);
-  color: #fff;
+  color: var(--text);
 }
 
 /* Details of the programme picked: kept at the bottom of the window while the listings scroll */
@@ -282,7 +282,7 @@ a.lbl:hover {
   position: sticky;
   bottom: 0;
   z-index: 6;
-  background: #000;
+  background: var(--panel-bg);
   border-top: 2px solid var(--tt-blue);
   padding: 0 14px 14px;
   max-height: 45vh;
@@ -312,7 +312,7 @@ a.lbl:hover {
 }
 .tag {
   background: var(--tt-red);
-  color: #fff;
+  color: var(--text);
   padding: 0 8px;
 }
 .tag.later {
@@ -321,7 +321,7 @@ a.lbl:hover {
 }
 .tag.past {
   background: #333;
-  color: #aaa;
+  color: var(--text-dim);
 }
 .detail h2 {
   font-size: var(--fs-title);
@@ -367,7 +367,7 @@ a.lbl:hover {
   display: none;
 }
 .detail .note {
-  color: #aaa;
+  color: var(--text-dim);
   font-size: var(--fs-small);
   margin-top: 4px;
 }

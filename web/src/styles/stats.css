@@ -6,7 +6,7 @@
   margin: 10px 0;
 }
 .tile {
-  background: #0000a8;
+  background: var(--tt-blue-dark);
   padding: 8px 10px;
 }
 .tile b {
@@ -18,7 +18,7 @@
 }
 .tile span {
   font-size: var(--fs-small);
-  color: #fff;
+  color: var(--text);
 }
 .scroll {
   margin: 8px 0;
@@ -29,7 +29,7 @@
 }
 .note {
   font-size: var(--fs-small);
-  color: #888;
+  color: var(--text-dim);
 }
 
 @media (max-width: 700px) {
