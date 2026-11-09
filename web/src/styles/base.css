@@ -1,5 +1,6 @@
 /* Shared by every page: the page frame, the theme's values, the page header, teletext-style panels and the footer.
-   (Spec: .kiro/specs/page-layout.) */
+   (Spec: .kiro/specs/page-layout.) The themes, each a block of these values, are in themes.css. */
+@import './themes.css';
 :root {
   /* The teletext palette */
   --tt-blue: #0000d0;
@@ -17,6 +18,7 @@
   --bg-image: none;
   --text: #fff;
   --text-muted: var(--tt-cyan);
+  --page-text: var(--text-muted); /* text straight on the page, outside a panel (the footer, the TV's keys) */
   --accent: var(--tt-yellow);
   --link: var(--tt-green);
   --header-bg: var(--tt-blue);
@@ -290,7 +292,7 @@ header {
 }
 
 footer {
-  color: var(--text-muted);
+  color: var(--page-text);
   font: var(--fs-small)/1.4 var(--font-body);
   text-align: center;
 }

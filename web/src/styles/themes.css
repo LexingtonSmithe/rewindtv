@@ -1,0 +1,238 @@
+/* The themes (P400, customise.html): each is one block of the role tokens in base.css, set by <html data-theme>.
+   Theme 1 is the teletext look, the :root values, so it has no block. Each theme also maps the teletext palette
+   (--tt-*), which the guides and the TV's controls still draw from, keeping its roles: blue and blue-dark are dark
+   enough for white text on them, cyan, yellow and green bright enough to read on black, red takes white text.
+   The teletext screens (panels) stay dark in every theme; light themes are light around them. */
+
+/* Theme 2: off-white, red and beige */
+:root[data-theme='theme_2'] {
+  --tt-blue: #8e1022;
+  --tt-blue-dark: #6a0c19;
+  --tt-cyan: #e6d3ad;
+  --tt-yellow: #f4efe4;
+  --tt-green: #ff7a6b;
+  --tt-red: #e0342c;
+  --tt-magenta: #9a6a3a;
+  --bg: #e9e4d8;
+  --page-text: #5a4a3a;
+  --text: #f4efe4;
+  --text-muted: #d8c7a5;
+  --accent: #f0dfb8;
+  --link: #ff6b5e;
+  --header-bg: #c8102e;
+  --logo: #f4efe4;
+  --button-bg: #d8c7a5;
+  --button-text: #1a1410;
+  --button-hover: #f4efe4;
+  --panel-bg: #15110e;
+  --panel-border: #2a221c;
+  --panel-ring: #bfb39b;
+  --panel-rule: #c8102e;
+  --menu-bg: #15110e;
+  --menu-hover-bg: #c8102e;
+  --menu-hover-text: #f4efe4;
+}
+
+/* Theme 3: black, dark green and acid green */
+:root[data-theme='theme_3'] {
+  --tt-blue: #0f3a18;
+  --tt-blue-dark: #0a2810;
+  --tt-cyan: #6fdc5a;
+  --tt-yellow: #a8ff1a;
+  --tt-green: #39ff14;
+  --tt-red: #b8261a;
+  --tt-magenta: #2f6b3a;
+  --bg: #040805;
+  --page-text: #5fbf3f;
+  --text: #c8f5c0;
+  --text-muted: #6fdc5a;
+  --accent: #a8ff1a;
+  --link: #7dff4a;
+  --header-bg: #0f2a14;
+  --logo: #a8ff1a;
+  --button-bg: #a8ff1a;
+  --button-text: #000;
+  --button-hover: #e2ff8a;
+  --panel-bg: #000;
+  --panel-border: #0b1a0d;
+  --panel-ring: #13301a;
+  --panel-rule: #1f5a26;
+  --menu-bg: #000;
+  --menu-hover-bg: #1f5a26;
+  --menu-hover-text: #a8ff1a;
+}
+
+/* Theme 4: black, red and yellow */
+:root[data-theme='theme_4'] {
+  --tt-blue: #7a0e12;
+  --tt-blue-dark: #560a0d;
+  --tt-cyan: #f5a623;
+  --tt-yellow: #ffcf00;
+  --tt-green: #ffe680;
+  --tt-red: #e2231a;
+  --tt-magenta: #8a4b0f;
+  --bg: #0a0806;
+  --page-text: #f2b705;
+  --text: #fff;
+  --text-muted: #f5a623;
+  --accent: #ffcf00;
+  --link: #ff8a3d;
+  --header-bg: #c4161c;
+  --logo: #ffcf00;
+  --button-bg: #ffcf00;
+  --button-text: #000;
+  --button-hover: #fff2b0;
+  --panel-bg: #000;
+  --panel-border: #1a1208;
+  --panel-ring: #2a1d0c;
+  --panel-rule: #c4161c;
+  --menu-bg: #000;
+  --menu-hover-bg: #c4161c;
+  --menu-hover-text: #ffcf00;
+}
+
+/* Theme 5: pastel pinks and reds */
+:root[data-theme='theme_5'] {
+  --tt-blue: #a8325e;
+  --tt-blue-dark: #7f2147;
+  --tt-cyan: #ffb6c8;
+  --tt-yellow: #ffe0ea;
+  --tt-green: #ff8fab;
+  --tt-red: #e0284f;
+  --tt-magenta: #c2185b;
+  --bg: #f9d5e2;
+  --page-text: #8a2c4f;
+  --text: #fff0f5;
+  --text-muted: #ffb6c8;
+  --accent: #fff;
+  --link: #ff8fab;
+  --header-bg: #e75480;
+  --logo: #fff0f5;
+  --button-bg: #ffb6c8;
+  --button-text: #4a0f24;
+  --button-hover: #fff0f5;
+  --panel-bg: #2b0f1c;
+  --panel-border: #3d1528;
+  --panel-ring: #e8a5bb;
+  --panel-rule: #e75480;
+  --menu-bg: #2b0f1c;
+  --menu-hover-bg: #e75480;
+  --menu-hover-text: #fff;
+}
+
+/* Theme 6: dark green, maroon and walnut */
+:root[data-theme='theme_6'] {
+  --tt-blue: #1f3d2b;
+  --tt-blue-dark: #162d1f;
+  --tt-cyan: #c9a66b;
+  --tt-yellow: #d4af6a;
+  --tt-green: #9fbf7a;
+  --tt-red: #7a1f26;
+  --tt-magenta: #5a3a22;
+  --bg: #2a1a10;
+  --bg-image: linear-gradient(100deg, #2a1a10, #3a2414 30%, #2a1a10 55%, #33200f 80%, #2a1a10);
+  --page-text: #c9a66b;
+  --text: #efe3c8;
+  --text-muted: #c9a66b;
+  --accent: #d4af6a;
+  --link: #b8c98a;
+  --header-bg: #1f3d2b;
+  --logo: #d4af6a;
+  --button-bg: #6b1e24;
+  --button-text: #f1e3c6;
+  --button-hover: #8a2a31;
+  --panel-bg: #0e1a12;
+  --panel-border: #241509;
+  --panel-ring: #4a2e1a;
+  --panel-rule: #6b1e24;
+  --menu-bg: #0e1a12;
+  --menu-hover-bg: #6b1e24;
+  --menu-hover-text: #f1e3c6;
+}
+
+/* Theme 7: mustard, brown and blue */
+:root[data-theme='theme_7'] {
+  --tt-blue: #2f5d8a;
+  --tt-blue-dark: #234569;
+  --tt-cyan: #9cc3e6;
+  --tt-yellow: #e3a82b;
+  --tt-green: #e8823a;
+  --tt-red: #b5462a;
+  --tt-magenta: #7a3f1d;
+  --bg: #3b2414;
+  --page-text: #e0a526;
+  --text: #f6e7c1;
+  --text-muted: #9cc3e6;
+  --accent: #e3a82b;
+  --link: #f08a3c;
+  --header-bg: #2f5d8a;
+  --logo: #e3a82b;
+  --button-bg: #e3a82b;
+  --button-text: #2b1a0e;
+  --button-hover: #f2c75c;
+  --panel-bg: #1e130b;
+  --panel-border: #2b1b10;
+  --panel-ring: #5a3a22;
+  --panel-rule: #e3a82b;
+  --menu-bg: #1e130b;
+  --menu-hover-bg: #2f5d8a;
+  --menu-hover-text: #e3a82b;
+}
+
+/* Theme 8: loud and bright */
+:root[data-theme='theme_8'] {
+  --tt-blue: #5a1ccc;
+  --tt-blue-dark: #3d0f99;
+  --tt-cyan: #00f0ff;
+  --tt-yellow: #fff200;
+  --tt-green: #39ff14;
+  --tt-red: #ff2e93;
+  --tt-magenta: #ff6a00;
+  --bg: #1a0638;
+  --page-text: #00f0ff;
+  --text: #fff;
+  --text-muted: #00f0ff;
+  --accent: #fff200;
+  --link: #39ff14;
+  --header-bg: #ff2e93;
+  --logo: #fff200;
+  --button-bg: #00f0ff;
+  --button-text: #000;
+  --button-hover: #fff200;
+  --panel-bg: #0a0018;
+  --panel-border: #2a0a55;
+  --panel-ring: #ff2e93;
+  --panel-rule: #7a2cff;
+  --menu-bg: #0a0018;
+  --menu-hover-bg: #ff2e93;
+  --menu-hover-text: #fff200;
+}
+
+/* Theme 9: black, neon purple and neon red */
+:root[data-theme='theme_9'] {
+  --tt-blue: #3c0a6b;
+  --tt-blue-dark: #2a064d;
+  --tt-cyan: #c77dff;
+  --tt-yellow: #ff2a6d;
+  --tt-green: #e066ff;
+  --tt-red: #ff073a;
+  --tt-magenta: #7a00cc;
+  --bg: #050008;
+  --page-text: #c77dff;
+  --text: #f3e8ff;
+  --text-muted: #c77dff;
+  --accent: #ff2a6d;
+  --link: #e066ff;
+  --header-bg: #3c0a6b;
+  --logo: #ff2a6d;
+  --button-bg: #b026ff;
+  --button-text: #fff;
+  --button-hover: #ff2a6d;
+  --panel-bg: #000;
+  --panel-border: #14001f;
+  --panel-ring: #2a0040;
+  --panel-rule: #b026ff;
+  --menu-bg: #000;
+  --menu-hover-bg: #3c0a6b;
+  --menu-hover-text: #ff2a6d;
+}

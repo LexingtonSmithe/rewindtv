@@ -8,6 +8,7 @@ test.describe('the Teletext menu', () => {
     ['Catalogue', '/catalogue.html'],
     ['Games', '/games.html'],
     ['Stats', '/stats.html'],
+    ['Customise', '/customise.html'],
   ] as const) {
     test(`reaches ${name}`, async ({ page }) => {
       await openTv(page);

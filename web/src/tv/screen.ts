@@ -1,7 +1,11 @@
+import { loadCustomise, soundLevel } from '../lib/customise';
 import { byId } from '../lib/dom';
 
-/** How loud the set's own sounds (hiss, clunk) are, over the levels below: half, so they sit under the programmes. */
-const EFFECTS_VOLUME = 0.5;
+/**
+ * How loud the set's own sounds (hiss, clunk) are, over the levels below: half, so they sit under the programmes,
+ * times the viewer's site sounds setting on P400 (off, or louder or quieter).
+ */
+const EFFECTS_VOLUME = 0.5 * soundLevel(loadCustomise());
 
 /**
  * Everything drawn over the picture: analogue snow (with its hiss), the test card, the power-on line, the roll

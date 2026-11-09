@@ -2,4 +2,11 @@
 <meta name="theme-color" content="#0000d0" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
-<!-- Themes: the script that sets <html data-theme> from localStorage before first paint goes here (spec page-layout R5.4) -->
+<!-- The viewer's theme and CRT strength (P400, src/lib/customise.ts), set before first paint so a themed page never flashes the default -->
+<script>
+  try {
+    var c = JSON.parse(localStorage.getItem('customise') || '{}');
+    if (/^theme_[2-9]$/.test(c.theme)) document.documentElement.dataset.theme = c.theme;
+    if (typeof c.crt === 'number') document.documentElement.style.setProperty('--crt', String(Math.max(0, Math.min(100, c.crt)) / 100));
+  } catch (e) {}
+</script>
