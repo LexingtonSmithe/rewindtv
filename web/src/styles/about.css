@@ -88,11 +88,11 @@
   border-top: 1px dotted var(--tt-magenta);
   border-bottom: 1px dotted var(--tt-magenta);
   font-size: var(--fs-small);
-  color: var(--text-dim);
+  color: var(--page-dim);
   text-decoration: none;
 }
 .donate-strip span {
-  color: var(--tt-magenta);
+  color: var(--page-mark);
 }
 .donate-strip:hover span {
   color: var(--tt-yellow);

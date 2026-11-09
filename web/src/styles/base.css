@@ -20,8 +20,13 @@
   --text: #fff;
   --text-muted: var(--tt-cyan);
   --text-dim: #aaa; /* notes, dates, small print */
-  --text-faint: #666; /* off air, missing, nothing listed */
+  --text-faint: #8a8a8a; /* off air, missing, nothing listed */
   --page-text: var(--text-muted); /* text straight on the page, outside a panel (the footer, the TV's keys) */
+  /* Links, small print and the donate strip's highlight straight on the page: a light theme darkens these, as its
+     panels stay dark */
+  --page-link: var(--link);
+  --page-dim: var(--text-dim);
+  --page-mark: #e040e0;
   --accent: var(--tt-yellow);
   --link: var(--tt-green);
   --header-bg: var(--tt-blue);
@@ -322,6 +327,9 @@ kbd {
 }
 footer p {
   margin: 0;
+}
+footer a {
+  color: var(--page-link);
 }
 
 /* The header's Teletext menu: a button like the others, opening a list of the teletext pages */

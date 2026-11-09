@@ -77,6 +77,14 @@ test.describe('every theme', () => {
         });
       }
 
+      test('the header menus are readable open', async ({ page }) => {
+        await page.goto('/stats.html');
+        await expect(page.locator('#channels tr').first()).toBeVisible();
+        await page.locator('details.menu', { hasText: 'Teletext' }).locator('summary').click();
+        await page.locator('#profileMenu summary').click();
+        await expectAccessible(page, { rules: ['color-contrast'], label: `${id} with the menus open` });
+      });
+
       for (const { name, path, ready } of PAGES) {
         test(`${name} is readable`, async ({ page }) => {
           await page.goto(path);

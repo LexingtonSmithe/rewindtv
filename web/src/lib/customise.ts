@@ -6,12 +6,12 @@ export const THEMES = [
   { id: 'theme_1', swatch: ['#3a3a40', '#000000', '#0000d0'] },
   { id: 'theme_2', swatch: ['#ece6da', '#c8102e', '#d8c7a5'] },
   { id: 'theme_3', swatch: ['#000000', '#0f3a18', '#a8ff1a'] },
-  { id: 'theme_4', swatch: ['#000000', '#c4161c', '#ffcf00'] },
-  { id: 'theme_5', swatch: ['#f9d5e2', '#e75480', '#ffb6c8'] },
+  { id: 'theme_4', swatch: ['#000000', '#a81218', '#ffcf00'] },
+  { id: 'theme_5', swatch: ['#f9d5e2', '#c43a6a', '#ffb6c8'] },
   { id: 'theme_6', swatch: ['#1f3d2b', '#6b1e24', '#5c3a1e'] },
-  { id: 'theme_7', swatch: ['#e3a82b', '#5a3a22', '#2f5d8a'] },
-  { id: 'theme_8', swatch: ['#ff2e93', '#00f0ff', '#fff200'] },
-  { id: 'theme_9', swatch: ['#000000', '#b026ff', '#ff2a6d'] },
+  { id: 'theme_7', swatch: ['#e3a82b', '#5a3a22', '#1f4466'] },
+  { id: 'theme_8', swatch: ['#b8006f', '#00f0ff', '#fff200'] },
+  { id: 'theme_9', swatch: ['#000000', '#b026ff', '#ff5a8f'] },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]['id'];
