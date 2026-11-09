@@ -27,6 +27,8 @@
   --page-link: var(--link);
   --page-dim: var(--text-dim);
   --page-mark: #e040e0;
+  /* A level's blocks (the volume, Customise's sliders): lit in --tt-green, the rest a dark shade of it */
+  --level-off: color-mix(in srgb, var(--tt-green) 35%, #000);
   --accent: var(--tt-yellow);
   --link: var(--tt-green);
   --header-bg: var(--tt-blue);

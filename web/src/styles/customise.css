@@ -38,7 +38,7 @@
   cursor: pointer;
   background:
     repeating-linear-gradient(90deg, var(--tt-green) 0 8px, transparent 8px 11px) 0 0 / var(--fill, 50%) 100% no-repeat,
-    repeating-linear-gradient(90deg, #333 0 8px, transparent 8px 11px);
+    repeating-linear-gradient(90deg, var(--level-off) 0 8px, transparent 8px 11px);
 }
 .customise input[type='range']:disabled {
   opacity: 0.35;
