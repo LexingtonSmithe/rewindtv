@@ -213,15 +213,15 @@ describe('the queue (R7.10)', () => {
     expect(waitingLine({ ...job, position: 3 })).toBe('Waiting: 3rd in the queue.');
   });
 
-  it('the job panel says it is waiting, and that another title can be added meanwhile', async () => {
+  it('the queue panel notes where a title sent to wait went', async () => {
     const { api } = fakeApi({ queued: true });
     const app = new App(api, { searchDelay: 0, previewDelay: 0, pollDelay: 0 });
     await app.pickCandidate(RED_DWARF);
-    const panel = new JobPanel();
-    app.subscribe((v) => v.job?.state === 'queued' && panel.update(v));
+    const name = app.view.preview!.title.name;
     await app.requestSave();
-    expect(panel.root.textContent).toContain('Waiting: next in the queue.');
-    expect(panel.root.textContent).toContain('You can add another title while it waits.');
+    const panel = new QueuePanel(app);
+    panel.update({ ...app.view, queue: { running: null, waiting: [{ id: '1', name } as JobView] } });
+    expect(panel.root.querySelector('p.note')!.textContent).toBe(`${name} added to the queue: next to run.`);
   });
 
   it('lists the search running and those waiting, each waiting one with Cancel', async () => {

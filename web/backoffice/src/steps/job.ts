@@ -30,7 +30,6 @@ export function waitingLine(job: JobView): string {
 export function resultLines(view: View): string[] {
   const job = view.job;
   if (!job) return [];
-  if (job.state === 'queued') return [waitingLine(job), 'You can add another title while it waits.'];
   if (job.state === 'cancelled') return ['Taken out of the queue: nothing was searched for.'];
   if (job.state === 'failed') return [`The search stopped: ${job.error ?? 'something went wrong'}.`];
   const r = job.result;

@@ -264,32 +264,34 @@ describe('the queue (R7.10)', () => {
   });
   const settle = () => new Promise((r) => setTimeout(r, 20));
 
-  it("sends the title's name, and follows a search that waits its turn until it ends", async () => {
+  it('a search sent to wait resets the page for the next title, noting where it went', async () => {
     const { app, calls } = make({ queued: true });
     await app.pickCandidate(RED_DWARF);
-    const seen: { state: string; canSave: boolean }[] = [];
-    app.subscribe((v) => v.job && seen.push({ state: v.job.state, canSave: app.canSave(v) }));
+    const name = app.view.preview!.title.name;
     await app.requestSave();
-    expect(calls.requestNames).toEqual([app.view.preview!.title.name]);
-    expect(seen[0]).toEqual({ state: 'queued', canSave: false });
-    expect(seen.some((s) => s.state === 'running' && !s.canSave)).toBe(true);
-    expect(app.view.job?.state).toBe('done');
+    expect(calls.requestNames).toEqual([name]);
+    expect([app.view.mode, app.view.form.kind, app.view.find.name, app.view.job]).toEqual(['find', '', '', null]);
+    expect(app.view.queued).toBe(`${name} added to the queue: next to run.`);
+    expect(calls.polls).toBe(0);
   });
 
-  it('starting another title leaves the search to the queue, and stops following it here', async () => {
-    const { app, calls } = make({ queued: true });
+  it('a search that starts at once is followed here until it ends', async () => {
+    const { app } = make();
     await app.pickCandidate(RED_DWARF);
-    let left = false;
-    app.subscribe((v) => {
-      if (!left && v.job?.state === 'queued') {
-        left = true;
-        app.addAnother();
-      }
-    });
     await app.requestSave();
-    expect(app.view.mode).toBe('find');
-    expect(app.view.job).toBeNull();
-    expect(calls.polls).toBe(1);
+    expect([app.view.mode, app.view.job?.state, app.view.queued]).toEqual(['form', 'done', null]);
+  });
+
+  it('a held title sent to wait names itself in the note', async () => {
+    const { app, calls } = make({ queued: true });
+    app.view = {
+      ...app.view,
+      mode: 'held',
+      held: { key: 'show:red-dwarf', name: 'Red Dwarf', kind: 'show', copies: 3, listing: null, candidate: null },
+    };
+    await app.searchHeld();
+    expect(calls.rechecks).toEqual(['show:red-dwarf']);
+    expect([app.view.mode, app.view.queued]).toEqual(['find', 'Red Dwarf added to the queue: 2nd to run.']);
   });
 
   it('asks after the searches under way until there are none', async () => {

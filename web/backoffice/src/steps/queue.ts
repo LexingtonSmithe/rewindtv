@@ -7,13 +7,16 @@ import { progressLine } from './job';
 export class QueuePanel {
   readonly root: HTMLElement;
   private readonly list: HTMLElement;
+  private readonly note: HTMLElement;
 
   constructor(private readonly app: App) {
     this.list = el('ol', { class: 'queue' });
+    this.note = el('p', { class: 'note' });
     this.root = el(
       'section',
       { class: 'step', id: 'queue', 'aria-live': 'polite' },
       el('h2', {}, 'Searches'),
+      this.note,
       this.list,
     );
   }
@@ -21,6 +24,8 @@ export class QueuePanel {
   update(view: View): void {
     const { running, waiting } = view.queue;
     this.root.hidden = !running && waiting.length === 0;
+    fill(this.note, view.queued ?? '');
+    this.note.hidden = !view.queued;
     fill(
       this.list,
       running

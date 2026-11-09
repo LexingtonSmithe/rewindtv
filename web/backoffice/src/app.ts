@@ -3,7 +3,7 @@
 // either save, or save the information and search archive.org for copies in the background. The steps only draw
 // this model and call its actions; the tests drive it with a fake server.
 import * as realApi from './api';
-import { ApiError } from './api';
+import { ApiError, type JobStarted } from './api';
 import {
   applyWorkedOut,
   choicesFrom,
@@ -22,6 +22,7 @@ import {
   type FormState,
 } from './form';
 import { rules } from './rules';
+import { ordinal } from './steps/job';
 import {
   isActive,
   type BackupAnswer,
@@ -107,6 +108,8 @@ export interface View {
   job: JobView | null;
   /** Every copy search under way: the one running and the ones waiting (R7.10). */
   queue: { running: JobView | null; waiting: JobView[] };
+  /** The last title sent to wait in the queue, for the note over the queue (the form has gone back to the start). */
+  queued: string | null;
   /** The search found nothing: the link box is offered for the title (R7.5). */
   attach: boolean;
   saved: SaveAnswer | null;
@@ -174,6 +177,7 @@ export class App {
       replacing: null,
       job: null,
       queue: { running: null, waiting: [] },
+      queued: null,
       attach: false,
       saved: null,
       backup: null,
@@ -532,18 +536,27 @@ export class App {
     return this.runJob(() => this.api.postRecheck(held.key));
   }
 
-  private async runJob(start: () => Promise<{ job: string }>): Promise<void> {
-    this.set({ busy: true, problems: [], message: null, job: null, attach: false });
-    let id: string;
+  /** Start the search and follow it; one sent to wait behind another resets the page for the next title, the queue
+   * panel noting where it went (R7.10). */
+  private async runJob(start: () => Promise<JobStarted>): Promise<void> {
+    const name = (this.view.mode === 'held' ? this.view.held?.name : this.view.preview?.title.name) ?? 'The search';
+    this.set({ busy: true, problems: [], message: null, job: null, attach: false, queued: null });
+    let started: JobStarted;
     try {
-      id = (await start()).job;
+      started = await start();
     } catch (e) {
       this.set({ busy: false, problems: problemsOf(e) });
       return;
     }
     this.set({ busy: false });
     void this.watchQueue();
-    await this.watch(id);
+    if (started.position) {
+      this.addAnother();
+      const place = started.position === 1 ? 'next' : ordinal(started.position);
+      this.set({ queued: `${name} ${started.already ? 'is already in' : 'added to'} the queue: ${place} to run.` });
+      return;
+    }
+    await this.watch(started.job);
   }
 
   /** Ask after a job until it ends, unless the owner starts again meanwhile (the queue panel still shows it); nothing

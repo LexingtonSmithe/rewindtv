@@ -203,12 +203,12 @@ export function fakeApi(world: Partial<FakeWorld> = {}): { api: Api; calls: Call
       calls.requests.push(form);
       calls.requestNames.push(name ?? null);
       calls.polls = 0;
-      return { job: '1' };
+      return { job: '1', position: w.queued ? 1 : null };
     },
     postRecheck: async (key) => {
       calls.rechecks.push(key);
       calls.polls = 0;
-      return { job: '2' };
+      return { job: '2', position: w.queued ? 2 : null };
     },
     getJob: async (id) => {
       calls.polls += 1;
