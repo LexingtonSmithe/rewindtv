@@ -98,3 +98,28 @@ def test_preset_4s_family_films_channel_wouldnt_take_an_event_but_would_a_film()
     family = next(c for pid, c in every_channel() if pid == "preset_4" and c["name"] == "Family Films")
     assert select.why_not_shown(EVENT, family) == "films only"
     assert select.why_not_shown(FILM, family) != "films only"
+
+
+INCLUDES_ONLY = ch(exclude_genres=["All"], include=["Grandstand (1958)"], exclude=[])
+
+
+def test_an_include_is_taken_whatever_the_labels_say():
+    """Preset 3's Sci-Fi channel takes only its named includes: the review said no channel would take one."""
+    assert select.why_not(SHOW, INCLUDES_ONLY) == "genre left out"
+    assert select.why_not_shown(SHOW, INCLUDES_ONLY) is None
+    assert select.why_not_shown(CHILDRENS, INCLUDES_ONLY) == "genre left out"
+
+
+def test_an_exclude_rules_a_title_out_and_beats_an_include():
+    assert select.why_not_shown(SHOW, ch(exclude=["Grandstand"], include=[])) == "left out by name"
+    assert select.why_not_shown(SHOW, ch(exclude=["Grandstand"], include=["Grandstand"])) == "left out by name"
+
+
+def test_an_include_still_keeps_to_the_films_setting():
+    assert select.why_not_shown(FILM, ch(films="no", include=["Escape to Victory"])) == "no films"
+
+
+def test_the_review_agrees_with_select_on_the_named_lists():
+    for title in (SHOW, CHILDRENS, OLD):
+        for channel in (INCLUDES_ONLY, ch(exclude=["Byker Grove"], include=["Z-Cars"])):
+            assert (select.why_not_shown(title, channel) is None) == (title in select.select(channel, [title]))

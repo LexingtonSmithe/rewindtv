@@ -94,11 +94,17 @@ def why_not(title, ch):
 def why_not_shown(title, ch):
     """Why a channel wouldn't show a title, for the back office's review (R3.9): its films setting first, which the
     plan applies (a `films: only` channel shows nothing but films, a `films: no` one no films), then `why_not`'s label
-    filters. None if the channel would take it. (`select` leaves the films setting to the plan, as it always has.)"""
+    filters. None if the channel would take it. (`select` leaves the films setting to the plan, as it always has.)
+    The named lists go as `select` has them: an exclude rules a title out, and an include takes it whatever the
+    labels say (an includes-only channel, `exclude_genres: ["All"]`, takes nothing else)."""
     if ch.get("films") == "only" and title["kind"] != "film":
         return "films only"
     if ch.get("films") == "no" and title["kind"] == "film":
         return "no films"
+    if named_by(title, ch.get("exclude")):
+        return "left out by name"
+    if named_by(title, ch.get("include")):
+        return None
     return why_not(title, ch)
 
 
