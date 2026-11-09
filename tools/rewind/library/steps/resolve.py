@@ -380,6 +380,22 @@ def is_sibling(name, title):
     return bool(key) and other != key and other.startswith(key + " ")
 
 
+# Words too common to tie a listing to a name on their own (the back office's widened find)
+FUNCTION_WORDS = frozenset("a an and at by for from in of on or the to with".split())
+
+
+def holds_name(key, other):
+    """Whether the folded name `other` holds `key` as whole words, anywhere ("the fool of the world and the flying
+    ship" holds "fool of the world")."""
+    return bool(key) and re.search(rf"\b{re.escape(key)}\b", other) is not None
+
+
+def shares_word(key, other):
+    """Whether the folded names share a word that isn't a function word ("thomas and friends" and "thomas the tank
+    engine" share "thomas")."""
+    return bool((set(key.split()) & set(other.split())) - FUNCTION_WORDS)
+
+
 def show_candidates(name, window, search, widen=False):
     """The TVmaze shows that plausibly are `name`, in the hinted era, their run overlapping the window: the same name
     ("exact"), the name plus a subtitle ("loose"), or any other franchise sibling (a show whose name starts with the
@@ -388,8 +404,10 @@ def show_candidates(name, window, search, widen=False):
     the caller can tell a franchise from a single show. Built on choose_tvmaze's own name heuristics (listed_name /
     is_subtitled), not a reimplementation.
 
-    `widen` (the back office's find, where the owner picks): also a show whose name holds the requested one as whole
-    words anywhere ("Gene Roddenberry's Andromeda" for "Andromeda"), loose. Never for a confident match."""
+    `widen` (the back office's find, where the owner picks): also, loose, a show whose name holds the requested one as
+    whole words anywhere ("Gene Roddenberry's Andromeda" for "Andromeda"), or that TVmaze found and shares a word
+    with it beyond function words (TVmaze finds "Thomas & Friends" for "Thomas the Tank Engine" by its other names).
+    Never for a confident match."""
     lo, hi = window if window else (None, None)
     key = re.sub(r"^the ", "", name_key(name))
     out = []
@@ -397,7 +415,7 @@ def show_candidates(name, window, search, widen=False):
         exact = listed_name(s) == key
         subtitled = is_subtitled(name, s)
         sibling = not exact and (subtitled or is_sibling(name, s.get("name")))
-        holds = widen and bool(key) and re.search(rf"\b{re.escape(key)}\b", listed_name(s)) is not None
+        holds = widen and (holds_name(key, listed_name(s)) or shares_word(key, listed_name(s)))
         if (exact or subtitled or sibling or holds) and in_era(lo, hi, began(s), ended(s)):
             out.append({"name": s.get("name"), "year": began(s), "end": ended(s), "country": s.get("country"),
                         "id": s["id"], "source": "tvmaze", "exact": exact, "sibling": sibling,
@@ -405,14 +423,19 @@ def show_candidates(name, window, search, widen=False):
     return out
 
 
-def film_candidates(name, window, search):
+def film_candidates(name, window, search, widen=False):
     """The TMDB films that plausibly are `name`, in the hinted era: the same title (English or original, "The"
     optional), released inside the window. Each as {name, year, id, source, exact}. Mirrors choose_tmdb_film's
     year-filter confidence — one survivor is confident (R2b.2) — over all of film_queries' cleaned titles. `exact`
     is True when a TMDB title matches the requested name *literally* ("The" included: "Fargo" is exact, "The Red
     Dwarf" for a request of "Red Dwarf" is only loose), so an exact cross-kind show can be told from a weaker
-    "The"-away film of the same stem (R2b.5)."""
+    "The"-away film of the same stem (R2b.5).
+
+    `widen` (the back office's find, where the owner picks): also, loose, a film whose title holds the requested name
+    as whole words anywhere ("The Fool of the World and the Flying Ship" for "Fool of the World"). Never for a
+    confident match."""
     lo, hi = window if window else (None, None)
+    key = compared(name)
     wanted = {film_key(name)} | {film_key(q) for q in film_queries(name)}
     literal = {name_key(name)} | {name_key(q) for q in film_queries(name)}
     seen, out = set(), []
@@ -424,7 +447,8 @@ def film_candidates(name, window, search):
                 continue
             # A franchise film (R1.4): its title starts with the name ("Yu-Gi-Oh! The Movie"), in the era
             sibling = any(is_sibling(name, t) for t in (r.get("title"), r.get("original_title")))
-            if not (film_titles(r) & wanted) and not sibling:
+            holds = widen and any(holds_name(key, name_key(t)) for t in (r.get("title"), r.get("original_title")))
+            if not (film_titles(r) & wanted) and not sibling and not holds:
                 continue
             if lo is None and sibling and not (film_titles(r) & wanted) and yr > LATEST_ERA_START:
                 continue   # a bare name's franchise films are the era's, as its shows are (in_era)

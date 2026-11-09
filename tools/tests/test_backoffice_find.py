@@ -51,6 +51,36 @@ def test_a_show_whose_listed_name_holds_the_name_is_found(web, monkeypatch):
     assert resolve.show_candidates("Andromeda", (2000, 2000), lambda n: TV["Andromeda"]) == []
 
 
+def test_a_show_tvmaze_found_by_another_name_is_found_when_it_shares_a_word(web, monkeypatch):
+    """TVmaze answers "Thomas the Tank Engine" with "Thomas & Friends" (by its other names): find offers it, loose;
+    sharing only a function word ("The Tank") is not enough, and a request still wouldn't take it."""
+    monkeypatch.setitem(TV, "Thomas the Tank Engine", [
+        {"id": 1300, "name": "Thomas & Friends", "premiered": "1984-10-09", "ended": "2021-01-01"},
+        {"id": 7, "name": "The Engine of the Night", "premiered": "1990-01-01", "ended": "1990-12-31"}])
+    _, got = api.get_find({"name": "Thomas the Tank Engine"})
+    assert [(c["id"], c["kind"], c["exact"]) for c in got["candidates"]] == [(1300, "show", False), (7, "show", False)]
+    monkeypatch.setitem(TV, "Thomas the Tank Engine", [
+        {"id": 8, "name": "Of the Sea", "premiered": "1990-01-01", "ended": "1990-12-31"}])
+    _, got = api.get_find({"name": "Thomas the Tank Engine"})
+    assert got["candidates"] == []
+    from rewind.library.steps import resolve
+    assert resolve.show_candidates("Thomas the Tank Engine", None, lambda n: [
+        {"id": 1300, "name": "Thomas & Friends", "premiered": "1984-10-09", "ended": "2021-01-01"}]) == []
+
+
+def test_a_film_whose_title_holds_the_name_is_found(web, monkeypatch):
+    """TMDB lists "The Fool of the World and the Flying Ship": find offers it for "Fool of the World", loose; a
+    request still wouldn't take it."""
+    ship = {"id": 61, "title": "The Fool of the World and the Flying Ship",
+            "original_title": "The Fool of the World and the Flying Ship", "release_date": "1990-09-28"}
+    other = {"id": 62, "title": "The Flying Ship", "original_title": "The Flying Ship", "release_date": "1979-12-25"}
+    monkeypatch.setitem(FILMS, "Fool of the World", [ship, other])
+    _, got = api.get_find({"name": "Fool of the World"})
+    assert [(c["id"], c["kind"], c["exact"]) for c in got["candidates"]] == [(61, "film", False)]
+    from rewind.library.steps import resolve
+    assert resolve.film_candidates("Fool of the World", None, lambda q: [ship, other]) == []
+
+
 def test_held_titles_are_marked_with_their_copies(web):
     web.show(key="tvmaze:368", name="Red Dwarf")
     web.place("tvmaze:368", web.file("rd1", "a.mp4"), 1, 1)

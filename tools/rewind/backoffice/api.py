@@ -117,9 +117,9 @@ def _shows(name, window, widen=False):
     return out
 
 
-def _films(name, window, kind):
+def _films(name, window, kind, widen=False):
     out = []
-    for c in resolve.film_candidates(name, window, lambda q: tmdb_search_movie(q, None)):
+    for c in resolve.film_candidates(name, window, lambda q: tmdb_search_movie(q, None), widen=widen):
         key = f"tmdb-film:{c['id']}" if kind == "film" else link_titles.event_key(c["name"], c["year"])
         held, n = _held(key)
         out.append({"source": "tmdb-movie", "id": c["id"], "name": c["name"], "years": [c["year"], c["year"]],
@@ -168,7 +168,7 @@ def get_find(query):
     year = _year(query.get("year"))
     window = (year, year) if year else None
     try:
-        found = _shows(name, window, widen=True) + _films(name, window, "film")
+        found = _shows(name, window, widen=True) + _films(name, window, "film", widen=True)
     except Unavailable as e:
         return problem("name", f"a listing service isn't answering just now ({e})", 503)
     for c in found:
