@@ -5,7 +5,9 @@
 // prompt.
 import { chosen, el, fill, setChosen, setValue, show } from '../dom';
 import { shown, type Choice, type ChoiceGroup } from '../form';
+import { waitingLine } from '../steps/job';
 import { fieldName } from '../text';
+import { isActive } from '../types';
 import type { Replacing, ValuesApp, ValuesView } from './app';
 import {
   current,
@@ -524,7 +526,7 @@ export class ValuesPage {
       value: it.link,
       onchange: (e: Event) => void this.app.previewItem((e.target as HTMLInputElement).value),
     });
-    const running = it.job?.state === 'running';
+    const running = isActive(it.job);
     const hold = it.preview ? holdBack(it.choices, kind) : null;
     const taken = clashes(it.choices);
     fill(
@@ -565,7 +567,9 @@ export class ValuesPage {
         ? el(
             'p',
             { class: 'note' },
-            `${it.job.lines.at(-1) ?? 'Working'} (${it.job.progress.done}/${it.job.progress.total ?? '?'})`,
+            it.job.state === 'queued'
+              ? waitingLine(it.job)
+              : `${it.job.lines.at(-1) ?? 'Working'} (${it.job.progress.done}/${it.job.progress.total ?? '?'})`,
           )
         : null,
       it.result ? this.itemResult(it.result) : null,

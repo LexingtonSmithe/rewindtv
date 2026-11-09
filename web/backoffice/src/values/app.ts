@@ -1,9 +1,9 @@
 // The Titles page's controller (title-values R4.2, R4.3): find a held title, open it, change its values, and
 // save through the "are you sure?" prompt. Y saves (the title tagged again); N sends nothing and puts every change
 // back. One view, given to subscribers after each change.
-import { ApiError } from '../api';
+import { ApiError, type JobStarted } from '../api';
 import { choicesFrom, type Choices } from '../form';
-import type { ItemAnswer, JobView, Lookups, Problem, Video } from '../types';
+import { isActive, type ItemAnswer, type JobView, type Lookups, type Problem, type Video } from '../types';
 import {
   afterSave,
   blankWarnings,
@@ -46,7 +46,7 @@ export interface ValuesApi {
   postTitleValues(body: ValuesBody): Promise<SavedAnswer>;
   getItem(link: string): Promise<ItemAnswer>;
   getItemPreview(key: string, link: string): Promise<ItemPreview>;
-  postItemSave(key: string, link: string, rows: SaveRow[]): Promise<{ job: string }>;
+  postItemSave(key: string, link: string, rows: SaveRow[]): Promise<JobStarted>;
   getJob(id: string): Promise<{ job: JobView }>;
   postCopyWrong(key: string, copyId: number, reason?: string): Promise<{ copies: CopyRow[] }>;
   postCopyReplace(
@@ -456,14 +456,15 @@ export class ValuesApp {
       const now = this.view.item;
       if (!now) return;
       this.set({ item: { ...now, job } });
-      if (job.state !== 'running') break;
+      if (!isActive(job)) break;
       await new Promise((r) => setTimeout(r, this.pollDelay));
     }
     const done = this.view.item;
     const job = done?.job;
     if (!done || !job) return;
-    if (job.state === 'failed') {
-      this.set({ item: { ...done, problems: [{ field: 'save', message: job.error ?? 'the save failed' }] } });
+    if (job.state === 'failed' || job.state === 'cancelled') {
+      const message = job.state === 'cancelled' ? 'taken out of the queue' : (job.error ?? 'the save failed');
+      this.set({ item: { ...done, problems: [{ field: 'save', message }] } });
       return;
     }
     const result = job.result as unknown as ItemResult;

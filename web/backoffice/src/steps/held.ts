@@ -2,6 +2,7 @@
 // came from a listing (R5.2).
 import type { App, View } from '../app';
 import { el, fill } from '../dom';
+import { isActive } from '../types';
 
 const KIND_NAMES: Record<string, string> = { show: 'TV show', film: 'Film' };
 
@@ -29,7 +30,7 @@ export class HeldView {
       this.about,
       `${h.name} (${KIND_NAMES[h.kind]}) is held, with ${h.copies} ${h.copies === 1 ? 'copy' : 'copies'}.`,
     );
-    const running = view.job?.state === 'running' || view.busy;
+    const running = isActive(view.job) || view.busy;
     fill(
       this.actions,
       el(

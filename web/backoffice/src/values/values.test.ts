@@ -183,7 +183,9 @@ const RESULT: ItemResult = {
 const JOB_DONE: JobView = {
   id: 'j1',
   label: 'item',
+  name: 'Red Dwarf: new',
   state: 'done',
+  position: null,
   lines: ['Done'],
   progress: { what: 'videos', done: 2, total: 2, uploads: 0 },
   seconds: 1,
@@ -724,6 +726,35 @@ describe('a whole item (item-links)', () => {
     app.askItemSave();
     await app.answerPrompt(true);
     expect(app.view.item?.problems).toEqual([{ field: 'save', message: 'no video nope.mp4' }]);
+  });
+
+  it('a save that waits its turn in the queue is followed until it runs and ends (R7.10)', async () => {
+    const answers: JobView[] = [
+      { ...JOB_DONE, state: 'queued', position: 2, result: null },
+      { ...JOB_DONE, state: 'running', result: null },
+      JOB_DONE,
+    ];
+    const app = new ValuesApp(fake({ getJob: () => Promise.resolve({ job: answers.shift() ?? JOB_DONE }) }).api, {
+      pollDelay: 0,
+    });
+    await app.start('tvmaze:368');
+    app.openItem();
+    await app.previewItem('https://archive.org/details/rd-series-1');
+    app.askItemSave();
+    await app.answerPrompt(true);
+    expect(answers).toEqual([]);
+    expect(app.view.item?.result).toEqual(RESULT);
+  });
+
+  it('a save taken out of the queue says so', async () => {
+    const cancelled = { ...JOB_DONE, state: 'cancelled' as const, result: null };
+    const app = new ValuesApp(fake({ getJob: () => Promise.resolve({ job: cancelled }) }).api, { pollDelay: 0 });
+    await app.start('tvmaze:368');
+    app.openItem();
+    await app.previewItem('https://archive.org/details/rd-series-1');
+    app.askItemSave();
+    await app.answerPrompt(true);
+    expect(app.view.item?.problems).toEqual([{ field: 'save', message: 'taken out of the queue' }]);
   });
 
   it('the page draws the preview with its choices', async () => {

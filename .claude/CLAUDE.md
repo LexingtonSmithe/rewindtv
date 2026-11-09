@@ -417,7 +417,11 @@ copies searched for, or by link. (`catalogue/requests.txt` and `request` still w
   name request (`requested_via = name`, kept with no copy) and runs the request search for it
   (`services/request.request_one`, the same `retrieve`/`save_title` as the command) as a **background job**
   (`backoffice/jobs.py`: one at a time, under the `back office search` guard; the page asks `/api/jobs` once a second and
-  shows its progress, then the episodes now with a copy by series). Nothing found: "Unable to find copies, do you
+  shows its progress, then the episodes now with a copy by series). **A search asked for while one runs waits in a
+  queue** (R7.10; every job: name requests, rechecks, item saves) and runs in the order asked, each taking the guard
+  for its own run; the add page lists the searches under way with Cancel for a waiting one (`POST /api/job-cancel`),
+  and "Add another title" moves on while this one waits. The same search again is the one already there; at most 50
+  wait; the queue lives in the server, so stopping the back office drops the searches not yet run. Nothing found: "Unable to find copies, do you
   have a link you would like to attach to this programme data?" opens the link box for the now-held title.
 - **The link is part of the form** for an event, a title added by hand (any kind: an unlisted show is
   `name:<name_key>` with its series and episode typed, a film `film:<slug>-<year>`), and a replace: the item, its

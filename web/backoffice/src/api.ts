@@ -82,11 +82,23 @@ export const postReplace = (
   call('/api/replace', { replace, form, confirm });
 export const getFind = (name: string, year?: number | null): Promise<FindAnswer> =>
   call(`/api/find?${query({ name, year })}`);
-/** Save a listed show's or film's information and search for its copies: the job's id (R7.4). */
-export const postRequest = (form: FormJson): Promise<{ job: string }> => call('/api/request', form);
+/** A job started, or queued behind the one running (R7.10): its id, its place while it waits, and whether the same
+ * work was already running or waiting. */
+export interface JobStarted {
+  job: string;
+  position?: number | null;
+  already?: boolean;
+}
+/** Save a listed show's or film's information and search for its copies (R7.4); `name` is shown in the queue. */
+export const postRequest = (form: FormJson, name?: string | null): Promise<JobStarted> =>
+  call('/api/request', name ? { ...form, name } : form);
 /** Search again for a held title's copies (R7.8). */
-export const postRecheck = (key: string): Promise<{ job: string }> => call('/api/recheck', { key });
+export const postRecheck = (key: string): Promise<JobStarted> => call('/api/recheck', { key });
 export const getJob = (id: string): Promise<{ job: JobView }> => call(`/api/jobs?${query({ id })}`);
+/** The search running (or none) and the ones waiting, first to run first (R7.10). */
+export const getQueue = (): Promise<{ job: JobView | null; queue: JobView[] }> => call('/api/jobs');
+/** Take a waiting search out of the queue. */
+export const postJobCancel = (id: string): Promise<{ job: JobView }> => call('/api/job-cancel', { id });
 /** A held title for the Titles page: labels, worked out, the owner's values, episodes (title-values R4.2). */
 export const getTitle = (key: string): Promise<TitleAnswer> => call(`/api/title?${query({ key })}`);
 /** Set, clear and note the owner's values; the title is tagged again. */
@@ -115,5 +127,5 @@ export const postCopyAdd = (
 export const getItemPreview = (key: string, link: string): Promise<ItemPreview> =>
   call(`/api/item-preview?${query({ key, link })}`);
 /** Save the chosen videos of an item as copies, as a background job: its id. */
-export const postItemSave = (key: string, link: string, rows: SaveRow[]): Promise<{ job: string }> =>
+export const postItemSave = (key: string, link: string, rows: SaveRow[]): Promise<JobStarted> =>
   call('/api/item-save', { key, link, rows });

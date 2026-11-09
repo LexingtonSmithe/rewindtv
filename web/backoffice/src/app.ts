@@ -22,23 +22,24 @@ import {
   type FormState,
 } from './form';
 import { rules } from './rules';
-import type {
-  BackupAnswer,
-  FileChecks,
-  FindAnswer,
-  FoundCandidate,
-  FormJson,
-  HeldEvent,
-  HeldTitle,
-  ItemAnswer,
-  JobView,
-  Kind,
-  Listing,
-  PreviewAnswer,
-  Problem,
-  SaveAnswer,
-  Spot,
-  WouldDelete,
+import {
+  isActive,
+  type BackupAnswer,
+  type FileChecks,
+  type FindAnswer,
+  type FoundCandidate,
+  type FormJson,
+  type HeldEvent,
+  type HeldTitle,
+  type ItemAnswer,
+  type JobView,
+  type Kind,
+  type Listing,
+  type PreviewAnswer,
+  type Problem,
+  type SaveAnswer,
+  type Spot,
+  type WouldDelete,
 } from './types';
 
 export type Api = Pick<
@@ -55,6 +56,8 @@ export type Api = Pick<
   | 'postReplace'
   | 'postRequest'
   | 'postRecheck'
+  | 'getQueue'
+  | 'postJobCancel'
 >;
 
 export type StepName = 'find' | 'held' | 'kind' | 'labels' | 'link' | 'spot' | 'review' | 'job';
@@ -102,6 +105,8 @@ export interface View {
   prompt: Prompt | null;
   replacing: FoundCandidate | null;
   job: JobView | null;
+  /** Every copy search under way: the one running and the ones waiting (R7.10). */
+  queue: { running: JobView | null; waiting: JobView[] };
   /** The search found nothing: the link box is offered for the title (R7.5). */
   attach: boolean;
   saved: SaveAnswer | null;
@@ -135,6 +140,9 @@ export class App {
   private readonly searchDelay: number;
   private readonly previewDelay: number;
   private readonly pollDelay: number;
+  /** The job this page's job panel follows: starting again stops following it (the queue still shows it). */
+  private following: string | null = null;
+  private queueAsking = false;
 
   constructor(
     private readonly api: Api = realApi,
@@ -165,6 +173,7 @@ export class App {
       prompt: null,
       replacing: null,
       job: null,
+      queue: { running: null, waiting: [] },
       attach: false,
       saved: null,
       backup: null,
@@ -195,7 +204,9 @@ export class App {
       this.set({ choices: choicesFrom(lookups), backup });
     } catch (e) {
       this.set({ message: `The back office isn't answering: ${(e as Error).message}` });
+      return;
     }
+    void this.watchQueue();
   }
 
   // ---------- which steps show ----------
@@ -430,7 +441,7 @@ export class App {
   }
 
   canSave(view: View = this.view): boolean {
-    return !view.busy && !view.previewing && view.job?.state !== 'running' && this.missing(view).length === 0;
+    return !view.busy && !view.previewing && !isActive(view.job) && this.missing(view).length === 0;
   }
 
   /** The button's words (R7.4, R7.6). */
@@ -511,7 +522,7 @@ export class App {
   // ---------- the copy search (R7.4, R7.5, R7.8) ----------
 
   private searchForCopies(): Promise<void> {
-    return this.runJob(() => this.api.postRequest(this.json()));
+    return this.runJob(() => this.api.postRequest(this.json(), this.view.preview?.title.name));
   }
 
   /** "Search for more copies?" on a held title (R7.8). */
@@ -531,23 +542,29 @@ export class App {
       return;
     }
     this.set({ busy: false });
+    void this.watchQueue();
     await this.watch(id);
   }
 
-  /** Ask after a job until it ends; nothing found offers the link box for the title (R7.5). */
+  /** Ask after a job until it ends, unless the owner starts again meanwhile (the queue panel still shows it); nothing
+   * found offers the link box for the title (R7.5). */
   private async watch(id: string): Promise<void> {
+    this.following = id;
     for (;;) {
       let job: JobView;
       try {
         job = (await this.api.getJob(id)).job;
       } catch (e) {
-        this.set({ problems: problemsOf(e) });
+        if (this.following === id) this.set({ problems: problemsOf(e) });
         return;
       }
+      if (this.following !== id) return;
       this.set({ job });
-      if (job.state !== 'running') break;
+      if (!isActive(job)) break;
       await new Promise((r) => setTimeout(r, this.pollDelay));
+      if (this.following !== id) return;
     }
+    this.following = null;
     const job = this.view.job!;
     if (job.state === 'done') this.refreshBackup();
     if (job.state === 'done' && job.result && job.result.copies_added === 0) this.offerLink();
@@ -567,10 +584,45 @@ export class App {
     this.set({ attach: true });
   }
 
-  /** Back to the start, for the next title. */
+  /** Back to the start, for the next title (a search of this one carries on, in the queue panel). */
   addAnother(): void {
-    const { choices, backup } = this.view;
-    this.view = { ...App.fresh(), choices, backup };
+    const { choices, backup, queue } = this.view;
+    this.following = null;
+    this.view = { ...App.fresh(), choices, backup, queue };
     this.set({});
+  }
+
+  // ---------- the queue (R7.10) ----------
+
+  /** Ask after the searches under way, once a pollDelay, until there are none. One loop at a time. */
+  private async watchQueue(): Promise<void> {
+    if (this.queueAsking) return;
+    this.queueAsking = true;
+    try {
+      for (;;) {
+        const { job, queue } = await this.api.getQueue();
+        const had = this.view.queue.running ?? this.view.queue.waiting[0];
+        this.set({ queue: { running: job, waiting: queue } });
+        if (had && !job && queue.length === 0) this.refreshBackup(); // (the last one ended: saves were made)
+        if (!job && queue.length === 0) return;
+        await new Promise((r) => setTimeout(r, this.pollDelay));
+      }
+    } catch {
+      // (the server has gone: the page's next action reports it)
+    } finally {
+      this.queueAsking = false;
+    }
+  }
+
+  /** Take a waiting search out of the queue. */
+  async cancelJob(id: string): Promise<void> {
+    try {
+      const { job } = await this.api.postJobCancel(id);
+      if (this.view.job?.id === id) this.set({ job });
+      const { running, waiting } = this.view.queue;
+      this.set({ queue: { running, waiting: waiting.filter((j) => j.id !== id) } });
+    } catch (e) {
+      this.set({ problems: problemsOf(e) });
+    }
   }
 }

@@ -5,9 +5,11 @@ import { backupLine } from '../backup';
 import { fakeApi, RED_DWARF, SPECIAL, type FakeWorld } from '../fake';
 import { length, day, episodeLabel } from '../text';
 import { FindStep } from './find';
-import { JobPanel, NO_COPIES, progressLine } from './job';
+import type { JobView } from '../types';
+import { JobPanel, NO_COPIES, ordinal, progressLine, waitingLine } from './job';
 import { checksLine } from './link';
 import { PromptView } from './prompt';
+import { QueuePanel } from './queue';
 import { ReviewStep } from './review';
 import { savedLine } from './saved';
 import { spotSummary } from './spot';
@@ -189,5 +191,74 @@ describe('the search job', () => {
     const panel = new JobPanel();
     panel.update(app.view);
     expect(panel.root.textContent).toContain(NO_COPIES);
+  });
+});
+
+describe('the queue (R7.10)', () => {
+  it('says where a waiting search is in the queue', () => {
+    expect(['1', '2', '3', '4', '11', '12', '13', '21', '22', '103'].map((n) => ordinal(Number(n)))).toEqual([
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '11th',
+      '12th',
+      '13th',
+      '21st',
+      '22nd',
+      '103rd',
+    ]);
+    const job = { position: 1 } as JobView;
+    expect(waitingLine(job)).toBe('Waiting: next in the queue.');
+    expect(waitingLine({ ...job, position: 3 })).toBe('Waiting: 3rd in the queue.');
+  });
+
+  it('the job panel says it is waiting, and that another title can be added meanwhile', async () => {
+    const { api } = fakeApi({ queued: true });
+    const app = new App(api, { searchDelay: 0, previewDelay: 0, pollDelay: 0 });
+    await app.pickCandidate(RED_DWARF);
+    const panel = new JobPanel();
+    app.subscribe((v) => v.job?.state === 'queued' && panel.update(v));
+    await app.requestSave();
+    expect(panel.root.textContent).toContain('Waiting: next in the queue.');
+    expect(panel.root.textContent).toContain('You can add another title while it waits.');
+  });
+
+  it('lists the search running and those waiting, each waiting one with Cancel', async () => {
+    const job = (id: string, name: string, state: JobView['state']): JobView => ({
+      id,
+      label: id,
+      name,
+      state,
+      position: state === 'queued' ? 1 : null,
+      lines: [],
+      progress: { what: 'uploads', done: 1, total: 4, uploads: 4 },
+      seconds: 3,
+      result: null,
+      error: null,
+    });
+    const { api, calls } = fakeApi({
+      queue: [{ job: job('1', 'Red Dwarf', 'running'), queue: [job('2', 'Blackadder', 'queued')] }],
+    });
+    const app = new App(api, { searchDelay: 0, previewDelay: 0, pollDelay: 0 });
+    const panel = new QueuePanel(app);
+    panel.update(app.view);
+    expect(panel.root.hidden).toBe(true);
+    await app.start();
+    await new Promise((r) => setTimeout(r, 20));
+    panel.update(app.view);
+    expect(panel.root.hidden).toBe(true); // (the queue has emptied since)
+    app.view = {
+      ...app.view,
+      queue: { running: job('1', 'Red Dwarf', 'running'), waiting: [job('2', 'Blackadder', 'queued')] },
+    };
+    panel.update(app.view);
+    expect(panel.root.hidden).toBe(false);
+    const rows = [...panel.root.querySelectorAll('li')].map((li) => li.textContent);
+    expect(rows[0]).toBe('Red Dwarf · searching · 1 of 4 uploads · 4 uploads · 3s');
+    expect(rows[1]).toBe('Blackadder · waiting Cancel');
+    panel.root.querySelector<HTMLButtonElement>('button[aria-label="Cancel the search for Blackadder"]')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls.cancels).toEqual(['2']);
   });
 });

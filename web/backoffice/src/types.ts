@@ -214,10 +214,20 @@ export interface JobResult {
   coverage: Coverage;
 }
 
+export type JobState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+
+/** Still to finish: waiting in the queue or running (back-office R7.10). */
+export const isActive = (job: { state: JobState } | null | undefined): boolean =>
+  job?.state === 'queued' || job?.state === 'running';
+
 export interface JobView {
   id: string;
   label: string;
-  state: 'running' | 'done' | 'failed';
+  /** The title's name, for the queue's list. */
+  name: string;
+  state: JobState;
+  /** Its place in the queue while it waits (1 = next), else null. */
+  position: number | null;
   lines: string[];
   progress: { what: string; done: number; total: number | null; uploads: number };
   seconds: number;

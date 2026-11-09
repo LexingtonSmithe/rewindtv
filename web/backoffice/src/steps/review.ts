@@ -29,7 +29,7 @@ export class ReviewStep {
 
   update(view: View): void {
     const missing = this.app.missing(view).filter((f) => f !== 'preview');
-    this.root.hidden = !!view.job && view.job.state !== 'failed' && !view.attach;
+    this.root.hidden = !!view.job && view.job.state !== 'failed' && view.job.state !== 'cancelled' && !view.attach;
     fill(
       this.missing,
       view.previewing ? el('p', { class: 'note' }, 'Working it out…') : null,

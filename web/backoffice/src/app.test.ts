@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from './api';
 import { App } from './app';
 import { fakeApi, RED_DWARF, SPECIAL, type FakeWorld } from './fake';
+import type { JobView } from './types';
 
 function make(world: Partial<FakeWorld> = {}) {
   const fake = fakeApi(world);
@@ -245,5 +246,77 @@ describe('refusals and starting again', () => {
       '',
       true,
     ]);
+  });
+});
+
+describe('the queue (R7.10)', () => {
+  const view = (id: string, name: string, state: JobView['state'], position: number | null = null): JobView => ({
+    id,
+    label: `show tvmaze ${id}`,
+    name,
+    state,
+    position,
+    lines: [],
+    progress: { what: 'uploads', done: 1, total: 4, uploads: 4 },
+    seconds: 3,
+    result: null,
+    error: null,
+  });
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  it("sends the title's name, and follows a search that waits its turn until it ends", async () => {
+    const { app, calls } = make({ queued: true });
+    await app.pickCandidate(RED_DWARF);
+    const seen: { state: string; canSave: boolean }[] = [];
+    app.subscribe((v) => v.job && seen.push({ state: v.job.state, canSave: app.canSave(v) }));
+    await app.requestSave();
+    expect(calls.requestNames).toEqual([app.view.preview!.title.name]);
+    expect(seen[0]).toEqual({ state: 'queued', canSave: false });
+    expect(seen.some((s) => s.state === 'running' && !s.canSave)).toBe(true);
+    expect(app.view.job?.state).toBe('done');
+  });
+
+  it('starting another title leaves the search to the queue, and stops following it here', async () => {
+    const { app, calls } = make({ queued: true });
+    await app.pickCandidate(RED_DWARF);
+    let left = false;
+    app.subscribe((v) => {
+      if (!left && v.job?.state === 'queued') {
+        left = true;
+        app.addAnother();
+      }
+    });
+    await app.requestSave();
+    expect(app.view.mode).toBe('find');
+    expect(app.view.job).toBeNull();
+    expect(calls.polls).toBe(1);
+  });
+
+  it('asks after the searches under way until there are none', async () => {
+    const running = view('1', 'Red Dwarf', 'running');
+    const waiting = view('2', 'Blackadder', 'queued', 1);
+    const { app, calls } = make({
+      queue: [
+        { job: running, queue: [waiting] },
+        { job: null, queue: [] },
+      ],
+    });
+    const shown: number[] = [];
+    app.subscribe((v) => shown.push((v.queue.running ? 1 : 0) + v.queue.waiting.length));
+    await app.start();
+    await settle();
+    expect(calls.queuePolls).toBe(2);
+    expect(shown).toContain(2);
+    expect(app.view.queue).toEqual({ running: null, waiting: [] });
+  });
+
+  it('Cancel takes a waiting search out of the queue', async () => {
+    const running = view('1', 'Red Dwarf', 'running');
+    const waiting = view('2', 'Blackadder', 'queued', 1);
+    const { app, calls } = make();
+    app.view = { ...app.view, queue: { running, waiting: [waiting] } };
+    await app.cancelJob('2');
+    expect(calls.cancels).toEqual(['2']);
+    expect(app.view.queue.waiting).toEqual([]);
   });
 });

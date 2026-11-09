@@ -66,15 +66,22 @@ export interface Calls {
   saves: FormJson[];
   replaces: { replace: string; form: FormJson; confirm: boolean }[];
   requests: FormJson[];
+  /** The title's name each request carried, for the queue. */
+  requestNames: (string | null)[];
   rechecks: string[];
   polls: number;
+  queuePolls: number;
+  cancels: string[];
 }
 
-/** What the fake server knows: the find's answer, and how many copies a search adds. */
+/** What the fake server knows: the find's answer, how many copies a search adds, whether a search waits its turn
+ * first, and the queue's answers in turn (then an empty queue). */
 export interface FakeWorld {
   missing: string[];
   find: FindAnswer;
   copiesAdded: number;
+  queued: boolean;
+  queue: { job: JobView | null; queue: JobView[] }[];
 }
 
 export const SPECIAL: FoundCandidate = {
@@ -108,18 +115,34 @@ export function fakeApi(world: Partial<FakeWorld> = {}): { api: Api; calls: Call
     missing: [],
     find: { candidates: [SPECIAL, RED_DWARF], held: [], events: [], searched: true },
     copiesAdded: 3,
+    queued: false,
+    queue: [],
     ...world,
   };
-  const calls: Calls = { previews: [], saves: [], replaces: [], requests: [], rechecks: [], polls: 0 };
+  const calls: Calls = {
+    previews: [],
+    saves: [],
+    replaces: [],
+    requests: [],
+    requestNames: [],
+    rechecks: [],
+    polls: 0,
+    queuePolls: 0,
+    cancels: [],
+  };
+  // (asked once queued when the world says so, then once running, then done)
+  const step = () => (w.queued ? calls.polls - 1 : calls.polls);
   const job = (id: string, kind: string): JobView => ({
     id,
     label: 'job',
-    state: calls.polls < 2 ? 'running' : 'done',
+    name: 'Red Dwarf',
+    state: step() < 1 ? 'queued' : step() < 2 ? 'running' : 'done',
+    position: step() < 1 ? 1 : null,
     lines: ['Getting the listing', 'Saving and searching archive.org for its copies'],
     progress: { what: 'uploads', done: 4, total: 10, uploads: 10 },
     seconds: 12,
     result:
-      calls.polls < 2
+      step() < 2
         ? null
         : {
             status: w.copiesAdded ? 'found' : 'resolved',
@@ -176,8 +199,9 @@ export function fakeApi(world: Partial<FakeWorld> = {}): { api: Api; calls: Call
         ? { deleted: going, title_key: 'event:x', name: 'X', spot: [1, 1], copy_id: 8, outcome: 'added' as const }
         : { would_delete: going, deleted: false as const };
     },
-    postRequest: async (form) => {
+    postRequest: async (form, name) => {
       calls.requests.push(form);
+      calls.requestNames.push(name ?? null);
       calls.polls = 0;
       return { job: '1' };
     },
@@ -189,6 +213,15 @@ export function fakeApi(world: Partial<FakeWorld> = {}): { api: Api; calls: Call
     getJob: async (id) => {
       calls.polls += 1;
       return { job: job(id, 'show') };
+    },
+    getQueue: async () => {
+      calls.queuePolls += 1;
+      const queue = w.queue.splice(0, 1)[0] ?? { job: null, queue: [] };
+      return queue;
+    },
+    postJobCancel: async (id) => {
+      calls.cancels.push(id);
+      return { job: { ...job(id, 'show'), state: 'cancelled', position: null, result: null } };
     },
   };
   return { api, calls, world: w };

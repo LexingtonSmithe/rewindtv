@@ -1,6 +1,7 @@
 """The back office's search job (back-office design 11.2, task 16): a show's information saved and its copies searched
-for in the background, its progress and result asked for; a second refused while one runs; the write lock held
-elsewhere refused; a failure reported with the lock given back; only a listed show or film searched."""
+for in the background, its progress and result asked for; more queued behind it (run in order, cancellable while
+waiting); the write lock held elsewhere refused; a failure reported with the lock given back; only a listed show or
+film searched."""
 import socket
 import threading
 
@@ -65,18 +66,100 @@ def test_a_search_starts_in_the_background_and_reports_its_result(web):
     assert kept["request"]["listing"] == {"source": "tvmaze", "id": 368}
 
 
-def test_while_it_runs_its_progress_can_be_asked_and_a_second_is_refused(web):
+OTHER = {**SHOW, "listing": {"source": "tvmaze", "id": 491}}
+
+
+def test_while_it_runs_its_progress_can_be_asked_and_a_second_waits_its_turn(web):
     gate, searched = web
     gate.clear()
     first = api.post_request(SHOW)[1]["job"]
     running = api.get_jobs({})[1]["job"]
-    assert running["id"] == first and running["state"] == "running"
+    assert running["id"] == first and running["state"] == "running" and running["position"] is None
     assert lock.holder()["command"] == jobs.LOCK_NAME
-    status, got = api.post_request({**SHOW, "listing": {"source": "tvmaze", "id": 491}})
-    assert status == 409 and got["job"] == first
+    status, got = api.post_request({**OTHER, "name": "  Blackadder  "})
+    assert status == 202 and got["job"] != first and got["position"] == 1
+    second = got["job"]
+    waiting = api.get_jobs({"id": second})[1]["job"]
+    assert (waiting["state"], waiting["position"], waiting["name"], waiting["seconds"]) == ("queued", 1, "Blackadder", 0)
+    assert [j["id"] for j in api.get_jobs({})[1]["queue"]] == [second]
     gate.set()
     assert finished(first)["state"] == "done"
-    assert searched == ["tvmaze:368"] and api.get_jobs({})[1]["job"] is None
+    done = finished(second)
+    assert done["state"] == "done" and done["position"] is None
+    assert searched == ["tvmaze:368", "tvmaze:491"]
+    assert api.get_jobs({})[1] == {"job": None, "queue": []} and lock.holder() is None
+
+
+def test_the_queue_runs_in_the_order_asked(web):
+    gate, searched = web
+    gate.clear()
+    ids = [api.post_request({**SHOW, "listing": {"source": "tvmaze", "id": i}})[1]["job"] for i in (368, 491, 368491)]
+    assert [j["position"] for j in api.get_jobs({})[1]["queue"]] == [1, 2]
+    gate.set()
+    for job_id in ids:
+        finished(job_id)
+    assert searched[:2] == ["tvmaze:368", "tvmaze:491"]   # (the third has no listing: it fails, after them)
+    assert api.get_jobs({"id": ids[2]})[1]["job"]["state"] == "failed"
+
+
+def test_the_same_title_asked_for_again_is_the_job_already_there(web):
+    gate, _ = web
+    gate.clear()
+    first = api.post_request(SHOW)[1]["job"]
+    assert api.post_request(SHOW) == (202, {"job": first, "already": True, "position": None})
+    second = api.post_request(OTHER)[1]["job"]
+    assert api.post_request(OTHER) == (202, {"job": second, "already": True, "position": 1})
+    assert len(api.get_jobs({})[1]["queue"]) == 1
+    gate.set()
+    finished(second)
+
+
+def test_a_waiting_job_can_be_cancelled_but_not_a_running_one(web):
+    gate, searched = web
+    gate.clear()
+    first = api.post_request(SHOW)[1]["job"]
+    second = api.post_request(OTHER)[1]["job"]
+    assert api.post_job_cancel({"id": first})[0] == 409
+    status, got = api.post_job_cancel({"id": second})
+    assert status == 200 and got["job"]["state"] == "cancelled"
+    assert api.get_jobs({})[1]["queue"] == []
+    assert api.post_job_cancel({"id": second})[0] == 409
+    assert api.post_job_cancel({"id": "99"})[0] == 404
+    gate.set()
+    finished(first)
+    assert searched == ["tvmaze:368"]
+
+
+def test_a_full_queue_refuses_more(web, monkeypatch):
+    gate, _ = web
+    gate.clear()
+    monkeypatch.setattr(jobs, "LIMIT", 1)
+    first = api.post_request(SHOW)[1]["job"]
+    api.post_request(OTHER)
+    status, got = api.post_request({**SHOW, "listing": {"source": "tvmaze", "id": 7}})
+    assert status == 409 and "queue is full" in got["error"]
+    gate.set()
+    finished(first)
+
+
+def test_a_schema_command_started_between_jobs_fails_the_next_with_its_reason(web, monkeypatch):
+    gate, searched = web
+    gate.clear()
+    first = api.post_request(SHOW)[1]["job"]
+    second = api.post_request(OTHER)[1]["job"]
+    real_release = lock.release
+
+    def release_then_migrate(command=None):
+        real_release(command)
+        with connect.transaction() as conn:
+            conn.execute("INSERT OR IGNORE INTO run_locks (command, pid, host, since) VALUES ('migrate-schema', 1, ?, 'then')",
+                         (socket.gethostname() + "-elsewhere",))
+    monkeypatch.setattr(lock, "release", release_then_migrate)
+    gate.set()
+    assert finished(first)["state"] == "done"
+    job = finished(second)
+    assert job["state"] == "failed" and "migrate-schema" in job["error"]
+    assert searched == ["tvmaze:368"] and api.JOBS.running() is None
 
 
 def test_a_schema_command_running_refuses_a_search_and_nothing_starts(web):
@@ -126,6 +209,7 @@ def test_an_unknown_job_is_a_404(web):
 def test_the_search_is_routed():
     assert api.ROUTES[("POST", "/api/request")] is api.post_request
     assert api.ROUTES[("GET", "/api/jobs")] is api.get_jobs
+    assert api.ROUTES[("POST", "/api/job-cancel")] is api.post_job_cancel
 
 
 def test_a_search_runs_alongside_another_command(web):

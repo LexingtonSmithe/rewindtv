@@ -14,9 +14,24 @@ export function progressLine(job: JobView): string {
   return [count, uploads].join('') + ` · ${clockText(job.seconds)}`;
 }
 
+/** "1st", "2nd", "3rd", "11th", "22nd". */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const end = teen ? 'th' : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th');
+  return `${n}${end}`;
+}
+
+/** A queued job's line (R7.10): "Waiting: next in the queue." or "Waiting: 3rd in the queue." */
+export function waitingLine(job: JobView): string {
+  const p = job.position ?? 1;
+  return `Waiting: ${p === 1 ? 'next' : ordinal(p)} in the queue.`;
+}
+
 export function resultLines(view: View): string[] {
   const job = view.job;
   if (!job) return [];
+  if (job.state === 'queued') return [waitingLine(job), 'You can add another title while it waits.'];
+  if (job.state === 'cancelled') return ['Taken out of the queue: nothing was searched for.'];
   if (job.state === 'failed') return [`The search stopped: ${job.error ?? 'something went wrong'}.`];
   const r = job.result;
   if (job.state !== 'done' || !r) return [];

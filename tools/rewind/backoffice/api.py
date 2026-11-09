@@ -29,7 +29,7 @@ from ..services import title_values as values_service
 from ..store import copies, lock, lookups, owner_requests, title_values, titles
 from ..store.titles import event_fold
 from .forms import SEARCH_SKIPS, from_request, problems_json, to_request, to_search_request
-from .jobs import JOBS, Busy, Refused
+from .jobs import JOBS, Already, Full, NotWaiting, Refused
 
 CHOICES = ("first_shown_on_channels", "countries", "ratings", "audiences", "formats", "seasonal_kinds")
 LISTING_PAGE = {"tvmaze": "https://www.tvmaze.com/shows/{}", "tmdb-movie": "https://www.themoviedb.org/movie/{}",
@@ -396,7 +396,28 @@ def post_replace(body):
     return status, answer
 
 
-# ---------- POST /api/request and GET /api/jobs (R7.4, R7.5) ----------
+# ---------- POST /api/request and GET /api/jobs (R7.4, R7.5); the queue (R7.10) ----------
+
+def _name_of(body):
+    """The title's name as the page knows it, for the queue's list only (the job puts the listing's in once it has it)."""
+    name = body.get("name") if isinstance(body, dict) else None
+    return name.strip()[:120] or None if isinstance(name, str) else None
+
+
+def _start_job(label, work, name):
+    """Start a job, or queue it behind the one running (R7.10): 202 with its id, and its place in the queue while it
+    waits. The same work running or waiting already: 202 with that job's id (`already`). 409 when the queue is full,
+    or when nothing runs and another command holds the write lock (nothing started or queued)."""
+    try:
+        job = JOBS.start(label, work, name)
+    except Already as e:
+        return 202, {"job": e.job.id, "already": True, "position": JOBS.view(e.job)["position"]}
+    except Full as e:
+        return 409, {"error": str(e)}
+    except lock.Locked as e:
+        return 409, {"error": str(e), "holder": {"command": e.holder["command"], "since": e.holder["since"]}}
+    return 202, {"job": job.id, "position": JOBS.view(job)["position"]}
+
 
 def _search_problems(request):
     return [p for p in check(request, {name: lookups.names(name) for name in link_request.CHECKED_LOOKUPS})
@@ -405,8 +426,8 @@ def _search_problems(request):
 
 def post_request(body):
     """Save a show's or film's information and search archive.org for its copies, as a background job (R7.4): the
-    form checked (422 by field), then the job started and its id answered. 409 when
-    a search is already running, or another command holds the write lock."""
+    form checked (422 by field), then the job started, or queued behind the one running (R7.10), and its id answered
+    (`_start_job`). The body may carry the title's `name`, shown in the queue."""
     request, problems = to_search_request(body)
     if not problems:
         problems = _search_problems(request)
@@ -423,6 +444,7 @@ def post_request(body):
             raise Refused(built.reason)
         if built.missing:
             raise Refused(describe(built.missing))
+        job.name = built.title["name"]
         job.say(f"Saving {built.title['name']} and searching archive.org for its copies")
         out = request_service.request_one(built.title, record, job.step)
         with _previews_lock:
@@ -430,18 +452,12 @@ def post_request(body):
         job.say("Done")
         return {**out, "name": built.title["name"], "kind": built.title["kind"]}
 
-    try:
-        job = JOBS.start(f"{request.kind} {request.listing.source} {request.listing.id}", work)
-    except Busy as e:
-        return 409, {"error": str(e), "job": e.job.id}
-    except lock.Locked as e:
-        return 409, {"error": str(e), "holder": {"command": e.holder["command"], "since": e.holder["since"]}}
-    return 202, {"job": job.id}
+    return _start_job(f"{request.kind} {request.listing.source} {request.listing.id}", work, _name_of(body))
 
 
 def post_recheck(body):
     """Search archive.org again for a held show's or film's copies (R7.8, "Search for more copies?"), as a background
-    job: `{key}`. 422 for a title the catalogue doesn't hold or an event (nothing searches for events); 409 as for a
+    job: `{key}`. 422 for a title the catalogue doesn't hold or an event (nothing searches for events); queued as a
     request."""
     key = body.get("key")
     title = titles.title(key) if isinstance(key, str) else None
@@ -458,24 +474,33 @@ def post_recheck(body):
         job.say("Done")
         return {**out, "name": title["name"], "kind": title["kind"]}
 
-    try:
-        job = JOBS.start(f"recheck {key}", work)
-    except Busy as e:
-        return 409, {"error": str(e), "job": e.job.id}
-    except lock.Locked as e:
-        return 409, {"error": str(e), "holder": {"command": e.holder["command"], "since": e.holder["since"]}}
-    return 202, {"job": job.id}
+    return _start_job(f"recheck {key}", work, title["name"])
 
 
 def get_jobs(query):
-    """A job's state, its lines, where it's got to, and its result or error; with no id, the running job (or none)."""
+    """A job's state (queued with its place, running, done, failed or cancelled), its lines, where it's got to, and
+    its result or error; with no id, the running job (or none) and the queue, first to run first."""
     if not query.get("id"):
         running = JOBS.running()
-        return 200, {"job": running.view() if running else None}
+        return 200, {"job": JOBS.view(running) if running else None,
+                     "queue": [JOBS.view(job) for job in JOBS.waiting()]}
     job = JOBS.get(query["id"])
     if job is None:
         return problem("job", f"no job {query['id']}", 404)
-    return 200, {"job": job.view()}
+    return 200, {"job": JOBS.view(job)}
+
+
+def post_job_cancel(body):
+    """`{id}`: take a waiting job out of the queue (R7.10). 409 for one already running or ended: a running search
+    isn't stopped part way."""
+    job_id = body.get("id")
+    if JOBS.get(job_id) is None:
+        return problem("id", f"no job {job_id}", 404)
+    try:
+        job = JOBS.cancel(job_id)
+    except NotWaiting as e:
+        return 409, {"error": str(e)}
+    return 200, {"job": JOBS.view(job)}
 
 
 # ---------- GET /api/title and POST /api/title-values (title-values R4.2) ----------
@@ -721,7 +746,7 @@ def post_item_save(body):
     """`{key, link, rows}`: save the owner's chosen rows of an item as copies, as a background job (each video
     link-checked first: R3.1). Each row `{file, season, episode, how, replaces, instead}`: `instead` is a copy the
     owner chose to replace with this one ("use this instead"), marked wrong once the new copy is saved. 202 with the
-    job's id; 409 when a search is already running or a schema command holds the database."""
+    job's id; queued behind a running search (R7.10), as a request is."""
     key = body.get("key")
     title = titles.title(key) if isinstance(key, str) else None
     if title is None:
@@ -759,13 +784,7 @@ def post_item_save(body):
         job.say("Done")
         return {**out, "marked_wrong": marked, "name": title["name"], "copies": _copies_of(key)}
 
-    try:
-        job = JOBS.start(f"item {identifier} for {key}", work)
-    except Busy as e:
-        return 409, {"error": str(e), "job": e.job.id}
-    except lock.Locked as e:
-        return 409, {"error": str(e), "holder": {"command": e.holder["command"], "since": e.holder["since"]}}
-    return 202, {"job": job.id}
+    return _start_job(f"item {identifier} for {key}", work, f"{title['name']}: {identifier}")
 
 
 ROUTES = {
@@ -782,6 +801,7 @@ ROUTES = {
     ("POST", "/api/request"): post_request,
     ("POST", "/api/recheck"): post_recheck,
     ("GET", "/api/jobs"): get_jobs,
+    ("POST", "/api/job-cancel"): post_job_cancel,
     ("GET", "/api/title"): get_title,
     ("GET", "/api/titles"): get_titles,
     ("POST", "/api/title-values"): post_title_values,
