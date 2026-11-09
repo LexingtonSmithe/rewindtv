@@ -130,7 +130,7 @@ export function starButton(target: FavTarget): HTMLButtonElement {
 
 /**
  * The header's menus (each a <details>), which close when you click anywhere else: Teletext, and the profile menu,
- * whose button is the profile on now and whose list is the others to change to.
+ * whose button is the profile on now and whose list is every profile, the one on now ticked.
  */
 export function headerMenu(): void {
   const menu = document.getElementById('profileMenu');
@@ -143,10 +143,16 @@ export function headerMenu(): void {
       summary.setAttribute('aria-label', `Schedule: ${now.name}. Choose another schedule`);
     }
     menu.querySelector('.menu-items')?.replaceChildren(
-      ...PROFILES.filter((p) => p.id !== now.id).map((p) => {
+      ...PROFILES.map((p) => {
         const b = el('button', '', p.name);
         b.type = 'button';
-        b.addEventListener('click', () => chooseProfile(p.id));
+        if (p.id === now.id) {
+          // on now: ticked, and choosing it again just closes the menu
+          b.setAttribute('aria-current', 'true');
+          b.addEventListener('click', () => menu.removeAttribute('open'));
+        } else {
+          b.addEventListener('click', () => chooseProfile(p.id));
+        }
         return b;
       }),
     );

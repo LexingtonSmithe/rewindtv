@@ -9,6 +9,7 @@ test.describe('the Teletext menu', () => {
     ['Games', '/games.html'],
     ['Stats', '/stats.html'],
     ['Customise', '/customise.html'],
+    ['About', '/about.html'],
   ] as const) {
     test(`reaches ${name}`, async ({ page }) => {
       await openTv(page);
@@ -17,6 +18,19 @@ test.describe('the Teletext menu', () => {
       await expect(page).toHaveURL(new RegExp(`${path}$`));
     });
   }
+
+  test('lists About last', async ({ page }) => {
+    await openTv(page);
+    await expect(page.locator('details.menu', { hasText: 'Teletext' }).locator('.menu-items a')).toHaveText([
+      'TV Guide',
+      'Catalogue',
+      'Games',
+      'Stats',
+      'Customise',
+      'About',
+    ]);
+    await expect(page.locator('.nav > a')).toHaveText(['TV']);
+  });
 
   test('closes on a click elsewhere', async ({ page }) => {
     await openTv(page);

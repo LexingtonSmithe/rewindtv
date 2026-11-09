@@ -3,18 +3,41 @@ import { expect, test } from './support/test';
 import { now, openTv, tuneIn } from './support/tv';
 
 test.describe('the profile menu', () => {
-  test('shows Classic and offers the other five', async ({ page }) => {
+  test('shows Classic, and lists every preset with Classic ticked', async ({ page }) => {
     await openTv(page);
     const menu = page.locator('#profileMenu');
     await expect(menu.locator('summary')).toHaveText('Classic');
     await menu.locator('summary').click();
     await expect(menu.locator('.menu-items button')).toHaveText([
+      'Classic',
       'Preset 1',
       'Preset 2',
       'Preset 3',
       'Preset 4',
       'Preset 5',
     ]);
+    await expect(menu.locator('.menu-items button[aria-current]')).toHaveText('Classic');
+    const tick = (name: string) =>
+      menu.getByRole('button', { name, exact: false }).evaluate((b) => getComputedStyle(b, '::before').content);
+    expect(await tick('Classic')).toBe('"✓"');
+    expect(await tick('Preset 1')).toBe('""');
+  });
+
+  test('choosing the preset on now just closes the menu', async ({ page }) => {
+    await openTv(page);
+    const menu = page.locator('#profileMenu');
+    await menu.locator('summary').click();
+    const reloads: string[] = [];
+    page.on('framenavigated', (f) => reloads.push(f.url()));
+    await menu.locator('.menu-items button[aria-current]').click();
+    await expect(menu).not.toHaveAttribute('open');
+    expect(reloads).toEqual([]);
+  });
+
+  test('after a change, the new preset is the one ticked', async ({ page }) => {
+    await openTv(page, { preset: 'preset_2' });
+    await page.locator('#profileMenu summary').click();
+    await expect(page.locator('#profileMenu .menu-items button[aria-current]')).toHaveText('Preset 2');
   });
 
   test('picking a preset reloads with its schedules, and the choice holds on other pages', async ({ page }) => {

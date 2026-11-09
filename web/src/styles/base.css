@@ -174,8 +174,18 @@ header {
 .menu:has([aria-current='page']) summary {
   background: var(--button-hover);
 }
-.nav .menu-items a[aria-current='page'] {
+.nav .menu-items a[aria-current='page'],
+.nav .menu-items button[aria-current] {
   color: var(--accent);
+}
+/* The preset on now: ticked; the others keep the tick's room, so the names line up */
+.nav .menu-items button::before {
+  content: '';
+  display: inline-block;
+  width: 1.2ch;
+}
+.nav .menu-items button[aria-current]::before {
+  content: '✓';
 }
 
 /* A teletext page: black, with a header row of page number, service name, date and time. */
