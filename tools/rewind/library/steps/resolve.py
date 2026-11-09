@@ -380,13 +380,16 @@ def is_sibling(name, title):
     return bool(key) and other != key and other.startswith(key + " ")
 
 
-def show_candidates(name, window, search):
+def show_candidates(name, window, search, widen=False):
     """The TVmaze shows that plausibly are `name`, in the hinted era, their run overlapping the window: the same name
     ("exact"), the name plus a subtitle ("loose"), or any other franchise sibling (a show whose name starts with the
     requested one: R1.1). Each as {name, year, end, country, id, source, exact, sibling}: `exact` is True when the
     listed name IS the requested name; `sibling` when it is a longer one starting with it (subtitled or not), so
     the caller can tell a franchise from a single show. Built on choose_tvmaze's own name heuristics (listed_name /
-    is_subtitled), not a reimplementation."""
+    is_subtitled), not a reimplementation.
+
+    `widen` (the back office's find, where the owner picks): also a show whose name holds the requested one as whole
+    words anywhere ("Gene Roddenberry's Andromeda" for "Andromeda"), loose. Never for a confident match."""
     lo, hi = window if window else (None, None)
     key = re.sub(r"^the ", "", name_key(name))
     out = []
@@ -394,7 +397,8 @@ def show_candidates(name, window, search):
         exact = listed_name(s) == key
         subtitled = is_subtitled(name, s)
         sibling = not exact and (subtitled or is_sibling(name, s.get("name")))
-        if (exact or subtitled or sibling) and in_era(lo, hi, began(s), ended(s)):
+        holds = widen and bool(key) and re.search(rf"\b{re.escape(key)}\b", listed_name(s)) is not None
+        if (exact or subtitled or sibling or holds) and in_era(lo, hi, began(s), ended(s)):
             out.append({"name": s.get("name"), "year": began(s), "end": ended(s), "country": s.get("country"),
                         "id": s["id"], "source": "tvmaze", "exact": exact, "sibling": sibling,
                         "subtitled": subtitled})

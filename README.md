@@ -87,7 +87,13 @@ held marked, and "No results for your title, would you like to add manually?" on
 - **An event** (a match, a fight, a stand-up special, a concert), or anything added by hand: the archive.org link is
   part of the form; the page shows the item's videos, plays the chosen one and checks it plays and is in English.
 - **A title already held:** "Search for more copies?", or "Wrong title?" to replace it with the right one, and
-  "Values" to correct its labels.
+  "Edit" to open it on the **Titles** page.
+
+**The Titles page** lists every held title (searchable and sortable, like the site's catalogue page). Editing one
+shows its labels beside what the rules work out, its Wikipedia link, and its episodes series by series, each with its
+copies: **Delete** (marked wrong, reversible), **Replace** (another archive.org link, checked), and **Add a link** for an
+episode with none. **Add a whole item** takes an archive.org item holding a whole series: each video is placed on its
+episode as the copy search would, you check and adjust the list, and the chosen ones are checked and saved together.
 
 Before saving, the page shows what the schedule still lacks and which channels of every profile would take the
 title (and why the rest wouldn't). Every choice comes from the database, and every value is checked again by the

@@ -30,6 +30,27 @@ def test_a_name_on_both_services_comes_back_with_each_kind(web):
     assert got["candidates"][0]["exact"] and got["candidates"][0]["years"][0] == 1988   # exact first, oldest first
 
 
+def test_shows_come_before_films(web, monkeypatch):
+    """TMDB lists a show's specials as films, and older films of the same name sorted above the show itself."""
+    monkeypatch.setitem(FILMS, "Red Dwarf", [
+        {"id": 1, "title": "Red Dwarf", "original_title": "Red Dwarf", "release_date": "1950-01-01"},
+        {"id": 2, "title": "Red Dwarf: Smeg Ups", "original_title": "Red Dwarf: Smeg Ups", "release_date": "1980-01-01"}])
+    _, got = api.get_find({"name": "Red Dwarf"})
+    assert [(c["source"], c["id"]) for c in got["candidates"]] == [("tvmaze", 368), ("tmdb-movie", 1),
+                                                                  ("tmdb-movie", 2)]
+
+
+def test_a_show_whose_listed_name_holds_the_name_is_found(web, monkeypatch):
+    """TVmaze lists Andromeda as "Gene Roddenberry's Andromeda": find offers it, loose (a request still wouldn't)."""
+    monkeypatch.setitem(TV, "Andromeda", [
+        {"id": 486, "name": "Gene Roddenberry's Andromeda", "premiered": "2000-10-02", "ended": "2005-05-13"},
+        {"id": 9, "name": "Andromedan Tales", "premiered": "1999-01-01", "ended": "1999-12-31"}])
+    _, got = api.get_find({"name": "Andromeda", "year": "2000"})
+    assert [(c["id"], c["kind"], c["exact"]) for c in got["candidates"]] == [(486, "show", False)]
+    from rewind.library.steps import resolve
+    assert resolve.show_candidates("Andromeda", (2000, 2000), lambda n: TV["Andromeda"]) == []
+
+
 def test_held_titles_are_marked_with_their_copies(web):
     web.show(key="tvmaze:368", name="Red Dwarf")
     web.place("tvmaze:368", web.file("rd1", "a.mp4"), 1, 1)

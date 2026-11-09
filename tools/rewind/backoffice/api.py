@@ -107,9 +107,9 @@ def _held(key):
     return (key, len(copies.of_title(key))) if t else (None, 0)
 
 
-def _shows(name, window):
+def _shows(name, window, widen=False):
     out = []
-    for c in resolve.show_candidates(name, window, tvmaze_search):
+    for c in resolve.show_candidates(name, window, tvmaze_search, widen=widen):
         key, n = _held(f"tvmaze:{c['id']}")
         out.append({"source": "tvmaze", "id": c["id"], "name": c["name"], "years": [c["year"], c.get("end")],
                     "country": c.get("country"), "exact": c["exact"], "url": LISTING_PAGE["tvmaze"].format(c["id"]),
@@ -168,7 +168,7 @@ def get_find(query):
     year = _year(query.get("year"))
     window = (year, year) if year else None
     try:
-        found = _shows(name, window) + _films(name, window, "film")
+        found = _shows(name, window, widen=True) + _films(name, window, "film")
     except Unavailable as e:
         return problem("name", f"a listing service isn't answering just now ({e})", 503)
     for c in found:
@@ -177,7 +177,9 @@ def get_find(query):
             key, n = _held_as_event(c)
             if key:
                 c.update(held=key, copies=n, kind="event")
-    candidates = sorted(found, key=lambda c: (not c["exact"], c["years"][0] or 9999))
+    # TVmaze's shows before TMDB's films (TMDB lists a show's specials and video releases as films, and they buried
+    # the show itself); each exact names first, then oldest first
+    candidates = sorted(found, key=lambda c: (c["source"] != "tvmaze", not c["exact"], c["years"][0] or 9999))
     matched = {c["held"] for c in candidates if c["held"]}
     wanted = event_fold(name)
     kinds = titles.kinds()
@@ -597,27 +599,26 @@ def post_copy_wrong(body):
     return 200, {"revived": revived, "copies": _copies_of(key)}
 
 
-def replacement_form(title, copy, link, file_name):
-    """The save-by-link form that puts `link` where `copy` is: the held title's listing (or, unlisted, its name and the
-    labels it was given), and the copy's series and episode (an event's who and date). A list of Problems for a copy
-    that can't be replaced here."""
+def spot_form(title, season, number, link, file_name):
+    """The save-by-link form that puts `link` on one spot of a held title (item-links design 1): the title's listing
+    (or, unlisted, its name and the labels it was given), and the spot's series and episode (an event's who and date;
+    a film has none). A list of Problems for a spot that can't take a link here."""
     kind = title["kind"]
     if kind == "segment":
-        return None, [Problem("copy", "an off-air tape's copy can't be replaced here")]
+        return None, [Problem("copy", "an off-air tape can't take a link here")]
     form = {"link": link, "file": file_name or None, "kind": kind, "labels": {}, "overrides": {}}
-    season, number = copy.get("season_number"), copy.get("episode_number")
     episode = next((e for e in title.get("episodes") or []
                     if e.get("season_number") == season and e.get("episode_number") == number), None)
     if kind == "show":
-        if season is None or number is None:
-            return None, [Problem("copy", "this copy isn't on an episode: delete it, then add the right link")]
+        if season is None or number is None or episode is None:
+            return None, [Problem("spot", f"{title['name']} has no episode {season}x{number} listed")]
         form["spot"] = {"season": season, "episode": number}
         listing = {"source": "tvmaze", "id": title["tvmaze_id"]} if title.get("tvmaze_id") else None
     elif kind == "film":
         listing = {"source": "tmdb-movie", "id": title["tmdb_id"]} if title.get("tmdb_id") else None
     else:
         if episode is None:
-            return None, [Problem("copy", "this copy isn't on a match or night: delete it, then add the right link")]
+            return None, [Problem("spot", f"{title['name']} has no match or night {season}x{number}")]
         form["spot"] = {"who": episode.get("title"), "date": episode.get("aired")}
         listing = ({"source": "tmdb-movie", "id": title["tmdb_movie_id"]} if title.get("tmdb_movie_id") else
                    {"source": "tmdb-tv", "id": title["tmdb_tv_id"]} if title.get("tmdb_tv_id") else
@@ -630,6 +631,39 @@ def replacement_form(title, copy, link, file_name):
                                             "countries": labels.get("countries"), "year": title.get("year")}.items()
                           if v not in (None, [], "")}
     return form, []
+
+
+def replacement_form(title, copy, link, file_name):
+    """The form that puts `link` where `copy` is (its spot: `spot_form`)."""
+    if title["kind"] == "show" and (copy.get("season_number") is None or copy.get("episode_number") is None):
+        return None, [Problem("copy", "this copy isn't on an episode: delete it, then add the right link")]
+    form, problems = spot_form(title, copy.get("season_number"), copy.get("episode_number"), link, file_name)
+    if problems and problems[0].field == "spot":
+        return None, [Problem("copy", "this copy isn't on an episode: delete it, then add the right link")]
+    return form, problems
+
+
+def post_copy_add(body):
+    """`{key, season, episode, link, file}`: give an episode (or, with no season and episode, a film) a copy from an
+    archive.org link (item-links R1). Checked as the add page's links are; nothing is marked wrong. A refusal writes
+    nothing. Answers the title's copies."""
+    key = body.get("key")
+    title = titles.title(key) if isinstance(key, str) else None
+    if title is None:
+        return problem("key", f"no title {key!r} held", 404)
+    season, number = body.get("season"), body.get("episode")
+    if title["kind"] == "film" and (season is not None or number is not None):
+        return problem("spot", "a film has no series or episode")
+    form, problems = spot_form(title, season, number, body.get("link"), body.get("file"))
+    if problems:
+        return 422, {"problems": problems_json(problems)}
+    request, refused = _checked(form)
+    if refused:
+        return refused
+    status, answer = _locked_save(request)
+    if status != 200:
+        return status, answer
+    return 200, {"copy_id": answer["copy_id"], "outcome": answer["outcome"], "copies": _copies_of(key)}
 
 
 def post_copy_replace(body):
@@ -656,6 +690,84 @@ def post_copy_replace(body):
     return 200, {"copy_id": answer["copy_id"], "outcome": answer["outcome"], "copies": _copies_of(key)}
 
 
+# ---------- GET /api/item-preview and POST /api/item-save (item-links R2, R3) ----------
+
+def _item_of(link):
+    """The identifier an archive.org link names (a link to one file still means its whole item), or a 422."""
+    try:
+        identifier, _ = parse_link(link)
+    except ValueError as e:
+        return None, problem("link", str(e))
+    return identifier, None
+
+
+def get_item_preview(query):
+    """Where each video of an archive.org item would go on a held show or film, and what would happen there (nothing
+    written): `request.item_preview`."""
+    identifier, refused = _item_of(query.get("link"))
+    if refused:
+        return refused
+    try:
+        return 200, request_service.item_preview(query.get("key") or "", identifier)
+    except KeyError as e:
+        return problem("key", str(e).strip("'\""), 404)
+    except request_service.ItemRefused as e:
+        return problem("link", str(e))
+    except Unavailable as e:
+        return problem("link", f"archive.org isn't answering just now ({e})", 503)
+
+
+def post_item_save(body):
+    """`{key, link, rows}`: save the owner's chosen rows of an item as copies, as a background job (each video
+    link-checked first: R3.1). Each row `{file, season, episode, how, replaces, instead}`: `instead` is a copy the
+    owner chose to replace with this one ("use this instead"), marked wrong once the new copy is saved. 202 with the
+    job's id; 409 when a search is already running or a schema command holds the database."""
+    key = body.get("key")
+    title = titles.title(key) if isinstance(key, str) else None
+    if title is None:
+        return problem("key", f"no title {key!r} held", 404)
+    identifier, refused = _item_of(body.get("link"))
+    if refused:
+        return refused
+    rows = body.get("rows")
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        return problem("rows", "rows should be a list of the videos chosen")
+    refused = _schema_command_running()
+    if refused:
+        return refused
+    held_ids = {c["id"] for c in copies.of_title(key)}
+    instead = {r["file"]: r["instead"] for r in rows if r.get("instead") is not None}
+    if any(i not in held_ids for i in instead.values()):
+        return problem("rows", "a copy to replace isn't one of this title's")
+    service_rows = [{k: r.get(k) for k in ("file", "season", "episode", "how", "replaces")} for r in rows]
+
+    def work(job):
+        job.say(f"Checking {len(service_rows)} videos from {identifier}")
+        try:
+            out = request_service.item_save(key, identifier, service_rows, job.step)
+        except request_service.ItemRefused as e:
+            raise Refused(str(e)) from None
+        marked = []
+        saved_files = {x["file"] for x in out["saved"]}
+        for file_name, copy_id in instead.items():
+            if file_name in saved_files:
+                with _saving:
+                    _mark_wrong(copy_id, f"hand: replaced on the Titles page by {identifier}/{file_name}")
+                marked.append(copy_id)
+        with _previews_lock:
+            _previews.clear()
+        job.say("Done")
+        return {**out, "marked_wrong": marked, "name": title["name"], "copies": _copies_of(key)}
+
+    try:
+        job = JOBS.start(f"item {identifier} for {key}", work)
+    except Busy as e:
+        return 409, {"error": str(e), "job": e.job.id}
+    except lock.Locked as e:
+        return 409, {"error": str(e), "holder": {"command": e.holder["command"], "since": e.holder["since"]}}
+    return 202, {"job": job.id}
+
+
 ROUTES = {
     ("GET", "/api/lookups"): get_lookups,
     ("GET", "/api/item"): get_item,
@@ -675,4 +787,7 @@ ROUTES = {
     ("POST", "/api/title-values"): post_title_values,
     ("POST", "/api/copy-wrong"): post_copy_wrong,
     ("POST", "/api/copy-replace"): post_copy_replace,
+    ("POST", "/api/copy-add"): post_copy_add,
+    ("GET", "/api/item-preview"): get_item_preview,
+    ("POST", "/api/item-save"): post_item_save,
 }

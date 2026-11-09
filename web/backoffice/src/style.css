@@ -465,3 +465,25 @@ input.link-box {
   align-items: baseline;
   flex-wrap: wrap;
 }
+
+/* Adding a whole archive.org item on the Titles page: the preview, each row's choices, the result. */
+.item-block {
+  margin-top: 1rem;
+}
+
+table.item select {
+  width: auto;
+  max-width: 22rem;
+}
+
+table.item tr.skipped td {
+  opacity: 0.5;
+}
+
+table.item tr.clash td {
+  background: rgb(255 90 90 / 0.12);
+}
+
+table.item td button + button {
+  margin-left: 0.3rem;
+}

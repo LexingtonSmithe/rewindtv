@@ -252,6 +252,11 @@ def _wikipedia_value(conn):
     conn.execute("ALTER TABLE title_values_new RENAME TO title_values")
 
 
+def _item_source(conn):
+    """item-links R3.2: a whole archive.org item added from the Titles page is recorded as a request `via` item."""
+    conn.execute("INSERT OR IGNORE INTO request_sources (name, sort) VALUES ('item', 3)")
+
+
 def _seed_links_plan(conn):
     if "wikipedia_link" not in {r[1] for r in conn.execute("PRAGMA table_info(titles)")}:
         # Shown before migration 4 (which adds the column) has run: it will add it empty, then this fills it.
@@ -453,7 +458,8 @@ MIGRATIONS = [
     Migration(18, "move titles.json and the requests' values into title_values and name_pins", changes_data=True),
     Migration(19, "title_values takes wikipedia_link: the owner's Wikipedia link, kept from enrich",
               _wikipedia_value),
-    # Migration(20, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(20, "request_sources gains item: a whole archive.org item added from the Titles page", _item_source),
+    # Migration(21, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

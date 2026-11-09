@@ -37,6 +37,7 @@ import {
   type ReportRow,
   type SortKey,
 } from './report';
+import { clashes, holdBack, resultLine, spotLabel, type ItemChoice, type ItemPreview, type ItemResult } from './item';
 
 const KIND_NAMES: Record<string, string> = { show: 'TV show', film: 'Film', event: 'Event', segment: 'Off-air tape' };
 const SOURCE_NAMES: Record<string, string> = { hand: 'set by you', 'hand-link': 'given with its link' };
@@ -85,6 +86,7 @@ export class ValuesPage {
   private readonly fields: HTMLElement;
   private readonly episodes: HTMLElement;
   private readonly copiesBlock: HTMLElement;
+  private readonly itemBlock: HTMLElement;
   /** The series whose episodes are open (kept across redraws). */
   private readonly openSeries = new Set<string>();
   private readonly titleSection: HTMLElement;
@@ -128,6 +130,7 @@ export class ValuesPage {
     this.fields = el('div', { class: 'fields' });
     this.episodes = el('div', { class: 'episodes' });
     this.copiesBlock = el('div', { class: 'copies' });
+    this.itemBlock = el('div', { class: 'item-block' });
     this.message = el('p', { class: 'warning', 'aria-live': 'assertive' });
     this.problems = el('ul', { class: 'problems' });
     this.saveButton = el('button', { type: 'button', onclick: () => app.save() }, 'Save');
@@ -143,6 +146,7 @@ export class ValuesPage {
       this.fields,
       this.episodes,
       this.copiesBlock,
+      this.itemBlock,
       this.problems,
       el('p', {}, this.saveButton),
     );
@@ -364,7 +368,9 @@ export class ValuesPage {
         el(
           'td',
           { class: 'copy-cell' },
-          ...(copies.length ? copies.map((c) => this.copyLine(c)) : [el('span', { class: 'warning' }, 'none')]),
+          ...copies.map((c) => this.copyLine(c)),
+          copies.length ? null : el('span', { class: 'warning' }, 'none '),
+          copies.some(usable) ? null : this.addLink(e.season, e.number),
         ),
       );
     });
@@ -403,7 +409,7 @@ export class ValuesPage {
         : c.replaced_by
           ? `displaced by copy ${c.replaced_by}`
           : '';
-    const r = view?.replacing?.copyId === c.id ? view.replacing : null;
+    const r = view?.replacing?.mode === 'replace' && view.replacing.copyId === c.id ? view.replacing : null;
     return el(
       'div',
       { class: `copy${usable(c) ? '' : ' gone'}` },
@@ -419,6 +425,19 @@ export class ValuesPage {
         : el('button', { type: 'button', class: 'small', onclick: () => this.app.startReplace(c.id) }, 'Replace'),
       r ? this.replaceForm(r) : null,
     );
+  }
+
+  /** "Add a link" for a spot with no usable copy, or its box while it's open (item-links R1). */
+  private addLink(season: number | null, episode: number | null): HTMLElement {
+    const r = this.view?.replacing;
+    const open = r?.mode === 'add' && r.season === season && r.episode === episode;
+    return open
+      ? this.replaceForm(r)
+      : el(
+          'button',
+          { type: 'button', class: 'small', onclick: () => this.app.startAdd(season, episode) },
+          'Add a link',
+        );
   }
 
   private replaceForm(r: Replacing): HTMLElement {
@@ -460,7 +479,7 @@ export class ValuesPage {
           disabled: !r.link.trim() || r.checking || (videos.length > 1 && !r.file),
           onclick: () => void this.app.submitReplace(),
         },
-        'Put this link in its place',
+        r.mode === 'add' ? 'Add this link' : 'Put this link in its place',
       ),
       ' ',
       el('button', { type: 'button', class: 'small', onclick: () => this.app.cancelReplace() }, 'Cancel'),
@@ -480,6 +499,172 @@ export class ValuesPage {
             el('div', { class: 'copy-row' }, el('span', { class: 'note' }, `${spotName(c)}: `), this.copyLine(c)),
           )
         : [el('p', { class: 'warning' }, 'No copies held.')]),
+      !episodic && !state.answer.copies.some(usable) ? this.addLink(null, null) : null,
+    );
+  }
+
+  /** Add a whole archive.org item (item-links R2, R3): its link, where each video would go, the owner's choices,
+   * then the save's progress and result. Shows and films only. */
+  private updateItem(view: ValuesView, state: ValuesState): void {
+    const kind = state.answer.title.kind;
+    show(this.itemBlock, kind === 'show' || kind === 'film');
+    const it = view.item;
+    if (!it) {
+      fill(
+        this.itemBlock,
+        el('button', { type: 'button', class: 'small', onclick: () => this.app.openItem() }, 'Add a whole item…'),
+      );
+      return;
+    }
+    const link = el('input', {
+      type: 'url',
+      class: 'link-box',
+      placeholder: 'https://archive.org/details/…',
+      'aria-label': 'The archive.org item',
+      value: it.link,
+      onchange: (e: Event) => void this.app.previewItem((e.target as HTMLInputElement).value),
+    });
+    const running = it.job?.state === 'running';
+    const hold = it.preview ? holdBack(it.choices, kind) : null;
+    const taken = clashes(it.choices);
+    fill(
+      this.itemBlock,
+      el('h3', {}, 'Add a whole item'),
+      el(
+        'p',
+        { class: 'note' },
+        'Paste an archive.org item: each video is placed on its episode as the copy search would, for you to check ' +
+          'before anything is saved.',
+      ),
+      el(
+        'div',
+        { class: 'row' },
+        link,
+        el('button', { type: 'button', class: 'small', onclick: () => this.app.closeItem() }, 'Close'),
+      ),
+      it.loading ? el('p', { class: 'note' }, 'Reading the item…') : null,
+      ...it.problems.map((x) => el('p', { class: 'problem' }, x.message)),
+      it.preview ? this.itemTable(it.preview, it.choices, kind, taken) : null,
+      it.preview
+        ? el(
+            'p',
+            {},
+            el(
+              'button',
+              {
+                type: 'button',
+                disabled: !!hold || running || view.busy,
+                onclick: () => this.app.askItemSave(),
+              },
+              'Save these copies',
+            ),
+            hold ? el('span', { class: 'warning' }, ` ${hold}`) : null,
+          )
+        : null,
+      it.job && running
+        ? el(
+            'p',
+            { class: 'note' },
+            `${it.job.lines.at(-1) ?? 'Working'} (${it.job.progress.done}/${it.job.progress.total ?? '?'})`,
+          )
+        : null,
+      it.result ? this.itemResult(it.result) : null,
+    );
+  }
+
+  private itemTable(preview: ItemPreview, choices: ItemChoice[], kind: string, taken: Set<string>): HTMLElement {
+    const episodes = preview.episodes.filter((e) => e.season !== null && e.episode !== null);
+    const where = (c: ItemChoice): HTMLElement | string => {
+      if (kind !== 'show') return 'the film';
+      const select = el(
+        'select',
+        {
+          'aria-label': `Where ${c.row.file} goes`,
+          onchange: (ev: Event) => {
+            const [season, episode] = (ev.target as HTMLSelectElement).value.split('x').map(Number);
+            if (season !== undefined && episode !== undefined) this.app.moveItemRow(c.row.file, season, episode);
+          },
+        },
+        el('option', { value: '' }, 'choose…'),
+        ...episodes.map((e) =>
+          el('option', { value: `${e.season}x${e.episode}` }, `${e.season}x${e.episode} ${e.title ?? ''}`.trim()),
+        ),
+      );
+      select.value = c.episode !== null ? `${c.season}x${c.episode}` : '';
+      return select;
+    };
+    const what = (c: ItemChoice): string => {
+      if (c.skip) return c.row.why ? `skipped · ${c.row.why}` : 'skipped';
+      if (c.instead !== null) return `replaces copy ${c.instead} (marked wrong)`;
+      if (c.how === 'hand-link' && c.how !== c.row.how) return 'add (moved by you)';
+      return c.row.action === 'replace' ? `add, displacing weaker copy ${c.row.replaces}` : 'add';
+    };
+    return el(
+      'div',
+      { class: 'table-wrap' },
+      el(
+        'table',
+        { class: 'report item' },
+        el(
+          'thead',
+          {},
+          el(
+            'tr',
+            {},
+            ...['Video', 'Length', 'Goes to', 'Placed by', 'What happens', ''].map((h) =>
+              el('th', { scope: 'col' }, h),
+            ),
+          ),
+        ),
+        el(
+          'tbody',
+          {},
+          ...choices.map((c) =>
+            el(
+              'tr',
+              {
+                class: [
+                  c.skip ? 'skipped' : '',
+                  !c.skip && c.episode !== null && taken.has(`${c.season}x${c.episode}`) ? 'clash' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' '),
+              },
+              el('td', { class: 'name' }, c.row.file),
+              el('td', { class: 'n' }, c.row.length ? `${Math.round(c.row.length / 60)} min` : ''),
+              el('td', {}, where(c)),
+              el('td', {}, c.how),
+              el('td', {}, what(c)),
+              el(
+                'td',
+                {},
+                el(
+                  'button',
+                  { type: 'button', class: 'small', onclick: () => this.app.skipItemRow(c.row.file, !c.skip) },
+                  c.skip ? 'Include' : 'Skip',
+                ),
+                c.row.action === 'kept' && c.instead === null && c.row.holder !== null
+                  ? el(
+                      'button',
+                      { type: 'button', class: 'small', onclick: () => this.app.useItemRowInstead(c.row.file) },
+                      'Use this instead',
+                    )
+                  : null,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  private itemResult(r: ItemResult): HTMLElement {
+    return el(
+      'div',
+      { class: 'item-result' },
+      el('p', { class: 'takes' }, resultLine(r)),
+      ...r.saved.map((x) => el('p', { class: 'note' }, `${spotLabel(x)}: ${x.file} (copy ${x.copy_id})`)),
+      ...r.left_out.map((x) => el('p', { class: 'warning' }, `Left out ${x.file}: ${x.why}`)),
     );
   }
 
@@ -602,6 +787,7 @@ export class ValuesPage {
       this.view = view;
       this.updateEpisodes(view, state);
       this.updateCopies(state);
+      this.updateItem(view, state);
       this.saveButton.disabled = view.busy;
       if (!state.answer.worked_out) fill(this.message, 'This tape has no copy placed: its labels can’t be worked out.');
     }

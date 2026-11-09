@@ -3,7 +3,7 @@
 // back. One view, given to subscribers after each change.
 import { ApiError } from '../api';
 import { choicesFrom, type Choices } from '../form';
-import type { ItemAnswer, Lookups, Problem, Video } from '../types';
+import type { ItemAnswer, JobView, Lookups, Problem, Video } from '../types';
 import {
   afterSave,
   blankWarnings,
@@ -25,6 +25,18 @@ import {
   type ValuesBody,
   type ValuesState,
 } from './model';
+import {
+  choicesFrom as itemChoices,
+  move,
+  saveLines,
+  setSkip,
+  toRows,
+  useInstead,
+  type ItemChoice,
+  type ItemPreview,
+  type ItemResult,
+  type SaveRow,
+} from './item';
 import { NO_FILTERS, type ReportFilters, type ReportRow, type ReportView, type SortKey } from './report';
 
 export interface ValuesApi {
@@ -33,6 +45,9 @@ export interface ValuesApi {
   getTitle(key: string): Promise<TitleAnswer>;
   postTitleValues(body: ValuesBody): Promise<SavedAnswer>;
   getItem(link: string): Promise<ItemAnswer>;
+  getItemPreview(key: string, link: string): Promise<ItemPreview>;
+  postItemSave(key: string, link: string, rows: SaveRow[]): Promise<{ job: string }>;
+  getJob(id: string): Promise<{ job: JobView }>;
   postCopyWrong(key: string, copyId: number, reason?: string): Promise<{ copies: CopyRow[] }>;
   postCopyReplace(
     key: string,
@@ -40,19 +55,43 @@ export interface ValuesApi {
     link: string,
     file: string | null,
   ): Promise<{ copy_id: number; copies: CopyRow[] }>;
+  postCopyAdd(
+    key: string,
+    season: number | null,
+    episode: number | null,
+    link: string,
+    file: string | null,
+  ): Promise<{ copy_id: number; copies: CopyRow[] }>;
+}
+
+/** A whole item being added: its link, the server's preview, the owner's choices, then the save's job and result. */
+export interface ItemState {
+  link: string;
+  preview: ItemPreview | null;
+  choices: ItemChoice[];
+  loading: boolean;
+  problems: Problem[];
+  job: JobView | null;
+  result: ItemResult | null;
 }
 
 /** The "are you sure?" prompt: saving the changes, or deleting one copy. */
 export interface Prompt {
-  kind: 'save' | 'delete';
+  kind: 'save' | 'delete' | 'item';
   lines: string[];
   warnings: string[];
   copyId?: number;
 }
 
-/** A copy being replaced by another archive.org link: the link, its item's videos once looked up, the file chosen. */
+/** A copy being replaced by another archive.org link, or (`add`) a spot with no usable copy being given one: the
+ * link, its item's videos once looked up, the file chosen. */
 export interface Replacing {
-  copyId: number;
+  mode: 'replace' | 'add';
+  /** The copy being replaced (null when adding). */
+  copyId: number | null;
+  /** The spot being given a link (null for a film). */
+  season: number | null;
+  episode: number | null;
   link: string;
   videos: Video[] | null;
   file: string | null;
@@ -70,6 +109,8 @@ export interface ValuesView {
   state: ValuesState | null;
   prompt: Prompt | null;
   replacing: Replacing | null;
+  /** A whole archive.org item being added (item-links R2, R3). */
+  item: ItemState | null;
   busy: boolean;
   problems: Problem[];
   message: string | null;
@@ -83,13 +124,21 @@ export class ValuesApp {
     state: null,
     prompt: null,
     replacing: null,
+    item: null,
     busy: false,
     problems: [],
     message: null,
   };
   private readonly listeners: ((v: ValuesView) => void)[] = [];
 
-  constructor(private readonly api: ValuesApi) {}
+  private readonly pollDelay: number;
+
+  constructor(
+    private readonly api: ValuesApi,
+    options: { pollDelay?: number } = {},
+  ) {
+    this.pollDelay = options.pollDelay ?? 1000;
+  }
 
   subscribe(f: (v: ValuesView) => void): void {
     this.listeners.push(f);
@@ -142,12 +191,12 @@ export class ValuesApp {
 
   /** Back to the report from editing, where it was; unsaved changes go. */
   async back(): Promise<void> {
-    this.set({ state: null, prompt: null, replacing: null, problems: [], message: null });
+    this.set({ state: null, prompt: null, replacing: null, item: null, problems: [], message: null });
     await this.load();
   }
 
   async open(key: string): Promise<void> {
-    this.set({ busy: true, message: null, problems: [], prompt: null, replacing: null });
+    this.set({ busy: true, message: null, problems: [], prompt: null, replacing: null, item: null });
     try {
       this.set({ state: fromAnswer(await this.api.getTitle(key)), busy: false });
     } catch (e) {
@@ -201,6 +250,11 @@ export class ValuesApp {
     if (!yes) return this.set({ prompt: null, state: prompt.kind === 'save' ? fromAnswer(s.answer) : s });
     this.set({ prompt: null, busy: true, problems: [], message: null });
     try {
+      if (prompt.kind === 'item') {
+        this.set({ busy: false });
+        await this.saveItem();
+        return;
+      }
       if (prompt.kind === 'delete') {
         const { copies } = await this.api.postCopyWrong(s.answer.title.key, prompt.copyId!);
         this.set({
@@ -220,7 +274,37 @@ export class ValuesApp {
   // ---------- replacing a copy with another link ----------
 
   startReplace(copyId: number): void {
-    this.set({ replacing: { copyId, link: '', videos: null, file: null, checking: false, problems: [] } });
+    const c = this.view.state?.answer.copies.find((x) => x.id === copyId);
+    this.set({
+      replacing: {
+        mode: 'replace',
+        copyId,
+        season: c?.season ?? null,
+        episode: c?.episode ?? null,
+        link: '',
+        videos: null,
+        file: null,
+        checking: false,
+        problems: [],
+      },
+    });
+  }
+
+  /** Give an episode (or, with nulls, a film) with no usable copy a link (item-links R1). */
+  startAdd(season: number | null, episode: number | null): void {
+    this.set({
+      replacing: {
+        mode: 'add',
+        copyId: null,
+        season,
+        episode,
+        link: '',
+        videos: null,
+        file: null,
+        checking: false,
+        problems: [],
+      },
+    });
   }
 
   cancelReplace(): void {
@@ -264,12 +348,19 @@ export class ValuesApp {
     if (!s || !r || !r.link.trim()) return;
     this.set({ busy: true, replacing: { ...r, problems: [] }, message: null });
     try {
-      const got = await this.api.postCopyReplace(s.answer.title.key, r.copyId, r.link.trim(), r.file);
+      const key = s.answer.title.key;
+      const got =
+        r.mode === 'add'
+          ? await this.api.postCopyAdd(key, r.season, r.episode, r.link.trim(), r.file)
+          : await this.api.postCopyReplace(key, r.copyId!, r.link.trim(), r.file);
       this.set({
         state: withCopies(this.view.state ?? s, got.copies),
         replacing: null,
         busy: false,
-        message: `Copy replaced: the new copy is ${got.copy_id}, the old one marked wrong.`,
+        message:
+          r.mode === 'add'
+            ? `Copy added: copy ${got.copy_id}.`
+            : `Copy replaced: the new copy is ${got.copy_id}, the old one marked wrong.`,
       });
     } catch (e) {
       const problems = e instanceof ApiError ? e.problems : [];
@@ -278,5 +369,107 @@ export class ValuesApp {
         replacing: { ...r, problems: problems.length ? problems : [{ field: 'link', message: String(e) }] },
       });
     }
+  }
+
+  // ---------- a whole archive.org item (item-links R2, R3) ----------
+
+  openItem(): void {
+    this.set({
+      item: { link: '', preview: null, choices: [], loading: false, problems: [], job: null, result: null },
+    });
+  }
+
+  closeItem(): void {
+    this.set({ item: null });
+  }
+
+  /** Where each video of the item would go, nothing written (R2.1, R2.2). */
+  async previewItem(link: string): Promise<void> {
+    const s = this.view.state;
+    const it = this.view.item;
+    if (!s || !it) return;
+    this.set({ item: { ...it, link, preview: null, choices: [], loading: !!link.trim(), problems: [], result: null } });
+    if (!link.trim()) return;
+    try {
+      const preview = await this.api.getItemPreview(s.answer.title.key, link.trim());
+      const now = this.view.item;
+      if (now?.link === link) this.set({ item: { ...now, preview, choices: itemChoices(preview), loading: false } });
+    } catch (e) {
+      const now = this.view.item;
+      if (now?.link === link)
+        this.set({
+          item: {
+            ...now,
+            loading: false,
+            problems: e instanceof ApiError ? e.problems : [{ field: 'link', message: String(e) }],
+          },
+        });
+    }
+  }
+
+  private choose(f: (c: ItemChoice[]) => ItemChoice[]): void {
+    const it = this.view.item;
+    if (it) this.set({ item: { ...it, choices: f(it.choices) } });
+  }
+
+  moveItemRow(file: string, season: number, episode: number): void {
+    this.choose((c) => move(c, file, season, episode));
+  }
+
+  skipItemRow(file: string, skip: boolean): void {
+    this.choose((c) => setSkip(c, file, skip));
+  }
+
+  useItemRowInstead(file: string): void {
+    this.choose((c) => useInstead(c, file));
+  }
+
+  /** Save: the prompt says how many are saved and skipped, and warns of each copy that will be marked wrong. */
+  askItemSave(): void {
+    const it = this.view.item;
+    if (it?.preview) this.set({ prompt: { kind: 'item', ...saveLines(it.choices) } });
+  }
+
+  /** The save as a background job: each video checked, then saved; the title's copies as they are after (R3). */
+  private async saveItem(): Promise<void> {
+    const s = this.view.state;
+    const it = this.view.item;
+    if (!s || !it?.preview) return;
+    let id: string;
+    try {
+      id = (await this.api.postItemSave(s.answer.title.key, it.link.trim(), toRows(it.choices))).job;
+    } catch (e) {
+      this.set({
+        item: { ...it, problems: e instanceof ApiError ? e.problems : [{ field: 'link', message: String(e) }] },
+      });
+      return;
+    }
+    for (;;) {
+      let job: JobView;
+      try {
+        job = (await this.api.getJob(id)).job;
+      } catch (e) {
+        const now = this.view.item;
+        if (now) this.set({ item: { ...now, problems: [{ field: 'job', message: String(e) }] } });
+        return;
+      }
+      const now = this.view.item;
+      if (!now) return;
+      this.set({ item: { ...now, job } });
+      if (job.state !== 'running') break;
+      await new Promise((r) => setTimeout(r, this.pollDelay));
+    }
+    const done = this.view.item;
+    const job = done?.job;
+    if (!done || !job) return;
+    if (job.state === 'failed') {
+      this.set({ item: { ...done, problems: [{ field: 'save', message: job.error ?? 'the save failed' }] } });
+      return;
+    }
+    const result = job.result as unknown as ItemResult;
+    this.set({
+      item: { ...done, result, preview: null, choices: [] },
+      state: this.view.state ? withCopies(this.view.state, result.copies) : this.view.state,
+    });
   }
 }

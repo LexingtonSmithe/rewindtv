@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api';
 import { LOOKUPS, WORKED } from '../fake';
+import type { JobView } from '../types';
 import { ValuesApp, type ValuesApi } from './app';
 import {
   changeLines,
@@ -27,6 +28,20 @@ import {
   type TitleAnswer,
   type ValuesBody,
 } from './model';
+import {
+  choicesFrom as itemChoices,
+  clashes,
+  holdBack,
+  move,
+  resultLine,
+  saveLines,
+  setSkip,
+  toRows,
+  useInstead,
+  type ItemPreview,
+  type ItemResult,
+  type PreviewRow,
+} from './item';
 import { ownerLine, ValuesPage } from './page';
 import {
   compare,
@@ -114,6 +129,68 @@ const ROWS: ReportRow[] = [
   row('999', { key: 'tvmaze:9', genres: ['Documentary'], subjects: ['Medicine'], rating: 'U' }),
 ];
 
+function previewRow(file: string, over: Partial<PreviewRow> = {}): PreviewRow {
+  return {
+    file,
+    length: 1800,
+    season: 1,
+    episode: 1,
+    episode_title: 'The End',
+    how: 'numbers',
+    action: 'add',
+    why: null,
+    replaces: null,
+    holder: null,
+    ...over,
+  };
+}
+
+const PREVIEW: ItemPreview = {
+  identifier: 'rd-series-1',
+  title_key: 'tvmaze:368',
+  rows: [
+    previewRow('e1.mp4'),
+    previewRow('e2.mp4', {
+      episode: 2,
+      episode_title: 'Future Echoes',
+      action: 'kept',
+      holder: 2,
+      why: 'a copy that plays is already there',
+    }),
+    previewRow('tribute.mp4', {
+      season: null,
+      episode: null,
+      episode_title: null,
+      how: 'none',
+      action: 'unplaced',
+      why: 'no episode found for it',
+    }),
+  ],
+  episodes: [
+    { season: 1, episode: 1, title: 'The End' },
+    { season: 1, episode: 2, title: 'Future Echoes' },
+    { season: 2, episode: 1, title: 'Kryten' },
+  ],
+};
+
+const RESULT: ItemResult = {
+  saved: [{ file: 'e1.mp4', season: 1, episode: 1, copy_id: 11 }],
+  left_out: [{ file: 'tribute.mp4', why: "it doesn't play" }],
+  marked_wrong: [],
+  copies: [copy(11, 1, 1, 'rd-series-1')],
+};
+
+const JOB_DONE: JobView = {
+  id: 'j1',
+  label: 'item',
+  state: 'done',
+  lines: ['Done'],
+  progress: { what: 'videos', done: 2, total: 2, uploads: 0 },
+  seconds: 1,
+  result: RESULT as unknown as JobView['result'],
+  error: null,
+};
+
 function fake(over: Partial<ValuesApi> = {}) {
   const sent: ValuesBody[] = [];
   const calls: unknown[][] = [];
@@ -140,6 +217,22 @@ function fake(over: Partial<ValuesApi> = {}) {
           c.id === copyId ? { ...c, wrong: 'hand: deleted on the Titles page' } : c,
         ),
       });
+    },
+    getItemPreview: (key, link) => {
+      calls.push(['preview', key, link]);
+      return Promise.resolve(structuredClone(PREVIEW));
+    },
+    postItemSave: (key, link, rows) => {
+      calls.push(['item-save', key, link, rows]);
+      return Promise.resolve({ job: 'j1' });
+    },
+    getJob: (id) => {
+      calls.push(['job', id]);
+      return Promise.resolve({ job: { ...JOB_DONE, id } });
+    },
+    postCopyAdd: (key, season, episode, link, file) => {
+      calls.push(['add', key, season, episode, link, file]);
+      return Promise.resolve({ copy_id: 10, copies: [...RED_DWARF.copies, copy(10, 2, 1, 'added')] });
     },
     postCopyReplace: (key, copyId, link, file) => {
       calls.push(['replace', key, copyId, link, file]);
@@ -376,6 +469,17 @@ describe('the controller', () => {
     expect(app.view.state!.answer.copies.map((c) => c.id)).toContain(9);
   });
 
+  it('adds a link to an episode with no copy', async () => {
+    const { api, calls } = fake();
+    const app = new ValuesApp(api);
+    await app.start('tvmaze:368');
+    app.startAdd(2, 1);
+    await app.setReplaceLink('https://archive.org/details/one');
+    await app.submitReplace();
+    expect(calls).toEqual([['add', 'tvmaze:368', 2, 1, 'https://archive.org/details/one', 'a.mp4']]);
+    expect(app.view.message).toBe('Copy added: copy 10.');
+  });
+
   it('a refused replace keeps the form with its reason', async () => {
     const refuse = () => Promise.reject(new ApiError(422, 'no', [{ field: 'save', message: "it doesn't play" }]));
     const app = new ValuesApp(fake({ postCopyReplace: refuse }).api);
@@ -456,6 +560,11 @@ describe('the page', () => {
     expect(cell.querySelector('a')?.getAttribute('href')).toBe('https://archive.org/details/rd-2');
     expect(Array.from(cell.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Delete', 'Replace']);
     expect(document.querySelector('.copies')?.textContent).toContain('smeg-outs.mp4'); // (on no episode)
+    const second = document.querySelectorAll<HTMLDetailsElement>('details.series')[1]!;
+    second.open = true;
+    second.dispatchEvent(new Event('toggle'));
+    const kryten = second.querySelector('tbody tr td.copy-cell')!;
+    expect(Array.from(kryten.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Add a link']);
   });
 
   it('opens a series to rate it and mark each episode special or regular', async () => {
@@ -529,5 +638,111 @@ describe('the page', () => {
     expect(ownerLine(app.view.state!, 'rating')).toBe('to be cleared');
     expect(document.getElementById('field-genres+')).toBeNull(); // (shown, never set: no control)
     expect(document.body.textContent).toContain('Genres added');
+  });
+});
+
+describe('a whole item (item-links)', () => {
+  it('saves what would be added; kept and unplaced rows start skipped', () => {
+    const c = itemChoices(PREVIEW);
+    expect(c.map((x) => x.skip)).toEqual([false, true, true]);
+    expect(toRows(c)).toEqual([
+      { file: 'e1.mp4', season: 1, episode: 1, how: 'numbers', replaces: null, instead: null },
+    ]);
+  });
+
+  it('a moved row is the owner’s placing, and two on one episode clash', () => {
+    let c = move(itemChoices(PREVIEW), 'tribute.mp4', 1, 1);
+    expect(c[2]).toMatchObject({ season: 1, episode: 1, how: 'hand-link', skip: false });
+    expect([...clashes(c)]).toEqual(['1x1']);
+    expect(holdBack(c, 'show')).toBe('Two videos are going to 1x1: skip or move one.');
+    c = move(c, 'tribute.mp4', 2, 1);
+    expect(holdBack(c, 'show')).toBeNull();
+  });
+
+  it('use this instead stands a kept row in for the copy there, with a warning', () => {
+    const c = useInstead(itemChoices(PREVIEW), 'e2.mp4');
+    expect(toRows(c)[1]).toEqual({
+      file: 'e2.mp4',
+      season: 1,
+      episode: 2,
+      how: 'numbers',
+      replaces: null,
+      instead: 2,
+    });
+    expect(saveLines(c)).toEqual({
+      lines: ['Save 2 videos as copies, each checked first (plays, in English).', '1 video is skipped.'],
+      warnings: ['⚠ The copy on 1x2 will be marked wrong, in favour of e2.mp4.'],
+    });
+  });
+
+  it('nothing chosen, or a chosen row with no episode, holds the save back', () => {
+    const none = setSkip(itemChoices(PREVIEW), 'e1.mp4', true);
+    expect(holdBack(none, 'show')).toBe('Choose at least one video.');
+    const loose = setSkip(itemChoices(PREVIEW), 'tribute.mp4', false);
+    expect(holdBack(loose, 'show')).toBe('Each chosen video needs an episode: choose one, or skip it.');
+    expect(resultLine(RESULT)).toBe('Saved 1 · left out 1');
+  });
+
+  it('previews, asks, saves as a job and shows the title’s copies after', async () => {
+    const { api, calls } = fake();
+    const app = new ValuesApp(api, { pollDelay: 0 });
+    await app.start('tvmaze:368');
+    app.openItem();
+    await app.previewItem('https://archive.org/details/rd-series-1');
+    expect(app.view.item?.choices).toHaveLength(3);
+    app.askItemSave();
+    expect(app.view.prompt?.kind).toBe('item');
+    await app.answerPrompt(true);
+    expect(calls).toContainEqual([
+      'item-save',
+      'tvmaze:368',
+      'https://archive.org/details/rd-series-1',
+      [{ file: 'e1.mp4', season: 1, episode: 1, how: 'numbers', replaces: null, instead: null }],
+    ]);
+    expect(app.view.item?.result?.saved).toHaveLength(1);
+    expect(app.view.state!.answer.copies.map((c) => c.id)).toEqual([11]);
+  });
+
+  it('N at the prompt saves nothing and keeps the choices', async () => {
+    const { api, calls } = fake();
+    const app = new ValuesApp(api, { pollDelay: 0 });
+    await app.start('tvmaze:368');
+    app.openItem();
+    await app.previewItem('https://archive.org/details/rd-series-1');
+    app.askItemSave();
+    await app.answerPrompt(false);
+    expect(calls.filter((c) => c[0] === 'item-save')).toEqual([]);
+    expect(app.view.item?.choices).toHaveLength(3);
+  });
+
+  it('a failed job shows its reason', async () => {
+    const failed = { ...JOB_DONE, state: 'failed' as const, result: null, error: 'no video nope.mp4' };
+    const app = new ValuesApp(fake({ getJob: () => Promise.resolve({ job: failed }) }).api, { pollDelay: 0 });
+    await app.start('tvmaze:368');
+    app.openItem();
+    await app.previewItem('https://archive.org/details/rd-series-1');
+    app.askItemSave();
+    await app.answerPrompt(true);
+    expect(app.view.item?.problems).toEqual([{ field: 'save', message: 'no video nope.mp4' }]);
+  });
+
+  it('the page draws the preview with its choices', async () => {
+    const app = new ValuesApp(fake().api, { pollDelay: 0 });
+    const page = new ValuesPage(app);
+    document.body.replaceChildren(page.root);
+    app.subscribe((v) => page.update(v));
+    await app.start('tvmaze:368');
+    document.querySelector<HTMLButtonElement>('.item-block button')!.click();
+    await app.previewItem('https://archive.org/details/rd-series-1');
+    const rows = Array.from(document.querySelectorAll('table.item tbody tr'));
+    expect(rows.map((r) => r.querySelector('td.name')?.textContent)).toEqual(['e1.mp4', 'e2.mp4', 'tribute.mp4']);
+    expect(Array.from(rows[1]!.querySelectorAll('button')).map((b) => b.textContent)).toEqual([
+      'Include',
+      'Use this instead',
+    ]);
+    const save = Array.from(document.querySelectorAll<HTMLButtonElement>('.item-block button')).find(
+      (b) => b.textContent === 'Save these copies',
+    )!;
+    expect(save.disabled).toBe(false);
   });
 });

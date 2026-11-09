@@ -436,7 +436,7 @@ copies searched for, or by link. (`catalogue/requests.txt` and `request` still w
 
 ### Titles (`titles.html`; title-values spec)
 
-The back office's second page, reached from the add page's header and each held title's "Values" link
+The back office's second page, reached from the add page's header and each held title's "Edit" link
 (`titles.html?key=…`). It opens on a report of every held title, after the site's catalogue page
 (`values/report.ts`: one `GET /api/titles` load, then a search over names, genres and subjects, kind chips, "With your
 values", "Guessed ratings" and "No first channel" chips, sortable columns, a tab per letter over 150 rows); Edit opens a
@@ -454,6 +454,17 @@ notes}`) checks each value (422 by field), then writes and tags the title again 
   another archive.org link (its item looked up, the video chosen if several), saves it through `save_one` to the same
   spot (`POST /api/copy-replace`: `replacement_form` builds the request from the held title), then marks the old copy
   wrong; a refusal changes nothing. Copies on no episode (and a film's) are listed apart.
+- **Add a link** (item-links R1): an episode (or a film) with no usable copy offers it, the same box as Replace;
+  `POST /api/copy-add` saves it through `save_one` on that spot (`spot_form`, which `replacement_form` uses too).
+- **Add a whole item** (item-links R2, R3; shows and films): paste an archive.org item and `request.item_preview`
+  reads it as the copy search does (`classify_found`, `place.placements`, `place.plan_copies`, nothing written, no
+  link checks): a row per video with where it goes, how it was placed, and add / replace (a weaker copy outranked) /
+  kept (a usable copy already there) / held / unplaced. Kept and unplaced rows start skipped; the owner moves a row to
+  another episode (`hand-link`), skips it, or picks "use this instead" on a kept one; two on one episode clash and hold
+  Save back (`values/item.ts`). Save runs `request.item_save` as a job (`POST /api/item-save`, the "back office search"
+  guard): each video link-checked, then one transaction (the item, every row's file and link state, a copy per row that
+  plays and is in English, an `owner_requests` row `via` item, migration 20, and the title tagged), what failed left out
+  with why; the API then marks wrong the copies chosen "instead". Events keep one link per night.
 - **The Wikipedia link** is a value too (`wikipedia_link`, migration 19 widened the table's CHECK): set, or `""` for
   none, it's written onto `titles.wikipedia_link` (`titles.set_wikipedia_link`) and `enrich` leaves the title alone;
   cleared, it goes back to what enrich finds. Not a label: tag reads `title_values.labels_of`.

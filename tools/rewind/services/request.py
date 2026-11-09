@@ -662,6 +662,156 @@ def recheck_one(key, s=None):
             "copies_added": added, "files": len(states), "coverage": coverage(key)}
 
 
+# ---------- a whole archive.org item, from the Titles page (item-links R2, R3) ----------
+
+ITEM_KINDS = ("show", "film")   # an event's nights are found by who and date, one link each (R2.5)
+
+
+class ItemRefused(ValueError):
+    """A whole item that can't be previewed or saved, with why."""
+
+
+def _item_entries(title, identifier):
+    """The item's classified entries for this title (classify_found, as the copy search reads an upload; metadata
+    cached), keyed by file, and why it was turned away if nothing in it is a copy."""
+    if title["kind"] not in ITEM_KINDS:
+        raise ItemRefused(f"{title['name']} is a {title['kind']}: a whole item is for a TV show or a film")
+    film = title["kind"] == "film"
+    rejected = {}
+    entries = classify_found(identifier, request_prog(title["name"]), corrections.uploads().get(identifier),
+                             title["kind"], film_reference(title) if film else None, rejected)
+    return {e["file"]: e for e in entries}, rejected.get(identifier)
+
+
+def _episode_titles(title):
+    return {(e["season_number"], e["episode_number"]): e.get("title") for e in title.get("episodes") or []}
+
+
+def item_preview(key, identifier):
+    """Where each video of an archive.org item would go on a held show or film, and what would happen there (R2.1,
+    R2.2), nothing written and nothing link-checked: the item read and classified as the copy search does, each
+    entry placed by the same rules (`place.placements`), and `place.plan_copies` asked what it would do with every
+    file's playability unknown. Rows: {file, length, season, episode, episode_title, how, action, why, replaces,
+    holder}: `action` add, replace (`replaces`: the weaker copy), kept (`holder`: the copy already there), held (this
+    very file is there already) or unplaced (`why`). Raises KeyError for a title not held, ItemRefused otherwise."""
+    title = titles.title(key)
+    if title is None:
+        raise KeyError(f"no title {key!r} held")
+    by_file, turned_away = _item_entries(title, identifier)
+    if not by_file:
+        raise ItemRefused(f"nothing in {identifier} is a copy of {title['name']}"
+                          + (f" ({turned_away})" if turned_away else ""))
+    names = match_names(title)
+    placed, clashes = place.without_kind_clashes(title, place.placements(title, list(by_file.values()), names))
+    held_copies = copies.of_title(key)
+    adds, replaces = place.plan_copies(title, placed, held_copies, {}, now_iso(), None,
+                                       copies.scores([c["id"] for c in held_copies]), copies.strengths(), names)
+    planned = {copy["file_key"][1]: ("add", None) for copy, _ in adds}
+    planned.update({copy["file_key"][1]: ("replace", old) for old, copy, _ in replaces})
+    here = {(c["file_key"][1], c["season_number"], c["episode_number"]) for c in held_copies
+            if c["file_key"][0] == identifier}
+    holders = {}
+    for c in held_copies:
+        if place.usable(c) and c["episode_number"] is not None:
+            holders.setdefault((c["season_number"], c["episode_number"]), c["id"])
+    names_of = _episode_titles(title)
+    rows = []
+    for entry, season, number, how in placed + [(e, None, None, "kind clash") for e, *_ in clashes]:
+        file_name = entry["file"]
+        row = {"file": file_name, "length": entry.get("duration"), "season": season, "episode": number,
+               "episode_title": names_of.get((season, number)), "how": how, "action": None, "why": None,
+               "replaces": None, "holder": None}
+        if how == "kind clash":
+            row.update(action="unplaced", why=place.KIND_CLASH)
+        elif how in place.UNPLACED or (title["kind"] == "show" and number is None):
+            row.update(action="unplaced", why="a sibling's" if how == "sibling" else "no episode found for it")
+        elif (file_name, season, number) in here:
+            row.update(action="held", why="this file is already a copy there")
+        elif file_name in planned:
+            row["action"], row["replaces"] = planned[file_name]
+        else:
+            row.update(action="kept", holder=holders.get((season, number)),
+                       why="a copy that plays is already there")
+        rows.append(row)
+    rows.sort(key=lambda r: (r["season"] is None, r["season"] or 0, r["episode"] or 0, r["file"]))
+    return {"identifier": identifier, "title_key": key, "rows": rows,
+            "episodes": [{"season": e["season_number"], "episode": e["episode_number"], "title": e.get("title")}
+                         for e in title.get("episodes") or []]}
+
+
+def item_save(key, identifier, rows, s=None):
+    """Save the owner's chosen rows of an item as copies (R3): `rows` [{file, season, episode, how, replaces}] (moved
+    rows `how = "hand-link"`; skipped rows left out). Every row checked first (its file in the item, its spot one of
+    the title's, no two on one spot); each file link-checked and its language read; then, in one transaction, the item,
+    its files and link states, a copy per row that plays and is in English (displacing `replaces` where the preview
+    said a weaker copy is outranked), the loudness flags, one `owner_requests` row (via `item`), and the title tagged
+    again. A file that fails is left out with why; with none left, nothing is written. Returns {saved, left_out}.
+    Raises KeyError for a title not held, ItemRefused for rows that can't be saved."""
+    title = titles.title(key)
+    if title is None:
+        raise KeyError(f"no title {key!r} held")
+    if not rows:
+        raise ItemRefused("choose at least one video to save")
+    by_file, _ = _item_entries(title, identifier)
+    spots = set(_episode_titles(title))
+    held_ids = {c["id"]: c for c in copies.of_title(key)}
+    seen = set()
+    for r in rows:
+        if r.get("file") not in by_file:
+            raise ItemRefused(f"no video {r.get('file')!r} in {identifier} to save")
+        spot = (r.get("season"), r.get("episode"))
+        if title["kind"] == "show":
+            if spot not in spots:
+                raise ItemRefused(f"{title['name']} has no episode {spot[0]}x{spot[1]}")
+            if spot in seen:
+                raise ItemRefused(f"two videos are going to {spot[0]}x{spot[1]}: skip or move one")
+            seen.add(spot)
+        elif spot != (None, None):
+            raise ItemRefused("a film's copy has no series or episode")
+        if r.get("replaces") is not None and r["replaces"] not in held_ids:
+            raise ItemRefused(f"no copy {r['replaces']} of {title['name']} to replace")
+    if s:
+        s.phase("checking each video plays")
+        s.count(len(rows), "videos")
+    known, at = archive.files([(identifier, r["file"]) for r in rows]), now_iso()
+    states, left_out, chosen = {}, [], []
+    for r in rows:   # (the network: outside any transaction)
+        file_key = (identifier, r["file"])
+        f = known.get(file_key) or {"identifier": identifier, "file_name": r["file"], "playable": None, "fail_count": 0}
+        states[file_key] = link_check.check(f, at)
+        entry = by_file[r["file"]]
+        if states[file_key]["playable"] is not True:
+            left_out.append({"file": r["file"], "why": "it doesn't play"})
+        elif entry.get("language") and entry["language"] != "English":
+            left_out.append({"file": r["file"], "why": f"it's in {entry['language']}"})
+        else:
+            chosen.append(r)
+        if s:
+            s.tick()
+    if not chosen:
+        return {"saved": [], "left_out": left_out}
+    names, stamp = match_names(title), now_iso()
+    gathered = tag.gather(title)
+    item, files = stored(identifier, [by_file[r["file"]] for r in rows])   # (a dead link's state is kept too)
+    saved = []
+    with connect.transaction():
+        archive.save_classified(item, files)
+        for file_key, state in states.items():
+            archive.set_link_state(file_key, state["playable"], state["checked_at"], state["fail_count"])
+        for r in chosen:
+            entry, how = by_file[r["file"]], r.get("how") or "hand-link"
+            copy = place.new_copy(key, entry, r.get("season"), r.get("episode"), how, stamp)
+            checks = place.checks_for(title, entry, r.get("season"), r.get("episode"), how, None, True, names)
+            copy_id = (copies.replace(r["replaces"], copy, checks) if r.get("replaces") is not None
+                       else copies.add(copy, checks))
+            archive.set_loudness_check(copy["file_key"], False)
+            saved.append({"file": r["file"], "season": r.get("season"), "episode": r.get("episode"),
+                          "copy_id": copy_id})
+        owner_requests.record(stamp, "item", {"identifier": identifier, "rows": rows}, key, None, "added")
+        tag.tag_stored(key, gathered)
+    return {"saved": saved, "left_out": left_out}
+
+
 def recheck_index(names, kinds):
     """{(name key, kind): title key} for handle_recheck: each name under its own kind, and under None for an untagged
     line (the last key of that name, as the plain name index always took)."""

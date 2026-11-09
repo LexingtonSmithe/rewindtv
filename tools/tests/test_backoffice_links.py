@@ -105,3 +105,41 @@ def test_a_film_copy_is_replaced_on_its_listing(web):
                                          "link": "https://archive.org/details/red-dwarf-s01e02"})
     assert status == 200, got
     assert copy_ids("tmdb-film:879")[saved["copy_id"]]["wrong_reason"].startswith("hand: replaced")
+
+
+# ---------- a link for an episode with no copy (item-links R1) ----------
+
+def test_a_link_added_to_an_episode_with_no_copy_goes_there_and_marks_nothing(red_dwarf):
+    status, got = api.post_copy_add({"key": "tvmaze:368", "season": 1, "episode": 3,
+                                     "link": "https://archive.org/details/hook-1991"})
+    assert status == 200, got
+    held = copy_ids("tvmaze:368")
+    new = held[got["copy_id"]]
+    assert (new["season_number"], new["episode_number"], new["how"]) == (1, 3, "hand-link")
+    assert all(c["wrong_reason"] is None for c in held.values())
+
+
+def test_a_spot_the_title_hasnt_is_refused(red_dwarf):
+    status, got = api.post_copy_add({"key": "tvmaze:368", "season": 9, "episode": 99,
+                                     "link": "https://archive.org/details/hook-1991"})
+    assert status == 422 and got["problems"][0]["field"] == "spot"
+    assert api.post_copy_add({"key": "nothing:here", "season": 1, "episode": 1, "link": "x"})[0] == 404
+
+
+def test_a_refused_link_adds_nothing(red_dwarf, monkeypatch):
+    monkeypatch.setattr(link_check, "check", lambda f, at: {"playable": False, "checked_at": at, "fail_count": 1,
+                                                            "dropped": True})
+    before = copy_ids("tvmaze:368")
+    status, got = api.post_copy_add({"key": "tvmaze:368", "season": 1, "episode": 3,
+                                     "link": "https://archive.org/details/hook-1991"})
+    assert status == 422 and copy_ids("tvmaze:368") == before
+
+
+def test_a_film_with_no_copy_takes_a_link(web):
+    saved = api.post_save(HOOK)[1]
+    api.post_copy_wrong({"key": "tmdb-film:879", "copy_id": saved["copy_id"]})
+    status, got = api.post_copy_add({"key": "tmdb-film:879", "season": None, "episode": None,
+                                     "link": "https://archive.org/details/red-dwarf-s01e02"})
+    assert status == 200, got
+    assert api.post_copy_add({"key": "tmdb-film:879", "season": 1, "episode": 1, "link": "x"})[0] == 422
+

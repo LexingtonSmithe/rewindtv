@@ -17,6 +17,7 @@ import type {
   SaveAnswer,
   WouldDelete,
 } from './types';
+import type { ItemPreview, SaveRow } from './values/item';
 import type { CopyRow, SavedAnswer, TitleAnswer, ValuesBody } from './values/model';
 import type { ReportRow } from './values/report';
 
@@ -102,3 +103,17 @@ export const postCopyReplace = (
   link: string,
   file: string | null,
 ): Promise<{ copy_id: number; copies: CopyRow[] }> => call('/api/copy-replace', { key, copy_id: copyId, link, file });
+/** Give an episode (or, with no season and episode, a film) with no usable copy a copy from a link. */
+export const postCopyAdd = (
+  key: string,
+  season: number | null,
+  episode: number | null,
+  link: string,
+  file: string | null,
+): Promise<{ copy_id: number; copies: CopyRow[] }> => call('/api/copy-add', { key, season, episode, link, file });
+/** Where each video of an archive.org item would go on a held show or film (nothing written). */
+export const getItemPreview = (key: string, link: string): Promise<ItemPreview> =>
+  call(`/api/item-preview?${query({ key, link })}`);
+/** Save the chosen videos of an item as copies, as a background job: its id. */
+export const postItemSave = (key: string, link: string, rows: SaveRow[]): Promise<{ job: string }> =>
+  call('/api/item-save', { key, link, rows });
