@@ -33,7 +33,8 @@ body[data-size='large'] {
 }
 .player {
   width: var(--w);
-  margin-inline: var(--bezel);
+  /* room for the bezel above and either side, so its edge sits the frame's gap below the header, level with Now */
+  margin: var(--bezel) var(--bezel) 0;
   display: flex;
   flex-direction: column;
   gap: 26px; /* clear of the set's 16px bezel (a box-shadow), which would otherwise sit over the controls */
@@ -594,6 +595,7 @@ body[data-size='large'] {
 .player.fill {
   width: 100vw;
   height: 100vh;
+  margin: 0;
   background: #000;
   justify-content: center;
   align-items: center;
