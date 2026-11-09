@@ -91,13 +91,15 @@ def test_totals_count_what_there_is_to_watch():
     tape = {"key": "seg:t", "kind": "segment", "name": "T"}
     match = {"key": "event:m", "kind": "event", "name": "M"}
     nothing = {"key": "film:z", "kind": "film", "name": "Z"}
+    reel = {"key": "seg:r", "kind": "segment", "name": "R", "role": "breaks"}
     found = {
         RED_DWARF["key"]: FOUND,   # two episodes that may play, and an unplaced copy left out
         film["key"]: {(None, None): [{"item": "f", "playable": True}]},
         tape["key"]: {(None, None): [{"item": "t", "playable": None}]},
         match["key"]: {(1, 1): [{"item": "m1", "playable": True}], (1, 2): [{"item": "m2", "playable": False}]},
         nothing["key"]: {(None, None): [{"item": "z", "playable": False}]},
+        reel["key"]: {(None, None): [{"item": "r", "playable": True}]},   # an ad-break reel: not a special
     }
-    durations = {"a": 1800, "c": 1800, "d": 99999, "f": 5400, "t": 1800, "m1": 3600}
-    got = site_catalogue.totals([RED_DWARF, film, tape, match, nothing], found, durations)
+    durations = {"a": 1800, "c": 1800, "d": 99999, "f": 5400, "t": 1800, "m1": 3600, "r": 36000}
+    got = site_catalogue.totals([RED_DWARF, film, tape, match, nothing, reel], found, durations)
     assert got == {"films": 1, "programmes": 1, "episodes": 2, "specials": 2, "hours": 4}

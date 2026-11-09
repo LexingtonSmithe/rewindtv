@@ -169,14 +169,19 @@ def title_page(t, found, programme):
 
 def totals(titles, found, durations):
     """The catalogue page's number cards: what there is to watch across the whole catalogue. Films and programmes
-    with a copy that may play, the programmes' episodes with one, specials (an event's nights with one, and every
-    off-air tape held as a segment) and the hours of all of it, one copy a spot (the one that would play, `pick`;
-    a programme's copies that couldn't be put to an episode left out). `durations`: {item key: seconds}."""
+    with a copy that may play, the programmes' episodes with one, specials (an event's nights with one, and the
+    off-air tapes shown whole) and the hours of all of it, one copy a spot (the one that would play, `pick`; a
+    programme's copies that couldn't be put to an episode left out). Ad-break and continuity reels (a segment whose
+    role is breaks or junctions) aren't counted at all, as the schedule's specials leave them out.
+    `durations`: {item key: seconds}."""
     films = programmes = episodes = specials = 0
     seconds = 0.0
     for t in titles:
         by_spot = found.get(t["key"], {})
         kind = page_type(t)
+        # (a segment with no role recorded is shown whole, like one tagged "programme": plan.pool)
+        if kind == "segment" and (t.get("role") or "programme") != "programme":
+            continue
         spots = {s: cs for s, cs in by_spot.items() if any(usable(c) for c in cs)}
         if episodic(t["kind"]):
             spots.pop((None, None), None)
