@@ -6,6 +6,13 @@
  "programmes": 12,
  "films": 5,
  "tapes": 7,
+ "preset": {
+  "films": 5,
+  "programmes": 12,
+  "episodes": 18,
+  "specials": 7,
+  "hours": 1234
+ },
  "rules": {
   "max_share": 0.06,
   "max_per_day": 4,
