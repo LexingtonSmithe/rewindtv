@@ -19,7 +19,7 @@ def test_the_guard_catches_a_write_under_catalogue():
     with pytest.raises(CatalogueWritten):
         open(CATALOGUE / "new.txt", "a", encoding="utf-8")
     with pytest.raises(CatalogueWritten):
-        (CATALOGUE / "corrections" / "uploads.json").unlink()
+        (CATALOGUE / "lists" / "favourites.json").unlink()
     assert json.loads((CATALOGUE / "lists" / "favourites.json").read_text(encoding="utf-8")) == ["Red Dwarf"]
 
 

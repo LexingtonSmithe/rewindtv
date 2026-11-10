@@ -54,6 +54,22 @@ def _busy(error):
     return Busy(f"The database stayed busy for {BUSY_TIMEOUT:g}s" + (f" ({named} {'is' if len(running) == 1 else 'are'} running)"
                                                        if running else "") + f": try again. ({error})")
 _checked = {}   # path -> the file's mtime when it was last verified, so a connection per thread isn't a check each
+_migrating = threading.local()   # set by `migrating()`: a migration hook reading through the store, mid-migration
+
+
+@contextmanager
+def migrating():
+    """For a data migration's library hook (migrate-schema runs alone): reads through the store are let through while
+    the database is between migrations, which would otherwise refuse it as behind. Only reads: the hook writes on the
+    migration's own connection, in its transaction."""
+    had = getattr(_local, "conn", None)
+    _migrating.on = True
+    try:
+        yield
+    finally:
+        _migrating.on = False
+        if had is None:
+            close()   # (a connection opened mid-migration isn't kept: the next one checks the schema again)
 
 
 def now():
@@ -91,7 +107,7 @@ def connection():
         conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT, isolation_level=None)   # autocommit unless in transaction()
         try:
             conn.execute("PRAGMA foreign_keys=ON")
-            if _checked.get(path) != path.stat().st_mtime_ns:
+            if not getattr(_migrating, "on", False) and _checked.get(path) != path.stat().st_mtime_ns:
                 check(conn, path)
                 _checked[path] = path.stat().st_mtime_ns
             conn.execute("PRAGMA journal_mode=WAL")

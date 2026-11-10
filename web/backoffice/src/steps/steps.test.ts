@@ -7,6 +7,7 @@ import { length, day, episodeLabel } from '../text';
 import { FindStep } from './find';
 import type { JobView } from '../types';
 import { JobPanel, NO_COPIES, ordinal, progressLine, waitingLine } from './job';
+import { LabelsStep } from './labels';
 import { checksLine } from './link';
 import { PromptView } from './prompt';
 import { QueuePanel } from './queue';
@@ -52,6 +53,25 @@ describe('the review', () => {
     const items = [...review.root.querySelectorAll('.channels li')].map((li) => li.textContent);
     expect(items).toEqual(['✓ Channel 4', 'BBC One: first shown on']);
     expect(review.root.querySelector('summary')?.textContent).toBe('Classic: 1 of 2 channels');
+  });
+});
+
+describe('the labels', () => {
+  it('shows the genres worked out as pills, takes another from the drop-down and one away with ×', async () => {
+    const { app } = await previewed();
+    const labels = new LabelsStep(app);
+    app.subscribe((v) => labels.update(v));
+    const field = labels.root.querySelector('#field-genres')!.closest('.field')!;
+    const pills = () => Array.from(field.querySelectorAll('.pill span')).map((s) => s.textContent);
+    expect(pills()).toEqual(['Comedy']);
+    const add = field.querySelector<HTMLSelectElement>('#field-genres')!;
+    add.value = 'Football';
+    add.dispatchEvent(new Event('change'));
+    expect(app.view.form.values.genres).toEqual(['Comedy', 'Football']);
+    expect(pills()).toEqual(['Comedy', 'Sport › Football']);
+    expect(field.textContent).toContain('overridden');
+    field.querySelector<HTMLButtonElement>('button[aria-label="Remove Comedy"]')!.click();
+    expect(app.view.form.values.genres).toEqual(['Football']);
   });
 });
 

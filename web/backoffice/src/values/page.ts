@@ -3,10 +3,11 @@
 // with what the rules worked out, the owner's value (with "Clear") and a note; the episodes by series (a series'
 // rating, each episode special or regular); Save and its
 // prompt.
-import { chosen, el, fill, setChosen, setValue, show } from '../dom';
+import { el, fill, setValue, show } from '../dom';
 import { shown, type Choice, type ChoiceGroup } from '../form';
+import { PillPicker } from '../pills';
 import { waitingLine } from '../steps/job';
-import { fieldName } from '../text';
+import { day, fieldName } from '../text';
 import { isActive } from '../types';
 import type { Replacing, ValuesApp, ValuesView } from './app';
 import {
@@ -51,13 +52,12 @@ function options(choices: Choice[], blank = true): HTMLOptionElement[] {
   ];
 }
 
-const groups = (gs: ChoiceGroup[]): HTMLOptGroupElement[] =>
-  gs.map((g) => el('optgroup', { label: g.label }, ...options(g.choices, false)));
-
 interface Row {
   field: ValueField;
   root: HTMLElement;
   control: HTMLSelectElement | HTMLInputElement | null;
+  /** A label of several values (genres, subjects, countries): its pills. */
+  picker: PillPicker | null;
   shownValue: HTMLElement | null;
   owner: HTMLElement;
   note: HTMLInputElement;
@@ -98,6 +98,12 @@ export class ValuesPage {
   private readonly prompt: HTMLElement;
   private readonly promptLines: HTMLElement;
   private readonly promptYes: HTMLButtonElement;
+  /** Delete's "Never use this upload for any title" (upload-excludes R4.1): the tickbox, why, and what else it marks. */
+  private readonly excludeBlock: HTMLElement;
+  private readonly excludeOn: HTMLInputElement;
+  private readonly excludeReason: HTMLInputElement;
+  private readonly excludeMore: HTMLElement;
+  private promptOpen = false;
   private rows: Row[] = [];
   /** The view being drawn (the copy lines read what's being replaced from it). */
   private view: ValuesView | null = null;
@@ -154,6 +160,26 @@ export class ValuesPage {
     );
     this.promptLines = el('div', { class: 'lines' });
     this.promptYes = el('button', { type: 'button', onclick: () => void app.answerPrompt(true) }, 'Yes (Y)');
+    this.excludeOn = el('input', {
+      type: 'checkbox',
+      id: 'exclude-on',
+      onchange: () => void app.setExcludeOn(this.excludeOn.checked),
+    });
+    this.excludeReason = el('input', {
+      type: 'text',
+      id: 'exclude-reason',
+      placeholder: 'why (a fan edit, the American version…)',
+      'aria-label': 'Why it’s never to be used',
+      oninput: () => app.setExcludeReason(this.excludeReason.value),
+    });
+    this.excludeMore = el('div', { class: 'lines' });
+    this.excludeBlock = el(
+      'div',
+      { class: 'exclude' },
+      el('label', { class: 'choice' }, this.excludeOn, ' Never use this upload for any title'),
+      this.excludeReason,
+      this.excludeMore,
+    );
     this.prompt = el(
       'div',
       { class: 'prompt', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'prompt-title', hidden: true },
@@ -162,6 +188,7 @@ export class ValuesPage {
         { class: 'box' },
         el('h2', { id: 'prompt-title' }, 'Are you sure?'),
         this.promptLines,
+        this.excludeBlock,
         el(
           'p',
           {},
@@ -174,6 +201,12 @@ export class ValuesPage {
     document.addEventListener('keydown', (e) => {
       if (this.prompt.hidden) return;
       const k = e.key.toLowerCase();
+      if (e.target === this.excludeReason && k !== 'escape' && k !== 'enter') return; // (typing why)
+      if (k === 'enter' && e.target === this.excludeReason) {
+        void app.answerPrompt(true);
+        e.preventDefault();
+        return;
+      }
       if (k === 'y') void app.answerPrompt(true);
       else if (k === 'n' || k === 'escape') void app.answerPrompt(false);
       else return;
@@ -187,28 +220,32 @@ export class ValuesPage {
     if (!c || this.builtFor === state.answer.title.key) return;
     this.builtFor = state.answer.title.key;
     const app = this.app;
-    const controls: Record<LabelField | 'wikipedia_link', () => HTMLSelectElement | HTMLInputElement> = {
+    const pills = (field: ValueField, adding: string, choices: Choice[] | ChoiceGroup[]) => (): PillPicker =>
+      new PillPicker(choices, adding, (values) => app.setField(field, values));
+    const controls: Record<LabelField | 'wikipedia_link', () => HTMLSelectElement | HTMLInputElement | PillPicker> = {
       wikipedia_link: () =>
         el('input', { type: 'url', placeholder: 'https://en.wikipedia.org/wiki/…', class: 'link-box' }),
-      genres: () => el('select', { multiple: true, size: 8 }, ...groups(c.genres)),
-      subjects: () => el('select', { multiple: true, size: 5 }, ...groups(c.genres)),
+      genres: pills('genres', 'a genre', c.genres),
+      subjects: pills('subjects', 'a subject', c.genres),
       first_shown_on: () => el('select', {}, ...options(c.firstShownOn)),
-      countries: () => el('select', { multiple: true, size: 4 }, ...options(c.countries, false)),
+      countries: pills('countries', 'a country', c.countries),
       rating: () => el('select', {}, ...options(c.ratings)),
       audience: () => el('select', {}, ...options(c.audiences)),
       format: () => el('select', {}, ...options(c.formats)),
       animated: () => el('input', { type: 'checkbox' }),
+      after_watershed: () => el('input', { type: 'checkbox' }),
     };
     this.rows = FIELDS.filter((f) => f !== 'seasons' && f !== 'special').map((field) => {
       const make = controls[field as LabelField | 'wikipedia_link'] as
-        (() => HTMLSelectElement | HTMLInputElement) | undefined;
-      const control = make ? make() : null;
-      if (control) {
+        (() => HTMLSelectElement | HTMLInputElement | PillPicker) | undefined;
+      const made = make ? make() : null;
+      const picker = made instanceof PillPicker ? made : null;
+      const control = picker ? picker.control : (made as HTMLSelectElement | HTMLInputElement | null);
+      if (picker) picker.control.id = `field-${field}`;
+      else if (control) {
         control.id = `field-${field}`;
         control.addEventListener('change', () => {
-          if (control instanceof HTMLSelectElement && control.multiple) app.setField(field, chosen(control));
-          else if (control instanceof HTMLInputElement && control.type === 'checkbox')
-            app.setField(field, control.checked);
+          if (control instanceof HTMLInputElement && control.type === 'checkbox') app.setField(field, control.checked);
           else if (field === 'wikipedia_link') app.setField(field, control.value.trim());
           else app.setField(field, control.value || null);
         });
@@ -226,11 +263,11 @@ export class ValuesPage {
         'div',
         { class: field === 'wikipedia_link' ? 'field wide' : 'field' },
         el('label', { for: `field-${field}` }, NAMES[field]),
-        control ?? shownValue,
+        picker ? picker.root : (control ?? shownValue),
         owner,
         note,
       );
-      return { field, root, control, shownValue, owner, note };
+      return { field, root, control, picker, shownValue, owner, note };
     });
     fill(this.fields, ...this.rows.map((r) => r.root));
   }
@@ -241,8 +278,8 @@ export class ValuesPage {
     const isLabel = (LABEL_FIELDS as readonly string[]).includes(row.field);
     const link = row.field === 'wikipedia_link';
     show(row.root, isLabel || link || !!held);
-    if (row.control instanceof HTMLSelectElement && row.control.multiple) {
-      setChosen(row.control, Array.isArray(value) ? (value as string[]) : []);
+    if (row.picker) {
+      row.picker.set(Array.isArray(value) ? (value as string[]) : []);
     } else if (row.control instanceof HTMLInputElement && row.control.type === 'checkbox') {
       row.control.checked = value === true;
     } else if (row.control) {
@@ -687,7 +724,7 @@ export class ValuesPage {
         ),
       ),
     );
-    const toggle = (key: 'mine' | 'guessed' | 'noChannel', label: string): HTMLButtonElement =>
+    const toggle = (key: 'mine' | 'guessed' | 'noChannel' | 'late', label: string): HTMLButtonElement =>
       el(
         'button',
         { type: 'button', 'aria-pressed': String(f[key]), onclick: () => this.app.filter({ [key]: !f[key] }) },
@@ -698,6 +735,7 @@ export class ValuesPage {
       toggle('mine', 'With your values'),
       toggle('guessed', 'Guessed ratings'),
       toggle('noChannel', 'No first channel'),
+      toggle('late', 'After the watershed'),
     );
     show(this.letters, s.tabbed);
     fill(
@@ -716,7 +754,7 @@ export class ValuesPage {
         ),
       ),
     );
-    fill(this.count, view.rows ? countLine(s) : 'Loading the titles…');
+    fill(this.count, view.rows ? countLine(s, v.desc) : 'Loading the titles…');
     const columns: [SortKey | null, string, string][] = [
       ['name', 'Name', ''],
       ...(f.kind === 'all' ? ([['kind', 'Kind', '']] as [SortKey, string, string][]) : []),
@@ -726,6 +764,8 @@ export class ValuesPage {
       ['first_shown_on', 'First shown on', ''],
       ['genres', 'Genres', ''],
       ['values', 'Your values', ''],
+      ['added', 'Added', 'n'],
+      ['last_copy', 'Last copy', 'n'],
       [null, '', ''],
     ];
     fill(
@@ -758,6 +798,8 @@ export class ValuesPage {
       el('td', {}, row.first_shown_on ?? '—'),
       el('td', { class: 'genres' }, tags.join(', ') || '—'),
       el('td', { class: 'mine' }, row.values.map((x) => NAMES[x as ValueField] ?? x).join(', ')),
+      el('td', { class: 'n date' }, row.added ? day(row.added.slice(0, 10)) : '—'),
+      el('td', { class: 'n date' }, row.last_copy ? day(row.last_copy.slice(0, 10)) : '—'),
       el(
         'td',
         {},
@@ -801,6 +843,25 @@ export class ValuesPage {
       ...(view.prompt?.lines ?? []).map((l) => el('p', {}, l)),
       ...(view.prompt?.warnings ?? []).map((w) => el('p', { class: 'warning' }, w)),
     );
-    if (view.prompt) this.promptYes.focus();
+    const exclude = view.prompt?.exclude;
+    show(this.excludeBlock, !!exclude);
+    if (exclude) {
+      this.excludeOn.checked = exclude.on;
+      show(this.excludeReason, exclude.on);
+      setValue(this.excludeReason, exclude.reason);
+      fill(
+        this.excludeMore,
+        exclude.on && exclude.others === null ? el('p', { class: 'note' }, 'Looking for its other copies…') : null,
+        ...(exclude.on && exclude.others?.length
+          ? [el('p', {}, `Also marked wrong: ${exclude.others.join(', ')}.`)]
+          : []),
+        exclude.on
+          ? el('p', { class: 'note' }, 'Searches won’t find it again until you lift it on the Excluded page.')
+          : null,
+        exclude.problem ? el('p', { class: 'warning' }, exclude.problem) : null,
+      );
+    }
+    if (view.prompt && !this.promptOpen) this.promptYes.focus(); // (on opening only: not while typing why)
+    this.promptOpen = !!view.prompt;
   }
 }

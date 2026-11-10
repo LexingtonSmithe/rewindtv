@@ -19,7 +19,7 @@ describe('the back office build is kept out of the deploy', () => {
     expect(out).not.toBe(BACKOFFICE.root);
   });
 
-  it('builds both its pages', () => {
-    expect(Object.values(BACKOFFICE.pages)).toEqual(['index.html', 'titles.html']);
+  it('builds each of its pages', () => {
+    expect(Object.values(BACKOFFICE.pages)).toEqual(['index.html', 'titles.html', 'excluded.html']);
   });
 });

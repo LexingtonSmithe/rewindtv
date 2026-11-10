@@ -27,9 +27,8 @@ tools/          Python: builds the catalogue from archive.org and Wikipedia, and
                   (one module per command), backoffice/ (the back office's server and API), cli; services import the
                   library and the store, never each other; only the front doors (cli, backoffice) import services
   tests/          pytest tests (no network)
-catalogue/      in git, hand-owned inputs only (tools never write here): corrections/uploads.json (hand corrections
-                to uploads), lists/ (soaps, news,
-                favourites and the other content hand lists), profiles/ (each profile's version 2 channels: preset_0_profile.json … preset_5_profile.json, preset_0
+catalogue/      in git, hand-owned inputs only (tools never write here): lists/ (favourites and the
+                hand programmes), profiles/ (each profile's version 2 channels: preset_0_profile.json … preset_5_profile.json, preset_0
                 being Classic), requests.txt and request_recurring.txt (the request command's acquisition lists)
 reports/        (not committed) function_reports/ (what a service wrote after it acted: reports.html, the request
                 timings, unresolved and resolved-check names, the import report) and user_reports/ (matches.md,
@@ -59,12 +58,12 @@ web/            the site: Vite + TypeScript, five pages
 
 **Finding programmes.** The popular-programme list came from Wikipedia's 1960s–2000s British television series,
 kept if their infobox says they were on in 1990–2005 (1984 for children's), ranked by how much the articles are read
-today, 250 per channel; news bulletins are a short hand list. It was built once, and now lives in the database
+today, 250 per channel. It was built once, and now lives in the database
 (`wikipedia_entries`, one row per show), where `tag` reads each show's channel, summary and page views from it. The crawl searches
 archive.org for uploads named after each, and also finds off-air tapes (an evening's TV, adverts and all) and
 feature films. Uploads are filtered hard: the title must start with the programme's name; clips, trailers, dubs,
 other countries' versions, American game shows and public-access channels, modern rips and unrelated YouTube
-re-uploads are turned away. `catalogue/corrections/uploads.json` handles what the rules can't.
+re-uploads are turned away. What the rules can't catch, the owner excludes on the back office's Excluded page.
 
 **Requesting programmes.** The `request` command acquires named titles from a flat list (`catalogue/requests.txt`,
 one programme or film per line). For each it resolves the data (TVmaze for a show, TMDB for a film, tried together),
@@ -114,7 +113,7 @@ bulletin every day or two in the early evening. A channel's loop is long enough 
 American. Each is tagged with what it's for (toys, cars, insurance, food… or `general`) and whether it aired around
 children's television. Classic keeps to British ones up to 2005, and a children's channel only takes adverts that
 suit children. The guides show each break as a pink "Ads" bar. Films with nudity or horror wait until 21:00 (23:00 for strong content); TV made for after the
-watershed (from its summary, or a hand list in `schedule.py`) airs only at night. Ad breaks are picked from
+watershed (from its summary, or marked so in the back office) airs only at night. Ad breaks are picked from
 adverts closest in year and ITV region.
 
 **Volume.** Uploads were recorded at all sorts of levels, and archive.org doesn't let a web page process its
@@ -328,7 +327,7 @@ looked at again as more come in. Once past the threshold:
 
 | Report | What happens |
 |---|---|
-| Broken (any) | Checked. If archive.org turns the file away or it's under 90% of its listed length, the file is dropped (`"broken"` in corrections/uploads.json). If it plays, it's left for you. |
+| Broken (any) | Checked. If archive.org turns the file away or it's under 90% of its listed length, the file is marked broken in the database. If it plays, it's left for you. |
 | NSFW (any) | Tagged `"nsfw": true`: never on a children's channel (`nsfw: false`, e.g. CBBC), night only elsewhere, never in a break |
 | Quality: Sound | Measured again around the reported moments. If it's 1 dB or more louder than on file, its level is updated so the player turns it down |
 | Incorrect data, Quality: Image or Data, Site | Left for you to decide |

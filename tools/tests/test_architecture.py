@@ -41,6 +41,26 @@ def test_only_the_move_reads_titles_json():
     assert offenders == [], "Nothing reads titles.json any more (title-values R5.4):\n" + "\n".join(offenders)
 
 
+def test_only_the_move_reads_uploads_json():
+    """Upload-excludes R2.3: the owner's excludes live in the database; uploads.json is read only by migration 22's
+    step (named in the migration list and the table's owner, which say where its rows came from)."""
+    allowed = {PACKAGE / "library" / "steps" / "upload_excludes_import.py", STORE / "migrations.py",
+               STORE / "upload_excludes.py"}
+    offenders = [str(p.relative_to(PACKAGE)) for p in PACKAGE.rglob("*.py")
+                 if p not in allowed and "uploads.json" in p.read_text(encoding="utf-8")]
+    assert offenders == [], "Nothing reads uploads.json any more (upload-excludes R2.3):\n" + "\n".join(offenders)
+
+
+def test_only_the_move_reads_the_retired_hand_lists():
+    """retire-hand-lists R4.3: the after-watershed, soaps, news and distinct-names lists are read only by migration 24's
+    step."""
+    retired = ("after_watershed.json", "soaps.json", "news.json", "distinct_names.json")
+    allowed = {PACKAGE / "library" / "steps" / "hand_lists_import.py"}
+    offenders = [f"{p.relative_to(PACKAGE)}: {name}" for p in PACKAGE.rglob("*.py") if p not in allowed
+                 for name in retired if name in p.read_text(encoding="utf-8")]
+    assert offenders == [], "Nothing reads the retired hand lists any more:\n" + "\n".join(offenders)
+
+
 F2 = STORE
 # Which F2 owner writes which tables (the architecture doc's "who writes what"; plan phase A). Nothing else may.
 F2_OWNERS = {
@@ -51,6 +71,7 @@ F2_OWNERS = {
                   "title_dayparts", "title_seasonal", "episode_seasonal"},
     "owner_requests.py": {"owner_requests"},
     "title_values.py": {"title_values", "name_pins"},
+    "upload_excludes.py": {"upload_excludes"},
     "copies.py": {"copies", "copy_checks"},
     "caches.py": {"web_cache"},
     "viewer_reports.py": {"viewer_reports"},

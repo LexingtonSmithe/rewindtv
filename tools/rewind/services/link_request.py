@@ -20,7 +20,7 @@ from ..library.schedulable import describe
 from ..library.steps import link_check, place
 from ..library.steps.find_links import Divert, item, linked_file
 from ..library.title_values import write as write_values
-from ..store import archive, connect, copies, lookups, owner_requests, titles
+from ..store import archive, connect, copies, lookups, owner_requests, titles, upload_excludes
 
 CHECKED_LOOKUPS = ("title_kinds", "first_shown_on_channels", "countries", "ratings", "audiences", "formats")
 
@@ -134,6 +134,9 @@ def save_one(request, lookup_values=None, replacing=None):
     problems = check(request, lookup_values if lookup_values is not None else current_lookups())
     if problems:
         return Divert("; ".join(f"{p.field}: {p.message}" for p in problems))
+    excluded = upload_excludes.of(request.identifier)
+    if excluded:   # (upload-excludes R4.5: one rule everywhere, until the owner lifts it)
+        return Divert(upload_excludes.refusal(excluded["reason"]))
     it = item(request.identifier)
     if isinstance(it, Divert):
         return it

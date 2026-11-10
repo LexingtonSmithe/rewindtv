@@ -1,5 +1,5 @@
-"""Screening the uploads found for a title, before anything is fetched about them: the ones a human has turned away
-(an `exclude` in catalogue/corrections/uploads.json) are not looked at again, and, for a title sharing its name with
+"""Screening the uploads found for a title, before anything is fetched about them: the ones the owner has excluded
+(`upload_excludes`, read by the caller) are not looked at again, and, for a title sharing its name with
 siblings, an upload whose title names a sibling and not it is another series' (title-matching R2.4). The quality
 rules (language, length, a dub, a re-upload) belong to classifying an upload, which has its metadata in hand."""
 import re
@@ -62,9 +62,10 @@ def judge(title, family):
 
 def screen(hits, overrides, family=None, prog=None):
     """(kept identifiers, {turned away identifier: why}). `hits` are the search's identifiers, or {identifier: upload
-    title} (find's), so a `family` can judge them by title; `overrides` the hand corrections (by identifier). With
-    `prog` (the programme the uploads are classified under), an upload kept as a special (a favourite's Smeg Ups, a
-    making-of: programme_match.is_special) isn't judged by the family: TMDB lists "Red Dwarf: Smeg Ups" as a film."""
+    title} (find's), so a `family` can judge them by title; `overrides` the owner's excludes, {identifier:
+    {"exclude": why}}. With `prog` (the programme the uploads are classified under), an upload kept as a special (a
+    favourite's Smeg Ups, a making-of: programme_match.is_special) isn't judged by the family: TMDB lists "Red Dwarf:
+    Smeg Ups" as a film."""
     titles = hits if isinstance(hits, dict) else dict.fromkeys(hits)
     kept, away = [], {}
     for identifier, title in titles.items():
@@ -75,7 +76,7 @@ def screen(hits, overrides, family=None, prog=None):
         if prog and title and is_special(title, prog):
             kept.append(identifier)
             continue
-        if family and title and not (overrides.get(identifier) or {}).get("include"):
+        if family and title:
             verdict, sibling = judge(title, family)
             if verdict == "another":
                 away[identifier] = f"another series: {sibling['name']}"

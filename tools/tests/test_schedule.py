@@ -366,6 +366,30 @@ def test_a_show_held_to_the_night_starts_both_episodes_at_night(monkeypatch, tmp
     assert all(daypart(start % DAY) == "night" for start, show, _ in _running_order(loop) if show == "Long")
 
 
+def test_a_show_the_owner_made_after_the_watershed_goes_out_at_night_only(monkeypatch, tmp_path, f2):
+    """retire-hand-lists R1.3: the owner's after_watershed value (once the hand list) holds a show, rated 12 or not,
+    to the night with the watershed on; with it off, it goes anywhere."""
+    import json
+
+    from rewind.services import schedule as schedule_mod
+    from rewind.store import title_values
+    f2.show("tvmaze:31384", "Long", episodes=((1, 1),))
+    title_values.set("tvmaze:31384", "after_watershed", True)
+    titles = schedule_mod.with_owner_flags([{"key": "tvmaze:31384", "name": "Long"}, {"key": "tvmaze:2", "name": "X"}])
+    assert [t.get("after_watershed") for t in titles] == [True, None]
+    monkeypatch.setattr(schedule_mod, "SCHEDULES", tmp_path / "schedules")
+    monkeypatch.setattr(schedule_mod, "ROOT", tmp_path)
+    for watershed, night_only in ((True, True), (False, False)):
+        built = _double_bill_plan(0.0)
+        built["watershed"] = watershed
+        monkeypatch.setattr(schedule_mod.plan, "build_plan", lambda *a, **k: built)  # noqa: B023
+        schedule_mod.schedule({"items": []}, {"number": built["number"]}, titles=titles)
+        out = schedule_mod.profile_folder(built["profile"]) / f"{built['profile']}_schedule_{built['number']}.json"
+        parts = {daypart(start % DAY) for start, show, _ in _running_order(json.loads(out.read_text(encoding="utf-8")))
+                 if show == "Long"}
+        assert (parts == {"night"}) is night_only, (watershed, parts)
+
+
 def test_a_double_bill_never_runs_past_the_close(monkeypatch, tmp_path):
     built = _double_bill_plan(1.0)
     built["opens"], built["closes"] = 6 * H, 18 * H

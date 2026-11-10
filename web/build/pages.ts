@@ -18,6 +18,7 @@ export const SITE_PAGES = {
 export const BACKOFFICE = {
   root: 'backoffice',
   outDir: 'backoffice-dist',
-  /** Its pages, relative to its root: adding a title, and the titles held (title-values R4.2). */
-  pages: { add: 'index.html', titles: 'titles.html' },
+  /** Its pages, relative to its root: adding a title, the titles held (title-values R4.2), and the uploads excluded
+   * (upload-excludes R4.2). */
+  pages: { add: 'index.html', titles: 'titles.html', excluded: 'excluded.html' },
 } as const;

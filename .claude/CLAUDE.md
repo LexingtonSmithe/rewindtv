@@ -38,7 +38,7 @@ to the user's work accounts.
 1. Wikipedia's popular-programme list (decade categories, infobox channel and years, ranked by pageviews) was built
    once by the retired `programmes` command into `catalogue/programmes.json`. It now lives in the database:
    `wikipedia_entries`, one row per show, owned by `store/wikipedia.py` and read through `library/listed.entry_of`
-   with the hand lists' news and soap flags (retire-programmes-json, Nov 2026). The file is gone.
+   (retire-programmes-json, Nov 2026). The file is gone.
 2. `crawl` searches archive.org (advancedsearch and metadata APIs), classifies each upload
    (`tools/rewind/classify.py`) as a tape, episode, film or reject, and link-checks it. Results go into SQLite.
 3. `loudness` runs ffmpeg `ebur128` over each video in airing order (two passes: one file per upload first,
@@ -84,14 +84,16 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   is on air, and `profile_v2` refuses `dayparts` with that message.
 - Watershed, generalised: with a channel's `watershed` on, anything rated 18 (episode → season → show, via
   `select.effective_rating`, stamped onto the media `plan._rating_18` reads) airs only at night, as do shows the
-  `AFTER_WATERSHED` summary regex or the `AFTER_WATERSHED_PROGRAMMES` hand list catch. With `watershed` off, only
+  `AFTER_WATERSHED` summary regex catches or the owner marks **After the watershed** (`after_watershed`, a title value
+  ticked on the Titles page; it also makes a guessed rating 18). With `watershed` off, only
   uploads viewers reported NSFW are held to the night (`schedule.no_watershed`).
 - News comes from titles with the News genre, pooled and shown a random edition every `news_every`, between 17:00
   and 22:00 UTC (or a channel's last 3 hours if it has limited `hours`).
-- Soaps are a hand list (`SOAP_PROGRAMMES` in `programmes.py`) because Wikipedia's decade categories miss the long
-  runners. They are EastEnders and Eldorado (BBC One), Coronation Street, Emmerdale and Crossroads (ITV), and
-  Brookside and Hollyoaks (C4). They're shown from 1990 only, not from their first episode, and go out in the
-  evening. `distinct` names (EastEnders…) count as found with just a year in the title.
+- Soaps are soaps by their **Soap** genre, and news bulletins by **News**: the soaps and news hand lists, and the
+  after-watershed list, moved into the owner's title values (migration 24, spec `.kiro/specs/retire-hand-lists/`:
+  `genres+`, `first_shown_on`, `countries` where the list was what gave them) and their files are gone; so is
+  `distinct_names.json`, which decided nothing once every copy search went by request. A soap goes out in the
+  evening. Only `favourites.json` and `hand_programmes.json` are left in `catalogue/lists/`.
 - Breaks: a channel with `breaks` cuts era adverts (ITV, Channel 4); a non-commercial channel with `junctions`
   cuts continuity reels (`segment` titles tagged `junctions`) into the gaps (the BBC channels, CBBC).
 - Adverts (`tools/rewind/adverts.py`) form one catalogue for every profile: items of kind `advert` from 1990–2008,
@@ -208,8 +210,8 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 - Header CSS: `.nav > a` and `.menu summary` share one rule so the buttons match. The tape-info `details` styles
   are scoped to `#tapeInfo`; a generic `details` rule once restyled the header menu.
 - When a wrong upload slips through, prefer a general rule in `classify.py` or `programmes.py` (e.g.
-  `title_problem`, `US_GAME_SHOW`, `PUBLIC_ACCESS`) with a test. Fall back to an exclude in
-  `catalogue/corrections/uploads.json`.
+  `title_problem`, `US_GAME_SHOW`, `PUBLIC_ACCESS`) with a test. Fall back to excluding the upload in the back
+  office (the Excluded page, or Delete's "Never use this upload"): a row in `upload_excludes`, not a file.
 
 ## The catalogue: titles, copies, tags (`match.py`, `copies.py`, `tag.py`, `tags.py`)
 
@@ -224,7 +226,7 @@ uploads are **copies** found of it, one source among others. Don't go back to bu
   and `episodes` for shows, and `matches` linking each upload (item) to a title and episode (`title_key`, since
   `episodes` has its own `title`). A title's labels live in its JSON `data`.
 - **Wanted** (`match.wanted_programmes`, retired with `match`): Classic's list (the popular-programme list, now
-  `wikipedia_entries`, with the news, soap and hand lists) and every profile's lists. Every wanted programme gets a title, uploads or not; a programme
+  `wikipedia_entries`, with the hand lists) and every profile's lists. Every wanted programme gets a title, uploads or not; a programme
   with uploads on no list keeps one too. A title is deleted only
   when neither wanted nor uploaded: losing its uploads never deletes it.
 - **Copies** (`copies.py`): a title's uploads by episode, from `matches` and the items (source, link, playable,
@@ -443,7 +445,9 @@ copies searched for, or by link. (`catalogue/requests.txt` and `request` still w
 The back office's second page, reached from the add page's header and each held title's "Edit" link
 (`titles.html?key=…`). It opens on a report of every held title, after the site's catalogue page
 (`values/report.ts`: one `GET /api/titles` load, then a search over names, genres and subjects, kind chips, "With your
-values", "Guessed ratings" and "No first channel" chips, sortable columns, a tab per letter over 150 rows); Edit opens a
+values", "Guessed ratings" and "No first channel" chips, sortable columns, a tab per letter over 150 rows; **Added** (when
+requested, else its first copy placed: worked out, not stored) and **Last copy** sort newest first and show the 150
+newest across every letter, for reviewing what's just come in); Edit opens a
 title, "Back to results" returns. Each label shows the rules' value, the owner's (with when it was set and "Clear") and
 a note box; series ratings, and specials marked by episode (`1x3`). Save opens the same prompt, a line per
 change ("Rating: cleared, back to PG as worked out."): **Y** sends, **N** or Escape puts every change back.
@@ -474,6 +478,23 @@ notes}`) checks each value (422 by field), then writes and tags the title again 
   cleared, it goes back to what enrich finds. Not a label: tag reads `title_values.labels_of`.
 - **The save prompt warns** of every field left blank (genres, first shown on, countries, rating, audience, format,
   Wikipedia link: `blankWarnings`).
+
+### Excluded uploads (`excluded.html`; spec `.kiro/specs/upload-excludes/`)
+
+The owner's "never use this upload" is a row in `upload_excludes` (migration 21; owner `store/upload_excludes.py`), one
+per archive.org identifier, with why, when, its source (`hand`, or `file` for the 218 moved in from
+`catalogue/corrections/uploads.json` by migration 22) and a note. Every copy search reads them before it fetches
+anything (`request.excluded_overrides()`, into `screen` and `classify_found`); "Add a whole item" and a request by link
+refuse an excluded upload ("excluded by you: … (lift it on the Excluded page first)").
+
+- **The Excluded page**, the back office's third: every exclude with a search, a box to exclude one by link (asked
+  first, naming the copies it marks wrong), and Lift (asked first). Lifting changes no copy.
+- **Delete on the Titles page** has "Never use this upload for any title" with a reason: it excludes the upload and
+  marks **every** live copy of it wrong, each spot revived, in one transaction (`services/upload_excludes.exclude`,
+  `POST /api/exclude`; never reviving another copy of the same upload).
+- uploads.json's field fixes, `include`, `nsfw` and `broken` retired with it (none was in use). After migration 22 the
+  owner deletes the file; only `library/steps/upload_excludes_import.py` reads it (`test_only_the_move_reads_uploads_json`),
+  and `library/corrections.py` is just the reader the two legacy import steps share.
 
 ### Backups (`tools/rewind/services/backup.py`)
 

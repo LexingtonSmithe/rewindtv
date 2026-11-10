@@ -118,6 +118,9 @@ function row(name: string, over: Partial<ReportRow> = {}): ReportRow {
     genres: ['Sitcom'],
     subjects: [],
     values: [],
+    added: null,
+    last_copy: null,
+    after_watershed: false,
     ...over,
   };
 }
@@ -220,6 +223,37 @@ function fake(over: Partial<ValuesApi> = {}) {
         ),
       });
     },
+    getExcludeCopies: (identifier) => {
+      calls.push(['exclude-copies', identifier]);
+      return Promise.resolve({
+        copies: [
+          {
+            id: 2,
+            title_key: 'tvmaze:368',
+            title_name: 'Red Dwarf',
+            kind: 'show',
+            season: 1,
+            episode: 2,
+            episode_title: 'Future Echoes',
+            file_name: 'a.mp4',
+          },
+          {
+            id: 40,
+            title_key: 'name:fan-tape',
+            title_name: 'Fan tape',
+            kind: 'segment',
+            season: null,
+            episode: null,
+            episode_title: null,
+            file_name: 'a.mp4',
+          },
+        ],
+      });
+    },
+    postExclude: (link, reason) => {
+      calls.push(['exclude', link, reason]);
+      return Promise.resolve({ marked: [2, 40], revived: [] });
+    },
     getItemPreview: (key, link) => {
       calls.push(['preview', key, link]);
       return Promise.resolve(structuredClone(PREVIEW));
@@ -271,6 +305,8 @@ describe('the report (after the catalogue page)', () => {
     expect(f({ mine: true })).toEqual(['Red Dwarf']);
     expect(f({ guessed: true })).toEqual(['Zulu']);
     expect(f({ noChannel: true })).toEqual(['Zulu']);
+    const late = [...ROWS, row('Shameless', { after_watershed: true })];
+    expect(late.filter((r) => passes(r, { ...NO_FILTERS, late: true })).map((r) => r.name)).toEqual(['Shameless']);
   });
 
   it('sorts by name without "The", and by any column either way', () => {
@@ -291,6 +327,42 @@ describe('the report (after the catalogue page)', () => {
     expect(countLine(s)).toBe(`151 of 151 · showing ${s.rows.length} under A`);
     expect(shown(many, { ...view, filters: { ...NO_FILTERS, search: 'a' } }).tabbed).toBe(false);
     expect(countLine(shown(ROWS, view))).toBe('4 of 4');
+  });
+
+  it('sorts by when a title was added or its newest copy placed, undated last either way', () => {
+    const dated = [
+      row('Alpha', { added: '2026-11-04T10:00:00+00:00', last_copy: '2026-11-09T10:00:00+00:00' }),
+      row('Beta', { added: '2026-11-10T08:00:00+00:00' }),
+      row('Gamma'),
+      row('Delta', { added: '2026-11-08T12:00:00+00:00', last_copy: '2026-11-08T12:00:00+00:00' }),
+    ];
+    const by = (sort: SortKey, desc: boolean): string[] =>
+      [...dated].sort((a, b) => compare(a, b, sort, desc)).map((r) => r.name);
+    expect(by('added', true)).toEqual(['Beta', 'Delta', 'Alpha', 'Gamma']);
+    expect(by('added', false)).toEqual(['Alpha', 'Delta', 'Beta', 'Gamma']);
+    expect(by('last_copy', true)).toEqual(['Alpha', 'Delta', 'Gamma', 'Beta']); // (a tie reversed, as elsewhere)
+  });
+
+  it('sorted by a date, a long list shows the newest across every letter, not a tab', () => {
+    const many = Array.from({ length: PER_PAGE + 10 }, (_, i) =>
+      row(`${['Alpha', 'Beta', 'Zed'][i % 3]} ${i}`, { added: `2026-11-${String((i % 28) + 1).padStart(2, '0')}` }),
+    );
+    const s = shown(many, { ...view, sort: 'added', desc: true });
+    expect([s.tabbed, s.limited, s.rows.length]).toEqual([false, true, PER_PAGE]);
+    expect(new Set(s.rows.map((r) => letterOf(r.name))).size).toBe(3);
+    expect(s.rows[0]!.added).toBe('2026-11-28');
+    expect(countLine(s, true)).toBe(`160 of 160 · showing the ${PER_PAGE} newest`);
+  });
+
+  it('a date column starts newest first', async () => {
+    const app = new ValuesApp(fake().api);
+    await app.start(null);
+    app.sortBy('added');
+    expect([app.view.report.sort, app.view.report.desc]).toEqual(['added', true]);
+    app.sortBy('added');
+    expect(app.view.report.desc).toBe(false);
+    app.sortBy('year');
+    expect(app.view.report.desc).toBe(false);
   });
 });
 
@@ -448,6 +520,27 @@ describe('the controller', () => {
     expect(toBody(app.view.state!).set).toEqual({ audience: 'family' });
   });
 
+  it('Delete can exclude the upload for good: its other copies listed, why required, then saved', async () => {
+    const { api, calls } = fake();
+    const app = new ValuesApp(api);
+    await app.start('tvmaze:368');
+    app.askDelete(2);
+    expect(app.view.prompt?.exclude).toMatchObject({ identifier: 'rd-2', on: false });
+    await app.setExcludeOn(true);
+    expect(app.view.prompt?.exclude?.others).toEqual(['Fan tape']);
+    await app.answerPrompt(true);
+    expect(app.view.prompt?.exclude?.problem).toBe('Say why it’s never to be used.');
+    expect(calls).toEqual([['exclude-copies', 'rd-2']]);
+    app.setExcludeReason(' a fan edit ');
+    await app.answerPrompt(true);
+    expect(calls).toEqual([
+      ['exclude-copies', 'rd-2'],
+      ['exclude', 'rd-2', 'a fan edit'],
+    ]);
+    expect(app.view.prompt).toBeNull();
+    expect(app.view.message).toBe('Upload excluded: 2 copies marked wrong. Searches won’t find it again.');
+  });
+
   it('N on a delete does nothing', async () => {
     const { api, calls } = fake();
     const app = new ValuesApp(api);
@@ -546,6 +639,52 @@ describe('the controller', () => {
 });
 
 describe('the page', () => {
+  it('after the watershed is a tickbox the owner sets, off by the rules', async () => {
+    const { api, sent } = fake();
+    const app = new ValuesApp(api);
+    const page = new ValuesPage(app);
+    document.body.replaceChildren(page.root);
+    app.subscribe((v) => page.update(v));
+    await app.start('tvmaze:368');
+    const box = document.getElementById('field-after_watershed') as HTMLInputElement;
+    expect(box.type).toBe('checkbox');
+    expect(box.checked).toBe(false);
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    expect(toBody(app.view.state!).set).toEqual({ after_watershed: true });
+    app.save();
+    expect(app.view.prompt?.lines.join(' ')).toContain('After the watershed (night only)');
+    await app.answerPrompt(true);
+    expect(sent[0]?.set).toEqual({ after_watershed: true });
+  });
+
+  it('the Delete prompt’s exclude box takes typing (Y and N included) and Enter saves', async () => {
+    const { api, calls } = fake();
+    const app = new ValuesApp(api);
+    const page = new ValuesPage(app);
+    document.body.replaceChildren(page.root);
+    app.subscribe((v) => page.update(v));
+    await app.start('tvmaze:368');
+    app.askDelete(2);
+    const tick = document.getElementById('exclude-on') as HTMLInputElement;
+    const why = document.getElementById('exclude-reason') as HTMLInputElement;
+    expect(why.hidden).toBe(true);
+    tick.checked = true;
+    tick.dispatchEvent(new Event('change'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(why.hidden).toBe(false);
+    expect(document.querySelector('.exclude')?.textContent).toContain('Also marked wrong: Fan tape.');
+    why.focus();
+    why.value = 'nay';
+    why.dispatchEvent(new Event('input'));
+    for (const key of ['n', 'y']) why.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    expect(app.view.prompt?.exclude?.reason).toBe('nay');
+    expect(document.activeElement).toBe(why); // (not pulled back to Yes as the view redraws)
+    why.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(calls).toContainEqual(['exclude', 'rd-2', 'nay']);
+  });
+
   it('shows each episode’s copies with Delete and Replace, and the Wikipedia link', async () => {
     const app = new ValuesApp(fake().api);
     const page = new ValuesPage(app);
@@ -567,6 +706,24 @@ describe('the page', () => {
     second.dispatchEvent(new Event('toggle'));
     const kryten = second.querySelector('tbody tr td.copy-cell')!;
     expect(Array.from(kryten.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Add a link']);
+  });
+
+  it('shows a label of several values as pills: one added from the drop-down, one taken away with ×', async () => {
+    const app = new ValuesApp(fake().api);
+    const page = new ValuesPage(app);
+    document.body.replaceChildren(page.root);
+    app.subscribe((v) => page.update(v));
+    await app.start('tvmaze:368');
+    const field = document.getElementById('field-genres')!.closest('.field')!;
+    const pills = () => Array.from(field.querySelectorAll('.pill span')).map((s) => s.textContent);
+    const before = pills();
+    expect(before.length).toBeGreaterThan(0);
+    const add = document.getElementById('field-genres') as HTMLSelectElement;
+    add.value = 'Boxing';
+    add.dispatchEvent(new Event('change'));
+    expect(pills()).toEqual([...before, 'Sport › Boxing']);
+    field.querySelector<HTMLButtonElement>('button[aria-label="Remove Sport › Boxing"]')!.click();
+    expect(pills()).toEqual(before);
   });
 
   it('opens a series to rate it and mark each episode special or regular', async () => {

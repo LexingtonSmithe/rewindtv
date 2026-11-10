@@ -252,6 +252,37 @@ def _wikipedia_value(conn):
     conn.execute("ALTER TABLE title_values_new RENAME TO title_values")
 
 
+def _upload_excludes(conn):
+    """upload-excludes design 1: the owner's excludes, keyed by archive.org identifier (an upload may be excluded before
+    it is ever fetched, so no foreign key). Empty: migration 22 fills it."""
+    conn.execute("""CREATE TABLE upload_excludes (
+        identifier TEXT PRIMARY KEY CHECK (length(trim(identifier)) > 0),
+        reason     TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+        source     TEXT NOT NULL CHECK (source IN ('hand', 'file')),
+        set_at     TEXT NOT NULL,
+        note       TEXT) STRICT""")
+
+
+def _after_watershed(conn):
+    """retire-hand-lists R1, R4.1: the owner's "made for after the watershed" as one of a title's values. SQLite can't
+    change a CHECK, so the table is rebuilt with the wider list and its rows copied across unchanged (as 19 did)."""
+    fields = "', '".join(("genres", "genres+", "genres-", "subjects", "rating", "first_shown_on", "countries", "format",
+                          "animated", "audience", "seasons", "special", "after_watershed", "wikipedia_link"))
+    conn.execute(f"""CREATE TABLE title_values_new (
+        title_id   INTEGER NOT NULL REFERENCES titles(id),
+        field      TEXT NOT NULL CHECK (field IN ('{fields}')),
+        value      TEXT NOT NULL CHECK (json_valid(value)),
+        source_id  INTEGER NOT NULL REFERENCES value_sources(id),
+        set_at     TEXT NOT NULL,
+        request_id INTEGER REFERENCES owner_requests(id),
+        note       TEXT,
+        PRIMARY KEY (title_id, field)) STRICT""")
+    conn.execute("INSERT INTO title_values_new SELECT title_id, field, value, source_id, set_at, request_id, note "
+                 "FROM title_values")
+    conn.execute("DROP TABLE title_values")
+    conn.execute("ALTER TABLE title_values_new RENAME TO title_values")
+
+
 def _item_source(conn):
     """item-links R3.2: a whole archive.org item added from the Titles page is recorded as a request `via` item."""
     conn.execute("INSERT OR IGNORE INTO request_sources (name, sort) VALUES ('item', 3)")
@@ -459,7 +490,18 @@ MIGRATIONS = [
     Migration(19, "title_values takes wikipedia_link: the owner's Wikipedia link, kept from enrich",
               _wikipedia_value),
     Migration(20, "request_sources gains item: a whole archive.org item added from the Titles page", _item_source),
-    # Migration(21, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(21, "upload_excludes: the owner's \"never use this upload\", a row per archive.org identifier",
+              _upload_excludes),
+    # 22 moves catalogue/corrections/uploads.json's excludes into 21's table (upload-excludes design 3). Reading and
+    # checking the file is the library's, so its apply/plan live there (library.steps.upload_excludes_import),
+    # supplied as a hook.
+    Migration(22, "move uploads.json's excludes into upload_excludes", changes_data=True),
+    Migration(23, "title_values takes after_watershed: made for after the watershed, night only", _after_watershed),
+    # 24 moves the after-watershed, soaps and news hand lists into title_values (retire-hand-lists R4.2). Working out
+    # which values keep today's labels needs library.steps.tag, so its apply/plan live in the library
+    # (library.steps.hand_lists_import), supplied as a hook.
+    Migration(24, "move the after-watershed, soaps and news lists into title_values", changes_data=True),
+    # Migration(25, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

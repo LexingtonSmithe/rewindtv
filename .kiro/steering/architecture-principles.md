@@ -25,7 +25,8 @@ easy place to put something is usually the wrong one.
    The owner's own data is moving from files in `catalogue/` to the database, through its store owners, and the whole
    database is backed up by the `backup` command: requests are rows in `owner_requests`, and a title's values (its
    labels set by hand, which listing a name means) are rows in `title_values` and `name_pins`, set in the back office
-   (title-values spec). `catalogue/corrections/titles.json` is retired; `uploads.json` stays. Requests by link are
+   (title-values spec). `catalogue/corrections/titles.json` is retired, and so is `uploads.json`: the owner's upload excludes are rows in
+   `upload_excludes` (upload-excludes spec), set on the back office's Excluded page. Requests by link are
    made only in the back office; name requests (`catalogue/requests.txt`, `request`) stay until a later page replaces
    them.
 7. **Services import the shared library, never each other.** Sources (archive.org, TVmaze, TMDB, Wikipedia), the
@@ -39,8 +40,10 @@ easy place to put something is usually the wrong one.
 
 - **Copies are stored** in their own table (placement, checks, `copy_confidence`, `broken`/`nsfw` marks,
   `loudness_check`); `items` holds only archive.org's facts about an upload.
-- **Content hand lists** (soaps, news, favourites, after-watershed…) are data in the inputs; **mapping tables**
-  (`NETWORK_NAMES`, `TVMAZE_GENRES`…) are rules and stay in code.
+- **What the owner says about a title is a title value** in the database, set in the back office: soaps and news
+  are the Soap and News genres, "after the watershed" is a value (retire-hand-lists, 10 Nov 2026: this replaced
+  "content hand lists are data in the inputs"). The last hand lists (`favourites`, `hand_programmes`) stay files
+  until their own spec. **Mapping tables** (`NETWORK_NAMES`, `TVMAZE_GENRES`…) are rules and stay in code.
 - **Loudness is its own hand-run service.** Retrieval sets `loudness_check = false` on every copy it adds or
   replaces; `loudness` measures those. Retrieval never measures.
 - **`viewer-reports` marks copies in the database**, never by writing `catalogue/overrides.json`.

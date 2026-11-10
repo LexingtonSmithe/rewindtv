@@ -60,6 +60,17 @@ def test_an_item_with_nothing_of_the_title_is_refused(held):
         request.item_preview("tvmaze:368", "nothing-here")
 
 
+def test_an_item_the_owner_excluded_is_refused_with_why(held):
+    """upload-excludes R4.5: named directly, an excluded item says so, and nothing in it is offered or saved."""
+    from rewind.store import connect, upload_excludes
+    with connect.transaction() as conn:
+        upload_excludes.put(conn, ITEM, "a fan edit")
+    with pytest.raises(request.ItemRefused, match="Excluded by you: a fan edit"):
+        request.item_preview("tvmaze:368", ITEM)
+    with pytest.raises(request.ItemRefused, match="Excluded by you: a fan edit"):
+        request.item_save("tvmaze:368", ITEM, [{"file": "x.mp4", "season": 1, "episode": 1}])
+
+
 def test_an_event_is_refused_and_an_unknown_title_is_a_keyerror(held, f2):
     with pytest.raises(KeyError):
         request.item_preview("tvmaze:999", ITEM)

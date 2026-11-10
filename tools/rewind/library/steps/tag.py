@@ -11,7 +11,7 @@ import sys
 from collections import Counter
 
 from ...store import archive, connect, copies, lookups, title_values, titles
-from .. import listed, lists
+from .. import listed
 from ..films import archive_subjects, old_genres
 from ..sources.fetch import Unavailable
 from ..sources.tmdb import details, tmdb_movie, tmdb_tv
@@ -466,9 +466,10 @@ def check_rating(r):
     return got
 
 
-def guess_rating(genres, *, name="", summary="", nudity=None, film=False, keywords=(), leads="", ratings=None):
+def guess_rating(genres, *, name="", summary="", nudity=None, film=False, keywords=(), leads="", ratings=None,
+                 late=False):
     """A rating worked out when TMDB has none (design 4.3): children's and pre-school U; family PG; today's
-    watershed rules 18 (the AFTER_WATERSHED words in the summary, or the after-watershed list); a film's heavy
+    watershed rules 18 (the AFTER_WATERSHED words in the summary, or the owner's after_watershed value: `late`); a film's heavy
     nudity 18, light nudity or horror 15; News a mild default (U for a children's audience like Newsround, PG
     otherwise), so it flows through as a normal programme rather than going unrated; otherwise 12 for drama, crime,
     sci-fi, action and thrillers, PG for the rest (comedy, entertainment, lifestyle, factual, sport)."""
@@ -477,7 +478,7 @@ def guess_rating(genres, *, name="", summary="", nudity=None, film=False, keywor
         return "U"
     if "Family" in g:
         return "PG"
-    if name in lists.after_watershed() or EIGHTEEN.search(plain(summary)):
+    if late or EIGHTEEN.search(plain(summary)):
         return "18"
     if film and nudity == "heavy":
         return "18"
@@ -501,8 +502,8 @@ def rating_of(genres, *, ratings=None, hand=None, name="", summary="", nudity=No
         return GB_RATINGS[str(ratings["GB"]).upper()], "tmdb:GB"
     if US_RATINGS.get(str(ratings.get("US", "")).upper()):
         return US_RATINGS[str(ratings["US"]).upper()], "tmdb:US"
-    return guess_rating(genres, name=name, summary=summary, nudity=nudity, film=film,
-                        keywords=keywords, leads=leads, ratings=ratings), "guess"
+    return guess_rating(genres, name=name, summary=summary, nudity=nudity, film=film, keywords=keywords,
+                        leads=leads, ratings=ratings, late=bool(hand and hand.get("after_watershed"))), "guess"
 
 
 SOFTER_HORROR_BEFORE = 2000   # horror from before this: an 18 then is a 15 now

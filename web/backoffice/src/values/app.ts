@@ -1,7 +1,7 @@
 // The Titles page's controller (title-values R4.2, R4.3): find a held title, open it, change its values, and
 // save through the "are you sure?" prompt. Y saves (the title tagged again); N sends nothing and puts every change
 // back. One view, given to subscribers after each change.
-import { ApiError, type JobStarted } from '../api';
+import { ApiError, type ExcludeCopy, type JobStarted } from '../api';
 import { choicesFrom, type Choices } from '../form';
 import { isActive, type ItemAnswer, type JobView, type Lookups, type Problem, type Video } from '../types';
 import {
@@ -37,7 +37,7 @@ import {
   type ItemResult,
   type SaveRow,
 } from './item';
-import { NO_FILTERS, type ReportFilters, type ReportRow, type ReportView, type SortKey } from './report';
+import { DATE_SORTS, NO_FILTERS, type ReportFilters, type ReportRow, type ReportView, type SortKey } from './report';
 
 export interface ValuesApi {
   getLookups(): Promise<Lookups>;
@@ -49,6 +49,8 @@ export interface ValuesApi {
   postItemSave(key: string, link: string, rows: SaveRow[]): Promise<JobStarted>;
   getJob(id: string): Promise<{ job: JobView }>;
   postCopyWrong(key: string, copyId: number, reason?: string): Promise<{ copies: CopyRow[] }>;
+  getExcludeCopies(identifier: string): Promise<{ copies: ExcludeCopy[] }>;
+  postExclude(link: string, reason: string): Promise<{ marked: number[]; revived: number[] }>;
   postCopyReplace(
     key: string,
     copyId: number,
@@ -75,12 +77,30 @@ export interface ItemState {
   result: ItemResult | null;
 }
 
+/** Deleting a copy can also exclude its upload for good (upload-excludes R4.1): ticked, with why, and the upload's
+ * other live copies listed (they're marked wrong with it). */
+export interface ExcludeChoice {
+  identifier: string;
+  on: boolean;
+  reason: string;
+  /** The other copies it would mark wrong, once asked ("Fan tape", "Red Dwarf 1x1"); null until ticked. */
+  others: string[] | null;
+  problem: string | null;
+}
+
 /** The "are you sure?" prompt: saving the changes, or deleting one copy. */
 export interface Prompt {
   kind: 'save' | 'delete' | 'item';
   lines: string[];
   warnings: string[];
   copyId?: number;
+  exclude?: ExcludeChoice;
+}
+
+/** How a copy of an upload is named in the exclude prompt: the title, and its episode if it has one. */
+export function excludeCopyName(c: ExcludeCopy): string {
+  if (c.episode === null) return c.season === null ? c.title_name : `${c.title_name} series ${c.season}`;
+  return `${c.title_name} ${c.season ?? '?'}x${c.episode}`;
 }
 
 /** A copy being replaced by another archive.org link, or (`add`) a spot with no usable copy being given one: the
@@ -182,7 +202,8 @@ export class ValuesApp {
   /** Sort by a column; the same column again turns the order round. */
   sortBy(key: SortKey): void {
     const r = this.view.report;
-    this.set({ report: { ...r, sort: key, desc: r.sort === key ? !r.desc : false } });
+    // (a date column starts newest first: what's just been added is what wants reviewing)
+    this.set({ report: { ...r, sort: key, desc: r.sort === key ? !r.desc : DATE_SORTS.has(key) } });
   }
 
   showLetter(letter: string): void {
@@ -239,7 +260,32 @@ export class ValuesApp {
   /** Delete a copy: asked first, with a warning when it's the last of its episode that plays. */
   askDelete(copyId: number): void {
     const s = this.view.state;
-    if (s) this.set({ prompt: { kind: 'delete', copyId, ...deleteLines(s, copyId) } });
+    const c = s?.answer.copies.find((x) => x.id === copyId);
+    if (!s || !c) return;
+    const exclude = { identifier: c.identifier, on: false, reason: '', others: null, problem: null };
+    this.set({ prompt: { kind: 'delete', copyId, ...deleteLines(s, copyId), exclude } });
+  }
+
+  /** Tick or untick "Never use this upload for any title"; ticked, the upload's other live copies are asked for. */
+  async setExcludeOn(on: boolean): Promise<void> {
+    const prompt = this.view.prompt;
+    if (!prompt?.exclude) return;
+    this.set({ prompt: { ...prompt, exclude: { ...prompt.exclude, on, problem: null } } });
+    if (!on || prompt.exclude.others) return;
+    try {
+      const { copies } = await this.api.getExcludeCopies(prompt.exclude.identifier);
+      const now = this.view.prompt;
+      if (!now?.exclude || now.copyId !== prompt.copyId) return;
+      const others = copies.filter((c) => c.id !== prompt.copyId).map(excludeCopyName);
+      this.set({ prompt: { ...now, exclude: { ...now.exclude, others } } });
+    } catch (e) {
+      this.failed(e);
+    }
+  }
+
+  setExcludeReason(reason: string): void {
+    const prompt = this.view.prompt;
+    if (prompt?.exclude) this.set({ prompt: { ...prompt, exclude: { ...prompt.exclude, reason, problem: null } } });
   }
 
   /** Y does what was asked; N (or Escape) does nothing (for a save, it also puts every change back). */
@@ -248,11 +294,27 @@ export class ValuesApp {
     const prompt = this.view.prompt;
     if (!prompt || !s) return;
     if (!yes) return this.set({ prompt: null, state: prompt.kind === 'save' ? fromAnswer(s.answer) : s });
+    if (prompt.exclude?.on && !prompt.exclude.reason.trim()) {
+      return this.set({
+        prompt: { ...prompt, exclude: { ...prompt.exclude, problem: 'Say why it’s never to be used.' } },
+      });
+    }
     this.set({ prompt: null, busy: true, problems: [], message: null });
     try {
       if (prompt.kind === 'item') {
         this.set({ busy: false });
         await this.saveItem();
+        return;
+      }
+      if (prompt.kind === 'delete' && prompt.exclude?.on) {
+        const { marked } = await this.api.postExclude(prompt.exclude.identifier, prompt.exclude.reason.trim());
+        const { copies } = await this.api.getTitle(s.answer.title.key);
+        const n = marked.length;
+        this.set({
+          state: withCopies(this.view.state ?? s, copies),
+          busy: false,
+          message: `Upload excluded: ${n} ${n === 1 ? 'copy' : 'copies'} marked wrong. Searches won’t find it again.`,
+        });
         return;
       }
       if (prompt.kind === 'delete') {

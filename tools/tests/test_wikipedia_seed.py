@@ -137,13 +137,14 @@ def test_an_entry_goes_with_its_title(f2, listed):
 
 # ---------- stage 2: what the lists say of a title (listed.entry_of, R3, R4) ----------
 
-def test_a_seeded_show_reads_its_entry_with_the_hand_lists_flags(f2, listed):
+def test_a_seeded_show_reads_its_entry_and_no_flags(f2, listed):
     from rewind.library import listed as lists_say
     f2.show("tvmaze:1", "Newsround", network="BBC One")
     listed(entry("Newsround", channel="CBBC", kids=True, views=7))
     seed()
     got = lists_say.entry_of(titles.title("tvmaze:1"))
-    assert got["channel"] == "CBBC" and got["kids"] and got["views"] == 7 and got["news"]   # Newsround: a news list too
+    assert got["channel"] == "CBBC" and got["kids"] and got["views"] == 7
+    assert "news" not in got   # (the news list is retired: News is Newsround's genre, as the owner's value)
 
 
 def test_a_title_with_no_entry_takes_its_hand_list_entry(f2, listed):
@@ -152,7 +153,7 @@ def test_a_title_with_no_entry_takes_its_hand_list_entry(f2, listed):
     f2.show("tvmaze:2", "EastEnders", network="BBC One")
     listed()
     assert lists_say.entry_of(titles.title("tvmaze:1"))["channel"] == "BBC Two"      # the hand programmes list
-    assert lists_say.entry_of(titles.title("tvmaze:2"))["soap"]                       # the soaps list
+    assert lists_say.entry_of(titles.title("tvmaze:2")) == {}                          # (the soaps list is retired)
 
 
 def test_a_title_no_list_names_has_nothing(f2, listed):

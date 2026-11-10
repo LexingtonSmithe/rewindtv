@@ -1,12 +1,12 @@
-"""The content hand lists, in catalogue/lists/: which programmes are soaps and news, the ones wanted that Wikipedia's
-lists lack, the owner's favourites, the names distinct enough to go on a year alone, and the programmes made for after
-the watershed. Each is read through this one loader, which checks the file and fails the run naming the file and the
-entry. Tools only read them: they are hand-owned inputs (steering: architecture-principles). The mapping tables that
-turn outside names into ours (NETWORK_NAMES, TVMAZE_GENRES…) are rules, and stay in code.
+"""The content hand lists still files, in catalogue/lists/: the programmes wanted that Wikipedia's lists lack, and the
+owner's favourites. (Soaps, news and the after-watershed list are the owner's values on each title now, and the
+distinct names decided nothing: retire-hand-lists.) Each is read through this one loader, which checks the file and
+fails the run naming the file and the entry. Tools only read them: they are hand-owned inputs (steering:
+architecture-principles). The mapping tables that turn outside names into ours (NETWORK_NAMES, TVMAZE_GENRES…) are
+rules, and stay in code.
 
-    soaps.json, hand_programmes.json   {"BBC One": [{"name": "EastEnders", "start": 1985, "end": 9999}, …], …}
-    news.json                          {"BBC One": ["Six O'Clock News", …], …}
-    favourites.json, distinct_names.json, after_watershed.json    ["Red Dwarf", …]
+    hand_programmes.json   {"BBC Two": [{"name": "Red Dwarf", "start": 1988, "end": 2020}, …], …}
+    favourites.json        ["Red Dwarf", …]
 """
 import json
 
@@ -79,9 +79,6 @@ def _with_years(name):
     return out
 
 
-def soaps():
-    """[(channel, [(name, first year, last year)])]: soaps, shown from 1990 rather than from their first episode."""
-    return _with_years("soaps.json")
 
 
 def hand_programmes():
@@ -89,26 +86,8 @@ def hand_programmes():
     return _with_years("hand_programmes.json")
 
 
-def news():
-    """[(channel, [name])]: news bulletins, a random edition from the era rather than a series run in order."""
-    out = []
-    for channel, names in _by_channel("news.json").items():
-        if not all(isinstance(n, str) and n.strip() for n in names):
-            raise BadList(f"news.json, {channel!r}: should be a list of names (text)")
-        out.append((channel, names))
-    return out
 
 
 def favourites():
     """The owner's favourites: everything about them is welcome, and what isn't an episode is kept as a special."""
     return set(_names("favourites.json"))
-
-
-def distinct_names():
-    """One word, but no other programme is called that: a year from the era is enough to go on ("EastEnders 1995")."""
-    return set(_names("distinct_names.json"))
-
-
-def after_watershed():
-    """Programmes made for after the 9pm watershed, whatever their summaries say."""
-    return set(_names("after_watershed.json"))

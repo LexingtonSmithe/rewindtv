@@ -125,6 +125,8 @@ export interface PreviewLabels {
   animated: boolean | null;
   dayparts: string[];
   year: number | null;
+  /** Only ever the owner's value (retire-hand-lists R1): the rules give false. */
+  after_watershed?: boolean;
 }
 
 export interface Channel {

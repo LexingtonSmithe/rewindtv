@@ -3,7 +3,6 @@ import json
 import pytest
 
 from rewind.library import copies as library_copies
-from rewind.library.steps.classify import apply_override
 from rewind.services import schedule
 from rewind.services import viewer_reports as reports
 from rewind.services.schedule import DAY, daypart
@@ -39,25 +38,16 @@ def test_parse_d1_reads_wrangler_json():
     assert rows[0]["id"] == "x" and rows[0]["report"] == "nsfw:gore" and "extra" not in rows[0]
 
 
-def test_overrides_tag_nsfw_and_drop_broken_files():
-    ep1, ep2 = item("s", "1.mp4"), item("s", "2.mp4")
-    override = {"nsfw": True, "broken": {"2.mp4": "the file is 0:29 long, listed as 29:00"}}
-    apply_override(ep1, override)
-    apply_override(ep2, override)
-    assert ep1["nsfw"] and ep1["status"] == "ok"
-    assert ep2["status"] == "rejected" and ep2["reason"].startswith("reported broken")
-
-
 HAND = {"_help": ["..."], "other": {"exclude": "why"}}
 
 
 @pytest.fixture
 def overrides(tmp_path, monkeypatch):
     """The hand corrections file, which viewers' reports never write (R5.1, R5.4): marks go to the database."""
-    from rewind.library import corrections
+    from rewind.library.steps import upload_excludes_import
     path = tmp_path / "uploads.json"
     path.write_text(json.dumps(HAND))
-    monkeypatch.setattr(corrections, "UPLOADS", path)
+    monkeypatch.setattr(upload_excludes_import, "UPLOADS_JSON", path)
     return path
 
 

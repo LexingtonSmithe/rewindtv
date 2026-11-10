@@ -252,8 +252,8 @@ def shown_rating(title):
 
 ANY_TIME = frozenset({"morning", "lunch", "afternoon", "evening", "night"})
 # When a programme suits, from its Wikipedia summary; the first rule that matches wins.
-# Television made for after the 9pm watershed goes out only at night: what its summary says about it, or the hand
-# list for those whose summaries don't (catalogue/lists/after_watershed.json).
+# Television made for after the 9pm watershed goes out only at night: what its summary says about it, or the owner's
+# `after_watershed` value for those whose summaries don't.
 AFTER_WATERSHED = r"\bsex(ual|ually)?\b|erotic|explicit|nudity|graphic (sex|violence|scenes)|post-watershed"
 PART_RULES = [
     (r"\bbreakfast\b", {"morning"}),

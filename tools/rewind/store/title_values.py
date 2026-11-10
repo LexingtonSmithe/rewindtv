@@ -16,7 +16,7 @@ from .connect import connection, now, transaction
 from .lookups import id_of
 
 FIELDS = ("genres", "genres+", "genres-", "subjects", "rating", "first_shown_on", "countries", "format", "animated",
-          "audience", "seasons", "special", "wikipedia_link")
+          "audience", "seasons", "special", "after_watershed", "wikipedia_link")
 # The values tag lays over what its rules work out (the Wikipedia link isn't a label: it's the title's column).
 LABEL_FIELDS = FIELDS[:-1]
 SOURCES = ("hand", "hand-link")

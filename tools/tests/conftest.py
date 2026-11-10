@@ -65,9 +65,9 @@ def nothing_written_outside(tmp_path, monkeypatch):
     monkeypatch.setattr(enrich, "NOT_FOUND_FILE", tmp_path / "reports" / "enrich_not_found.txt")
     monkeypatch.setattr(enrich, "HELD_FILE", tmp_path / "reports" / "enrich_held.txt")
     monkeypatch.setattr(enrich, "TIMINGS_FILE", tmp_path / "reports" / "enrich_timings.tsv")
-    # The upload corrections: read, never written; each test's own (absent unless the test writes it), not the real one
-    from rewind.library import corrections
-    monkeypatch.setattr(corrections, "UPLOADS", tmp_path / "uploads.json")
+    # uploads.json, read only by migration 22's move: each test's own (absent unless the test writes it), not the real one
+    from rewind.library.steps import upload_excludes_import
+    monkeypatch.setattr(upload_excludes_import, "UPLOADS_JSON", tmp_path / "uploads.json")
     # import-legacy's report (reports/function_reports/import_legacy.md) goes to the test's own folder too
     from rewind.store import import_legacy
     monkeypatch.setattr(import_legacy, "REPORT_DIR", tmp_path / "function_reports")

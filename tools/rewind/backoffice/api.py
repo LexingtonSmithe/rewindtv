@@ -26,7 +26,8 @@ from ..library.title_values import BadValues
 from ..services import backup, link_request, viewer_reports
 from ..services import request as request_service
 from ..services import title_values as values_service
-from ..store import copies, lock, lookups, owner_requests, title_values, titles
+from ..services import upload_excludes as excludes_service
+from ..store import copies, lock, lookups, owner_requests, title_values, titles, upload_excludes
 from ..store.titles import event_fold
 from .forms import SEARCH_SKIPS, from_request, problems_json, to_request, to_search_request
 from .jobs import JOBS, Already, Full, NotWaiting, Refused
@@ -69,6 +70,9 @@ def get_item(query):
         identifier, named = parse_link(query.get("link"))
     except ValueError as e:
         return problem("link", str(e))
+    excluded = upload_excludes.of(identifier)
+    if excluded:
+        return problem("link", upload_excludes.refusal(excluded["reason"]))
     it = item(identifier)
     if isinstance(it, Divert):
         return problem("link", it.reason)
@@ -225,6 +229,7 @@ def _labels_of(title):
     out["rating_guessed"] = labels.get("rating_source") == "guess"
     out["rating_shown"] = (t.get("rating") or "") + (ESTIMATE_MARK if out["rating_guessed"] else "")
     out["year"] = title.get("year")
+    out["after_watershed"] = False   # (the rules never say it: it's only ever the owner's value, retire-hand-lists R1)
     return out
 
 
@@ -518,10 +523,11 @@ def _rated_episodes(title):
 def get_titles(query):
     """Every held title as a row of the Titles report (title-values R4.2), sorted by name: the page filters and
     sorts them itself, as the site's catalogue page does. Each row: key, name, kind, year, copies, rating (`*` when
-    guessed), first shown on, genres and subjects, and the fields the owner has set."""
+    guessed), first shown on, genres and subjects, the fields the owner has set, `added` (when it was requested, else
+    when its first copy was placed; worked out, nothing stored) and `last_copy` (when its newest copy was placed)."""
     names = titles.names()
     keys = sorted(names, key=lambda k: (name_key(names[k]), k))
-    loaded, values = titles.titles(keys), title_values.all_values()
+    loaded, values, placed = titles.titles(keys), title_values.all_values(), copies.placed_dates()
     rows = []
     for key in keys:
         t = loaded.get(key)
@@ -531,7 +537,10 @@ def get_titles(query):
         rows.append({"key": key, "name": t["name"], "kind": t["kind"], "year": t.get("year"),
                      "copies": len(copies.of_title(key)), "rating": labels.get("rating_shown") or None,
                      "first_shown_on": labels.get("first_shown_on"), "genres": labels.get("genres") or [],
-                     "subjects": labels.get("subjects") or [], "values": sorted(values.get(key, {}))})
+                     "subjects": labels.get("subjects") or [], "values": sorted(values.get(key, {})),
+                     "added": t.get("requested_at") or placed.get(key, (None, None))[0],
+                     "last_copy": placed.get(key, (None, None))[1],
+                     "after_watershed": values.get(key, {}).get("after_watershed") is True})
     return 200, {"rows": rows}
 
 
@@ -787,6 +796,66 @@ def post_item_save(body):
     return _start_job(f"item {identifier} for {key}", work, f"{title['name']}: {identifier}")
 
 
+# ---------- upload excludes (upload-excludes design 4) ----------
+
+def _identifier(given):
+    """(identifier, None) from an archive.org link or a bare identifier, else (None, a 422 answer)."""
+    try:
+        identifier, _ = parse_link(given.get("identifier") or given.get("link"))
+    except ValueError:
+        return None, problem("identifier", "give an archive.org link or identifier")
+    return identifier, None
+
+
+def get_excludes(query):
+    """Every exclude, newest first, for the Excluded page."""
+    return 200, {"rows": upload_excludes.rows()}
+
+
+def get_exclude_copies(query):
+    """`?identifier=` (or `link=`): the upload's live copies, which excluding it would mark wrong, and the exclude
+    already held, if any."""
+    identifier, refused = _identifier(query)
+    if refused:
+        return refused
+    return 200, {"identifier": identifier, "copies": excludes_service.copies_of(identifier),
+                 "excluded": upload_excludes.of(identifier)}
+
+
+def post_exclude(body):
+    """`{identifier | link, reason, note}`: never use this upload. Its live copies are marked wrong (their spots
+    revived) in the same transaction. No run guard, as with every save; refused only while a schema command runs."""
+    identifier, refused = _identifier(body)
+    if refused:
+        return refused
+    reason = (body.get("reason") or "").strip()
+    if not reason:
+        return problem("reason", "say why it's never to be used")
+    refused = _schema_command_running()
+    if refused:
+        return refused
+    with _saving:
+        done = excludes_service.exclude(identifier, reason, body.get("note"))
+    with _previews_lock:
+        _previews.clear()   # (what's held has changed)
+    return 200, {"identifier": identifier, **done}
+
+
+def post_exclude_lift(body):
+    """`{identifier}`: lift an exclude, so later searches may find the upload again. No copy changes."""
+    identifier, refused = _identifier(body)
+    if refused:
+        return refused
+    refused = _schema_command_running()
+    if refused:
+        return refused
+    with _saving:
+        lifted = excludes_service.lift(identifier)
+    if not lifted:
+        return problem("identifier", f"{identifier} isn't excluded", 404)
+    return 200, {"identifier": identifier, "lifted": True}
+
+
 ROUTES = {
     ("GET", "/api/lookups"): get_lookups,
     ("GET", "/api/item"): get_item,
@@ -810,4 +879,8 @@ ROUTES = {
     ("POST", "/api/copy-add"): post_copy_add,
     ("GET", "/api/item-preview"): get_item_preview,
     ("POST", "/api/item-save"): post_item_save,
+    ("GET", "/api/excludes"): get_excludes,
+    ("GET", "/api/exclude-copies"): get_exclude_copies,
+    ("POST", "/api/exclude"): post_exclude,
+    ("POST", "/api/exclude-lift"): post_exclude_lift,
 }

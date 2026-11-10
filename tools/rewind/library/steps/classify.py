@@ -106,23 +106,22 @@ def classify(identifier, override, progs, profile_progs=()):
     # Uploads of adverts go in the advert catalogue every profile's breaks come from (see adverts); a programme
     # recorded with its adverts, or a tape of programmes, carries on as below.
     # (one that names a programme is a recording of it with its adverts: "Channel 4 Archive 1997 (Brookside) and ads")
-    if ADVERT.search(title) and not override.get("include") and not match_programme(title, progs):
+    if ADVERT.search(title) and not match_programme(title, progs):
         ads = classify_advert(identifier, md, meta.get("files", []), title, desc)
         if isinstance(ads, list):
             return ads
     stamped = len(STAMP.findall(desc)) >= 3
     run_order = [] if stamped else parse_run_order(desc)
-    forced = override.get("include")
-    problem = None if forced else content_problem(title, desc, stamped, run_order)
+    problem = content_problem(title, desc, stamped, run_order)
     # Uploads of a single programme (not a tape with a listing) are catalogued as episodes.
-    prog = None if stamped or run_order or forced else match_programme(title, progs)
+    prog = None if stamped or run_order else match_programme(title, progs)
     episodes = None
     if prog:
         episodes = classify_episode(identifier, md, meta.get("files", []), title, desc, prog)
         if isinstance(episodes, list):
             return episodes
     if problem:   # not for Classic: perhaps a profile's programme
-        picked = None if stamped or run_order or forced else match_programme(title, profile_progs)
+        picked = None if stamped or run_order else match_programme(title, profile_progs)
         if picked:
             mine = classify_episode(identifier, md, meta.get("files", []), title, desc, picked)
             if isinstance(mine, list):
@@ -130,7 +129,7 @@ def classify(identifier, override, progs, profile_progs=()):
             if not prog:
                 return [reject(mine)]   # the reason it isn't the hand-picked programme it's named after
         return [reject(episodes if prog else problem)]
-    return [classify_tape(identifier, meta, title, desc, stamped, run_order, forced, reject)]
+    return [classify_tape(identifier, meta, title, desc, stamped, run_order, reject)]
 
 
 def classify_episode(identifier, md, files, title, desc, prog):
@@ -229,7 +228,7 @@ def classify_episode(identifier, md, files, title, desc, prog):
     return entries
 
 
-def classify_tape(identifier, meta, title, desc, stamped, run_order, forced, reject):
+def classify_tape(identifier, meta, title, desc, stamped, run_order, reject):
     files = [f for f in meta.get("files", []) if VIDEO.search(f["name"])]
     originals = [f for f in files if f.get("source") == "original"]
     if not originals:
@@ -255,11 +254,9 @@ def classify_tape(identifier, meta, title, desc, stamped, run_order, forced, rej
     else:
         chapters, timing = [], "none"
     if timing != "none" and not chapters:
-        if not forced:
-            return reject("listing couldn't be read")
-        timing = "none"
+        return reject("listing couldn't be read")
 
-    channel = tape_channel(title, desc) or "ITV"   # only an override's include can get here without one
+    channel = tape_channel(title, desc) or "ITV"
     region = (ITV_RE.search(title) or ITV_RE.search(desc)) if channel == "ITV" else None
     return {
         "id": identifier,
@@ -276,31 +273,6 @@ def classify_tape(identifier, meta, title, desc, stamped, run_order, forced, rej
         "timing": timing,
         "chapters": chapters,
     }
-
-
-def apply_override(t, override):
-    """Hand corrections from catalogue/corrections/uploads.json. Chapter fixes are keyed by chapter number
-    (from 0); a value of null removes that field, e.g. a wrong summary.
-    From viewers' reports (see reports): "nsfw": true keeps the upload off children's channels and before the
-    watershed; "broken": {"file": "why"} drops those files of it."""
-    for key in ("title", "channel", "channels", "nudity", "nsfw", "region", "date", "description", "timing"):
-        if key in override:
-            t[key] = override[key]
-    broken = override.get("broken") or {}
-    if t.get("file") in broken:
-        t["status"], t["reason"] = "rejected", f"reported broken: {broken[t['file']]}"
-    fixes = override.get("chapters")
-    if isinstance(fixes, list):
-        t["chapters"] = fixes
-    elif isinstance(fixes, dict):
-        for idx, fields in fixes.items():
-            if int(idx) < len(t["chapters"]):
-                c = t["chapters"][int(idx)]
-                for k, v in fields.items():
-                    if v is None:
-                        c.pop(k, None)
-                    else:
-                        c[k] = v
 
 
 # ---------- a requested title's uploads ----------
@@ -358,18 +330,14 @@ def classify_found(identifier, prog, override=None, kind="show", reference=None,
     (`match_programme(title, progs)`) catches a clean, in-period copy, and as `profile_progs` so a copy that trips the
     quality gate still gets the second look under the looser rules asked-for names get.
 
-    `override` is the upload's hand correction from catalogue/corrections/uploads.json: given to classify (an
-    `exclude` rejects it, an `include` forces it in), then laid over each entry (field and chapter fixes, and viewers'
-    `nsfw` marks; a file marked broken is dropped). `rejected`, if given, is a dict the reason an upload was turned
+    `override` is the owner's exclude for the upload, if any (`{"exclude": why}`, from `upload_excludes`): it rejects
+    the upload. `rejected`, if given, is a dict the reason an upload was turned
     away is put in, by identifier (a requested film's are logged: film-collection-coverage R3.5)."""
     override = override or {}
     if kind == "film":
         entries = classify_requested_film(identifier, override, reference, prog["show"])
     else:
         entries = classify(identifier, override, [prog], [prog]) or []
-    for e in entries:
-        if e.get("status") == "ok":
-            apply_override(e, override)   # can reject it: a file viewers reported broken
     found = [e for e in entries if e.get("status") == "ok" and e.get("file") and e.get("kind") in COPY_KINDS]
     if rejected is not None and not found:
         reasons = [e["reason"] for e in entries if e.get("status") == "rejected" and e.get("reason")]

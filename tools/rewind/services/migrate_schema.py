@@ -8,7 +8,15 @@ plan(conn))}.
 import sys
 
 from ..config import DATABASE
-from ..library.steps import backfill, consolidate, sibling_correction, title_values_import, wikipedia_seed
+from ..library.steps import (
+    backfill,
+    consolidate,
+    hand_lists_import,
+    sibling_correction,
+    title_values_import,
+    upload_excludes_import,
+    wikipedia_seed,
+)
 from ..store import migrations
 
 HOOKS = {
@@ -18,6 +26,8 @@ HOOKS = {
     11: (wikipedia_seed.apply_seed, wikipedia_seed.plan_seed),
     13: (sibling_correction.apply_sibling_check, sibling_correction.plan_sibling_check),
     18: (title_values_import.apply_move, title_values_import.plan_move),
+    22: (upload_excludes_import.apply_move, upload_excludes_import.plan_move),
+    24: (hand_lists_import.apply_move, hand_lists_import.plan_move),
 }
 
 

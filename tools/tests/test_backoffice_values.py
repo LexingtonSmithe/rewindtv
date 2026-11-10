@@ -115,3 +115,27 @@ def test_the_report_is_every_held_title_by_name_with_its_labels(several):
     assert rd["rating"] == "12" and rd["first_shown_on"] == "BBC Two"   # (as stored: tagged before the value was set)
     assert rd["genres"] and rd["subjects"] == []
     assert [r["kind"] for r in got["rows"]] == ["show", "show", "show", "film"]
+
+
+def test_each_row_says_when_its_title_was_added_and_its_newest_copy_placed(several, f2):
+    """Added is when it was requested, else when its first copy (still in use) was placed; worked out, not stored."""
+    f2.place("tvmaze:2", f2.file("b7a", "a.mp4"), 1, 1, placed_at="2026-11-04T10:00:00+00:00")
+    f2.place("tvmaze:2", f2.file("b7b", "b.mp4"), 1, 1, placed_at="2026-11-09T10:00:00+00:00")
+    f2.show("tvmaze:4", "Bergerac", episodes=((1, 1),), origin="requested", requested_at="2026-11-10T08:00:00+00:00")
+    rows = {r["name"]: r for r in api.get_titles({})[1]["rows"]}
+    assert (rows["Blake's 7"]["added"], rows["Blake's 7"]["last_copy"]) == ("2026-11-04T10:00:00+00:00",
+                                                                           "2026-11-09T10:00:00+00:00")
+    assert (rows["Bergerac"]["added"], rows["Bergerac"]["last_copy"]) == ("2026-11-10T08:00:00+00:00", None)
+    assert (rows["Zulu"]["added"], rows["Zulu"]["last_copy"]) == (None, None)
+
+
+def test_after_the_watershed_is_set_through_the_page_and_shown_in_the_report(several):
+    """retire-hand-lists R1.1, R5: the owner's value, saved like any other; the rules give false."""
+    status, got = api.post_title_values({"key": "tvmaze:2", "set": {"after_watershed": True}, "clear": [],
+                                         "notes": {}})
+    assert status == 200 and got["values"]["after_watershed"]["value"] is True
+    assert api.get_title({"key": "tvmaze:2"})[1]["worked_out"]["after_watershed"] is False
+    rows = {r["key"]: r["after_watershed"] for r in api.get_titles({})[1]["rows"]}
+    assert rows["tvmaze:2"] is True and rows["tvmaze:1"] is False
+    assert api.post_title_values({"key": "tvmaze:2", "set": {"after_watershed": "yes"}, "clear": [],
+                                  "notes": {}})[0] == 422

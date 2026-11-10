@@ -1,6 +1,6 @@
 """The requestor: acquire programmes and films from a flat list. For each named title it does, in this order and for
 that title alone: resolve it (TVmaze for a show, TMDB for a film), find and screen the uploads on archive.org,
-classify them (with the hand corrections), place them on the title, link-check the new copies, flag each added or
+classify them (with the owner's excludes), place them on the title, link-check the new copies, flag each added or
 replaced copy `loudness_check = false`, tag the title, score its renown, and save it. A title is complete when it is
 saved; a run stopped part-way leaves every saved title whole. See the `request` command in cli.
 
@@ -16,7 +16,7 @@ import sys
 from datetime import datetime, timezone
 
 from ..config import FUNCTION_REPORTS
-from ..library import corrections, profiles
+from ..library import profiles
 from ..library.films import film_reference
 from ..library.progress import done, say, step
 from ..library.request_list import read_list, tag_of
@@ -28,7 +28,7 @@ from ..library.steps.screen import screen
 from ..library.text import name_key
 from ..library.timings import Timings
 from ..library.title_values import write as write_values
-from ..store import archive, connect, copies, owner_requests, title_values, titles
+from ..store import archive, connect, copies, owner_requests, title_values, titles, upload_excludes
 from ._run import writing
 
 SOURCES = ("human", "recheck")
@@ -338,7 +338,7 @@ def retrieve(title, s=None, family=None, aliases=()):
     base = request_prog(shared, show=title["name"]) if shared else request_prog(title["name"])
     if s:
         s.phase("searching")
-    overrides = corrections.uploads()
+    overrides = excluded_overrides()
     film = title["kind"] == "film"   # a film is searched for, and its uploads checked, as a film (R1, R2.1)
     hits = (find_film if film else find)(title["name"],
                                          [shared] if shared and name_key(shared) != name_key(title["name"]) else [])
@@ -667,6 +667,12 @@ def recheck_one(key, s=None):
 ITEM_KINDS = ("show", "film")   # an event's nights are found by who and date, one link each (R2.5)
 
 
+def excluded_overrides():
+    """The owner's excludes (`upload_excludes`, upload-excludes R2) in the shape `screen` and `classify` read:
+    {identifier: {"exclude": why}}. Read once a search, before anything is fetched."""
+    return {identifier: {"exclude": why} for identifier, why in upload_excludes.reasons().items()}
+
+
 class ItemRefused(ValueError):
     """A whole item that can't be previewed or saved, with why."""
 
@@ -676,9 +682,12 @@ def _item_entries(title, identifier):
     cached), keyed by file, and why it was turned away if nothing in it is a copy."""
     if title["kind"] not in ITEM_KINDS:
         raise ItemRefused(f"{title['name']} is a {title['kind']}: a whole item is for a TV show or a film")
+    why = upload_excludes.reasons().get(identifier)
+    if why:
+        raise ItemRefused(f"Excluded by you: {why}")
     film = title["kind"] == "film"
     rejected = {}
-    entries = classify_found(identifier, request_prog(title["name"]), corrections.uploads().get(identifier),
+    entries = classify_found(identifier, request_prog(title["name"]), None,
                              title["kind"], film_reference(title) if film else None, rejected)
     return {e["file"]: e for e in entries}, rejected.get(identifier)
 

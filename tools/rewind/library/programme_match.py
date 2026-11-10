@@ -1,6 +1,6 @@
 """Programmes, and which uploads count as their episodes.
 
-The news, soaps and wanted programmes from the hand lists (`lists`), shaped as programmes. An upload is matched to a
+The wanted programmes from the hand programmes list (`lists`), shaped as programmes. An upload is matched to a
 programme by its title (`match_programme`), kept or turned away by `title_problem`, and found on archive.org by
 `programme_search`. (Wikipedia's popular-programme list, once read here from catalogue/programmes.json, is in the
 database now: store.wikipedia, read through library.listed.)
@@ -16,29 +16,14 @@ from . import lists
 from .sources.archive import fetch_json
 from .text import batches, clean_description, norm, years_in
 
-# The content hand lists (soaps, news, the programmes wanted that Wikipedia's lists lack, favourites, distinct names) are
-# data in catalogue/lists/, read by `lists`. Soaps are shown from 1990 rather than from their first episode
-# (Coronation Street began in 1960): it's the era that's wanted, not the whole run. They go out in the early evening
-# (see schedule.parts_for). News is a random edition from the era, not a series run in order.
-
-
-def soap_programmes():
-    names = lists.distinct_names()
-    return [{"name": name, "channel": channel, "start": start, "end": end, "kids": False, "views": 0, "soap": True,
-             **({"distinct": True} if name in names else {})}
-            for channel, soaps in lists.soaps() for name, start, end in soaps]
+# The content hand lists still files (the programmes wanted that Wikipedia's lists lack, favourites) are in
+# catalogue/lists/, read by `lists`. Soaps, news and the after-watershed list are the owner's values on each title now
+# (retire-hand-lists): a soap or a news bulletin is one by its genre.
 
 
 def hand_programmes():
-    names = lists.distinct_names()
-    return [{"name": name, "channel": channel, "start": start, "end": end, "kids": False, "views": 0,
-             **({"distinct": True} if name in names else {})}
+    return [{"name": name, "channel": channel, "start": start, "end": end, "kids": False, "views": 0}
             for channel, found in lists.hand_programmes() for name, start, end in found]
-
-
-def news_programmes():
-    return [{"name": name, "channel": channel, "start": 1960, "end": 9999, "kids": channel == "CBBC", "views": 0, "news": True}
-            for channel, names in lists.news() for name in names]
 
 
 def match_programme(title, progs):
@@ -111,9 +96,9 @@ def long_running(prog):
 
 
 def one_word(prog):
-    """'Help', 'Coast', 'The Bill': names that turn up in all sorts of unrelated titles (not 'EastEnders', listed as
-    `distinct`)."""
-    return not prog.get("distinct") and len(prog["norm"].split()) <= 1 + prog["norm"].startswith(" the ")
+    """'Help', 'Coast', 'The Bill': names that turn up in all sorts of unrelated titles. (A requested name never gets
+    here: `strict` lets it through first.)"""
+    return len(prog["norm"].split()) <= 1 + prog["norm"].startswith(" the ")
 
 
 def strict(prog):

@@ -16,6 +16,12 @@ export interface ReportRow {
   subjects: string[];
   /** The fields the owner has set on it. */
   values: string[];
+  /** When it was added: requested, else its first copy placed (ISO; null: neither). */
+  added: string | null;
+  /** When its newest copy was placed (ISO; null: none). */
+  last_copy: string | null;
+  /** The owner made it for after the watershed: night only. */
+  after_watershed: boolean;
 }
 
 export type KindFilter = 'all' | 'show' | 'film' | 'event' | 'segment';
@@ -36,11 +42,24 @@ export interface ReportFilters {
   guessed: boolean;
   /** Only titles with no first shown on. */
   noChannel: boolean;
+  /** Only titles the owner made for after the watershed. */
+  late: boolean;
 }
 
-export const NO_FILTERS: ReportFilters = { search: '', kind: 'all', mine: false, guessed: false, noChannel: false };
+export const NO_FILTERS: ReportFilters = {
+  search: '',
+  kind: 'all',
+  mine: false,
+  guessed: false,
+  noChannel: false,
+  late: false,
+};
 
-export type SortKey = 'name' | 'kind' | 'year' | 'copies' | 'rating' | 'first_shown_on' | 'genres' | 'values';
+export type SortKey =
+  'name' | 'kind' | 'year' | 'copies' | 'rating' | 'first_shown_on' | 'genres' | 'values' | 'added' | 'last_copy';
+
+/** Sorted by a date, the list isn't split by letter: the newest (or oldest) come first, across the alphabet. */
+export const DATE_SORTS: ReadonlySet<SortKey> = new Set(['added', 'last_copy']);
 
 export interface ReportView {
   filters: ReportFilters;
@@ -76,11 +95,17 @@ export function passes(r: ReportRow, f: ReportFilters): boolean {
     (!q || r.name.toLowerCase().includes(q) || [...r.genres, ...r.subjects].some((g) => g.toLowerCase().includes(q))) &&
     (!f.mine || r.values.length > 0) &&
     (!f.guessed || (r.rating ?? '').endsWith('*')) &&
-    (!f.noChannel || !r.first_shown_on)
+    (!f.noChannel || !r.first_shown_on) &&
+    (!f.late || r.after_watershed)
   );
 }
 
 export function compare(a: ReportRow, b: ReportRow, sort: SortKey, desc: boolean): number {
+  if (sort === 'added' || sort === 'last_copy') {
+    const x = a[sort];
+    const y = b[sort];
+    if (x !== y && (x === null || y === null)) return x === null ? 1 : -1; // (no date: last, either way)
+  }
   const by: Record<SortKey, (r: ReportRow) => string | number> = {
     name: (r) => sortName(r.name),
     kind: (r) => KIND_ORDER.indexOf(r.kind),
@@ -93,6 +118,8 @@ export function compare(a: ReportRow, b: ReportRow, sort: SortKey, desc: boolean
     first_shown_on: (r) => r.first_shown_on ?? '~',
     genres: (r) => r.genres[0] ?? '~',
     values: (r) => -r.values.length,
+    added: (r) => r.added ?? '',
+    last_copy: (r) => r.last_copy ?? '',
   };
   const x = by[sort](a);
   const y = by[sort](b);
@@ -110,21 +137,31 @@ export interface Shown {
   letter: string;
   /** The letters that have rows. */
   have: Set<string>;
+  /** Sorted by a date with no search: only the first PER_PAGE are drawn (the newest, or the oldest). */
+  limited: boolean;
 }
 
 export function shown(all: ReportRow[], v: ReportView): Shown {
   const matches = all.filter((r) => passes(r, v.filters));
-  const tabbed = !v.filters.search.trim() && matches.length > PER_PAGE;
+  const long = !v.filters.search.trim() && matches.length > PER_PAGE;
+  const limited = long && DATE_SORTS.has(v.sort);
+  const tabbed = long && !limited;
   const have = new Set(matches.map((r) => letterOf(r.name)));
   const letter = !tabbed || have.has(v.letter) ? v.letter : (LETTERS.find((l) => have.has(l)) ?? 'A');
-  const rows = (tabbed ? matches.filter((r) => letterOf(r.name) === letter) : matches).sort((a, b) =>
+  const sorted = (tabbed ? matches.filter((r) => letterOf(r.name) === letter) : matches).sort((a, b) =>
     compare(a, b, v.sort, v.desc),
   );
-  return { rows, matches: matches.length, total: all.length, tabbed, letter, have };
+  const rows = limited ? sorted.slice(0, PER_PAGE) : sorted;
+  return { rows, matches: matches.length, total: all.length, tabbed, letter, have, limited };
 }
 
-/** "312 of 2,568 · showing 41 under B" */
-export function countLine(s: Shown): string {
+/** "312 of 2,568 · showing 41 under B", or sorted by a date, "2,568 of 2,568 · showing the 150 newest" */
+export function countLine(s: Shown, desc = false): string {
   const n = (x: number): string => x.toLocaleString('en-GB');
-  return `${n(s.matches)} of ${n(s.total)}` + (s.tabbed ? ` · showing ${s.rows.length} under ${s.letter}` : '');
+  const more = s.tabbed
+    ? ` · showing ${s.rows.length} under ${s.letter}`
+    : s.limited
+      ? ` · showing the ${s.rows.length} ${desc ? 'newest' : 'oldest'}`
+      : '';
+  return `${n(s.matches)} of ${n(s.total)}` + more;
 }

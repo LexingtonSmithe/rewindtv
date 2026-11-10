@@ -10,14 +10,14 @@ from collections import Counter
 from datetime import datetime, timezone
 
 from ..config import DATABASE, ROOT, SCHEDULES, load_json
-from ..library import lists, plan
+from ..library import plan
 from ..library.adverts import COMMERCIAL, FOR_CHILDREN, JUNCTION_REEL, tags  # noqa: F401
 from ..library.copies import copies as build_copies
 from ..library.layout import BREAK_LEN, JUNCTION_LEN, NEWS_HOURS, NEWS_REPEAT, break_reels, cut_reels, might_suit, no_watershed  # noqa: F401
 from ..library.profiles import all_profile_ids, read_profile
 from ..library.steps.tag import completeness
 from ..library.tags import AFTER_WATERSHED, ANY_TIME, PART_RULES, TAPE_PART_RULES
-from ..store import bridge
+from ..store import bridge, title_values
 
 FILM_GAP = 16 * 3600      # a film starts every 16 hours or so: at least one a day, never more than two
 SCHEDULE_FIELDS = ("id", "title", "file", "duration", "description", "timing", "chapters", "date", "region")
@@ -161,7 +161,7 @@ def schedule_all(seed=1997, only=None, profile=None):
     if not cat["items"]:
         sys.exit(f"No archive.org uploads in the database ({DATABASE.path}): nothing to schedule. Run "
                  "`python -I tools/catalogue.py request` on a list, or point REWIND_DATABASE at the catalogue.")
-    titles = bridge.legacy_titles(completeness=completeness)
+    titles = with_owner_flags(bridge.legacy_titles(completeness=completeness))
     if not titles:
         sys.exit(f"No titles in the database ({DATABASE.path}): nothing to schedule. Run "
                  "`python -I tools/catalogue.py request` on a list (it tags what it adds) first.")
@@ -244,6 +244,16 @@ def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_t
     }, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
+def with_owner_flags(titles):
+    """The titles with the owner's flags the layout reads that tag doesn't store: `after_watershed` (retire-hand-lists
+    R1.3: made for after the watershed, night only)."""
+    values = title_values.all_values()
+    for t in titles:
+        if values.get(t["key"], {}).get("after_watershed"):
+            t["after_watershed"] = True
+    return titles
+
+
 def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, titles=None, copies=None):
     # The plan gathers what the channel shows (queues, films, news, segments, break pieces) and the rules for laying
     # it out (plan.build_plan: a version 2 channel built from the tagged catalogue through the select route). From
@@ -281,10 +291,11 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     # Made for after the watershed: night only, never anywhere else even if nothing else fits. With the watershed
     # on, anything rated 18 (episode, season or show) is held back too, generalising today's hand `late` set to
     # every rated item (films are held by film_fits; this covers the queues).
+    made_late = {t["name"] for t in titles or () if t.get("after_watershed")}   # (the owner's, on the title)
     late = {
         name for name, q in queues.items()
         if watershed_on and (
-            name in lists.after_watershed()
+            name in made_late
             or (q[0]["kind"] == "episode" and re.search(  # (an episode with no chapter has no summary to read)
                 AFTER_WATERSHED, (q[0].get("chapters") or [{}])[0].get("summary") or "", re.I))
             or q[0].get("rating") == "18")}

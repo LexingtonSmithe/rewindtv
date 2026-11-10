@@ -10,7 +10,7 @@ from rewind.library.request_list import BadLine, parse_line, tag_of
 from rewind.library.steps import place
 from rewind.library.steps import resolve as resolver
 from rewind.services import data_reports, request
-from rewind.store import archive, availability, connect, copies, lock, title_values, titles
+from rewind.store import archive, availability, connect, copies, lock, title_values, titles, upload_excludes
 
 DATA = Path(__file__).parent / "data"
 SEARCHES = json.loads((DATA / "tvmaze_searches.json").read_text(encoding="utf-8"))
@@ -307,7 +307,8 @@ def test_the_lock_is_given_back_when_the_run_ends(world, tmp_path):
 
 def test_an_upload_excluded_by_hand_is_not_taken(world, monkeypatch, tmp_path):
     world.uploads("Red Dwarf", entry("rd-up"))
-    monkeypatch.setattr(request.corrections, "uploads", lambda: {"rd-up": {"exclude": "fan-made"}})
+    with connect.transaction() as conn:
+        upload_excludes.put(conn, "rd-up", "fan-made")
     request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
     assert copies.of_title("tvmaze:368") == [] and archive.file("rd-up", "rd-up.mp4") is None
 
@@ -655,9 +656,10 @@ def test_screen_judges_an_upload_by_the_markers_in_its_title():
     from rewind.library.steps import screen
     hits = {"a": "Yu-Gi-Oh! GX - Episode 3", "b": "Yu-Gi-Oh! Duel Monsters Ep 3", "c": "Yu-Gi-Oh! Episode 12",
             "d": "Yu-Gi-Oh! The Movie (2004)", "e": "yugioh duel monsters vs gx crossover", "f": "Yu-Gi-Oh! GX 4"}
-    kept, away = screen.screen(hits, {"f": {"include": True}}, fam)
-    assert kept == ["b", "c", "e", "f"]                         # its own, unspecified, both named, and a hand include
-    assert away == {"a": "another series: Yu-Gi-Oh! GX", "d": "another series: Yu-Gi-Oh! The Movie"}
+    kept, away = screen.screen(hits, {"c": {"exclude": "a fan edit"}}, fam)
+    assert kept == ["b", "e"]                                    # its own, and both named
+    assert away == {"a": "another series: Yu-Gi-Oh! GX", "c": "excluded by hand: a fan edit",
+                    "d": "another series: Yu-Gi-Oh! The Movie", "f": "another series: Yu-Gi-Oh! GX"}
 
 
 def test_a_marker_only_inside_a_longer_one_is_the_longer_ones():

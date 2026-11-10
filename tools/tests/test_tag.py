@@ -238,7 +238,10 @@ def test_the_british_rating_comes_first_and_hand_beats_both():
 def test_worked_out_ratings():
     assert tag.guess_rating(["Children's", "Sitcom"]) == "U"
     assert tag.guess_rating(["Family"]) == "PG"
-    assert tag.guess_rating(["Drama"], name="Queer as Folk") == "18"
+    assert tag.guess_rating(["Drama"], late=True) == "18"   # (the owner's after_watershed value)
+    assert tag.guess_rating(["Drama"], name="Queer as Folk") == "12"   # (a name alone says nothing now)
+    assert tag.rating_of(["Drama"], hand={"after_watershed": True}) == ("18", "guess")
+    assert tag.rating_of(["Drama"], ratings={"GB": "15"}, hand={"after_watershed": True}) == ("15", "tmdb:GB")
     assert tag.guess_rating(["Drama"], summary="A drama with graphic sex scenes.") == "18"
     assert tag.guess_rating(["Dating"], summary="Known for its sexual innuendo.") == "PG"   # Blind Date
     assert tag.guess_rating(["Drama"], nudity="heavy", film=True) == "18"

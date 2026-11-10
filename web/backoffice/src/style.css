@@ -528,3 +528,44 @@ ol.queue li {
 ol.queue li.running {
   list-style: '▶ ';
 }
+
+/* A label of several values: a pill per value chosen, × to take it away, a drop-down beneath to add another. */
+.pills {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0 0 0.35rem;
+  padding: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.15rem 0.1rem 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.pill button.remove {
+  background: none;
+  color: var(--ink);
+  padding: 0 0.4rem;
+  font-size: 1rem;
+  line-height: 1.2;
+  border-radius: 999px;
+}
+
+.pill button.remove:hover,
+.pill button.remove:focus-visible {
+  background: var(--bad);
+  color: #000;
+}
+
+.pills .none {
+  color: var(--ink);
+  opacity: 0.6;
+  font-style: italic;
+}

@@ -129,3 +129,40 @@ export const getItemPreview = (key: string, link: string): Promise<ItemPreview> 
 /** Save the chosen videos of an item as copies, as a background job: its id. */
 export const postItemSave = (key: string, link: string, rows: SaveRow[]): Promise<JobStarted> =>
   call('/api/item-save', { key, link, rows });
+
+/** An upload the owner said never to use (upload-excludes R1). */
+export interface ExcludeRow {
+  identifier: string;
+  reason: string;
+  source: 'hand' | 'file';
+  set_at: string;
+  note: string | null;
+}
+/** A live copy of an upload, which excluding it would mark wrong. */
+export interface ExcludeCopy {
+  id: number;
+  title_key: string;
+  title_name: string;
+  kind: string;
+  season: number | null;
+  episode: number | null;
+  episode_title: string | null;
+  file_name: string;
+}
+/** Every exclude, newest first. */
+export const getExcludes = (): Promise<{ rows: ExcludeRow[] }> => call('/api/excludes');
+/** An upload's live copies, and its exclude if it has one. */
+export const getExcludeCopies = (
+  identifier: string,
+): Promise<{ identifier: string; copies: ExcludeCopy[]; excluded: ExcludeRow | null }> =>
+  call(`/api/exclude-copies?${query({ identifier })}`);
+/** Never use this upload (a link or an identifier): its live copies are marked wrong with it. */
+export const postExclude = (
+  link: string,
+  reason: string,
+  note?: string | null,
+): Promise<{ identifier: string; marked: number[]; revived: number[] }> =>
+  call('/api/exclude', { link, reason, note: note ?? null });
+/** Lift an exclude: later searches may find the upload again. */
+export const postExcludeLift = (identifier: string): Promise<{ identifier: string; lifted: boolean }> =>
+  call('/api/exclude-lift', { identifier });

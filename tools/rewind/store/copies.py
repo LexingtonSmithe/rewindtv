@@ -399,6 +399,38 @@ def live_copies_of_file(file_key):
         "WHERE c.replaced_by IS NULL AND a.identifier = ? AND f.file_name = ? ORDER BY c.id", file_key)]
 
 
+def live_copies_of_item(identifier, conn=None):
+    """The live copies (not displaced, not marked wrong) of any file of an archive.org item, each as {id, title_key,
+    title_name, kind, season, episode, episode_title, file_name, episode_id, title_id}, for the upload-excludes prompt
+    and the marking that follows it."""
+    rows = (conn or connection()).execute(
+        "SELECT c.id, t.key, t.name, k.name, COALESCE(e.season_number, c.season_number), e.episode_number, e.title, "
+        "f.file_name, c.episode_id, c.title_id FROM copies c JOIN titles t ON t.id = c.title_id "
+        "JOIN title_kinds k ON k.id = t.kind_id JOIN media_files f ON f.id = c.media_file_id "
+        "JOIN archive_items a ON a.id = f.item_id LEFT JOIN episodes e ON e.id = c.episode_id "
+        "WHERE a.identifier = ? AND c.replaced_by IS NULL AND c.wrong_reason IS NULL ORDER BY t.name, c.id",
+        (identifier,)).fetchall()
+    return [{"id": cid, "title_key": key, "title_name": name, "kind": kind, "season": season, "episode": episode,
+             "episode_title": episode_title, "file_name": file_name, "episode_id": episode_id, "title_id": title_id}
+            for cid, key, name, kind, season, episode, episode_title, file_name, episode_id, title_id in rows]
+
+
+def placed_dates():
+    """{title key: (first, last)}: when each title's earliest and latest copy still in use (not displaced) was placed,
+    for the Titles report's Added and Last copy columns."""
+    return {key: (first, last) for key, first, last in connection().execute(
+        "SELECT t.key, MIN(c.placed_at), MAX(c.placed_at) FROM copies c JOIN titles t ON t.id = c.title_id "
+        "WHERE c.replaced_by IS NULL GROUP BY t.key")}
+
+
+def copy_ids_of_item(conn, identifier):
+    """Every copy id of any file of an archive.org item, live or not (so reviving a spot never brings back another
+    copy of an upload the owner has excluded)."""
+    return {cid for (cid,) in conn.execute(
+        "SELECT c.id FROM copies c JOIN media_files f ON f.id = c.media_file_id JOIN archive_items a ON a.id = f.item_id "
+        "WHERE a.identifier = ?", (identifier,))}
+
+
 def _set_wrong(conn, copy_id, why):
     """Mark or clear a copy's `wrong_reason` on a given connection (so a caller can mark + revive in one
     transaction). `why` None clears it. Raises KeyError if the copy is gone."""

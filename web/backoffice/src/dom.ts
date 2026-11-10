@@ -35,12 +35,6 @@ export function setValue(input: HTMLInputElement | HTMLSelectElement, value: str
   if (document.activeElement !== input && input.value !== value) input.value = value;
 }
 
-/** Set a multiple select's chosen values unless the owner is in it. */
-export function setChosen(select: HTMLSelectElement, values: readonly string[]): void {
-  if (document.activeElement === select) return;
-  for (const option of Array.from(select.options)) option.selected = values.includes(option.value);
-}
-
 export function chosen(select: HTMLSelectElement): string[] {
   return Array.from(select.selectedOptions).map((o) => o.value);
 }

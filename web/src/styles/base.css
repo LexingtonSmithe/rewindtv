@@ -191,7 +191,7 @@ header {
 }
 /* The preset button, and so its list, wide enough for a ticked name ("Preset 5 ✓") */
 #profileMenu summary {
-  min-width: 7.5em;
+  min-width: 5.5em;
 }
 .nav .menu-items button[aria-current]::after {
   content: '✓';

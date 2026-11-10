@@ -13,6 +13,7 @@ export const LABEL_FIELDS = [
   'audience',
   'format',
   'animated',
+  'after_watershed',
 ] as const;
 export type LabelField = (typeof LABEL_FIELDS)[number];
 /** Every field the owner can hold a value for (`store.title_values.FIELDS`): `genres+` and `genres-` come only from
@@ -29,6 +30,7 @@ export const NAMES: Record<ValueField, string> = {
   audience: 'Audience',
   format: 'Format',
   animated: 'Animated',
+  after_watershed: 'After the watershed (night only)',
   wikipedia_link: 'Wikipedia link',
   'genres+': 'Genres added',
   'genres-': 'Genres taken away',

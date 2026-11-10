@@ -2,8 +2,9 @@
 // Changing one marks it overridden, with "worked out: …" beside it and a way to put it back. An unlisted event's
 // fields start with the guesses (GB, U, family) and its title can be a held tournament.
 import type { App, View } from '../app';
-import { chosen, el, fill, setChosen, setValue, show } from '../dom';
+import { el, fill, setValue, show } from '../dom';
 import { shown, type ChoiceGroup, type Choice, type Field } from '../form';
+import { PillPicker } from '../pills';
 
 type Control = HTMLSelectElement | HTMLInputElement;
 
@@ -11,6 +12,8 @@ interface Row {
   field: Field;
   root: HTMLElement;
   control: Control;
+  /** A label of several values (genres, countries): its pills. */
+  picker: PillPicker | null;
   note: HTMLElement;
 }
 
@@ -19,10 +22,6 @@ function options(choices: Choice[], blank = true): HTMLOptionElement[] {
     ...(blank ? [el('option', { value: '' }, '—')] : []),
     ...choices.map((c) => el('option', { value: c.value }, c.label)),
   ];
-}
-
-function groups(gs: ChoiceGroup[]): HTMLOptGroupElement[] {
-  return gs.map((g) => el('optgroup', { label: g.label }, ...options(g.choices, false)));
 }
 
 export class LabelsStep {
@@ -63,11 +62,19 @@ export class LabelsStep {
     const c = view.choices;
     if (!c || this.builtFor === c) return;
     this.builtFor = c;
-    const make = (field: Field, label: string, control: Control): void => {
+    const make = (field: Field, label: string, control: Control | PillPicker): void => {
       const note = el('span', { class: 'override' });
-      const root = el('div', { class: 'field' }, el('label', { for: `field-${field}` }, label), control, note);
-      control.id = `field-${field}`;
-      this.rows.push({ field, root, control, note });
+      const picker = control instanceof PillPicker ? control : null;
+      const input = picker ? picker.control : (control as Control);
+      const root = el(
+        'div',
+        { class: 'field' },
+        el('label', { for: `field-${field}` }, label),
+        picker ? picker.root : input,
+        note,
+      );
+      input.id = `field-${field}`;
+      this.rows.push({ field, root, control: input, picker, note });
     };
     const select = (field: Field, choices: Choice[]): HTMLSelectElement =>
       el(
@@ -75,19 +82,11 @@ export class LabelsStep {
         { onchange: (e: Event) => this.app.setLabel(field, (e.target as HTMLSelectElement).value || null) },
         ...options(choices),
       );
-    const many = (field: Field, content: HTMLElement[], size: number): HTMLSelectElement =>
-      el(
-        'select',
-        {
-          multiple: true,
-          size,
-          onchange: (e: Event) => this.app.setLabel(field, chosen(e.target as HTMLSelectElement)),
-        },
-        ...content,
-      );
-    make('genres', 'Genres', many('genres', groups(c.genres), 8));
+    const many = (field: Field, name: string, choices: Choice[] | ChoiceGroup[]): PillPicker =>
+      new PillPicker(choices, name, (values) => void this.app.setLabel(field, values));
+    make('genres', 'Genres', many('genres', 'a genre', c.genres));
     make('first_shown_on', 'First shown on', select('first_shown_on', c.firstShownOn));
-    make('countries', 'Countries', many('countries', options(c.countries, false), 4));
+    make('countries', 'Countries', many('countries', 'a country', c.countries));
     make('rating', 'Rating', select('rating', c.ratings));
     make('audience', 'Audience', select('audience', c.audiences));
     make('format', 'Format', select('format', c.formats));
@@ -137,8 +136,8 @@ export class LabelsStep {
     for (const row of this.rows) {
       const value = form.values[row.field as Exclude<Field, 'kind'>];
       show(row.root, row.field !== 'format' || form.kind !== 'film');
-      if (row.control instanceof HTMLSelectElement && row.control.multiple) {
-        setChosen(row.control, (value as string[] | undefined) ?? []);
+      if (row.picker) {
+        row.picker.set((value as string[] | undefined) ?? []);
       } else if (row.control instanceof HTMLInputElement && row.control.type === 'checkbox') {
         row.control.checked = value === true;
       } else {

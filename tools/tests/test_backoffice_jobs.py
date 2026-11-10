@@ -4,6 +4,7 @@ waiting); the write lock held elsewhere refused; a failure reported with the loc
 film searched."""
 import socket
 import threading
+import time
 
 import pytest
 from test_backoffice_preview import SHOWS
@@ -43,7 +44,14 @@ def web(f2, monkeypatch):
                 "coverage": {"kind": "show", "listed": 52, "with_copy": 2, "by_series": [], "copies": 2}}
 
     monkeypatch.setattr(api.request_service, "request_one", request_one)
-    return gate, searched
+    yield gate, searched
+    # Every job ends before the test's database goes: a thread left holding the gate would otherwise give its lock
+    # back on whatever database the next test (or the owner's own) has open.
+    gate.set()
+    end = time.time() + 10
+    while (api.JOBS.running() or api.JOBS.waiting()) and time.time() < end:
+        time.sleep(0.01)
+    assert api.JOBS.running() is None and not api.JOBS.waiting(), "a job outlived its test"
 
 
 def finished(job_id):
