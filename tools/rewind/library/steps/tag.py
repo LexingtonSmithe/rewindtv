@@ -43,7 +43,7 @@ TVMAZE_GENRES = {
     "Action": "Action & Adventure", "Adventure": "Action & Adventure", "Children": "Children's", "Comedy": "Comedy",
     "Crime": "Crime", "DIY": "DIY & Home", "Drama": "Drama", "Espionage": "Spy", "Family": "Family",
     "Fantasy": "Fantasy", "Food": "Cookery", "History": "History", "Horror": "Horror", "Legal": "Legal",
-    "Medical": "Medical", "Music": "Music", "Mystery": "Detective", "Nature": "Nature & Wildlife",
+    "Medical": "Medical", "Music": "Music", "Nature": "Nature & Wildlife",
     "Science-Fiction": "Science Fiction", "Sports": "Sport", "Supernatural": "Supernatural", "Thriller": "Thriller",
     "Travel": "Travel", "War": "War", "Western": "Western",
 }   # (Anime is the animation flag; Romance and Adult say nothing about the kind of programme)
@@ -55,14 +55,14 @@ TVMAZE_TYPES = {   # ("Talk Show" is also TVmaze's type for magazines: Grandstan
 TMDB_TV_GENRES = {
     "Action & Adventure": "Action & Adventure", "Comedy": "Comedy", "Crime": "Crime",
     "Documentary": "Documentary & Factual", "Drama": "Drama", "Family": "Family", "Kids": "Children's",
-    "Mystery": "Detective", "Reality": "Reality", "Sci-Fi & Fantasy": "Sci-Fi & Fantasy",
+    "Reality": "Reality", "Sci-Fi & Fantasy": "Sci-Fi & Fantasy",
     "Talk": "Entertainment & Variety", "Western": "Western",   # (Talk: magazines too, as TVmaze's Talk Show)
 }   # (Animation is the flag; War & Politics is either; TMDB's Soap and News are loose (Casualty, Match of the Day):
 #    those come from today's lists, TVmaze's type and the lead)
 TMDB_FILM_GENRES = {
     "Action": "Action & Adventure", "Adventure": "Action & Adventure", "Comedy": "Comedy", "Crime": "Crime",
     "Documentary": "Documentary & Factual", "Drama": "Drama", "Family": "Family", "Fantasy": "Fantasy",
-    "History": "Period", "Horror": "Horror", "Music": "Music", "Mystery": "Detective",
+    "History": "Period", "Horror": "Horror", "Music": "Music",
     "Science Fiction": "Science Fiction", "Thriller": "Thriller", "War": "War", "Western": "Western",
 }   # (Animation is the flag; Romance and TV Movie say nothing)
 OLD_FILM_GENRES = {   # films.GENRES, from Wikipedia's lead and the archive's tags
@@ -156,14 +156,30 @@ def narrow(genres, leads):
     return out
 
 
-def listing_genres(tvmaze_genres=(), tvmaze_type=None, tmdb_genres=(), keywords=(), film=False, old_genres=()):
-    """The entries the listings give, before any narrowing by the summary."""
+# The listings' "Mystery" is mysterious or suspenseful as often as a case to solve (Psycho, The Sky at Night), so it
+# means Detective only beside Crime or a summary that names a case; otherwise a film's is Thriller, a show's nothing
+CASE_WORDS = re.compile(r"\bdetectives?\b|\bsleuth|\binvestigat|\bmurders?\b|\bkillers?\b|\bcrimes?\b|\bcriminals?\b|"
+                        r"\bpolice\b|\binspector\b|private (eye|investigator)|\bwhodunn?it|\bsolves?\b", re.I)
+
+
+def listing_genres(tvmaze_genres=(), tvmaze_type=None, tmdb_genres=(), keywords=(), film=False, old_genres=(),
+                   text=""):
+    """The entries the listings give, before any narrowing by the summary (`text`, read for Mystery only)."""
     out = {TVMAZE_GENRES[g] for g in tvmaze_genres if g in TVMAZE_GENRES}
     out |= {TVMAZE_TYPES[tvmaze_type]} if tvmaze_type in TVMAZE_TYPES else set()
     table = TMDB_FILM_GENRES if film else TMDB_TV_GENRES
     out |= {table[g] for g in tmdb_genres if g in table}
     out |= {TMDB_KEYWORDS[k.lower()] for k in keywords if k.lower() in TMDB_KEYWORDS}
     out |= {OLD_FILM_GENRES[g] for g in old_genres if g in OLD_FILM_GENRES}
+    # A horror film with a detective in it (Psycho's Arbogast, TMDB's keyword) is horror, not a detective story,
+    # unless the listing says Crime; and its summary names murders and police all the time
+    if "Horror" in out and "Crime" not in out:
+        out.discard("Detective")
+    if "Mystery" in tvmaze_genres or "Mystery" in tmdb_genres:
+        if "Crime" in out | {PARENT.get(g) for g in out} or ("Horror" not in out and CASE_WORDS.search(text)):
+            out.add("Detective")
+        elif film:
+            out.add("Thriller")
     return out
 
 
@@ -178,9 +194,12 @@ def work_out(listed, leads, text_all="", tvmaze_type=None, runtime=None):
     genres = set(listed) | formats | {g for g in GENRES if WORDS[g].search(kind)}
     if not listed:   # the summary alone: the genres its lead names
         genres |= {g for g in GENRES if WORDS[g].search(leads)}
-    # A scripted comedy of half an hour is a sitcom (Red Dwarf: "science fiction comedy"); a children's drama isn't
+    # A scripted comedy of half an hour is a sitcom (Red Dwarf: "science fiction comedy"); a children's drama isn't,
+    # nor an action cartoon, a horror anthology or a pre-school show (Biker Mice from Mars, Goosebumps, Brum)
+    widened = genres | {PARENT[g] for g in genres if g in PARENT}
     if ("Comedy" in genres and "Drama" not in genres and tvmaze_type in ("Scripted", "Animation") and runtime
             and runtime <= SITCOM_MINUTES and not ({"Sketch", "Stand-up", "Panel Show"} & genres)
+            and not ({"Action & Adventure", "Horror"} & widened) and not PRE_SCHOOL.search(leads)
             and not FORMATS["Sketch"].search(text_all)):
         genres.add("Sitcom")
     genres = narrow(genres, leads)
@@ -255,7 +274,7 @@ def show_genres(name, *, tvmaze_genres=(), tvmaze_type=None, runtime=None, tmdb_
     Source: hand, listings, summary, or none."""
     leads = " ".join(lead(s) for s in summaries if s)
     text_all = " ".join(plain(s) for s in summaries if s)
-    listed = listing_genres(tvmaze_genres, tvmaze_type, tmdb_genres, keywords)
+    listed = listing_genres(tvmaze_genres, tvmaze_type, tmdb_genres, keywords, text=text_all)
     listed |= ({"News"} if news else set()) | ({"Soap"} if soap else set()) | ({"Children's"} if kids else set())
     genres = work_out(listed, leads, text_all, tvmaze_type, runtime)
     source = "listings" if listed else "summary" if genres else "none"
@@ -267,7 +286,8 @@ def show_genres(name, *, tvmaze_genres=(), tvmaze_type=None, runtime=None, tmdb_
 def film_genres(*, tmdb_genres=(), keywords=(), old_genres=(), summaries=(), hand=None):
     """A film's (genres, subjects, source): TMDB's genres and keywords, and today's genres from Wikipedia's lead."""
     leads = " ".join(lead(s) for s in summaries if s)
-    listed = listing_genres(tmdb_genres=tmdb_genres, keywords=keywords, film=True, old_genres=old_genres)
+    listed = listing_genres(tmdb_genres=tmdb_genres, keywords=keywords, film=True, old_genres=old_genres,
+                            text=" ".join(plain(s) for s in summaries if s))
     genres = work_out(listed, leads)
     genres, subjects, by_hand = apply_hand(genres, [], hand)
     return genres, subjects, "hand" if by_hand else "listings" if listed else "summary" if genres else "none"
@@ -375,10 +395,12 @@ PRE_SCHOOL = re.compile(r"pre-?school|\btoddlers?\b|under[- ]fives|\bnursery (rh
 TEEN = re.compile(r"\bteen(age|agers?|s)?\b|\badolescen|\bhigh school\b|sixth form", re.I)
 
 
-def audience(genres, *, ratings=None, keywords=(), leads="", rating=None):
+def audience(genres, *, ratings=None, keywords=(), leads="", rating=None, animated=None):
     """Who it's for (R11): pre-school (TV-Y, or the lead or keywords say so), children (Children's), teen (Teen, or
     TV-14 with Children's), family (Family, or a U rating), otherwise adult. `ratings` are TMDB's by country;
-    `rating` the British one, once worked out (task 17)."""
+    `rating` the British one, once worked out (task 17). The listings' Family is often a sitcom *about* a family
+    (Married With Children, Frasier), so it makes family viewing only up to a 12, never rated 15 or 18, and a
+    live-action sitcom (`animated` False) only rated U."""
     g = set(genres) | {PARENT[x] for x in genres if x in PARENT}
     kw = " ".join(keywords)
     us = (ratings or {}).get("US")
@@ -388,7 +410,9 @@ def audience(genres, *, ratings=None, keywords=(), leads="", rating=None):
         return "teen"
     if "Children's" in g or us == "TV-Y7":
         return "children"
-    if "Family" in g or rating == "U":   # (not PG: most comedy and panel games are PG, and aren't family viewing)
+    family = "Family" in g and (rating in (None, "U") or (
+        rating in ("PG", "12") and not ("Sitcom" in g and animated is False)))
+    if family or rating == "U":   # (not PG alone: most comedy and panel games are PG, and aren't family viewing)
         return "family"
     return "adult"
 
@@ -418,14 +442,16 @@ def show_labels(*, genres, tvmaze=None, details=None, programme=None, episodes=N
     leads = " ".join(lead(s) for s in summaries if s)
     keywords = details.get("keywords") or []
     where = countries(tvmaze.get("country"), details.get("origin_country") or [], bool(programme))
+    drawn = animated(tvmaze_type=tvmaze.get("tvmaze_type"), tvmaze_genres=tvmaze.get("tvmaze_genres") or [],
+                     tmdb_genres=details.get("genres") or [], keywords=keywords, leads=leads)
     return {
         "countries": where,
         "first_shown_on": first_shown_on(tvmaze.get("network"), programme.get("channel"), details.get("networks") or [],
                                          where[0] if where else None),
         "format": format_of(episodes=episodes, runtime=runtime, keywords=keywords, leads=leads),
-        "animated": animated(tvmaze_type=tvmaze.get("tvmaze_type"), tvmaze_genres=tvmaze.get("tvmaze_genres") or [],
-                             tmdb_genres=details.get("genres") or [], keywords=keywords, leads=leads),
-        "audience": audience(genres, ratings=details.get("ratings"), keywords=keywords, leads=leads, rating=rating),
+        "animated": drawn,
+        "audience": audience(genres, ratings=details.get("ratings"), keywords=keywords, leads=leads, rating=rating,
+                             animated=drawn),
         "dayparts": dayparts(tvmaze.get("name") or "", " ".join(s for s in summaries if s), bool(programme.get("soap")),
                              genres),
         "language": language(tvmaze.get("language")),
@@ -437,12 +463,13 @@ def film_labels(*, genres, details=None, old_genres=(), summaries=(), rating=Non
     English already: the crawl keeps only those; first shown on is the cinema.)"""
     details = details or {}
     leads = " ".join(lead(s) for s in summaries if s)
+    drawn = bool(animated(tmdb_genres=details.get("genres") or [], keywords=details.get("keywords") or [],
+                          leads=leads) or "animation" in old_genres)
     return {
         "countries": countries(None, details.get("origin_country") or []),
-        "animated": animated(tmdb_genres=details.get("genres") or [], keywords=details.get("keywords") or [],
-                             leads=leads) or "animation" in old_genres,
+        "animated": drawn,
         "audience": audience(genres, ratings=details.get("ratings"), keywords=details.get("keywords") or [],
-                             leads=leads, rating=rating),
+                             leads=leads, rating=rating, animated=drawn),
         "language": "English",
     }
 
@@ -779,6 +806,10 @@ def tag_show(title, gathered, hand, copies):
     labels = show_labels(genres=genres, tvmaze=t, details=d, programme=p, episodes=regular or None,
                          runtime=t["runtime"], rating=rating)
     labels, by_hand = apply_label_hand(labels, hand)
+    # A pre-school show isn't a sitcom (Barney & Friends), unless the owner says so
+    owner_genres = any(k in (hand or {}) for k in ("genres", "genres+"))
+    if labels.get("audience") == "pre-school" and "Sitcom" in genres and not owner_genres:
+        genres = [g for g in genres if g != "Sitcom"]
     by_season, nsfw = season_ratings(hand), nsfw_episodes(copies)
     for e in episodes:
         at = (e["season_number"], e["episode_number"])
@@ -863,9 +894,11 @@ def tag_event(title, gathered, hand, copies):
                                                    summaries=summaries, hand=hand)
         rating, rating_source = rating_of(genres, ratings=d.get("ratings"), hand=hand, name=title["name"],
                                           summary=" ".join(x for x in summaries if x), nudity=nudity, film=as_film)
+        drawn = animated(tmdb_genres=d.get("genres") or [], keywords=keywords)
         worked = {"countries": countries(tv.get("country"), d.get("origin_country") or []),
-                  "animated": animated(tmdb_genres=d.get("genres") or [], keywords=keywords),
-                  "audience": audience(genres, ratings=d.get("ratings"), keywords=keywords, rating=rating)}
+                  "animated": drawn,
+                  "audience": audience(genres, ratings=d.get("ratings"), keywords=keywords, rating=rating,
+                                       animated=drawn)}
     else:
         genres, subjects, _ = apply_hand([], [], hand)
         source = "hand" if genres else "none"

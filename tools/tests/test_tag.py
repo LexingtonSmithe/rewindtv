@@ -410,3 +410,44 @@ def test_a_guessed_rating_is_shown_with_an_asterisk():
     assert tag.shown_rating({"rating": "12", "rating_source": "tmdb:GB"}) == "12"
     assert tag.shown_rating({"rating": "15", "rating_source": "hand"}) == "15"
     assert tag.shown_rating({}) == ""
+
+
+def test_mystery_is_detective_only_with_a_case():
+    psycho = tag.film_genres(tmdb_genres=["Horror", "Mystery", "Thriller"],
+                             summaries=["Psycho is a 1960 American psychological horror film."])[0]
+    assert "Detective" not in psycho and "Horror" in psycho
+    assert "Thriller" in tag.film_genres(tmdb_genres=["Mystery"], summaries=["A strange house on a hill."])[0]
+    assert "Detective" in tag.film_genres(tmdb_genres=["Mystery"],
+                                          summaries=["A detective hunts a killer through London."])[0]
+    assert "Detective" in tag.film_genres(tmdb_genres=["Crime", "Mystery"])[0]
+    slasher = tag.film_genres(tmdb_genres=["Horror", "Mystery"],
+                              summaries=["A killer stalks a sorority house while the police investigate."])[0]
+    assert "Detective" not in slasher and "Thriller" in slasher
+    psycho = tag.film_genres(tmdb_genres=["Horror", "Thriller", "Mystery"], keywords=["private detective", "detective"])[0]
+    assert "Detective" not in psycho   # a detective in a horror film doesn't make it a detective story
+    assert "Detective" in tag.film_genres(tmdb_genres=["Horror", "Crime"], keywords=["detective"])[0]
+    sky = genres("The Sky at Night", tvmaze_genres=["Nature", "History"], tmdb_genres=["Mystery", "Documentary"],
+                 summaries=["The Sky at Night is a documentary programme on astronomy."])
+    assert "Detective" not in sky
+    assert "Detective" in genres("Taggart", tvmaze_genres=["Crime", "Mystery"])
+
+
+def test_no_sitcom_for_action_cartoons_horror_or_pre_school():
+    def sitcom(tvmaze_genres, summary):
+        return "Sitcom" in genres("x", tvmaze_genres=tvmaze_genres, tvmaze_type="Animation", runtime=25,
+                                  summaries=[summary])
+    assert not sitcom(["Comedy", "Action"], "Biker Mice from Mars is an American animated series.")
+    assert not sitcom(["Comedy", "Horror"], "Goosebumps is a horror anthology series.")
+    assert not sitcom(["Comedy", "Children"], "Brum is a British pre-school children's series.")
+    assert sitcom(["Comedy"], "King of the Hill is an American animated sitcom.")
+
+
+def test_family_genre_is_family_viewing_only_when_mild():
+    assert tag.audience(["Sitcom", "Family"], rating="12", animated=False) == "adult"   # Married With Children
+    assert tag.audience(["Sitcom", "Family"], rating="PG", animated=False) == "adult"   # Everybody Loves Raymond
+    assert tag.audience(["Drama", "Family"], rating="18") == "adult"
+    assert tag.audience(["Sitcom", "Family"], rating="12", animated=True) == "family"   # The Simpsons
+    assert tag.audience(["Sitcom", "Family"], rating="U", animated=False) == "family"
+    assert tag.audience(["Drama", "Family"], rating="12") == "family"   # Follyfoot
+    assert tag.audience(["Comedy", "Family"], rating="15", animated=True) == "adult"
+    assert tag.audience(["Action & Adventure", "Family"], rating="PG", animated=False) == "family"
