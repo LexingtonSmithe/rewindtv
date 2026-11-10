@@ -35,10 +35,11 @@ def _channel_knobs(ch):
             "news_every": ch["news_every"] * HOUR, "double_bills": ch["double_bills"]}
 
 
-def build_plan(cat, channel, seed=1997, titles=None, copies=None):
+def build_plan(cat, channel, seed=1997, titles=None, copies=None, film_seed=None):
     """A channel plan for a checked version 2 channel (`channel`, from `profile_v2.read`), built from the tagged
-    catalogue (`titles`/`copies`) through the select route. `cat` carries the flat crawl items the layout slots."""
-    return _select_plan(cat, channel, titles or [], copies or {}, seed)
+    catalogue (`titles`/`copies`) through the select route. `cat` carries the flat crawl items the layout slots.
+    `film_seed` shuffles the films (shows keep their run order, so they stay on `seed`); None: `seed`."""
+    return _select_plan(cat, channel, titles or [], copies or {}, seed, seed if film_seed is None else film_seed)
 
 
 def _rated(media, rating):
@@ -105,7 +106,7 @@ def _media_for(copy_list, items, floor=None):
     return None
 
 
-def _select_plan(cat, ch, titles, copies, seed):
+def _select_plan(cat, ch, titles, copies, seed, film_seed):
     """A v2 channel's plan from the tagged catalogue (design 6.1-6.9). Builds queues from `select` + `episodes_for`,
     the film/news/segment pools from the tags, and the break pieces from the channel's advert settings. Resolves
     every chosen copy to its media item so the layout slots the same dicts as the legacy route."""
@@ -215,7 +216,7 @@ def _select_plan(cat, ch, titles, copies, seed):
     knobs = _channel_knobs(ch)
     news_hours = (closes - 3 * HOUR, closes) if (opens, closes) != (0, DAY) else layout.NEWS_HOURS
     news_gap = max(knobs["news_every"], layout.NEWS_REPEAT / len(news)) if news else knobs["news_every"]
-    rng.shuffle(films)
+    random.Random(film_seed).shuffle(films)
     return {
         "queues": dict(queues), "by_prog": by_prog, "tapes": segments, "films": films, "news": news,
         "segments": segments, "pieces": pieces, "commercial": commercial, "children": children, "themed": False,

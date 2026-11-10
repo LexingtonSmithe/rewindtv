@@ -532,3 +532,22 @@ def test_a_channel_of_every_network_still_has_its_adverts():
     p = plan.build_plan({"items": [ep_item("Alpha", 1, n) for n in range(1, 4)]}, ch, 1997,
                         titles=[show("Alpha", 3)], copies={"Alpha": show_copies("Alpha", 3)})
     assert p["commercial"] is True
+
+
+def test_films_shuffle_on_their_own_seed_and_shows_keep_theirs():
+    ch = channel(genres=["War"], films="yes")
+    names = [f"F{i}" for i in range(12)]
+    titles = [show("Alpha", 4, genres=["War"])] + [film(n) for n in names]
+    copies = {"Alpha": show_copies("Alpha", 4), **{n: film_copy(n) for n in names}}
+    items = [ep_item("Alpha", 1, n) for n in range(1, 5)] + [film_item(n) for n in names]
+
+    def built(film_seed):
+        return plan.build_plan({"items": items}, ch, 1997, titles=titles, copies=copies, film_seed=film_seed)
+
+    def order(p):
+        return [f["id"] for f in p["films"]]
+
+    assert order(built(5)) == order(built(5))                    # a film seed repeats its order
+    assert len({tuple(order(built(s))) for s in range(6)}) > 1   # and other seeds shuffle them differently
+    assert order(built(None)) == order(built(1997))              # no film seed: the layout's seed, as before
+    assert [e["id"] for e in built(5)["queues"]["Alpha"]] == [e["id"] for e in built(99)["queues"]["Alpha"]]

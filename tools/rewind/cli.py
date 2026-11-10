@@ -52,6 +52,7 @@ def main(argv=None):
                     help="for enrichment-gaps: the field to list the missing titles of (none: only the counts)")
     s = sub.add_parser("schedule", help="write each profile's schedules (web/public/schedules/<id>/) from the catalogue")
     s.add_argument("--seed", type=int, default=1997, help="change to shuffle the running order")
+    s.add_argument("--film-seed", type=int, help="repeat a run's film order (default: a fresh shuffle every run)")
     s.add_argument("--channel", type=int, choices=sorted(ON_AIR.values()), help="just this channel number")
     s.add_argument("--profile", choices=all_profile_ids(), help="just this profile (default: every one)")
     en = sub.add_parser("enrich", help="find one missing piece (an episode summary, a title summary, a Wikipedia link) "
@@ -134,4 +135,4 @@ def run_command(args):
         backup.run(keep=args.keep)
     else:
         from .services import schedule
-        schedule.schedule_all(args.seed, args.channel, args.profile)
+        schedule.schedule_all(args.seed, args.channel, args.profile, args.film_seed)

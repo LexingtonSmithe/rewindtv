@@ -71,6 +71,9 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 
 - Each show loops on its own, episodes in order; it repeats when its run ends while other shows carry on. Don't
   trim shows to make the loop shorter: the user rejected that.
+- Films are shuffled afresh on every `schedule` run (a new film seed, printed as `--film-seed N`, plus the channel's
+  number, so channels differ; the pool is reshuffled each time round), while shows keep their run order on the
+  fixed `--seed` (1997). Pass `--film-seed` to repeat a run's film order.
 - The layout knobs are per-profile settings now (`profile_v2.GLOBAL_SETTINGS`, in the profile's `settings` block,
   inherited per channel): `max_share` (0.06; airtime per show, floored at an equal split), `max_per_day` (4),
   `repeat_gap` (3h), `films_per_day` (1.5) with `min_film_gap` (the hard floor; the gap wins over the target),

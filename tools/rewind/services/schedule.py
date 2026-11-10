@@ -153,10 +153,14 @@ def profile_folder(pid):
     return SCHEDULES / pid
 
 
-def schedule_all(seed=1997, only=None, profile=None):
+def schedule_all(seed=1997, only=None, profile=None, film_seed=None):
     """Every profile's schedules (each catalogue/profiles/<id>_profile.json), or just `profile`'s. Every profile is
     a version 2 preset (task 34, phase 4): preset_0 is Classic, and each is built from the tagged catalogue through
-    the select route the same way, so one code path serves them all."""
+    the select route the same way, so one code path serves them all. Films are shuffled afresh on every run (a new
+    `film_seed`, printed so a run can be repeated) while shows keep their run order on `seed`."""
+    if film_seed is None:
+        film_seed = random.SystemRandom().randrange(2 ** 31)
+    print(f"Films shuffled with --film-seed {film_seed}", file=sys.stderr)
     cat = {"items": bridge.legacy_items()}
     if not cat["items"]:
         sys.exit(f"No archive.org uploads in the database ({DATABASE.path}): nothing to schedule. Run "
@@ -183,7 +187,7 @@ def schedule_all(seed=1997, only=None, profile=None):
         listed = len({line.strip().lower() for ch in p["channels"] for line in ch.get("include") or [] if line.strip()})
         print(f"Profile {pid}:", file=sys.stderr)
         schedule_profile(cat, profile_folder(pid), channels, seed, only, loudness, loudness_target, listed,
-                         cat["items"], titles, copies, p["settings"], built)
+                         cat["items"], titles, copies, p["settings"], built, film_seed)
 
 
 def last_updated(items, titles):
@@ -195,7 +199,7 @@ def last_updated(items, titles):
 
 
 def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_target, listed, items, titles, copies,
-                     settings, built=None):
+                     settings, built=None, film_seed=None):
     """One profile's <id>_schedule_N.json, <id>_listings.json and <id>_stats.json, in `folder` (named for the id).
     `built` is this run's build stamp (R6): it changes on every rebuild so the client can wipe a preset's stale
     favourites. None (no stamp passed) keeps the file's existing `built`, so a single-channel rebuild doesn't drop
@@ -210,7 +214,8 @@ def schedule_profile(cat, folder, channel_list, seed, only, loudness, loudness_t
     by_channel = {int(n): entries for n, entries in load_json(listings_path, {}).get("channels", {}).items()}
     for number, ch in channel_list:
         if only in (None, number):
-            channels[number] = schedule(cat, ch, seed, loudness, loudness_target, titles=titles, copies=copies)
+            channels[number] = schedule(cat, ch, seed, loudness, loudness_target, titles=titles, copies=copies,
+                                        film_seed=None if film_seed is None else film_seed + number)
             by_channel[number] = channels[number].pop("listing")
     entries = write_listings(listings_path, by_channel)
     # The numbers on the about page
@@ -254,11 +259,12 @@ def with_owner_flags(titles):
     return titles
 
 
-def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, titles=None, copies=None):
+def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, titles=None, copies=None, film_seed=None):
     # The plan gathers what the channel shows (queues, films, news, segments, break pieces) and the rules for laying
     # it out (plan.build_plan: a version 2 channel built from the tagged catalogue through the select route). From
     # here down there's one layout, reading the plan (design 6.9).
-    chan_plan = plan.build_plan(cat, channel, seed, titles=titles, copies=copies)
+    chan_plan = plan.build_plan(cat, channel, seed, titles=titles, copies=copies, film_seed=film_seed)
+    film_rng = random.Random(seed if film_seed is None else film_seed)
     by_prog, tapes, films, news = chan_plan["by_prog"], chan_plan["tapes"], chan_plan["films"], chan_plan["news"]
     pieces, queues = chan_plan["pieces"], chan_plan["queues"]
     commercial = chan_plan["commercial"]
@@ -422,7 +428,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
             room = (end - clock if (opens, closes) == (0, DAY) else min(end - clock, closes - tod)) - gap
             if since >= film_gap and films:
                 if not film_pool:
-                    film_pool = list(films)   # every film has been shown: round again
+                    film_pool = film_rng.sample(films, len(films))   # every film shown: round again, reshuffled
                 film = next((f for f in film_pool if length_with_breaks(f) <= room
                              and film_fits(length_with_breaks(f), rating(f), clock + gap)), None)
                 if film:
