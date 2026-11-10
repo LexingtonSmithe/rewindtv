@@ -138,7 +138,7 @@ def test_the_channels_follow_their_films_setting(web):
     family = lambda got: next(c for c in got["channels"] if c["profile"] == "preset_4" and c["name"] == "Family Films")  # noqa: E731
     assert (family(event)["takes"], family(event)["why"]) == (False, "films only")
     assert family(film)["why"] != "films only"
-    corner = next(c for c in film["channels"] if c["profile"] == "preset_4" and c["name"] == "Action Heroes")
+    corner = next(c for c in film["channels"] if c["profile"] == "preset_4" and c["name"] == "Action, Wrestling & Music")
     assert (corner["takes"], corner["why"]) == (False, "no films")
 
 

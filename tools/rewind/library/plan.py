@@ -189,7 +189,10 @@ def _select_plan(cat, ch, titles, copies, seed):
         queues[seg.get("key", seg["id"])] = [seg]
 
     opens, closes = ch["hours"][0] * HOUR, ch["hours"][1] * HOUR
-    commercial = ch["breaks"] and classic_style
+    # Adverts are any channel's with `breaks` on: they don't belong to a channel of origin (a channel that takes
+    # every network, first_shown_on unset, once lost its breaks this way). Junctions and segments are a channel's own,
+    # so they still need first_shown_on.
+    commercial = ch["breaks"]
     rng = random.Random(seed)
     pieces = []
     if commercial:

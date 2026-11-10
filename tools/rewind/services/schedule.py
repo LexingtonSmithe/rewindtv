@@ -372,6 +372,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         film_pool = list(films)
         news_shown, last_news = 0, -news_gap / 2
         last_long = -long_gap
+        last_programme = None   # the programme that went out last (a double bill's pair counts once)
 
         def add(it):
             nonlocal clock, since, programme_since_break
@@ -443,7 +444,9 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
                     add_break(bulletin.get("year") or 1997, bulletin.get("region"))
                     add(slot(bulletin, loudness=loudness))
                     continue
-            # Next up: not a long programme within the long gap, while anything else will do; a soap only in its
+            # Next up: not a long programme within the long gap, while anything else will do; never the programme
+            # that just went out (a thin channel whose other shows were all at max_per_day or their file gap once ran
+            # three Saturday Night Takeaways back to back: a fifth showing of something else is better); a soap only in its
             # part of the day (the soaps went out in the evening) while anything else will do; not a file shown in
             # the last FILE_GAP while a fresher one will do (so a show with one episode
             # doesn't fill a thin channel with it); not shown too often today; then furthest behind its share of the
@@ -452,7 +455,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
             # a show run past its share, so a show that suits a part few others do (Lovejoy's mornings, the one show
             # tagged for the night) can't take that part over.
             part, today = daypart(clock), int(clock // DAY)
-            best = min(((held_long(n), n in soaps and part not in suits[n],
+            best = min(((held_long(n), n == last_programme, n in soaps and part not in suits[n],
                          clock - last_file.get(file_of(next_up(n)), -FILE_GAP) < FILE_GAP,
                          shown_on.get((n, today), 0) >= max_per_day,
                          ahead_band(n), part not in suits[n],
@@ -478,6 +481,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
             name = best[-1]
             tape = next_up(name)
             pos[name] += 1
+            last_programme = name
             if tape["duration"] >= long_from:
                 last_long = clock
             add_break(tape.get("year") or 1997, tape.get("region"))

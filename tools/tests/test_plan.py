@@ -523,3 +523,12 @@ def test_slot_without_chapters_still_carries_its_panelinfo():
     for p in parts:
         assert p["chapters"] == [{"at": 0, "title": "Film: The Indian in the Cupboard", "info": info}]
     assert media["chapters"] == []
+
+
+def test_a_channel_of_every_network_still_has_its_adverts():
+    # first_shown_on unset (a channel taking every network) once lost its breaks: adverts aren't a channel's own
+    ch = read_channel({"number": 2, "first_shown_on": None, "hours": [0, 24], "genres": ["Drama"], "breaks": True,
+                       "films": "no"}, "test")
+    p = plan.build_plan({"items": [ep_item("Alpha", 1, n) for n in range(1, 4)]}, ch, 1997,
+                        titles=[show("Alpha", 3)], copies={"Alpha": show_copies("Alpha", 3)})
+    assert p["commercial"] is True

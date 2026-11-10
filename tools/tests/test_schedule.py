@@ -498,3 +498,18 @@ def test_paced_shares_leave_a_fitting_channel_alone():
     assert paced_shares(weight, run, queues, 90 * 60, 12 * H, DAY) == weight   # 2 a day carries a sixth: fits
     cut = paced_shares({"Long": 0.8, "Short": 0.2}, run, queues, 90 * 60, 12 * H, DAY)
     assert cut["Long"] == pytest.approx(4 * H / DAY) and sum(cut.values()) == pytest.approx(1)
+
+
+def test_a_thin_channel_never_runs_a_show_back_to_back_while_anything_else_fits(monkeypatch, tmp_path):
+    """Four short shows of one file each (held by the file gap) and one of hour-long episodes: the hour-long show
+    is the only one free, but it never follows itself while another will fit, even one over max_per_day."""
+    queues = {f"Short {i}": _show_queue(f"Short {i}", 1) for i in range(4)}
+    queues["Takeaway"] = _show_queue("Takeaway", 30, 70 * 60)
+    _, loop = _run_schedule(monkeypatch, tmp_path, _plan("no", queues=queues))
+    order = [show for _, show, _ in _running_order(loop)]
+    assert not [a for a, b in zip(order, order[1:]) if a == b]
+
+
+def test_a_one_show_channel_still_runs_it(monkeypatch, tmp_path):
+    _, loop = _run_schedule(monkeypatch, tmp_path, _plan("no", queues={"Only": _show_queue("Only", 10)}))
+    assert len(_running_order(loop)) > 40
