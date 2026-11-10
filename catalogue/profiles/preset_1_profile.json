@@ -1,7 +1,7 @@
 {
  "version": 2,
  "name": "Preset 1",
- "_about": "A generated persona (a UK man born 1965, stereotypical interests): Sport, Crime & Action, Films, History & Documentaries, Comedy. British backbone via first_shown_on (the four main adult channels), with a few American classics pulled in by include whatever the filters. Genre-driven, not a hand list (unlike preset_3). Not built for scheduling yet: much of what it wants has no content, so for now its channels (especially the includes) act as an acquisition wishlist for requests. films is only on the Films channel and the Comedy channel; the Films channel is genre-steered (action/crime/thriller/sci-fi) so it isn't all rom-coms.",
+ "_about": "Action, sci-fi, sport and films: the boys'-own telly of 1965-2005. Sport, Motors & Games (sport, motoring, game shows, wrestling), Action, Crime & Sci-Fi from any first channel (US and Sky One imports included), a genre-steered Films channel (action/crime/thriller/sci-fi), History & Documentaries, and Comedy (the four main channels plus Channel 5 and Sky One). Widened in Nov 2026 to pick up more of the catalogue.",
  "settings": {
   "max_share": 0.06,
   "double_bills": 0.4,
@@ -15,13 +15,13 @@
  "channels": [
   {
    "number": 1,
-   "name": "Sport",
-   "first_shown_on": ["BBC One", "BBC Two", "ITV", "Channel 4"],
+   "name": "Sport, Motors & Games",
+   "first_shown_on": null,
    "year_from": 1965,
    "year_to": 2005,
-   "years_mode": "exclusive",
-   "genres": ["Sport"],
-   "exclude_genres": ["Children's"],
+   "years_mode": "inclusive-pre",
+   "genres": ["Sport", "Motoring", "Game Show", "Pro Wrestling"],
+   "exclude_genres": ["Children's", "Dating", "Reality", "Chat Show", "Panel Show"],
    "countries": null,
    "format": null,
    "animated": null,
@@ -48,13 +48,13 @@
   },
   {
    "number": 2,
-   "name": "Crime & Action",
-   "first_shown_on": ["BBC One", "BBC Two", "ITV", "Channel 4"],
+   "name": "Action, Crime & Sci-Fi",
+   "first_shown_on": null,
    "year_from": 1960,
    "year_to": 2005,
    "years_mode": "inclusive-pre",
-   "genres": ["Crime", "Action & Adventure"],
-   "exclude_genres": ["Children's", "Game Show & Quiz", "Reality"],
+   "genres": ["Crime", "Action & Adventure", "Sci-Fi & Fantasy"],
+   "exclude_genres": ["Children's", "Game Show & Quiz", "Reality", "Sitcom"],
    "countries": null,
    "format": null,
    "animated": null,
@@ -115,7 +115,7 @@
   {
    "number": 4,
    "name": "History & Documentaries",
-   "first_shown_on": ["BBC One", "BBC Two", "ITV", "Channel 4"],
+   "first_shown_on": null,
    "year_from": 1960,
    "year_to": 2005,
    "years_mode": "inclusive-pre",
@@ -148,7 +148,7 @@
   {
    "number": 5,
    "name": "Comedy",
-   "first_shown_on": ["BBC One", "BBC Two", "ITV", "Channel 4"],
+   "first_shown_on": ["BBC One", "BBC Two", "ITV", "Channel 4", "Channel 5", "Sky One"],
    "year_from": 1960,
    "year_to": 2005,
    "years_mode": "inclusive-pre",

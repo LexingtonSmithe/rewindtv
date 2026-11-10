@@ -72,13 +72,15 @@ def test_show_and_event_have_episodes_and_nothing_else_does():
 # ---------- select ----------
 
 def ch(**fields):
-    base = channel("preset_1", "Sport")
+    base = channel("preset_1", "Sport, Motors & Games")
     return {**base, **fields}
 
 
 def test_an_event_passes_the_sport_channel_and_first_shown_on_rules_it_out_elsewhere():
     assert select.passes_filters(event_title(), ch())
-    assert not select.passes_filters(event_title(first_shown_on="Other"), ch())    # applied to events (R2b.7)
+    uk4 = ch(first_shown_on=["BBC One", "BBC Two", "ITV", "Channel 4"])
+    assert select.passes_filters(event_title(), uk4)
+    assert not select.passes_filters(event_title(first_shown_on="Other"), uk4)    # applied to events (R2b.7)
     assert not select.passes_filters(event_title(format="one-off"), ch(format=["series"]))
     assert not select.passes_filters(event_title(completeness=0.5), ch(min_completeness=0.9))
     assert select.watchable(event_title()) and not select.watchable(event_title(episodes_available=0))
@@ -121,7 +123,7 @@ def test_bridge_loads_an_event_with_its_labels_seasons_and_measures(f2):
 def test_an_event_reaches_preset_1s_sport_channel_through_the_plan_and_the_layout(f2):
     world_cup(f2)
     items, titles, copies = loaded()
-    sport = channel("preset_1", "Sport")
+    sport = channel("preset_1", "Sport, Motors & Games")
     assert [t["key"] for t in select.select(sport, titles)] == [KEY]
     from rewind.library import plan
     built = plan.build_plan({"items": items, "updated": None}, sport, titles=titles, copies=copies)
