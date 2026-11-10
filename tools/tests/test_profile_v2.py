@@ -232,3 +232,16 @@ def test_the_copy_floor_is_a_profile_setting_a_channel_overrides():
     one, two = p["channels"]
     assert p["settings"]["min_copy_confidence"] == (2.0, 2) and one["min_copy_confidence"] == (2.0, 2)
     assert two["min_copy_confidence"] == copies.LEVELS["settled"]   # a level name resolves to its floor
+
+
+def test_long_programme_pacing_defaults_and_reaches_the_layout_knobs():
+    from rewind.library import plan
+    p = read("brother", {"version": 2, "settings": {"long_per_day": 1},
+                         "channels": [{"number": 1}, {"number": 2, "min_long_gap": 10}]})
+    one, two = p["channels"]
+    assert (one["long_from"], one["long_per_day"], one["min_long_gap"]) == (90, 1, 6)
+    assert two["min_long_gap"] == 10
+    knobs = plan._channel_knobs(two)
+    assert knobs["long_from"] == 90 * 60 and knobs["min_long_gap"] == 10 * 3600 and knobs["long_per_day"] == 1
+    with pytest.raises(ProfileError, match="long_per_day"):
+        read("brother", {"version": 2, "settings": {"long_per_day": 0}, "channels": [{"number": 1}]})

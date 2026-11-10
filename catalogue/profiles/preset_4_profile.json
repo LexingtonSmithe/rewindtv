@@ -66,7 +66,7 @@
    "year_to": 2005,
    "years_mode": "inclusive-pre",
    "genres": ["Comedy", "Entertainment & Variety", "Music"],
-   "exclude_genres": ["Children's", "Horror & Thriller"],
+   "exclude_genres": ["Children's", "Horror & Thriller", "Pro Wrestling"],
    "countries": null,
    "format": null,
    "animated": null,

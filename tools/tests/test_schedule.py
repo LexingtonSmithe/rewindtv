@@ -198,7 +198,8 @@ def _plan(films_mode, films=(), queues=None, number=4, max_loop_days=365):
         "rating": no_watershed, "break_len": BREAK_LEN,
         "films_mode": films_mode,
         "knobs": {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3 * H, "max_loop_days": max_loop_days,
-                  "films_per_day": 1.5, "min_film_gap": 6 * H, "double_bills": 0.0},
+                  "films_per_day": 1.5, "min_film_gap": 6 * H, "double_bills": 0.0,
+                  "long_from": 90 * 60, "long_per_day": 2, "min_long_gap": 6 * H},
         "watershed": False,
         "number": number, "label": "Movies", "profile": "preset_test",
         "closed_text": "This channel has closed down. Transmission resumes shortly.",
@@ -430,3 +431,70 @@ def test_preset_totals_count_each_thing_once_with_events_and_tapes_as_specials()
     reel = {"key": "r", "name": "r", "kind": "reel", "episodes": 1, "hours": 0.1}
     entries = merge_listings({1: [show, event, news, tape, film], 2: [show, film, reel]})
     assert preset_totals(entries) == {"films": 1, "programmes": 2, "episodes": 13, "specials": 3, "hours": 14}
+
+
+# Long programmes (a match, a pay-per-view) are paced like films
+
+def _long_plan(**knobs):
+    """Twelve short shows and one event of 3-hour nights, so there's always something else to show."""
+    queues = {"PPV": [{**e, "info": {"show": "PPV", "kind": "event"}} for e in _show_queue("PPV", 20, 3 * H)]}
+    queues.update({f"Short {i}": _show_queue(f"Short {i}", 10) for i in range(12)})
+    built = _plan("no", queues=queues)
+    built["knobs"].update(knobs)
+    return built
+
+
+def _long_starts(loop):
+    return [start for start, show, _ in _running_order(loop) if show == "PPV"]
+
+
+def test_long_programmes_keep_the_gap_while_anything_else_will_do(monkeypatch, tmp_path):
+    _, loop = _run_schedule(monkeypatch, tmp_path, _long_plan())
+    starts = _long_starts(loop)
+    assert len(starts) > 2
+    assert min(b - a for a, b in zip(starts, starts[1:])) >= 12 * H   # 2 a day: DAY / 2 beats the 6h floor
+    per_day = Counter(int(s // DAY) for s in starts)
+    assert max(per_day.values()) <= 2
+
+
+def test_the_long_gap_floor_wins_over_the_per_day_target(monkeypatch, tmp_path):
+    _, loop = _run_schedule(monkeypatch, tmp_path, _long_plan(long_per_day=10, min_long_gap=8 * H))
+    starts = _long_starts(loop)
+    assert min(b - a for a, b in zip(starts, starts[1:])) >= 8 * H
+
+
+def test_a_channel_of_only_long_programmes_still_fills_its_day(monkeypatch, tmp_path):
+    queues = {"PPV": _show_queue("PPV", 10, 3 * H)}
+    _, loop = _run_schedule(monkeypatch, tmp_path, _plan("no", queues=queues))
+    on_air = sum(s[1] for s in loop["slots"] if not loop["media"][s[0]].get("closedown"))
+    total = sum(s[1] for s in loop["slots"])
+    assert on_air > 0.9 * total   # nothing else to show: they run, rather than the channel going off air
+
+
+def test_long_programmes_are_never_double_billed(monkeypatch, tmp_path):
+    built = _double_bill_plan(1.0, duration=3 * H)
+    result, loop = _run_schedule(monkeypatch, tmp_path, built)
+    assert not [p for p in _pairs(_running_order(loop)) if p[1] == "Long"]
+
+
+def test_a_short_run_of_long_programmes_still_comes_round(monkeypatch, tmp_path):
+    """Long programmes' shares are cut to what the pacing can carry, so they take turns: four cup finals among big
+    runs of long nights aren't starved by the runs furthest behind their (unmeetable) shares."""
+    queues = {f"Big {i}": [{**e, "info": {"kind": "event"}} for e in _show_queue(f"Big {i}", 15, 3 * H)]
+              for i in range(4)}
+    queues["Cup"] = [{**e, "info": {"kind": "event"}} for e in _show_queue("Cup", 4, 2 * H)]
+    queues.update({f"Short {i}": _show_queue(f"Short {i}", 10) for i in range(12)})
+    result, loop = _run_schedule(monkeypatch, tmp_path, _plan("no", queues=queues))
+    shown = Counter(show for _, show, _ in _running_order(loop))
+    assert shown["Cup"] >= 4                                   # the whole run seen through
+    assert all(shown[f"Big {i}"] >= 15 for i in range(4))
+
+
+def test_paced_shares_leave_a_fitting_channel_alone():
+    from rewind.services.schedule import paced_shares
+    queues = {"Long": _show_queue("Long", 2, 2 * H), "Short": _show_queue("Short", 40)}
+    run = {n: sum(t["duration"] for t in q) for n, q in queues.items()}
+    weight = {"Long": 0.1, "Short": 0.9}
+    assert paced_shares(weight, run, queues, 90 * 60, 12 * H, DAY) == weight   # 2 a day carries a sixth: fits
+    cut = paced_shares({"Long": 0.8, "Short": 0.2}, run, queues, 90 * 60, 12 * H, DAY)
+    assert cut["Long"] == pytest.approx(4 * H / DAY) and sum(cut.values()) == pytest.approx(1)

@@ -280,6 +280,11 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     # with a 12h gap yields 2/day, no error).
     film_gap = 0.0 if films_only else (
         max(DAY / knobs["films_per_day"], knobs["min_film_gap"]) if knobs["films_per_day"] else FILM_GAP)
+    # Long programmes (a match, a pay-per-view: long_from and over) are paced like films: long_per_day a soft
+    # target, min_long_gap the floor, and the gap wins. A long one waits while anything else will do (a channel of
+    # nothing but long programmes still runs them, rather than going off air), and is never half of a double bill.
+    long_from = knobs["long_from"]
+    long_gap = max(DAY / knobs["long_per_day"], knobs["min_long_gap"])
     # What suits each programme, within the hours the channel is on air (anything goes on a channel
     # whose hours don't include the programme's usual time, such as a sitcom on the children's channel).
     open_parts = frozenset(daypart(t) for t in range(opens, closes, 1800))
@@ -323,6 +328,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
     # (airtime_shares applies the floor). What the giants give up goes to the rest, which then reach the end of
     # their runs sooner and go round again.
     weight = airtime_shares(run, max_share)
+    weight = paced_shares(weight, run, queues, long_from, long_gap, closes - opens, films_only)
     # The loop is long enough for every run to be seen through at its share (an output, capped at max_loop_days),
     # counting only the hours the channel is on air and not the films.
     on_air = closes - opens
@@ -365,6 +371,7 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         aired_total = 0.0
         film_pool = list(films)
         news_shown, last_news = 0, -news_gap / 2
+        last_long = -long_gap
 
         def add(it):
             nonlocal clock, since, programme_since_break
@@ -391,6 +398,10 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
         def next_up(n):
             q = queues[n]
             return q[pos[n] % len(q)]
+
+        def held_long(n):
+            """A long programme within min_long_gap (or the long_per_day pace) of the last one's start."""
+            return next_up(n)["duration"] >= long_from and clock - last_long < long_gap
 
         def share_used(n):
             """How much of its share a programme has had so far: under 1 behind, over 1 ahead."""
@@ -432,15 +443,16 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
                     add_break(bulletin.get("year") or 1997, bulletin.get("region"))
                     add(slot(bulletin, loudness=loudness))
                     continue
-            # Next up: a soap only in its part of the day (the soaps went out in the evening) while anything else
-            # will do; not a file shown in the last FILE_GAP while a fresher one will do (so a show with one episode
+            # Next up: not a long programme within the long gap, while anything else will do; a soap only in its
+            # part of the day (the soaps went out in the evening) while anything else will do; not a file shown in
+            # the last FILE_GAP while a fresher one will do (so a show with one episode
             # doesn't fill a thin channel with it); not shown too often today; then furthest behind its share of the
             # airtime so far; among those about as far behind (the same SHARE_BAND), one made for this part of the
             # day, then one not shown in the last repeat_gap. Otherwise the daypart is a soft target: it never lets
             # a show run past its share, so a show that suits a part few others do (Lovejoy's mornings, the one show
             # tagged for the night) can't take that part over.
             part, today = daypart(clock), int(clock // DAY)
-            best = min(((n in soaps and part not in suits[n],
+            best = min(((held_long(n), n in soaps and part not in suits[n],
                          clock - last_file.get(file_of(next_up(n)), -FILE_GAP) < FILE_GAP,
                          shown_on.get((n, today), 0) >= max_per_day,
                          ahead_band(n), part not in suits[n],
@@ -466,6 +478,8 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
             name = best[-1]
             tape = next_up(name)
             pos[name] += 1
+            if tape["duration"] >= long_from:
+                last_long = clock
             add_break(tape.get("year") or 1997, tape.get("region"))
             last_shown[name] = clock
             last_file[file_of(tape)] = clock
@@ -478,7 +492,8 @@ def schedule(cat, channel, seed=1997, loudness=None, loudness_target=None, title
             # (shown_on and last_shown are left alone) and is free under the share: out of the show's airtime and the
             # total alike. (Counting it in the total alone left every show behind its share by a growing amount,
             # most of all the big ones, which then took the picks and starved the smallest shows.)
-            if name in eligible and (name, today) not in doubled_on and pos[name] % len(queues[name]):
+            if (name in eligible and (name, today) not in doubled_on and pos[name] % len(queues[name])
+                    and tape["duration"] < long_from and next_up(name)["duration"] < long_from):
                 second = next_up(name)
                 tod = clock % DAY
                 room = (end - clock if (opens, closes) == (0, DAY) else min(end - clock, closes - tod)) - gap
@@ -651,6 +666,26 @@ def airtime_shares(sizes, cap):
             left -= cap
             del free[n]
     return shares
+
+
+def paced_shares(weight, run, queues, long_from, long_gap, on_air, films_only=False):
+    """The shares with the long programmes' (on average long_from or more a showing) cut to what the long pacing
+    lets them have, a long slot every `long_gap` of the day, and the rest shared out among the others in proportion.
+    Left as they are, the long ones' shares can't be met, so they all fall behind, and the biggest runs (furthest
+    behind) took every long slot while a short run (four cup finals) never came round. Cut, they take turns and the
+    loop is long enough to see them through. Unchanged when the long ones fit, or the channel has nothing else."""
+    long_names = {n for n, q in queues.items() if q and sum(t["duration"] for t in q) / len(q) >= long_from}
+    if films_only or not long_names or not on_air:
+        return weight
+    w_long = sum(weight[n] for n in long_names)
+    if w_long >= 1 - 1e-9:
+        return weight
+    showing = sum(run[n] for n in long_names) / sum(len(queues[n]) for n in long_names)   # an average long slot
+    fits = min(1.0, (DAY / long_gap) * showing / on_air)   # the most of the airtime long slots can take
+    if w_long <= fits:
+        return weight
+    cut, rest = fits / w_long, (1 - fits) / (1 - w_long)
+    return {n: w * (cut if n in long_names else rest) for n, w in weight.items()}
 
 
 def compact(items):

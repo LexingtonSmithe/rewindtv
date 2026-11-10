@@ -75,7 +75,10 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   inherited per channel): `max_share` (0.06; airtime per show, floored at an equal split), `max_per_day` (4),
   `repeat_gap` (3h), `films_per_day` (1.5) with `min_film_gap` (the hard floor; the gap wins over the target),
   `news_every` (36h), `max_loop_days` (365, a ceiling — the loop length is an output), `double_bills` (0; the
-  chance, see below). `schedule.FILM_GAP` (16h)
+  chance, see below), and the long-programme pacing: anything of `long_from` (90 min) or more (a match, a
+  pay-per-view) keeps `long_per_day` (2, soft) and `min_long_gap` (6h, the floor) from the last one's start while
+  anything else will do (a channel of nothing else still runs them), and is never half of a double bill.
+  `schedule.FILM_GAP` (16h)
   is only a fallback when a channel sets no `films_per_day`.
 - Dayparts (UTC): night, morning, lunch, afternoon, evening. Each title's tagged dayparts (`tag.dayparts`, hand
   corrections included) are carried onto the plan's media and read by `schedule.parts_for`; `PART_RULES` on the

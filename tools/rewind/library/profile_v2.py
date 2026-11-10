@@ -163,6 +163,9 @@ GLOBAL_SETTINGS = {
     "max_share": (_number, 0.06),      # most of a channel's airtime one show may take (raised to an equal share)
     "films_per_day": (_positive, 1.5), # a soft target; min_film_gap wins where they conflict
     "min_film_gap": (_int, 6),         # hours; a hard floor between films, so they don't clump
+    "long_from": (_int, 90),           # minutes; a programme this long is paced like a film (a match, a pay-per-view)
+    "long_per_day": (_positive, 2),    # a soft target for long programmes; min_long_gap wins where they conflict
+    "min_long_gap": (_int, 6),         # hours long programmes are kept apart while anything else will do
     "max_loop_days": (_int, 365),      # a ceiling on the worked-out loop length
     "news_every": (_int, 36),          # hours between news editions on a channel that has News-genre shows
     "repeat_gap": (_int, 3),           # hours before a show comes round again while anything else suits
