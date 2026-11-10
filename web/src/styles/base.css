@@ -182,7 +182,12 @@ header {
 .nav .menu-items button::before {
   content: '';
   display: inline-block;
-  width: 1.2ch;
+  width: 1em;
+  margin-right: 0.35em;
+}
+/* The preset button, and so its list, wide enough for a ticked name ("✓ Preset 5") */
+#profileMenu summary {
+  min-width: 7.5em;
 }
 .nav .menu-items button[aria-current]::before {
   content: '✓';
