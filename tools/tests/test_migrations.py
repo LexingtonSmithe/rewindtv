@@ -2,6 +2,7 @@
 a backup, data-changing ones only with --yes; a database behind the code refuses to open; a file that isn't this
 schema is refused, never changed."""
 import io
+import json
 import sqlite3
 
 import pytest
@@ -190,7 +191,7 @@ def test_a_database_at_migration_8_gains_the_wrong_reason_column(tmp_path):
     assert "wrong_reason" not in columns(raw, "copies")
     raw.close()
     # 9, 10 and 15 change no data; 14 (the views rebuilt) waits for --yes after its plan
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [9, 10, *range(14, 25)]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [9, 10, *range(14, 26)]
     with sqlite3.connect(old) as conn:
         assert "wrong_reason" in columns(conn, "copies")
         assert 9 in migrations.applied(conn)
@@ -242,12 +243,56 @@ def test_a_database_built_before_migration_9_stops_counting_copies_marked_wrong(
     with sqlite3.connect(old) as conn:   # the plan changed nothing
         assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (1,)
 
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [*range(14, 26)]
     with sqlite3.connect(old) as conn:
         assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (0,)
         assert conn.execute("SELECT episodes_available FROM season_figures").fetchall() == [(0,)]
         assert conn.execute("SELECT available FROM title_availability").fetchall() == [(0,)]
         assert conn.execute("SELECT COUNT(*) FROM copies").fetchone() == (1,)   # the copy itself is kept
+
+
+def test_migration_25_names_event_files_by_the_event_and_who_played(built):
+    """An event's night added by link had no file title or chapters (blank on the cards and guide): named from the
+    event and its episode after --yes. A file with a title already, and a show's file, are left alone."""
+    conn = sqlite3.connect(built, isolation_level=None)
+    conn.execute("DELETE FROM schema_migrations WHERE number = 25")
+    kinds = dict(conn.execute("SELECT name, id FROM title_kinds"))
+
+    def title(key, name, kind):
+        tid = conn.execute("INSERT INTO titles (key, name, kind_id, resolve_version) VALUES (?, ?, ?, '1')",
+                           (key, name, kinds[kind])).lastrowid
+        conn.execute(f"INSERT INTO {'events' if kind == 'event' else 'shows'} (title_id) VALUES (?)", (tid,))
+        return tid
+
+    def night(tid, number, who, file_title=None):
+        ep = conn.execute("INSERT INTO episodes (show_id, season_number, episode_number, title) VALUES (?, 1, ?, ?)",
+                          (tid, number, who)).lastrowid
+        item = conn.execute("INSERT INTO archive_items (identifier, status) VALUES (?, 'ok')",
+                            (f"up-{tid}-{number}",)).lastrowid
+        media = conn.execute("INSERT INTO media_files (item_id, file_name, key, kind_id, title, chapters) VALUES "
+                             "(?, 'n.mp4', ?, (SELECT MIN(id) FROM media_kinds), ?, '[]')",
+                             (item, f"up-{tid}-{number}/n.mp4", file_title)).lastrowid
+        conn.execute("INSERT INTO copies (media_file_id, title_id, episode_id, method_id, placed_at, place_version) "
+                     "VALUES (?, ?, ?, (SELECT MIN(id) FROM match_methods), 'then', '1')", (media, tid, ep))
+        return media
+
+    cup = title("event:fa-cup-final", "FA Cup Final", "event")
+    final = night(cup, 1, "Arsenal vs Chelsea")
+    named = night(cup, 2, "Spurs vs Leeds", file_title="Kept as it is")
+    show = night(title("tvmaze:1", "A Show", "show"), 1, "One")
+    conn.close()
+
+    out = io.StringIO()
+    assert migrations.migrate_schema(built, out=out) == []   # waits for --yes, showing the plan
+    assert "1 event files across 1 events" in out.getvalue() and "'FA Cup Final'" in out.getvalue()
+    assert migrations.migrate_schema(built, yes=True, out=io.StringIO()) == [25]
+    with sqlite3.connect(built) as conn:
+        files = {i: (t, c) for i, t, c in conn.execute("SELECT id, title, chapters FROM media_files")}
+        exact = conn.execute("SELECT timing_id FROM media_files WHERE id = ?", (final,)).fetchone()[0]
+        assert conn.execute("SELECT name FROM timings WHERE id = ?", (exact,)).fetchone() == ("exact",)
+    assert files[final][0] == "FA Cup Final"
+    assert json.loads(files[final][1]) == [{"at": 0, "title": "FA Cup Final", "episode": "Arsenal vs Chelsea"}]
+    assert files[named] == ("Kept as it is", "[]") and files[show] == (None, "[]")
 
 
 def at_migration_14(tmp_path):
@@ -277,7 +322,7 @@ def test_migration_15_adds_the_link_request_schema_and_changes_nothing_stored(tm
     events table, owner_requests, and episodes allowed on an event. Additive (only 18, the move after it, waits for
     --yes)."""
     old = at_migration_14(tmp_path)
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [*range(15, 26)]
     with sqlite3.connect(old) as conn:
         assert 15 in migrations.applied(conn)
         assert conn.execute("SELECT 1 FROM title_kinds WHERE name = 'event'").fetchone()

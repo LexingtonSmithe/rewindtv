@@ -8,6 +8,7 @@ then `--yes`): steering historic-data-changes.
 
 Nothing is ever dropped when a database is opened.
 """
+import json
 import os
 import re
 import socket
@@ -432,8 +433,63 @@ def _rebuild_views_plan(conn):
     return "\n".join(lines)
 
 
+# ---------- migration 25: an event's files named by the event and who played ----------
+# A file added by link was saved with no title and no chapters, and the channel's cards and the guide read the
+# chapter's title: every event's night showed as a blank. A new link now names its file (link_request.file_names); this
+# names the files already held the same way, from stored data alone: the file's title is the event's name, and its one
+# chapter is {at 0, the event's name, episode: who played (the episode's title)}. Only a file with no title and no
+# chapters, whose live copies are all on one event's one episode, is touched. Undone by restoring the backup.
+
+_EVENT_FILES = """
+SELECT mf.id, MIN(t.name), MIN(e.title), mf.file_name
+FROM media_files mf
+JOIN copies c ON c.media_file_id = mf.id AND c.replaced_by IS NULL
+JOIN titles t ON t.id = c.title_id
+JOIN title_kinds k ON k.id = t.kind_id
+LEFT JOIN episodes e ON e.id = c.episode_id
+WHERE mf.title IS NULL AND (mf.chapters IS NULL OR mf.chapters IN ('', '[]'))
+GROUP BY mf.id
+HAVING MIN(k.name) = 'event' AND MAX(k.name) = 'event' AND COUNT(DISTINCT c.title_id) = 1
+   AND COUNT(DISTINCT IFNULL(c.episode_id, -1)) = 1
+ORDER BY MIN(t.name), MIN(e.aired), mf.id
+"""
+
+
+def _event_file_names(conn):
+    """[(file id, event name, chapter list, file name)] for the event files to name."""
+    out = []
+    for fid, name, who, file_name in conn.execute(_EVENT_FILES):
+        chapter = {"at": 0, "title": name, **({"episode": who} if who else {})}
+        out.append((fid, name, [chapter], file_name))
+    return out
+
+
+def _name_event_files(conn):
+    exact = conn.execute("SELECT id FROM timings WHERE name = 'exact'").fetchone()
+    for fid, name, chapters, _file in _event_file_names(conn):
+        conn.execute("UPDATE media_files SET title = ?, chapters = ?, timing_id = IFNULL(timing_id, ?) WHERE id = ?",
+                     (name, json.dumps(chapters, ensure_ascii=False), exact[0] if exact else None, fid))
+
+
+def _name_event_files_plan(conn):
+    found = _event_file_names(conn)
+    events = sorted({name for _fid, name, _ch, _f in found})
+    lines = [f"{len(found)} event files across {len(events)} events have no title and no chapters, so the channel's "
+             "cards and the guide show them blank. Each gets the event's name as its title and one chapter: the "
+             "event's name, with who played (its episode's title) as the episode. Nothing else changes; files with a "
+             "title or chapters already are left alone. Run `schedule` afterwards. Undone by restoring the backup.",
+             "", "A sample (file: title, chapter):"]
+    seen = set()
+    for _fid, name, chapters, file_name in found:   # one per event, then stop at 12
+        if name in seen or len(seen) >= 12:
+            continue
+        seen.add(name)
+        lines.append(f"  {file_name}\n    title NULL -> {name!r}; chapters [] -> {json.dumps(chapters, ensure_ascii=False)}")
+    return "\n".join(lines)
+
+
 MIGRATIONS = [
-    Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
+    Migration(1,"the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     # The additive schema-column migrations (2, 3, 4) run first, before any back-fill that reads those columns: for
     # any prefix applied in order to a fresh migration-1 database, every column a later migration reads already
     # exists. Migration 6's checks back-fill reads titles through store.titles.TITLE_SELECT, which selects
@@ -501,7 +557,9 @@ MIGRATIONS = [
     # which values keep today's labels needs library.steps.tag, so its apply/plan live in the library
     # (library.steps.hand_lists_import), supplied as a hook.
     Migration(24, "move the after-watershed, soaps and news lists into title_values", changes_data=True),
-    # Migration(25, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(25, "name event files by the event and who played (they showed blank on the cards and guide)",
+              _name_event_files, changes_data=True, plan=_name_event_files_plan),
+    # Migration(26, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

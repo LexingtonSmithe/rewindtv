@@ -79,17 +79,33 @@ def _entry(it, chosen, language, built):
             "year": built.title.get("year"), "language": language, "chapters": []}
 
 
+def file_names(title, episode):
+    """What a linked file is called (the title as the owner named it on the add page) and its one chapter, as the copy
+    search writes them for an upload it finds: the programme's name, and for an event's night who played as its
+    episode ("FA Cup Final", "England vs Argentina"). A film's parts are named by the schedule, so it gets no chapter.
+    The channel's cards and the guide read the chapter."""
+    name = title["name"]
+    if title["kind"] == "film":
+        return name, []
+    chapter = {"at": 0, "title": name}
+    if episode and episode.get("title"):
+        chapter["episode"] = episode["title"]
+    return name, [chapter]
+
+
 def _stored_item(it, chosen, built, language, mismatch):
     """The store's ArchiveItem and MediaFile for the linked upload (for a file the store doesn't have yet)."""
     md = it.metadata
     year = built.title.get("year")
+    name, chapters = file_names(built.title, built.episode)
     item_row = {"identifier": it.identifier, "title": it.title, "description": it.description,
                 "date": None, "year": year if isinstance(year, int) else None, "region": None,
                 "added_at": (md.get("addeddate") or "")[:10] or None, "status": "ok", "reason": None,
                 "recorded_from": None}
     file_row = {"identifier": it.identifier, "file_name": chosen["file"],
-                "kind": "film" if built.title["kind"] == "film" else "episode", "title": None,
-                "year": item_row["year"], "duration": chosen["length"] or None, "chapters": [], "timing": None,
+                "kind": "film" if built.title["kind"] == "film" else "episode", "title": name,
+                "year": item_row["year"], "duration": chosen["length"] or None, "chapters": chapters,
+                "timing": "exact" if chapters else None,
                 "nudity": None, "language": language, "language_mismatch": mismatch}
     return item_row, file_row
 

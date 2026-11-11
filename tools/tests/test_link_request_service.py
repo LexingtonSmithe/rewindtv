@@ -101,6 +101,23 @@ def test_an_unlisted_match_makes_its_title_episode_and_copy(web):
                                                                         "first_shown_on": "ITV", "countries": ["GB"]}
 
 
+def test_an_events_file_is_named_by_the_event_and_who_played(web):
+    # The channel's cards and the guide read the file's chapter: the event as the owner named it, who played as its
+    # episode (an upload added by link once had neither, and showed as a blank).
+    got = save(req(ENGLAND_ARGENTINA, **MATCH))
+    [copy] = copies.of_title(got.title_key)
+    f = archive.files([copy["file_key"]])[copy["file_key"]]
+    assert f["title"] == "1998 FIFA World Cup"
+    assert f["chapters"] == [{"at": 0, "title": "1998 FIFA World Cup", "episode": "Argentina v England (round of 16)"}]
+
+
+def test_a_film_by_link_is_named_but_takes_no_chapter():
+    # a film's parts are named by the schedule ("Film: Hook (1991)")
+    assert link_request.file_names({"name": "Hook", "kind": "film"}, None) == ("Hook", [])
+    assert link_request.file_names({"name": "Crystal Tipps", "kind": "show"}, None) == (
+        "Crystal Tipps", [{"at": 0, "title": "Crystal Tipps"}])
+
+
 def test_a_second_upload_of_the_same_match_adds_a_copy_not_an_episode(web):
     save(req(ENGLAND_ARGENTINA, **MATCH))
     got = save(req(CLASSICS, **{**MATCH, "spot": Spot(who="argentina v england (Round of 16)", date="1998-06-30")}))
