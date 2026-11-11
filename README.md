@@ -85,6 +85,10 @@ held marked, and "No results for your title, would you like to add manually?" on
   nothing, it asks for a link to attach.
 - **An event** (a match, a fight, a stand-up special, a concert), or anything added by hand: the archive.org link is
   part of the form; the page shows the item's videos, plays the chosen one and checks it plays and is in English.
+  Name an event after the competition or promotion, and each night after who played or what it was called, as the
+  listings do: **FA Cup Final** / "Arsenal vs Chelsea", **Formula One** / "Monaco Grand Prix", **WWF** / "SummerSlam
+  2001" (WWF up to its rename on 6 May 2002, **WWE** after). The event is the title and the night its episode; the
+  channel's cards and the guide show both, and a night given to an event already held joins it.
 - **A title already held:** "Search for more copies?", or "Wrong title?" to replace it with the right one, and
   "Edit" to open it on the **Titles** page.
 
