@@ -488,8 +488,193 @@ def _name_event_files_plan(conn):
     return "\n".join(lines)
 
 
+# ---------- migration 26: the wrestling events grouped under their promotion ----------
+# Each pay-per-view was added as an event of its own ("SummerSlam", "Backlash"), so each looked for its own Wikipedia
+# page by name and many found the wrong one (Backlash the engineering term, No Way Out the 1987 film). The owner's
+# naming (11 Nov 2026) follows football and racing: the event is the promotion, as the FA Cup Final or Formula One is,
+# and each night is an episode by its own name, as "England vs Argentina" or "Monaco Grand Prix" is ("SummerSlam
+# 2001"). The promotion was the WWF until it was renamed WWE on 6 May 2002: each night goes under the name it had.
+# From stored data alone: the episodes, their copies and the owner's requests move to the new title (episode and copy
+# ids kept, so nothing about a copy changes), the episodes numbered by date; the old titles, their labels and values
+# go. The new titles carry the owner's values most of the old ones had, and the WWE's Wikipedia page as a value of the
+# owner's, so enrich never looks "WWF" up by name. `tag` the two titles afterwards. Undone by restoring the backup.
+
+_PROMOTIONS = (("WWF", "event:wwf", None, "2002-05-06"), ("WWE", "event:wwe", "2002-05-06", None))
+_PROMOTION_LINK = "https://en.wikipedia.org/wiki/WWE"
+_WRESTLING = """SELECT t.id FROM titles t JOIN title_kinds k ON k.id = t.kind_id JOIN title_genres tg ON tg.title_id = t.id
+JOIN genres g ON g.id = tg.genre_id WHERE k.name = 'event' AND g.name = 'Pro Wrestling' AND t.key NOT IN (?, ?)"""
+
+
+def _promotion_of(aired):
+    """The promotion's name (as `_PROMOTIONS`) on a night's date; an undated night is the first's."""
+    for name, _key, start, end in _PROMOTIONS:
+        if (start is None or (aired or "") >= start) and (end is None or (aired or "") < end):
+            return name
+    return _PROMOTIONS[0][0]
+
+
+def _wrestling_titles(conn):
+    if "events" not in tables(conn):
+        return []
+    return [r[0] for r in conn.execute(_WRESTLING, [k for _n, k, _s, _e in _PROMOTIONS])]
+
+
+def _wrestling_nights(conn):
+    """{promotion name: [(episode id, old title name, who, aired)]} for every wrestling event's night, by date."""
+    ids = _wrestling_titles(conn)
+    out = {}
+    if not ids:
+        return out
+    marks = ",".join("?" * len(ids))
+    for eid, name, who, aired in conn.execute(
+            f"SELECT e.id, t.name, e.title, e.aired FROM episodes e JOIN titles t ON t.id = e.show_id "
+            f"WHERE e.show_id IN ({marks}) ORDER BY IFNULL(e.aired, '9999'), e.id", ids):
+        out.setdefault(_promotion_of(aired), []).append((eid, name, who, aired))
+    return out
+
+
+def _common_values(conn, ids):
+    """{field: value as stored} of the owner's values most of these titles share (the first seen on a tie)."""
+    counts = {}
+    marks = ",".join("?" * len(ids))
+    for field, value in conn.execute(f"SELECT field, value FROM title_values WHERE title_id IN ({marks}) "
+                                     "ORDER BY title_id", ids):
+        counts.setdefault(field, {}).setdefault(value, 0)
+        counts[field][value] += 1
+    return {f: max(vs, key=vs.get) for f, vs in counts.items() if f != "wikipedia_link"}
+
+
+def _group_wrestling(conn):
+    stamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    old = _wrestling_titles(conn)
+    if not old:
+        return
+    nights = _wrestling_nights(conn)
+    marks = ",".join("?" * len(old))
+    values = _common_values(conn, old)
+    event_kind = conn.execute("SELECT id FROM title_kinds WHERE name = 'event'").fetchone()[0]
+    hand = conn.execute("SELECT id FROM value_sources WHERE name = 'hand'").fetchone()[0]
+    hand_link = conn.execute("SELECT id FROM value_sources WHERE name = 'hand-link'").fetchone()[0]
+    first = conn.execute(f"SELECT MIN(requested_at), MAX(requested_via) FROM titles WHERE id IN ({marks})", old).fetchone()
+    form = conn.execute(f"SELECT format_id, format_source_id FROM events WHERE title_id IN ({marks}) "
+                        "AND format_id IS NOT NULL LIMIT 1", old).fetchone() or (None, None)
+    for name, key, _start, _end in _PROMOTIONS:
+        mine = nights.get(name)
+        if not mine:
+            continue
+        row = conn.execute("SELECT id FROM titles WHERE key = ?", (key,)).fetchone()
+        if row is None:
+            year = min((int(a[:4]) for *_x, a in mine if a), default=None)
+            tid = conn.execute(
+                "INSERT INTO titles (key, kind_id, name, year, language, origin, requested_at, requested_as, "
+                "requested_via, resolve_version, wikipedia_link) VALUES (?, ?, ?, ?, 'English', 'requested', ?, ?, ?, "
+                "'1', ?)", (key, event_kind, name, year, first[0], name.lower(), first[1], _PROMOTION_LINK)).lastrowid
+            conn.execute("INSERT INTO events (title_id, format_id, format_source_id) VALUES (?, ?, ?)", (tid, *form))
+        else:
+            tid = row[0]
+        for field, value in values.items():
+            conn.execute("INSERT OR IGNORE INTO title_values (title_id, field, value, source_id, set_at, note) "
+                         "VALUES (?, ?, ?, ?, ?, ?)", (tid, field, value, hand_link, stamp,
+                                                       "carried over from the separate wrestling events"))
+        conn.execute("INSERT OR REPLACE INTO title_values (title_id, field, value, source_id, set_at, note) "
+                     "VALUES (?, 'wikipedia_link', ?, ?, ?, ?)", (tid, json.dumps(_PROMOTION_LINK), hand, stamp,
+                                                                  "the promotion's page, not one found by its name"))
+        for eid, *_rest in mine:
+            conn.execute("UPDATE episodes SET show_id = ?, season_number = 1, episode_number = ? WHERE id = ?",
+                         (tid, -100000 - eid, eid))
+            conn.execute("UPDATE copies SET title_id = ?, season_number = 1 WHERE episode_id = ?", (tid, eid))
+            conn.execute("UPDATE owner_requests SET title_id = ? WHERE copy_id IN "
+                         "(SELECT id FROM copies WHERE episode_id = ?)", (tid, eid))
+        # every night of the title numbered by date (held ones too), two passes so no two share a number
+        held = conn.execute("SELECT id FROM episodes WHERE show_id = ? ORDER BY IFNULL(aired, '9999'), id",
+                            (tid,)).fetchall()
+        for i, (eid,) in enumerate(held, 1):
+            conn.execute("UPDATE episodes SET episode_number = ? WHERE id = ?", (-i, eid))
+        conn.execute("UPDATE episodes SET episode_number = -episode_number WHERE show_id = ?", (tid,))
+    conn.execute(f"UPDATE owner_requests SET title_id = NULL WHERE title_id IN ({marks})", old)   # (kept as history)
+    for table in ("title_values", "title_genres", "title_countries", "title_dayparts", "title_seasonal", "events"):
+        if table in tables(conn):
+            conn.execute(f"DELETE FROM {table} WHERE title_id IN ({marks})", old)
+    left = conn.execute(f"SELECT (SELECT COUNT(*) FROM episodes WHERE show_id IN ({marks})) + "
+                        f"(SELECT COUNT(*) FROM copies WHERE title_id IN ({marks}))", old + old).fetchone()[0]
+    if left:   # (the migration's transaction rolls back)
+        raise RuntimeError(f"{left} episodes or copies were left on the old wrestling titles: nothing changed")
+    conn.execute(f"DELETE FROM titles WHERE id IN ({marks})", old)
+
+
+def _group_wrestling_plan(conn):
+    nights = _wrestling_nights(conn)
+    if not nights:
+        return "No separate wrestling events are held: nothing to group."
+    old = sorted({n for ns in nights.values() for _e, n, _w, _a in ns})
+    eids = [e for ns in nights.values() for e, *_r in ns]
+    copies_n = conn.execute(f"SELECT COUNT(*) FROM copies WHERE episode_id IN ({','.join('?' * len(eids))})",
+                            eids).fetchone()[0]
+    groups = " and ".join(f"{name} ({len(nights[name])} nights)" for name, *_r in _PROMOTIONS if name in nights)
+    lines = [f"{len(old)} wrestling events become {groups}: {len(eids)} episodes and {copies_n} copies move, keeping "
+             f"their ids, numbered by date. The {len(old)} old titles, their labels, values and Wikipedia links go "
+             f"({', '.join(old)}). Each new title takes the owner's values most of the old ones had, and "
+             f"{_PROMOTION_LINK} as its Wikipedia link (the owner's). Run `tag` on WWF and WWE, then `schedule`. "
+             "Undone by restoring the backup.", "", "Title: night as it was -> as it will be (a sample):"]
+    for name, *_r in _PROMOTIONS:
+        ns = nights.get(name, [])
+        for _e, was, who, aired in (ns if len(ns) <= 6 else ns[:3] + ns[-2:]):
+            lines.append(f"  {was}: {who} ({aired})  ->  {name}: {who}")
+    return "\n".join(lines)
+
+
+# ---------- migration 27: event files renamed after their event as it is now ----------
+# Migration 25 named each event file after its event as it was then ("SummerSlam"); migration 26 moved those nights to
+# WWF and WWE but left the files' names, so the cards still said "SummerSlam". Every file added by link to an event
+# (method hand-link, its live copies all on one event's one episode) is named again from its event and episode as
+# stored now, as link_request.file_names names a new one; a file already named so is left alone. Undone by restoring
+# the backup.
+
+_EVENT_FILE_NAMES = """
+SELECT mf.id, mf.file_name, mf.title, mf.chapters, MIN(t.name), MIN(e.title)
+FROM media_files mf
+JOIN copies c ON c.media_file_id = mf.id AND c.replaced_by IS NULL
+JOIN titles t ON t.id = c.title_id
+JOIN title_kinds k ON k.id = t.kind_id
+JOIN match_methods m ON m.id = c.method_id
+LEFT JOIN episodes e ON e.id = c.episode_id
+GROUP BY mf.id
+HAVING MIN(k.name) = 'event' AND MAX(k.name) = 'event' AND MIN(m.name) = 'hand-link' AND MAX(m.name) = 'hand-link'
+   AND COUNT(DISTINCT c.title_id) = 1 AND COUNT(DISTINCT IFNULL(c.episode_id, -1)) = 1
+ORDER BY MIN(t.name), MIN(e.aired), mf.id
+"""
+
+
+def _stale_event_files(conn):
+    """[(file id, file name, (title, chapters) as stored, (title, chapters) wanted)] for the event files to rename."""
+    out = []
+    for fid, file_name, title, chapters, name, who in conn.execute(_EVENT_FILE_NAMES):
+        wanted = [{"at": 0, "title": name, **({"episode": who} if who else {})}]
+        held = json.loads(chapters) if chapters else []
+        if (title, held) != (name, wanted):
+            out.append((fid, file_name, (title, held), (name, wanted)))
+    return out
+
+
+def _rename_event_files(conn):
+    for fid, _file, _was, (name, chapters) in _stale_event_files(conn):
+        conn.execute("UPDATE media_files SET title = ?, chapters = ? WHERE id = ?",
+                     (name, json.dumps(chapters, ensure_ascii=False), fid))
+
+
+def _rename_event_files_plan(conn):
+    found = _stale_event_files(conn)
+    lines = [f"{len(found)} event files added by link carry a name their event no longer has; each is named again "
+             "from its event and episode as stored now (the cards and the guide read it). Nothing else changes. Run "
+             "`schedule` afterwards. Undone by restoring the backup.", "", "A sample (file: was -> will be):"]
+    for _fid, file_name, (title, held), (name, wanted) in found[:4] + found[-3:] if len(found) > 7 else found:
+        lines.append(f"  {file_name}: {title!r} {json.dumps(held, ensure_ascii=False)}  ->  "
+                     f"{name!r} {json.dumps(wanted, ensure_ascii=False)}")
+    return "\n".join(lines)
+
+
 MIGRATIONS = [
-    Migration(1,"the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
+    Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     # The additive schema-column migrations (2, 3, 4) run first, before any back-fill that reads those columns: for
     # any prefix applied in order to a fresh migration-1 database, every column a later migration reads already
     # exists. Migration 6's checks back-fill reads titles through store.titles.TITLE_SELECT, which selects
@@ -559,7 +744,11 @@ MIGRATIONS = [
     Migration(24, "move the after-watershed, soaps and news lists into title_values", changes_data=True),
     Migration(25, "name event files by the event and who played (they showed blank on the cards and guide)",
               _name_event_files, changes_data=True, plan=_name_event_files_plan),
-    # Migration(26, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(26, "group the wrestling events under their promotion, WWF then WWE, each night an episode",
+              _group_wrestling, changes_data=True, plan=_group_wrestling_plan),
+    Migration(27, "event files renamed after their event and episode as stored now (WWF, WWE)", _rename_event_files,
+              changes_data=True, plan=_rename_event_files_plan),
+    # Migration(28, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

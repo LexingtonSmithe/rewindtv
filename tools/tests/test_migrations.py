@@ -191,7 +191,7 @@ def test_a_database_at_migration_8_gains_the_wrong_reason_column(tmp_path):
     assert "wrong_reason" not in columns(raw, "copies")
     raw.close()
     # 9, 10 and 15 change no data; 14 (the views rebuilt) waits for --yes after its plan
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [9, 10, *range(14, 26)]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [9, 10, *range(14, 28)]
     with sqlite3.connect(old) as conn:
         assert "wrong_reason" in columns(conn, "copies")
         assert 9 in migrations.applied(conn)
@@ -243,7 +243,7 @@ def test_a_database_built_before_migration_9_stops_counting_copies_marked_wrong(
     with sqlite3.connect(old) as conn:   # the plan changed nothing
         assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (1,)
 
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [*range(14, 26)]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [*range(14, 28)]
     with sqlite3.connect(old) as conn:
         assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (0,)
         assert conn.execute("SELECT episodes_available FROM season_figures").fetchall() == [(0,)]
@@ -295,6 +295,107 @@ def test_migration_25_names_event_files_by_the_event_and_who_played(built):
     assert files[named] == ("Kept as it is", "[]") and files[show] == (None, "[]")
 
 
+def test_migration_26_groups_the_wrestling_events_under_wwf_then_wwe(built):
+    """Each pay-per-view was its own event: its nights move to WWF (before the rename on 6 May 2002) or WWE, keeping
+    their copies and the owner's requests, numbered by date; the old titles go; football is left alone."""
+    conn = sqlite3.connect(built, isolation_level=None)
+    conn.execute("DELETE FROM schema_migrations WHERE number IN (26, 27)")
+    event =conn.execute("SELECT id FROM title_kinds WHERE name = 'event'").fetchone()[0]
+    link = conn.execute("SELECT id FROM value_sources WHERE name = 'hand-link'").fetchone()[0]
+
+    def title(key, name, genre, rating):
+        tid = conn.execute("INSERT INTO titles (key, name, kind_id, origin, requested_at, resolve_version, "
+                           "wikipedia_link) VALUES (?, ?, ?, 'requested', '2026-11-10', '1', 'https://wrong')",
+                           (key, name, event)).lastrowid
+        conn.execute("INSERT INTO events (title_id) VALUES (?)", (tid,))
+        conn.execute("INSERT INTO title_genres (title_id, genre_id, role, source_id, sort) VALUES "
+                     "(?, (SELECT id FROM genres WHERE name = ?), 'genre', ?, 0)", (tid, genre, link))
+        conn.execute("INSERT INTO title_values (title_id, field, value, source_id, set_at) VALUES "
+                     "(?, 'rating', ?, ?, 'then')", (tid, json.dumps(rating), link))
+        return tid
+
+    def night(tid, who, aired):
+        ep = conn.execute("INSERT INTO episodes (show_id, season_number, episode_number, title, aired) VALUES "
+                          "(?, 1, (SELECT IFNULL(MAX(episode_number), 0) + 1 FROM episodes WHERE show_id = ?), ?, ?)",
+                          (tid, tid, who, aired)).lastrowid
+        item = conn.execute("INSERT INTO archive_items (identifier, status) VALUES (?, 'ok')", (who,)).lastrowid
+        media = conn.execute("INSERT INTO media_files (item_id, file_name, key, kind_id) VALUES "
+                             "(?, 'n.mp4', ?, (SELECT MIN(id) FROM media_kinds))", (item, who)).lastrowid
+        copy = conn.execute("INSERT INTO copies (media_file_id, title_id, episode_id, method_id, placed_at, "
+                            "place_version) VALUES (?, ?, ?, (SELECT MIN(id) FROM match_methods), 'then', '1')",
+                            (media, tid, ep)).lastrowid
+        conn.execute("INSERT INTO owner_requests (made_at, via_id, request, title_id, copy_id, outcome) VALUES "
+                     "('then', (SELECT MIN(id) FROM request_sources), '{}', ?, ?, 'added')", (tid, copy))
+        return copy
+
+    slam = title("event:summerslam", "SummerSlam", "Pro Wrestling", "12")
+    later = night(slam, "SummerSlam 2005", "2005-08-21")
+    first = night(slam, "SummerSlam 2001", "2001-08-19")
+    lash = title("event:backlash", "Backlash", "Pro Wrestling", "12")
+    middle = night(lash, "Backlash 2002", "2002-04-21")
+    cup = title("event:fa-cup-final", "FA Cup Final", "Football", "U")
+    night(cup, "Arsenal vs Chelsea", "2002-05-04")
+    conn.close()
+
+    out = io.StringIO()
+    assert migrations.migrate_schema(built, out=out) == []   # waits for --yes, showing the plan
+    assert "2 wrestling events become WWF (2 nights) and WWE (1 nights)" in out.getvalue()
+    assert "SummerSlam: SummerSlam 2001 (2001-08-19)  ->  WWF: SummerSlam 2001" in out.getvalue()
+    assert migrations.migrate_schema(built, yes=True, out=io.StringIO()) == [26, 27]
+    with sqlite3.connect(built) as conn:
+        names = {k: n for k, n in conn.execute("SELECT key, name FROM titles")}
+        assert names == {"event:wwf": "WWF", "event:wwe": "WWE", "event:fa-cup-final": "FA Cup Final"}
+        eps = conn.execute("SELECT t.name, e.episode_number, e.title FROM episodes e JOIN titles t ON t.id = e.show_id "
+                           "WHERE t.key LIKE 'event:ww%' ORDER BY t.name, e.episode_number").fetchall()
+        assert eps == [("WWE", 1, "SummerSlam 2005"), ("WWF", 1, "SummerSlam 2001"), ("WWF", 2, "Backlash 2002")]
+        on = dict(conn.execute("SELECT c.id, t.key FROM copies c JOIN titles t ON t.id = c.title_id"))
+        assert (on[first], on[middle], on[later]) == ("event:wwf", "event:wwf", "event:wwe")
+        asked = dict(conn.execute("SELECT r.copy_id, t.key FROM owner_requests r JOIN titles t ON t.id = r.title_id"))
+        assert asked[first] == "event:wwf" and asked[later] == "event:wwe"
+        wwf = dict(conn.execute("SELECT v.field, v.value FROM title_values v JOIN titles t ON t.id = v.title_id "
+                                "WHERE t.key = 'event:wwf'"))
+        assert wwf == {"rating": '"12"', "wikipedia_link": '"https://en.wikipedia.org/wiki/WWE"'}
+        assert conn.execute("SELECT COUNT(*) FROM events").fetchone() == (3,)
+
+
+def test_migration_27_renames_event_files_after_their_event_as_it_is_now(built):
+    """A file added by link to an event carries the name it had (migration 25's "SummerSlam"): named again from the
+    event and episode as stored now. A file named so already, and a file placed some other way, are left alone."""
+    conn = sqlite3.connect(built, isolation_level=None)
+    conn.execute("DELETE FROM schema_migrations WHERE number = 27")
+    tid = conn.execute("INSERT INTO titles (key, name, kind_id, resolve_version) VALUES ('event:wwf', 'WWF', "
+                       "(SELECT id FROM title_kinds WHERE name = 'event'), '1')").lastrowid
+    conn.execute("INSERT INTO events (title_id) VALUES (?)", (tid,))
+
+    def night(number, who, title, chapters, method):
+        ep = conn.execute("INSERT INTO episodes (show_id, season_number, episode_number, title) VALUES (?, 1, ?, ?)",
+                          (tid, number, who)).lastrowid
+        item = conn.execute("INSERT INTO archive_items (identifier, status) VALUES (?, 'ok')", (who,)).lastrowid
+        media = conn.execute("INSERT INTO media_files (item_id, file_name, key, kind_id, title, chapters) VALUES "
+                             "(?, 'n.mp4', ?, (SELECT MIN(id) FROM media_kinds), ?, ?)",
+                             (item, who, title, json.dumps(chapters))).lastrowid
+        conn.execute("INSERT INTO copies (media_file_id, title_id, episode_id, method_id, placed_at, place_version) "
+                     "VALUES (?, ?, ?, (SELECT id FROM match_methods WHERE name = ?), 'then', '1')",
+                     (media, tid, ep, method))
+        return media
+
+    stale = night(1, "SummerSlam 2001", "SummerSlam", [{"at": 0, "title": "SummerSlam", "episode": "SummerSlam 2001"}],
+                  "hand-link")
+    right = [{"at": 0, "title": "WWF", "episode": "Backlash 1999"}]
+    named = night(2, "Backlash 1999", "WWF", right, "hand-link")
+    crawled = night(3, "Royal Rumble 1990", "Royal Rumble 1990 (VHS)", [], "title")
+    conn.close()
+
+    out = io.StringIO()
+    assert migrations.migrate_schema(built, show_plan=True, out=out) == []
+    assert "1 event files added by link" in out.getvalue()
+    assert migrations.migrate_schema(built, yes=True, out=io.StringIO()) == [27]
+    with sqlite3.connect(built) as conn:
+        files = {i: (t, json.loads(c)) for i, t, c in conn.execute("SELECT id, title, chapters FROM media_files")}
+    assert files[stale] == ("WWF", [{"at": 0, "title": "WWF", "episode": "SummerSlam 2001"}])
+    assert files[named] == ("WWF", right) and files[crawled] == ("Royal Rumble 1990 (VHS)", [])
+
+
 def at_migration_14(tmp_path):
     """A database recorded up to migration 14, with one show and one film in it."""
     old = tmp_path / "old.db"
@@ -322,7 +423,7 @@ def test_migration_15_adds_the_link_request_schema_and_changes_nothing_stored(tm
     events table, owner_requests, and episodes allowed on an event. Additive (only 18, the move after it, waits for
     --yes)."""
     old = at_migration_14(tmp_path)
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [*range(15, 26)]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [*range(15, 28)]
     with sqlite3.connect(old) as conn:
         assert 15 in migrations.applied(conn)
         assert conn.execute("SELECT 1 FROM title_kinds WHERE name = 'event'").fetchone()

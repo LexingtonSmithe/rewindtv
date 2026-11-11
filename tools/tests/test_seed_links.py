@@ -26,8 +26,8 @@ def db_with_titles(tmp_path, monkeypatch):
     # and 9 (copies.wrong_reason) are recorded too, so only 7 is left pending — this fixture tests the seed in
     # isolation, with no copies to consolidate.
     # (10, 11: Wikipedia entries; 13: siblings; 14: views; 15: link requests; 16: run guards; 17-19: values; 20: items;
-    # 21, 22: upload excludes; 23, 24: the hand lists; 25: event files named)
-    for n in [1, 2, 3, 4, 5, 6, *range(8, 26)]:
+    # 21, 22: upload excludes; 23, 24: the hand lists; 25: event files named; 26: wrestling grouped; 27: event files renamed)
+    for n in [1, 2, 3, 4, 5, 6, *range(8, 28)]:
         raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
     raw.execute("ALTER TABLE media_files ADD COLUMN language TEXT")           # migration 3
     raw.execute("ALTER TABLE media_files ADD COLUMN language_mismatch TEXT")  # migration 3
