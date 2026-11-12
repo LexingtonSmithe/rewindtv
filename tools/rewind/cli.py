@@ -1,5 +1,5 @@
 """The command line: request, tag, enrich, link-check, loudness, viewer-reports, site, data-reports, schedule,
-import-legacy, migrate-schema, backoffice, backup. See the package docstring."""
+import-legacy, migrate-schema, backoffice, backup, vhs-schedule. See the package docstring."""
 import argparse
 import sys
 from pathlib import Path
@@ -55,6 +55,7 @@ def main(argv=None):
     s.add_argument("--film-seed", type=int, help="repeat a run's film order (default: a fresh shuffle every run)")
     s.add_argument("--channel", type=int, choices=sorted(ON_AIR.values()), help="just this channel number")
     s.add_argument("--profile", choices=all_profile_ids(), help="just this profile (default: every one)")
+    sub.add_parser("vhs-schedule", help="plan the video shop's weekly shelves and write its data (web/public/vhs/)")
     en = sub.add_parser("enrich", help="find one missing piece (an episode summary, a title summary, a Wikipedia link) "
                                        "for exactly the titles on a list (see data-reports enrichment-gaps)")
     en.add_argument("list", type=Path, help="a flat list of names (the request-list format)")
@@ -133,6 +134,9 @@ def run_command(args):
     elif args.cmd == "backup":
         from .services import backup
         backup.run(keep=args.keep)
+    elif args.cmd == "vhs-schedule":
+        from .services import vhs_schedule
+        vhs_schedule.run()
     else:
         from .services import schedule
         schedule.schedule_all(args.seed, args.channel, args.profile, args.film_seed)

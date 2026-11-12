@@ -264,6 +264,28 @@ def _upload_excludes(conn):
         note       TEXT) STRICT""")
 
 
+def _rewind_video(conn):
+    """rewind-video design 2: the video shop's tables, both empty. `trailers` holds a trailer file and the film it
+    advertises (with no foreign key to `titles`: a trailer's film is matched to a held title by TMDB id when it's
+    read, so deleting a title never trips over it); `vhs_shelves` the weeks planned, by title key for the same
+    reason (a shelved film that's later retired leaves its past weeks as they were)."""
+    conn.execute("INSERT OR IGNORE INTO media_kinds (name, sort) VALUES ('trailer', 5)")
+    conn.execute("""CREATE TABLE trailers (
+        media_file_id INTEGER PRIMARY KEY REFERENCES media_files (id),
+        film_tmdb_id  INTEGER,
+        film_name     TEXT NOT NULL CHECK (length(trim(film_name)) > 0),
+        film_year     INTEGER NOT NULL,
+        rating_id     INTEGER NOT NULL REFERENCES ratings (id),
+        rating_source TEXT NOT NULL CHECK (rating_source IN ('title', 'tmdb-gb', 'tmdb-us', 'unknown'))) STRICT""")
+    conn.execute("""CREATE TABLE vhs_shelves (
+        week_start TEXT NOT NULL,
+        rating_id  INTEGER NOT NULL REFERENCES ratings (id),
+        position   INTEGER NOT NULL CHECK (position >= 0),
+        title_key  TEXT NOT NULL CHECK (length(trim(title_key)) > 0),
+        cycle      INTEGER NOT NULL CHECK (cycle >= 0),
+        PRIMARY KEY (week_start, rating_id, position)) STRICT""")
+
+
 def _after_watershed(conn):
     """retire-hand-lists R1, R4.1: the owner's "made for after the watershed" as one of a title's values. SQLite can't
     change a CHECK, so the table is rebuilt with the wider list and its rows copied across unchanged (as 19 did)."""
@@ -748,7 +770,8 @@ MIGRATIONS = [
               _group_wrestling, changes_data=True, plan=_group_wrestling_plan),
     Migration(27, "event files renamed after their event and episode as stored now (WWF, WWE)", _rename_event_files,
               changes_data=True, plan=_rename_event_files_plan),
-    # Migration(28, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(28, "Rewind Video: the trailer kind, trailers and vhs_shelves (the video shop's weeks)", _rewind_video),
+    # Migration(29, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

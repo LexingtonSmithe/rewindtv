@@ -78,6 +78,12 @@ def _panel(title, episode, media):
     return info
 
 
+def panel_info(title, episode, media):
+    """`PanelInfo` for one programme, for a reader outside the plan (the video shop's boxes, rewind-video design 6):
+    the same fields and fallbacks the schedule writes."""
+    return _panel(title, episode, media)
+
+
 def _set(info, key, value):
     """Set only a value that's there: an absent field is left off `PanelInfo` (R1.3)."""
     if value is not None:

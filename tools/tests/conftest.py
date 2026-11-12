@@ -65,6 +65,10 @@ def nothing_written_outside(tmp_path, monkeypatch):
     monkeypatch.setattr(enrich, "NOT_FOUND_FILE", tmp_path / "reports" / "enrich_not_found.txt")
     monkeypatch.setattr(enrich, "HELD_FILE", tmp_path / "reports" / "enrich_held.txt")
     monkeypatch.setattr(enrich, "TIMINGS_FILE", tmp_path / "reports" / "enrich_timings.tsv")
+    # the video shop's data (web/public/vhs/) and its report
+    from rewind.services import vhs_schedule
+    monkeypatch.setattr(vhs_schedule, "OUT", tmp_path / "public" / "vhs")
+    monkeypatch.setattr(vhs_schedule, "REPORT", tmp_path / "function_reports" / "vhs_schedule.txt")
     # uploads.json, read only by migration 22's move: each test's own (absent unless the test writes it), not the real one
     from rewind.library.steps import upload_excludes_import
     monkeypatch.setattr(upload_excludes_import, "UPLOADS_JSON", tmp_path / "uploads.json")

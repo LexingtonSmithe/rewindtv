@@ -549,6 +549,24 @@ The owner's requests are rows in `owner_requests`, not files in git, so the whol
   reason's count and outcome, then each report (channel, video time, report time). It filters to 1, 3, 7 or all
   days. The data goes in as JSON with `<` escaped and is rendered with `textContent`: titles come from archive.org.
 
+## Rewind Video, the video shop (spec `.kiro/specs/rewind-video/`)
+
+A video shop beside the TV: a shelf of 15 films a week (3 each of U, PG, 12, 15, 18), new every Friday at 00:00 UK
+time, the same for everyone; a viewer rents one and watches it on a VCR at their own pace. Separate from the profiles.
+
+- `python -I tools/catalogue.py vhs-schedule` (`services/vhs_schedule.py`, `library/vhs.py`) plans the weeks into
+  `vhs_shelves` (migration 28; owner `store/vhs_shelves.py`) and writes `web/public/vhs/` (`shelves.json`,
+  `films.json`, `preroll.json`; not committed). Each rating's films are a shuffled queue worked through 3 a week, so
+  every film is shown once a cycle (18s come round about every 27 weeks, 15s every 106); **a week that has begun is
+  never changed**, later weeks are planned again each run (new films join the end of their queue, a film with no
+  playable copy leaves; one on a week begun shows "Out of stock"). Weeks are kept by title key, not id.
+- UK time is worked out in `library/vhs` (`friday_start`), not `zoneinfo`: there's no `tzdata` on this machine.
+- The pre-roll pool: single British adverts (10–90s, up to 40 a year), **Looney Tunes** cartoons from before 1985 of
+  10 minutes or less (`PREROLL_CARTOONS`, by title key; owner's choice: Looney Tunes only), and trailers (phase 2:
+  the `trailers` table, owner `store/trailers.py`, empty until the `trailers` service exists). The page chooses a
+  tape's pre-roll at rent time: trailers for films from the film's year to 5 years on, rated no higher than the film,
+  up to 3; a cartoon when none suit; adverts suitable for children before a U or PG film.
+
 ## Open issues and ideas
 
 - **To do: serve titles from an endpoint rather than static files, before the catalogue outgrows them.** Each

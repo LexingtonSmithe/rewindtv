@@ -183,6 +183,7 @@ python -I tools/catalogue.py schedule                    # write web/public/sche
 python -I tools/catalogue.py viewer-reports              # pull viewer reports, act on them, write reports/function_reports/reports.html
 python -I tools/catalogue.py backoffice                  # the back office: add a title by name or by link (see How it works)
 python -I tools/catalogue.py backup [--keep N]           # a checked copy of the whole database (REWIND_BACKUP_DIR)
+python -I tools/catalogue.py vhs-schedule               # plan Rewind Video's weekly shelves, write web/public/vhs/
 ```
 
 `crawl`, `match` and `programmes` are retired: titles come in by `request`, one at a time, each finished (resolved,

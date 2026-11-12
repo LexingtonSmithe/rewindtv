@@ -76,6 +76,8 @@ F2_OWNERS = {
     "caches.py": {"web_cache"},
     "viewer_reports.py": {"viewer_reports"},
     "wikipedia.py": {"wikipedia_entries"},
+    "trailers.py": {"trailers"},
+    "vhs_shelves.py": {"vhs_shelves"},
 }
 # schema.py builds (and seeds) a new file; import_legacy.py fills a new file once, until the legacy store is retired.
 F2_BUILDERS = {"schema.py", "import_legacy.py", "migrations.py"}
