@@ -30,11 +30,23 @@ def pending_reports():
 
 def handle_report(n, outcome):
     """Record what was done about report `n`."""
+    handle_reports([n], outcome)
+
+
+def handle_reports(numbers, outcome):
+    """Record what was done about each of these reports (the owner resolving them together); those already dealt with
+    are left as they were. Returns the numbers marked."""
+    marked = []
     with transaction() as conn:
-        conn.execute("UPDATE viewer_reports SET outcome = ?, handled = ? WHERE n = ?", (outcome, now(), n))
+        for n in numbers:
+            if conn.execute("UPDATE viewer_reports SET outcome = ?, handled = ? WHERE n = ? AND handled IS NULL",
+                            (outcome, now(), int(n))).rowcount:
+                marked.append(int(n))
+    return marked
 
 
 def all_reports():
-    """Every report kept, each with what was done about it (`outcome`, None while pending)."""
-    return [{**json.loads(d), "outcome": outcome}
-            for d, outcome in connection().execute("SELECT data, outcome FROM viewer_reports ORDER BY n")]
+    """Every report kept, each with what was done about it (`outcome` and when, `handled`; both None while open)."""
+    return [{**json.loads(d), "outcome": outcome, "handled": handled}
+            for d, outcome, handled in connection().execute(
+                "SELECT data, outcome, handled FROM viewer_reports ORDER BY n")]

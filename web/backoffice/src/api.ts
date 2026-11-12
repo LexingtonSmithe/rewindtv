@@ -166,3 +166,81 @@ export const postExclude = (
 /** Lift an exclude: later searches may find the upload again. */
 export const postExcludeLift = (identifier: string): Promise<{ identifier: string; lifted: boolean }> =>
   call('/api/exclude-lift', { identifier });
+
+/** One viewer's report, as kept: what they said, where and when, and what was done (null while open). */
+export interface ViewerReport {
+  n: number;
+  report: string;
+  said: string;
+  channel: number | null;
+  where: string;
+  at: number;
+  at_text: string;
+  when: string | null;
+  video: string;
+  outcome: string | null;
+  handled: string | null;
+}
+/** An upload's reports of one reason (Broken, NSFW…): how many are open, from how many viewers, the last outcome. */
+export interface ReportReason {
+  reason: string;
+  label: string;
+  open: number;
+  viewers: number;
+  latest: string | null;
+  outcome: string | null;
+  handled: string | null;
+  reports: ViewerReport[];
+}
+/** A copy of a reported file: the title and spot it plays as. */
+export interface ReportCopy {
+  id: number;
+  title_key: string;
+  title_name: string;
+  kind: string;
+  season: number | null;
+  episode: number | null;
+  episode_title: string | null;
+}
+/** An upload's file viewers reported, with what the store says of it now. */
+export interface ReportUpload {
+  id: string;
+  file: string;
+  title: string;
+  link: string;
+  duration: number;
+  marks: { held: boolean; broken: string | null; nsfw: boolean; lufs: number | null };
+  copies: ReportCopy[];
+  open: number;
+  latest: string;
+  /** The level measured here since the back office started, for "Set the level". */
+  measured: number | null;
+  reasons: ReportReason[];
+}
+export type Resolution = 'remove' | 'nsfw' | 'level' | 'wrong' | 'dismiss';
+export interface ResolveBody {
+  id: string;
+  file: string;
+  reason: string;
+  action: Resolution;
+  why: string | null;
+  copy_id: number | null;
+}
+export interface ResolveAnswer {
+  outcome: string;
+  resolved: number[];
+  revived: number[];
+  uploads: ReportUpload[];
+}
+/** Every upload viewers reported, open ones first. */
+export const getReports = (): Promise<{ uploads: ReportUpload[]; resolutions: Resolution[] }> => call('/api/reports');
+/** Pull the new reports from the site, as a job. */
+export const postReportsPull = (): Promise<JobStarted> => call('/api/reports-pull', {});
+/** Does archive.org serve the file, and is it as long as listed? A job; nothing written. */
+export const postReportCheck = (id: string, file: string): Promise<JobStarted> =>
+  call('/api/report-check', { id, file });
+/** Measure the file's sound around the moments reported, as a job; nothing written. */
+export const postReportMeasure = (id: string, file: string): Promise<JobStarted> =>
+  call('/api/report-measure', { id, file });
+/** Resolve one upload's open reports of one reason. */
+export const postReportResolve = (body: ResolveBody): Promise<ResolveAnswer> => call('/api/report-resolve', body);

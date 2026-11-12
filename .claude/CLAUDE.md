@@ -534,20 +534,18 @@ The owner's requests are rows in `owner_requests`, not files in git, so the whol
   `web/reports-schema.sql`, binding in `web/wrangler.toml`). It checks the Origin, a Cloudflare Turnstile token
   (site key in `web/.env`, `TURNSTILE_SECRET` as a Pages secret), the fields, per-sender limits (6 an hour, 20 a
   day, one per video), and a site-wide 1000 a day. Senders are a salted daily hash of the IP; no address is kept.
-- `python -I tools/catalogue.py reports` pulls new rows with wrangler and acts on each video's reports. The
-  automatic ones (any Broken detail, any NSFW detail, Quality: Sound) only go ahead once more than `AUTO_AFTER`
-  (10) different viewers have made that report of that video (a reason's details count together), counted over
-  every report kept. With fewer they're flagged "for your judgement". The
-  user asked for this so single reports can't be abused to empty the catalogue; don't lower it without asking. Broken is
-  checked (4xx or under 90% of its listed length) and then dropped through `"broken": {file: why}` in overrides.
-  NSFW adds `"nsfw": true`: never on a children's channel (`nsfw: false`, e.g. CBBC), night only elsewhere, never in a break.
-  Quality: Sound is measured again around the reported moments, and the level is raised if it's 1 dB or more louder
-  (the player only ever turns a video down, so other sound complaints come to no harm).
-  Everything else is left for the user to decide. Changes go into the database at once, so a `schedule` is
-  enough, without a crawl.
-- The tool writes `reports/function_reports/reports.html` from every report kept: uploads by total (most first), expanding to each
-  reason's count and outcome, then each report (channel, video time, report time). It filters to 1, 3, 7 or all
-  days. The data goes in as JSON with `<` escaped and is rendered with `textContent`: titles come from archive.org.
+- **No report changes anything on its own** (owner, 12 Nov 2026: the old automatic actions after `AUTO_AFTER` viewers
+  are gone, and so is `reports/function_reports/reports.html`). `python -I tools/catalogue.py viewer-reports` only pulls
+  new rows with wrangler and keeps them, open (`services/viewer_reports.pull_reports`).
+- **The back office's Reports page** (`reports.html`, `src/viewer-reports/page.ts`) is where they're reviewed and resolved:
+  every upload reported, open first, by reason, with its marks (removed, NSFW, level) and the copies it plays as;
+  filters Open / Resolved / All and a search. **Get new reports** (`POST /api/reports-pull`), **Check the file** and
+  **Measure the sound** (`/api/report-check`, `/api/report-measure`) are background jobs in the back office's queue and
+  write nothing; a measurement is kept in the server (`api._measured`) for **Set the level**. Resolving
+  (`POST /api/report-resolve`, `viewer_reports.resolve`, asked first Y/N) acts on one upload's open reports of one
+  reason: `remove` (file marked broken), `nsfw`, `level`, `wrong` (one chosen copy marked wrong, its spot revived,
+  logged to `copy_revives.tsv`) or `dismiss`; the change and the reports' outcome are one transaction. Then `schedule`
+  and deploy.
 
 ## Rewind Video, the video shop (spec `.kiro/specs/rewind-video/`)
 

@@ -856,6 +856,116 @@ def post_exclude_lift(body):
     return 200, {"identifier": identifier, "lifted": True}
 
 
+# ---------- viewers' reports (the Reports page) ----------
+
+_measured, _measured_lock = {}, threading.Lock()   # {(identifier, file): LUFS measured here}, for "Set the level"
+
+
+def _report_file(given):
+    """(identifier, file, None) for a request naming an upload's file, else (None, None, a 422 answer)."""
+    identifier, file_name = given.get("id"), given.get("file")
+    if not isinstance(identifier, str) or not identifier.strip() or not isinstance(file_name, str) or not file_name:
+        return None, None, problem("file", "say which upload's file")
+    return identifier.strip(), file_name, None
+
+
+def get_reports(query):
+    """Every upload viewers reported, open ones first (`viewer_reports.review`), each with the level measured here
+    since the back office started, if any (`measured`)."""
+    uploads = viewer_reports.review()
+    with _measured_lock:
+        for u in uploads:
+            u["measured"] = _measured.get((u["id"], u["file"]))
+    return 200, {"uploads": uploads, "resolutions": list(viewer_reports.RESOLUTIONS)}
+
+
+def post_reports_pull(body):
+    """Pull the reports made since the last one kept, from the site (wrangler, up to a few minutes), as a background
+    job queued like a search. Nothing is changed by them: they wait, open, for the owner."""
+    def work(job):
+        job.say("Getting new reports from the site")
+        try:
+            pulled = viewer_reports.pull()
+        except viewer_reports.PullFailed as e:
+            raise Refused(str(e)) from None
+        job.say("Done")
+        return {"pulled": pulled}
+
+    return _start_job("pull viewers' reports", work, "New viewers' reports")
+
+
+def post_report_check(body):
+    """`{id, file}`: does archive.org serve the file, and is it as long as listed? A background job (network);
+    nothing is written."""
+    identifier, file_name, refused = _report_file(body)
+    if refused:
+        return refused
+
+    def work(job):
+        job.say(f"Checking {identifier}/{file_name}")
+        try:
+            return viewer_reports.check_file(identifier, file_name)
+        except viewer_reports.Unresolvable as e:
+            raise Refused(str(e)) from None
+
+    return _start_job(f"check {identifier}/{file_name}", work, f"Check {file_name}")
+
+
+def post_report_measure(body):
+    """`{id, file}`: measure the file's sound around the moments reported (ffmpeg), as a background job; the reading is
+    kept here for "Set the level", and nothing is written."""
+    identifier, file_name, refused = _report_file(body)
+    if refused:
+        return refused
+
+    def work(job):
+        job.say(f"Measuring the sound of {identifier}/{file_name}")
+        try:
+            got = viewer_reports.measure(identifier, file_name)
+        except viewer_reports.Unresolvable as e:
+            raise Refused(str(e)) from None
+        if got["lufs"] is not None:
+            with _measured_lock:
+                _measured[(identifier, file_name)] = got["lufs"]
+        return got
+
+    return _start_job(f"measure {identifier}/{file_name}", work, f"Measure {file_name}")
+
+
+def post_report_resolve(body):
+    """`{id, file, reason, action, why, copy_id}`: resolve one upload's open reports of one reason (`action` one of
+    viewer_reports.RESOLUTIONS; `level` takes the level measured here). The change and the reports' outcome are one
+    transaction; 422 by field for one that can't be made. Answers the outcome and every upload as it is now."""
+    identifier, file_name, refused = _report_file(body)
+    if refused:
+        return refused
+    how = body.get("action")
+    copy_id = body.get("copy_id")
+    if copy_id is not None and (isinstance(copy_id, bool) or not isinstance(copy_id, int)):
+        return problem("copy_id", "choose one of the file's copies")
+    why = body.get("why")
+    if why is not None and not isinstance(why, str):
+        return problem("why", "say why in words")
+    refused = _schema_command_running()
+    if refused:
+        return refused
+    with _measured_lock:
+        lufs = _measured.get((identifier, file_name))
+    try:
+        with _saving:
+            done = viewer_reports.resolve(identifier, file_name, body.get("reason"), how, why=why, copy_id=copy_id,
+                                          lufs=lufs)
+    except viewer_reports.Unresolvable as e:
+        return problem(e.field, str(e))
+    if how == "level":
+        with _measured_lock:
+            _measured.pop((identifier, file_name), None)
+    if how in ("remove", "wrong"):
+        with _previews_lock:
+            _previews.clear()   # (what's held has changed)
+    return 200, {**done, "uploads": get_reports({})[1]["uploads"]}
+
+
 ROUTES = {
     ("GET", "/api/lookups"): get_lookups,
     ("GET", "/api/item"): get_item,
@@ -883,4 +993,9 @@ ROUTES = {
     ("GET", "/api/exclude-copies"): get_exclude_copies,
     ("POST", "/api/exclude"): post_exclude,
     ("POST", "/api/exclude-lift"): post_exclude_lift,
+    ("GET", "/api/reports"): get_reports,
+    ("POST", "/api/reports-pull"): post_reports_pull,
+    ("POST", "/api/report-check"): post_report_check,
+    ("POST", "/api/report-measure"): post_report_measure,
+    ("POST", "/api/report-resolve"): post_report_resolve,
 }

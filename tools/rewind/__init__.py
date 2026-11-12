@@ -16,8 +16,8 @@
                                                  check the due video links (never confirmed, or older than
                                                  RECHECK_DAYS); a 4xx drops one, three failures drop one
     python -I tools/catalogue.py loudness [LIST] measure files with loudness_check false (by hand; needs ffmpeg)
-    python -I tools/catalogue.py viewer-reports  pull viewers' reports from the site, act on them (marks go on the
-                                                 files in the database) and write reports/function_reports/reports.html
+    python -I tools/catalogue.py viewer-reports  pull viewers' reports from the site and keep them; review and resolve
+                                                 them on the back office's Reports page (nothing changes by itself)
     python -I tools/catalogue.py site            the catalogue page's data (web/public/catalogue.json, titles/)
     python -I tools/catalogue.py data-reports NAME
                                                  matches | tags | missing | enrichment-gaps, from the database alone ->

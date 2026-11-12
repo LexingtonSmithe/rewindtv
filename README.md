@@ -30,7 +30,7 @@ tools/          Python: builds the catalogue from archive.org and Wikipedia, and
 catalogue/      in git, hand-owned inputs only (tools never write here): lists/ (favourites and the
                 hand programmes), profiles/ (each profile's version 2 channels: preset_0_profile.json … preset_5_profile.json, preset_0
                 being Classic), requests.txt and request_recurring.txt (the request command's acquisition lists)
-reports/        (not committed) function_reports/ (what a service wrote after it acted: reports.html, the request
+reports/        (not committed) function_reports/ (what a service wrote after it acted: the request
                 timings, unresolved and resolved-check names, the import report) and user_reports/ (matches.md,
                 tags.md and missing.md)
 web/            the site: Vite + TypeScript, five pages
@@ -155,8 +155,8 @@ are kept in `sessionStorage`, so they last while moving between pages, and a ref
 sound, freezes, never loads, errors), Incorrect data (title, description, tags, rating), Quality (sound, image,
 data), NSFW (nudity, swearing, gore, horror) and Site (player, controls, navigation, profiles). Each tab can
 report a video once, and the button then says "Reported :)". Reports don't change anything
-on the site by themselves: they're pulled and dealt with when `reports` is run (see [Viewer reports](#viewer-reports)),
-and changes go out with the next schedule.
+on the site by themselves: they're pulled and resolved by hand on the back office's Reports page (see
+[Viewer reports](#viewer-reports)), and changes go out with the next schedule.
 
 **Playback.** archive.org can take 20s to answer and 10s more to seek, so the player asks for the file from the
 right point, aims ahead by how long seeks have been taking, and closes small gaps by holding the picture or
@@ -180,7 +180,7 @@ python -I tools/catalogue.py loudness [LIST]             # measure files not yet
 python -I tools/catalogue.py site                        # write the catalogue page's data (web/public/catalogue.json)
 python -I tools/catalogue.py data-reports NAME           # matches | tags | missing | enrichment-gaps (--field) -> reports/user_reports/NAME.md and .txt
 python -I tools/catalogue.py schedule                    # write web/public/schedules/<id>/ for every profile
-python -I tools/catalogue.py viewer-reports              # pull viewer reports, act on them, write reports/function_reports/reports.html
+python -I tools/catalogue.py viewer-reports              # pull viewer reports and keep them (resolve them on the back office's Reports page)
 python -I tools/catalogue.py backoffice                  # the back office: add a title by name or by link (see How it works)
 python -I tools/catalogue.py backup [--keep N]           # a checked copy of the whole database (REWIND_BACKUP_DIR)
 python -I tools/catalogue.py vhs-schedule               # plan Rewind Video's weekly shelves, write web/public/vhs/
@@ -324,40 +324,27 @@ npx wrangler pages secret put TURNSTILE_SECRET --project-name rewindtv    # the 
 npx wrangler pages secret put REPORT_SALT --project-name rewindtv         # optional: any long random string
 ```
 
-To check them, run `python -I tools/catalogue.py viewer-reports` (`--no-pull` to skip fetching). It pulls new reports with
-wrangler and goes through each video's. Broken, NSFW and Quality: Sound only happen automatically once more than 10
-different viewers have made that report of that video, counting every report kept, so one person can't empty the
-catalogue (`AUTO_AFTER` in `tools/rewind/reports.py`). With fewer, they're flagged on the page for your judgement and
-looked at again as more come in. Once past the threshold:
+Nothing changes because of a report on its own (owner, 12 Nov 2026: the automatic actions after ten viewers are
+gone). `python -I tools/catalogue.py viewer-reports`, or **Get new reports** on the back office's **Reports** page,
+pulls the new ones with wrangler and keeps them, open. The Reports page lists every upload reported, open ones first,
+by reason (Broken, Incorrect data, Quality, NSFW, Site), each report with its channel, a link to the moment in the
+video, and when; filters Open, Resolved or All, and a search. For each upload you can first:
 
-| Report | What happens |
+- **Check the file**: does archive.org serve it, and is it at least 90% of its listed length? (Nothing is written.)
+- **Measure the sound**: the loudest of samples around the moments reported. (Nothing is written until you set it.)
+
+Then resolve one upload's open reports of one reason, asked first (Y/N), the change and the reports' outcome in one
+transaction:
+
+| Resolution | What it does |
 |---|---|
-| Broken (any) | Checked. If archive.org turns the file away or it's under 90% of its listed length, the file is marked broken in the database. If it plays, it's left for you. |
-| NSFW (any) | Tagged `"nsfw": true`: never on a children's channel (`nsfw: false`, e.g. CBBC), night only elsewhere, never in a break |
-| Quality: Sound | Measured again around the reported moments. If it's 1 dB or more louder than on file, its level is updated so the player turns it down |
-| Incorrect data, Quality: Image or Data, Site | Left for you to decide |
+| Remove the file | Marked broken in the database: every copy of it stops playing |
+| Mark NSFW | Never on a children's channel (`nsfw: false`, e.g. CBBC), night only elsewhere, never in a break |
+| Set the level | Keeps the level just measured, so the player turns it down |
+| Mark the copy wrong | One copy of the file (you choose which, if it plays for several titles) is wrong for its title; its spot's displaced copies are revived |
+| Dismiss | Nothing changes; the reports are closed with your note |
 
-A reason's details count together: six viewers reporting NSFW: Nudity and five NSFW: Swearing make eleven.
-
-A check that can't be made this time (archive.org being slow) waits for the next run. Changes go into the database
-at once, so `schedule` then deploy is enough, without a crawl. `reports/function_reports/reports.html` lists every report kept, by
-upload with its total, opening to each reason's count and outcome and then each report. It filters to the last 1,
-3 or 7 days, or all.
-
-A shortcut: a `reports` function in your PowerShell profile (`notepad $PROFILE`) runs it from any folder and opens
-the page.
-
-```powershell
-function reports {
-    param([switch]$NoPull, [switch]$NoOpen)
-    $project = 'C:\path\to\rewindtv'
-    Push-Location $project
-    try {
-        python -I tools/catalogue.py viewer-reports $(if ($NoPull) { '--no-pull' })
-        if ($LASTEXITCODE -eq 0 -and -not $NoOpen) { Invoke-Item "$project\reports\function_reports\reports.html" }
-    } finally { Pop-Location }
-}
-```
+Run `schedule` then deploy for a change to go out.
 
 ## Reports
 
@@ -393,8 +380,7 @@ marked *re-feedable* are request lists: edit them, then pass them to a command a
 | `enrich_held.txt` | Titles that already had the field: the stored value, which is kept, shown beside the one found | `enrich` |
 | `enrich_timings.tsv` | How long each title took | `enrich` |
 | `loudness.md` | A summary of the last loudness run | `loudness` |
-| `reports.html` | Viewers' reports by upload: counts, outcomes, each report; filters to 1, 3, 7 or all days | `viewer-reports` |
-| `copy_revives.tsv` | Copies brought back when a copy was marked wrong, so each revive can be undone by id | `mark-wrong`, and `viewer-reports` when it drops a copy |
+| `copy_revives.tsv` | Copies brought back when a copy was marked wrong, so each revive can be undone by id | `mark-wrong`, and the Reports page's "Mark the copy wrong" |
 | `consolidate_displaced.tsv` | Copies displaced when a spot's extra copies were consolidated, so the change can be undone by id | `migrate-schema` (the consolidation migration) |
 | `import_legacy.md` | What the import from the old database brought across | `import-legacy` |
 

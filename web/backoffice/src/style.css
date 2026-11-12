@@ -569,3 +569,20 @@ ol.queue li.running {
   opacity: 0.6;
   font-style: italic;
 }
+
+/* The Reports page: an upload's reports by reason, and the buttons that resolve them (the one the reason most often
+   wants filled, the rest outlined). */
+.report-upload h2 .note {
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.resolve .resolve-buttons button:not(.primary) {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.resolve input {
+  max-width: 30rem;
+}

@@ -38,10 +38,8 @@ def main(argv=None):
     ld = sub.add_parser("loudness", help="measure the loudness of files not yet measured, for levelling the volume "
                                          "(needs ffmpeg; run by hand)")
     ld.add_argument("list", type=Path, nargs="?", help="a flat list of names: only their titles' copies")
-    r = sub.add_parser("viewer-reports", help="pull viewers' reports from the site, act on them, and write the "
-                                              "reports page")
-    r.add_argument("--no-pull", action="store_true", help="just deal with reports already pulled")
-    r.add_argument("--out", type=Path, help="where the page goes (default: reports/function_reports/reports.html)")
+    sub.add_parser("viewer-reports", help="pull viewers' reports from the site and keep them (review and resolve "
+                                          "them on the back office's Reports page)")
     sub.add_parser("site", help="write the catalogue page's data (web/public/catalogue.json and titles/)")
     dr = sub.add_parser("data-reports", help="answer a named question about the catalogue from the database "
                                              "(reports/user_reports/<name>.md and .txt); no name lists them")
@@ -120,7 +118,7 @@ def run_command(args):
         loudness.run(path_arg(args.list) if args.list else None)
     elif args.cmd == "viewer-reports":
         from .services import viewer_reports
-        viewer_reports.process_reports(not args.no_pull, path_arg(args.out) if args.out else None)
+        viewer_reports.pull_reports()
     elif args.cmd == "mark-wrong":
         from .services import viewer_reports
         viewer_reports.mark_wrong(args.copy_id, args.reason)
