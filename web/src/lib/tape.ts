@@ -43,7 +43,6 @@ export interface CartoonPiece extends VhsCopy {
   year: number;
   rating: Rating;
   show: string;
-  name?: string;
 }
 export interface TrailerPiece extends VhsCopy {
   year: number;
@@ -116,6 +115,9 @@ export function chooseTrailers(film: VhsFilm, pool: readonly TrailerPiece[], rng
   return shuffled(fit, rng).slice(0, MAX_TRAILERS);
 }
 
+/** What the box panel calls a cartoon: by its show alone, not the upload's own rough name (owner, 12 Nov 2026). */
+export const cartoonText = (c: CartoonPiece): string => `Pre-show cartoon: ${c.show}`;
+
 /** A cartoon in the trailers' place, rated no higher than the film (R5.8), or none. */
 export function chooseCartoon(film: VhsFilm, pool: readonly CartoonPiece[], rng: () => number): CartoonPiece | null {
   const fit = pool.filter((c) => fitsRating(c.rating, film.rating));
@@ -181,7 +183,7 @@ export function makeTape(
   for (const t of trailers) play('trailer', t, `Trailer: ${t.film}`);
   if (!trailers.length) {
     const cartoon = chooseCartoon(film, pool.cartoons, rng);
-    if (cartoon) play('cartoon', cartoon, cartoon.name ? `${cartoon.show}: ${cartoon.name}` : cartoon.show);
+    if (cartoon) play('cartoon', cartoon, cartoonText(cartoon));
   }
   for (const a of chooseAdverts(film, pool.adverts, rng)) play('advert', a, 'Advertisement');
   add({ kind: 'card', length: CARD_LENGTH, text: FEATURE_TEXT });

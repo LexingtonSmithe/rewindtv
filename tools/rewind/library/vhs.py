@@ -199,7 +199,8 @@ def cartoon_pool(titles, found, items, loudness):
     """The cartoons a tape gets when no trailer suits (R5.8): copies of PREROLL_CARTOONS from before 1985 that play
     and run 10 minutes or less, with their effective rating. An episode's best copy is one cartoon; a copy put to no
     episode (most of Looney Tunes': shorts the listing doesn't name as the upload does) is a cartoon of its own, dated
-    by the title's year and rated as the title."""
+    by the title's year and rated as the title. A cartoon goes by its show alone: the uploads' own names are too
+    rough to show (owner, 12 Nov 2026)."""
     out = []
     for t in titles:
         if t["key"] not in PREROLL_CARTOONS:
@@ -208,27 +209,22 @@ def cartoon_pool(titles, found, items, loudness):
         for e in t.get("episodes", []):
             year = int(e["aired"][:4]) if e.get("aired") else t.get("year")
             item = media_for(by_episode.get((e["season"], e["number"]), []), items)
-            piece = _cartoon(t, item, year, effective_rating(e, t), e.get("title"), loudness)
+            piece = _cartoon(t, item, year, effective_rating(e, t), loudness)
             if piece:
                 out.append(piece)
         for c in ranked(by_episode.get((None, None), [])):
-            item = items.get(c["item"])
-            name = (item or {}).get("title") or (item or {}).get("item_title")
-            piece = _cartoon(t, item, t.get("year"), t.get("rating"), name, loudness)
+            piece = _cartoon(t, items.get(c["item"]), t.get("year"), t.get("rating"), loudness)
             if piece:
                 out.append(piece)
     return out
 
 
-def _cartoon(title, item, year, rating, name, loudness):
+def _cartoon(title, item, year, rating, loudness):
     """One cartoon for the pool, or None if it doesn't qualify (R5.8)."""
     if (item is None or year is None or year >= CARTOONS_BEFORE or not rating
             or not 0 < (item.get("duration") or 0) <= CARTOON_LONGEST):
         return None
-    piece = {**_piece(item, loudness), "rating": rating, "year": year, "show": title["name"]}
-    if name:
-        piece["name"] = name
-    return piece
+    return {**_piece(item, loudness), "rating": rating, "year": year, "show": title["name"]}
 
 
 def trailer_pool(trailers, loudness):

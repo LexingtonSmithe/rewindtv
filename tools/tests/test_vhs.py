@@ -190,8 +190,7 @@ def test_cartoons_are_looney_tunes_before_1985_of_ten_minutes_or_less_that_play(
              "tvmaze:9": {(1, 1): [{"item": "lt1", "playable": True}]}}
     other = {**looney(eps), "key": "tvmaze:9", "name": "Popeye"}
     pool = vhs.cartoon_pool([looney(eps), other], found, items, {})
-    assert pool == [{"id": "lt1", "file": "a.mp4", "length": 420, "rating": "U", "year": 1950, "show": "Looney Tunes",
-                     "name": "Short 1"}]
+    assert pool == [{"id": "lt1", "file": "a.mp4", "length": 420, "rating": "U", "year": 1950, "show": "Looney Tunes"}]
 
 
 def test_each_looney_tunes_copy_on_no_episode_is_a_cartoon_of_its_own():
@@ -202,8 +201,9 @@ def test_each_looney_tunes_copy_on_no_episode_is_a_cartoon_of_its_own():
     found = {"tvmaze:4533": {(None, None): [{"item": k, "playable": items[k]["playable"], "score": None}
                                             for k in items]}}
     pool = vhs.cartoon_pool([looney([])], found, items, {})
-    assert sorted((p["id"], p["year"], p["rating"], p["name"]) for p in pool) == [
-        ("a", 1929, "U", "Short a"), ("b", 1929, "U", "Short b")]
+    assert sorted((p["id"], p["year"], p["rating"], p["show"]) for p in pool) == [
+        ("a", 1929, "U", "Looney Tunes"), ("b", 1929, "U", "Looney Tunes")]
+    assert all("name" not in p for p in pool)   # (the uploads' own names are too rough to show)
 
 
 # ---------- the service (design 6) ----------

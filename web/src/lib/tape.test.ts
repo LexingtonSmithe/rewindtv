@@ -54,7 +54,6 @@ const cartoon = (id: string, rating: CartoonPiece['rating'] = 'U'): CartoonPiece
   year: 1950,
   rating,
   show: 'Looney Tunes',
-  name: `Short ${id}`,
 });
 const advert = (id: string, year: number, children = true): AdvertPiece => ({
   id,
@@ -146,6 +145,8 @@ describe('a tape', () => {
       'card',
       'film',
     ]);
+    // Named by its show, never the upload's own title
+    expect(makeTape(film(), pool({ cartoons }), first).pieces[1]!.text).toBe('Pre-show cartoon: Looney Tunes');
     const withTrailer = makeTape(film(), pool({ cartoons, trailers: [trailer('Jaws', 1992, 'U')] }), first);
     expect(withTrailer.pieces.some((p) => p.kind === 'cartoon')).toBe(false);
   });

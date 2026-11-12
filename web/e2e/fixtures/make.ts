@@ -882,7 +882,6 @@ function videoShop(): void {
         year: 1953,
         rating: 'U',
         show: 'Looney Tunes',
-        name: 'Duck Amuck',
       },
     ],
     trailers: [],
