@@ -570,7 +570,7 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
   "Rented"/"Out of stock" cases and a snack reminder; a box's back opens beneath its shelf, Rent) and
   **`vhs.html`** (the VCR: `src/vhs/deck.ts` plays the tape piece by piece with one `<video>`; ◀◀ 5m, ◀ 30s, 30s ▶,
   5m ▶▶ behind scan lines; Rewind; Eject, as big square buttons on one row; Eject asks "Be kind, rewind!" and only
-  takes the tape out, then **Return tape to store** at the foot of P301 takes it back). The rental lives in `localStorage` (`rewind.vhs`,
+  takes the tape out, then **Return tape to store** at the foot of P301 takes it back). With a tape out, `video.html` goes straight to the VCR. The rental lives in `localStorage` (`rewind.vhs`,
   `lib/rental.ts`): one tape out, and a tape returned unrewound keeps its place for next time.
 - Report Issue on the VCR sends **profile `vhs`, channel 0** (no D1 change); `parseReport` only allows the two
   together, and `viewer-reports` names them "VHS".

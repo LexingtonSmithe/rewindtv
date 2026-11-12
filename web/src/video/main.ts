@@ -165,6 +165,12 @@ async function openShop(): Promise<void> {
   drawShelves(week, films);
 }
 
-startClock();
-headerMenu();
-void openShop();
+// With a tape out, the place to be is the VCR (owner, 12 Nov 2026): the shop is for choosing a tape, which comes once
+// it's back. `replace`, so Back doesn't bounce between the two.
+if (load().out) {
+  location.replace('vhs.html');
+} else {
+  startClock();
+  headerMenu();
+  void openShop();
+}
