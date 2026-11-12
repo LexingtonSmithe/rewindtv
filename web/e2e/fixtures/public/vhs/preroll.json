@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "loudness_target": -29,
+ "adverts": [
+  {
+   "id": "e2e-advert-1991",
+   "file": "Advert.mp4",
+   "length": 30,
+   "year": 1991,
+   "children": true
+  }
+ ],
+ "cartoons": [
+  {
+   "id": "e2e-looney-duck-amuck",
+   "file": "Duck Amuck.mp4",
+   "length": 420,
+   "year": 1953,
+   "rating": "U",
+   "show": "Looney Tunes",
+   "name": "Duck Amuck"
+  }
+ ],
+ "trailers": []
+}

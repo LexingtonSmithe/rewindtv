@@ -9,6 +9,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { PanelInfo } from '../../src/lib/panel.ts';
 import type { Chapter, Media, ScheduleFile } from '../../src/lib/schedule.ts';
+import type { Preroll, Rating, VhsFilm, Week } from '../../src/lib/tape.ts';
 import { type Episode, type Title, type TitleSummary, nameKey } from '../../src/lib/titles.ts';
 
 const DAY = 86400;
@@ -826,12 +827,79 @@ function catalogue(): void {
   write(join(PUBLIC, 'catalogue.json'), { titles });
 }
 
+// ---------- Rewind Video: vhs/shelves.json, films.json and preroll.json ----------
+// Two weeks, either side of the tests' clock (Thursday 1 January 2026, 20:10): the week begun on Friday 26 December,
+// and the next from Friday 2 January. Nothing ever plays: archive.org answers 404.
+
+function vhsFilm(slug: string, name: string, year: number, rating: Rating, extra: Partial<VhsFilm> = {}): VhsFilm {
+  const key = `film:e2e-${slug}`;
+  const copy = { id: `e2e-${slug}`, file: `${name}.mp4`, length: 5400, lufs: -23 };
+  const info: PanelInfo = {
+    kind: 'film',
+    show: name,
+    year,
+    rating,
+    tags: extra.genres ?? [],
+    archive: { id: copy.id },
+    ...(extra.ratingEstimated ? { ratingEstimated: true } : {}),
+  };
+  return { key, name, year, rating, runtime: 90, summary: `${name}, on tape.`, copy, info, ...extra };
+}
+
+function videoShop(): void {
+  const films = [
+    vhsFilm('toy-story', 'Toy Story', 1995, 'U', { genres: ['Animation', 'Family'], countries: ['US'] }),
+    vhsFilm('babe', 'Babe', 1995, 'U'),
+    vhsFilm('hook', 'Hook', 1991, 'PG', { genres: ['Adventure'] }),
+    vhsFilm('jumanji', 'Jumanji', 1995, 'PG', { ratingEstimated: true }),
+    vhsFilm('goldeneye', 'GoldenEye', 1995, '12'),
+    vhsFilm('heat', 'Heat', 1995, '15'),
+    vhsFilm('alien', 'Alien', 1979, '18', { copy: null, info: undefined }),
+    vhsFilm('the-fugitive', 'The Fugitive', 1993, '12'),
+  ];
+  const weeks: Week[] = [
+    {
+      start: '2025-12-26T00:00:00Z',
+      films: {
+        U: ['film:e2e-toy-story', 'film:e2e-babe'],
+        PG: ['film:e2e-hook', 'film:e2e-jumanji'],
+        '12': ['film:e2e-goldeneye'],
+        '15': ['film:e2e-heat'],
+        '18': ['film:e2e-alien'],
+      },
+      out_of_stock: ['film:e2e-alien'],
+    },
+    { start: '2026-01-02T00:00:00Z', films: { '12': ['film:e2e-the-fugitive'] }, out_of_stock: [] },
+  ];
+  const preroll: Preroll = {
+    loudness_target: -29,
+    adverts: [{ id: 'e2e-advert-1991', file: 'Advert.mp4', length: 30, year: 1991, children: true }],
+    cartoons: [
+      {
+        id: 'e2e-looney-duck-amuck',
+        file: 'Duck Amuck.mp4',
+        length: 420,
+        year: 1953,
+        rating: 'U',
+        show: 'Looney Tunes',
+        name: 'Duck Amuck',
+      },
+    ],
+    trailers: [],
+  };
+  write(join(PUBLIC, 'vhs', 'shelves.json'), { version: 1, weeks });
+  write(join(PUBLIC, 'vhs', 'films.json'), { version: 1, films });
+  write(join(PUBLIC, 'vhs', 'preroll.json'), { version: 1, ...preroll });
+}
+
 rmSync(OUT, { recursive: true, force: true });
 rmSync(join(PUBLIC, 'titles'), { recursive: true, force: true });
+rmSync(join(PUBLIC, 'vhs'), { recursive: true, force: true });
 classic();
 oneFilm();
 shortYears();
 onlyAds();
 lateNight();
 catalogue();
+videoShop();
 console.log(`Fixtures written to ${PUBLIC}`);

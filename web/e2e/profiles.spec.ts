@@ -18,7 +18,7 @@ test.describe('the profile menu', () => {
     ]);
     await expect(menu.locator('.menu-items button[aria-current]')).toHaveText('Classic');
     const tick = (name: string) =>
-      menu.getByRole('button', { name, exact: false }).evaluate((b) => getComputedStyle(b, '::before').content);
+      menu.getByRole('button', { name, exact: false }).evaluate((b) => getComputedStyle(b, '::after').content);
     expect(await tick('Classic')).toBe('"✓"');
     expect(await tick('Preset 1')).toBe('""');
   });

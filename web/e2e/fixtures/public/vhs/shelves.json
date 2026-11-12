@@ -1,0 +1,39 @@
+{
+ "version": 1,
+ "weeks": [
+  {
+   "start": "2025-12-26T00:00:00Z",
+   "films": {
+    "12": [
+     "film:e2e-goldeneye"
+    ],
+    "15": [
+     "film:e2e-heat"
+    ],
+    "18": [
+     "film:e2e-alien"
+    ],
+    "U": [
+     "film:e2e-toy-story",
+     "film:e2e-babe"
+    ],
+    "PG": [
+     "film:e2e-hook",
+     "film:e2e-jumanji"
+    ]
+   },
+   "out_of_stock": [
+    "film:e2e-alien"
+   ]
+  },
+  {
+   "start": "2026-01-02T00:00:00Z",
+   "films": {
+    "12": [
+     "film:e2e-the-fugitive"
+    ]
+   },
+   "out_of_stock": []
+  }
+ ]
+}

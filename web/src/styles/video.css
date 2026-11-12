@@ -4,7 +4,7 @@
   --cert-pg: var(--tt-yellow);
   --cert-12: #ff9a1f;
   --cert-15: #ff4fa0;
-  --cert-18: var(--tt-red);
+  --cert-18: #ff5a5a; /* lighter than teletext red, to read on black (4.5:1) in every theme */
   --shelf-wood: #5a3519;
   --shelf-edge: #8a5a2e;
   --box-bg: #111018;
@@ -144,8 +144,14 @@
   color: #000;
   background: var(--text);
 }
+/* Out of stock: greyed by colour, not opacity, so its words still read */
 .box.gone {
-  opacity: 0.55;
+  background: #0c0c12;
+}
+.box.gone .box-title,
+.box.gone .box-year,
+.box.gone .cert {
+  color: var(--text-dim);
 }
 .box.gone .box-vhs {
   background: var(--tt-red);

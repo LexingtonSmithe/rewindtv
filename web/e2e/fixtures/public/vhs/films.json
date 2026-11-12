@@ -1,0 +1,199 @@
+{
+ "version": 1,
+ "films": [
+  {
+   "key": "film:e2e-toy-story",
+   "name": "Toy Story",
+   "year": 1995,
+   "rating": "U",
+   "runtime": 90,
+   "summary": "Toy Story, on tape.",
+   "copy": {
+    "id": "e2e-toy-story",
+    "file": "Toy Story.mp4",
+    "length": 5400,
+    "lufs": -23
+   },
+   "info": {
+    "kind": "film",
+    "show": "Toy Story",
+    "year": 1995,
+    "rating": "U",
+    "tags": [
+     "Animation",
+     "Family"
+    ],
+    "archive": {
+     "id": "e2e-toy-story"
+    }
+   },
+   "genres": [
+    "Animation",
+    "Family"
+   ],
+   "countries": [
+    "US"
+   ]
+  },
+  {
+   "key": "film:e2e-babe",
+   "name": "Babe",
+   "year": 1995,
+   "rating": "U",
+   "runtime": 90,
+   "summary": "Babe, on tape.",
+   "copy": {
+    "id": "e2e-babe",
+    "file": "Babe.mp4",
+    "length": 5400,
+    "lufs": -23
+   },
+   "info": {
+    "kind": "film",
+    "show": "Babe",
+    "year": 1995,
+    "rating": "U",
+    "tags": [],
+    "archive": {
+     "id": "e2e-babe"
+    }
+   }
+  },
+  {
+   "key": "film:e2e-hook",
+   "name": "Hook",
+   "year": 1991,
+   "rating": "PG",
+   "runtime": 90,
+   "summary": "Hook, on tape.",
+   "copy": {
+    "id": "e2e-hook",
+    "file": "Hook.mp4",
+    "length": 5400,
+    "lufs": -23
+   },
+   "info": {
+    "kind": "film",
+    "show": "Hook",
+    "year": 1991,
+    "rating": "PG",
+    "tags": [
+     "Adventure"
+    ],
+    "archive": {
+     "id": "e2e-hook"
+    }
+   },
+   "genres": [
+    "Adventure"
+   ]
+  },
+  {
+   "key": "film:e2e-jumanji",
+   "name": "Jumanji",
+   "year": 1995,
+   "rating": "PG",
+   "runtime": 90,
+   "summary": "Jumanji, on tape.",
+   "copy": {
+    "id": "e2e-jumanji",
+    "file": "Jumanji.mp4",
+    "length": 5400,
+    "lufs": -23
+   },
+   "info": {
+    "kind": "film",
+    "show": "Jumanji",
+    "year": 1995,
+    "rating": "PG",
+    "tags": [],
+    "archive": {
+     "id": "e2e-jumanji"
+    },
+    "ratingEstimated": true
+   },
+   "ratingEstimated": true
+  },
+  {
+   "key": "film:e2e-goldeneye",
+   "name": "GoldenEye",
+   "year": 1995,
+   "rating": "12",
+   "runtime": 90,
+   "summary": "GoldenEye, on tape.",
+   "copy": {
+    "id": "e2e-goldeneye",
+    "file": "GoldenEye.mp4",
+    "length": 5400,
+    "lufs": -23
+   },
+   "info": {
+    "kind": "film",
+    "show": "GoldenEye",
+    "year": 1995,
+    "rating": "12",
+    "tags": [],
+    "archive": {
+     "id": "e2e-goldeneye"
+    }
+   }
+  },
+  {
+   "key": "film:e2e-heat",
+   "name": "Heat",
+   "year": 1995,
+   "rating": "15",
+   "runtime": 90,
+   "summary": "Heat, on tape.",
+   "copy": {
+    "id": "e2e-heat",
+    "file": "Heat.mp4",
+    "length": 5400,
+    "lufs": -23
+   },
+   "info": {
+    "kind": "film",
+    "show": "Heat",
+    "year": 1995,
+    "rating": "15",
+    "tags": [],
+    "archive": {
+     "id": "e2e-heat"
+    }
+   }
+  },
+  {
+   "key": "film:e2e-alien",
+   "name": "Alien",
+   "year": 1979,
+   "rating": "18",
+   "runtime": 90,
+   "summary": "Alien, on tape.",
+   "copy": null
+  },
+  {
+   "key": "film:e2e-the-fugitive",
+   "name": "The Fugitive",
+   "year": 1993,
+   "rating": "12",
+   "runtime": 90,
+   "summary": "The Fugitive, on tape.",
+   "copy": {
+    "id": "e2e-the-fugitive",
+    "file": "The Fugitive.mp4",
+    "length": 5400,
+    "lufs": -23
+   },
+   "info": {
+    "kind": "film",
+    "show": "The Fugitive",
+    "year": 1993,
+    "rating": "12",
+    "tags": [],
+    "archive": {
+     "id": "e2e-the-fugitive"
+    }
+   }
+  }
+ ]
+}

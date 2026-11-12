@@ -15,6 +15,8 @@ export const PAGES = [
   { name: 'Stats', path: '/stats.html', ready: '#channels tr' },
   { name: 'Customise', path: '/customise.html', ready: '#themes input' },
   { name: 'About', path: '/about.html', ready: '#rDay' },
+  { name: 'Rewind Video', path: '/video.html', ready: 'button.box' },
+  { name: 'VCR', path: '/vhs.html', ready: '#noTape' },
 ] as const;
 
 /** One line per failing node: rule, what's wrong and where, so a failure reads without the HTML report. */

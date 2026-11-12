@@ -29,3 +29,8 @@ What's on at 20:10 (day one):
 | `preset_2` | Desmond’s (ep 2)            | Drop the Dead Donkey    | No signal | No signal  | No signal |
 | `preset_3` | 1994 ITV Advert Compilation | BBC One Continuity 1990 | No signal | No signal  | No signal |
 | `preset_4` | Gladiators                  | No signal               | No signal | No signal  | No signal |
+
+**Rewind Video** (`public/vhs/`): two weeks of shelves either side of the tests' clock, the week begun Friday 26
+December 2025 (Toy Story, Babe, Hook, Jumanji with a guessed PG, GoldenEye, Heat, and Alien out of stock) and the
+next from Friday 2 January (The Fugitive alone); one Looney Tunes cartoon and one advert in the pre-roll pool, no
+trailers. A rented tape of Hook runs warning, cartoon, advert, feature card, film (`e2e/support/video.ts`).

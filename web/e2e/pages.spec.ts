@@ -29,7 +29,7 @@ test.describe('the Teletext menu', () => {
       'Customise',
       'About',
     ]);
-    await expect(page.locator('.nav > a')).toHaveText(['TV']);
+    await expect(page.locator('.nav > a')).toHaveText(['TV', 'Video']);
   });
 
   test('closes on a click elsewhere', async ({ page }) => {

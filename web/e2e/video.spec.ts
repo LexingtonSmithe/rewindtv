@@ -1,0 +1,236 @@
+// Rewind Video (rewind-video spec): the shop's shelves and boxes, renting, the VCR's deck, Eject and Return, and
+// Report Issue from the VCR. Against e2e/fixtures/public/vhs/ at Thursday 1 January 2026, 20:10: the week begun on
+// Friday 26 December. Nothing plays: archive.org answers 404, so every file on a tape fails.
+import { onLoop } from './support/clock';
+import { mockReports } from './support/report';
+import { expect, test } from './support/test';
+import { HOOK_FILM_AT, hookTape, rentals, shelf, withTapeOut } from './support/video';
+
+test.describe('the shop', () => {
+  test('has three shelves, U with PG, 12 with 15, and 18, each made up to ten boxes', async ({ page }) => {
+    await page.goto('/video.html');
+    await expect(page.locator('#shopWeek')).toHaveText("This week's tapes · New films every Friday");
+    await expect(page.locator('.shelf-sign')).toHaveText([
+      /U\s*PG\s*All the family/,
+      /12\s*15\s*Twelve and over/,
+      /18\s*Eighteen and over/,
+    ]);
+    for (const name of ['All the family', 'Twelve and over', 'Eighteen and over'])
+      await expect(shelf(page, name).locator('.box')).toHaveCount(10);
+    await expect(shelf(page, 'All the family').locator('button.box .box-title')).toHaveText([
+      'Toy Story',
+      'Babe',
+      'Hook',
+      'Jumanji',
+    ]);
+    await expect(shelf(page, 'Twelve and over').locator('button.box .box-title')).toHaveText(['GoldenEye', 'Heat']);
+    // The gaps: empty cases, and one snack reminder a shelf, none of them a control
+    await expect(shelf(page, 'Eighteen and over').locator('.box.snack')).toHaveCount(1);
+    await expect(page.locator('div.box').first()).not.toHaveRole('button');
+  });
+
+  test('a box opens its back, with the facts and Rent, and closes again', async ({ page }) => {
+    await page.goto('/video.html');
+    const box = page.getByRole('button', { name: /Jumanji/ });
+    await box.click();
+    await expect(box).toHaveAttribute('aria-expanded', 'true');
+    const back = shelf(page, 'All the family').locator('.back');
+    await expect(back.locator('h2')).toHaveText('Jumanji');
+    await expect(back.locator('.facts')).toHaveText('1995 · 90 mins · Rated PG*');
+    await expect(back.locator('.estimate-note')).toContainText('estimated');
+    await expect(back.getByRole('button', { name: 'Rent' })).toBeVisible();
+    await box.click();
+    await expect(back).toBeHidden();
+  });
+
+  test('a film out of stock can be looked at but not rented', async ({ page }) => {
+    await page.goto('/video.html');
+    await expect(page.getByRole('button', { name: /Alien/ })).toContainText('OUT OF STOCK');
+    await page.getByRole('button', { name: /Alien/ }).click();
+    const back = shelf(page, 'Eighteen and over').locator('.back');
+    await expect(back.locator('.state')).toHaveText('Out of stock');
+    await expect(back.getByRole('button', { name: 'Rent' })).toHaveCount(0);
+  });
+
+  test.describe('on Friday', () => {
+    test.use({ now: onLoop(0, 0, 1, 1) });
+    test('puts the new week’s tapes up', async ({ page }) => {
+      await page.goto('/video.html');
+      await expect(page.locator('button.box .box-title')).toHaveText(['The Fugitive']);
+    });
+  });
+
+  test('is shut when there are no shelves', async ({ page }) => {
+    await page.route('**/vhs/shelves.json', (route) => route.fulfill({ status: 404, body: '' }));
+    await page.goto('/video.html');
+    await expect(page.locator('#shopWeek')).toHaveText('The shop is shut. Back soon.');
+    await expect(page.locator('.box')).toHaveCount(0);
+  });
+
+  test('with a tape out, sends the viewer to the VCR', async ({ page }) => {
+    await withTapeOut(page, hookTape());
+    await page.goto('/video.html');
+    await expect(page).toHaveURL(/\/vhs\.html$/);
+  });
+});
+
+test.describe('renting', () => {
+  test('Rent puts the tape in the VCR: warning, the cartoon, an advert, the feature card, the film', async ({
+    page,
+  }) => {
+    await page.goto('/video.html');
+    await page.getByRole('button', { name: /Hook/ }).click();
+    await shelf(page, 'All the family').getByRole('button', { name: 'Rent' }).click();
+    await expect(page).toHaveURL(/\/vhs\.html$/);
+    await expect(page.locator('#nowMeta')).toHaveText('Hook (1991)');
+    await expect(page.locator('#returnBtn')).toBeDisabled();
+    const out = (await rentals(page)).out!;
+    expect(out.film).toBe('film:e2e-hook');
+    expect(out.pieces.map((p) => p.kind)).toEqual(['card', 'cartoon', 'advert', 'card', 'film']);
+    expect(out.position).toBe(0);
+  });
+});
+
+test.describe('the VCR', () => {
+  test('with no tape, says so and points to the shop', async ({ page }) => {
+    await page.goto('/vhs.html');
+    await expect(page.locator('#noTape')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Rent one from Rewind Video' })).toBeVisible();
+    await expect(page.locator('.controls.vcr .deck button')).toHaveCount(7);
+    for (const b of await page.locator('.controls.vcr .deck button').all()) await expect(b).toBeDisabled();
+    await expect(page.locator('#returnBtn')).toBeDisabled();
+    await expect(page.locator('#returnHint')).toHaveText('No tape out');
+  });
+
+  test('plays the tape on: the warning card, then each file in turn; a film that won’t play is chewed', async ({
+    page,
+    net,
+  }) => {
+    await withTapeOut(page, hookTape());
+    await page.goto('/vhs.html');
+    await page.locator('#insert').click();
+    await expect(page.locator('#tapeCardText')).toHaveText('WARNING');
+    await expect(page.locator('#deckOsd')).toHaveText('PLAY ▶');
+    await page.clock.runFor(20_000);
+    await expect(page.locator('#cardMsg')).toHaveText('This tape is chewed');
+    // Each in turn: the cartoon and the advert fail and are skipped; the film fails and stops the tape
+    expect([...new Set(net.archive)]).toEqual([
+      'https://archive.org/download/e2e-looney-duck-amuck/Duck%20Amuck.mp4',
+      'https://archive.org/download/e2e-advert-1991/Advert.mp4',
+      'https://archive.org/download/e2e-hook/Hook.mp4',
+    ]);
+  });
+
+  test('jumps add up behind the scan, and stop at the start', async ({ page }) => {
+    await withTapeOut(page, hookTape(600));
+    await page.goto('/vhs.html');
+    await expect(page.locator('#counter')).toHaveText('0:10:00');
+    await page.locator('#insert').click();
+    await page.clock.runFor(500);
+    await page.getByRole('button', { name: 'Forward 5 minutes' }).click();
+    await page.getByRole('button', { name: 'Forward 30 seconds' }).click();
+    await expect(page.locator('#scan')).toBeVisible();
+    await expect(page.locator('#scanSign')).toHaveText('▶▶ FF');
+    await page.clock.runFor(300);
+    await expect(page.locator('#counter')).toHaveText('0:15:30');
+    await page.clock.runFor(3000);
+    await page.keyboard.press('Shift+ArrowLeft');
+    await page.keyboard.press('Shift+ArrowLeft');
+    await page.keyboard.press('Shift+ArrowLeft');
+    await page.keyboard.press('Shift+ArrowLeft');
+    await expect(page.locator('#scanSign')).toHaveText('◀◀ REW');
+    await page.clock.runFor(300);
+    await expect(page.locator('#counter')).toHaveText('0:00:00');
+  });
+
+  test('Rewind runs the counter back to the start and waits there', async ({ page }) => {
+    await withTapeOut(page, hookTape(2400));
+    await page.goto('/vhs.html');
+    await page.getByRole('button', { name: 'Rewind to the start' }).click();
+    await expect(page.locator('#scanSign')).toHaveText('◀◀ REW');
+    await page.clock.runFor(4000);
+    await expect(page.locator('#counter')).toHaveText('0:00:00');
+    await expect(page.locator('#deckOsd')).toHaveText('PAUSE ❚❚');
+    await expect(page.locator('#tapeCardText')).toHaveText('WARNING');
+  });
+});
+
+test.describe('Eject and Return', () => {
+  test('Eject asks to be kind; ejected as it is, the tape keeps its place for next time', async ({ page }) => {
+    await withTapeOut(page, hookTape(600));
+    await page.goto('/vhs.html');
+    await page.getByRole('button', { name: 'Eject' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Be kind, rewind!' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Eject as it is' }).click();
+
+    await expect(page.locator('#tapeCardText')).toHaveText('TAPE EJECTED');
+    await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled();
+    await expect(page.locator('#returnHint')).toHaveText('Not rewound: it keeps your place');
+    await page.getByRole('button', { name: 'Return tape to store' }).click();
+
+    await expect(page).toHaveURL(/\/video\.html$/);
+    const kept = await rentals(page);
+    expect(kept.out).toBeNull();
+    expect(kept.shelf['film:e2e-hook']?.position).toBe(600);
+
+    // Renting it again picks up where it was left
+    await page.getByRole('button', { name: /Hook/ }).click();
+    await shelf(page, 'All the family').getByRole('button', { name: 'Rent' }).click();
+    await expect(page).toHaveURL(/\/vhs\.html$/);
+    await expect(page.locator('#counter')).toHaveText('0:10:00');
+  });
+
+  test('rewound first, the tape goes back afresh', async ({ page }) => {
+    await withTapeOut(page, hookTape(600));
+    await page.goto('/vhs.html');
+    await page.getByRole('button', { name: 'Eject' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Rewind' }).click();
+    await page.clock.runFor(3000);
+    await expect(page.locator('#tapeCardText')).toHaveText('TAPE EJECTED');
+    await expect(page.locator('#returnHint')).toHaveText('Rewound. Thank you!');
+    await page.getByRole('button', { name: 'Return tape to store' }).click();
+    await expect(page).toHaveURL(/\/video\.html$/);
+    expect(await rentals(page)).toEqual({ out: null, shelf: {} });
+  });
+
+  test('an ejected tape can go back in, and Keep watching leaves it in', async ({ page }) => {
+    await withTapeOut(page, hookTape(600));
+    await page.goto('/vhs.html');
+    await page.getByRole('button', { name: 'Eject' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Keep watching' }).click();
+    await expect(page.locator('#returnBtn')).toBeDisabled();
+
+    await page.getByRole('button', { name: 'Eject' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Eject as it is' }).click();
+    await page.getByRole('button', { name: 'Put the tape back in' }).click();
+    await expect(page.locator('#returnBtn')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
+    await expect(page.locator('#counter')).toHaveText('0:10:00');
+  });
+
+  test('a rewound tape ejects without asking', async ({ page }) => {
+    await withTapeOut(page, hookTape(0));
+    await page.goto('/vhs.html');
+    await page.keyboard.press('e');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.locator('#returnBtn')).toBeEnabled();
+  });
+});
+
+test.describe('Report Issue on the VCR', () => {
+  test('reports the file on screen as profile vhs, channel 0', async ({ page }) => {
+    const sent = await mockReports(page);
+    await withTapeOut(page, hookTape(HOOK_FILM_AT + 100));
+    await page.goto('/vhs.html');
+    await page.locator('#insert').click();
+    await expect(page.locator('#report')).toBeVisible();
+    await page.locator('#reportBtn').click();
+    await page.locator('#reportList button', { hasText: 'Broken' }).click();
+    await page.locator('#reportDetails button', { hasText: 'Never loads' }).click();
+    await expect(page.locator('#reportMsg')).toHaveText('Thank you');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.refused).toBeNull();
+    expect(sent[0]!.body).toMatchObject({ id: 'e2e-hook', file: 'Hook.mp4', profile: 'vhs', channel: 0 });
+  });
+});
