@@ -93,8 +93,10 @@ def slot(t, title=None, start=0.0, length=None, loudness=None):
         # Stamp the programme's PanelInfo onto each of its chapters, so the web panel reads `c.info` directly
         # (scheduler-rebuild R1.1). The chapters are copied so the shared crawl item is left untouched. A file with
         # no chapter listing (most films) gets one chapter for the whole file: without it the info was lost and the
-        # panel showed it as a break, with no archive.org link.
-        chapters = it.get("chapters") or [{"at": 0, "title": it.get("title") or ""}]
+        # panel showed it as a break, with no archive.org link. The guide names a programme by that chapter, so an
+        # upload with no title of its own (an event's added by link) takes its title's name: the World Cup's matches
+        # once went out nameless.
+        chapters = it.get("chapters") or [{"at": 0, "title": it.get("title") or info.get("show") or ""}]
         it["chapters"] = [{**c, "info": info} for c in chapters]
     if start:
         it["start"] = round(start, 2)

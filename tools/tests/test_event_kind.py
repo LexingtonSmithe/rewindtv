@@ -131,6 +131,10 @@ def test_an_event_reaches_preset_1s_sport_channel_through_the_plan_and_the_layou
                                                                            "argentina-v-england-1998.mp4"]
     laid = schedule.schedule({"items": items, "updated": None}, sport, titles=titles, copies=copies)
     assert any("1998 FIFA World Cup" in json.dumps(entry) for entry in laid["listing"])
+    # The matches' uploads have no title or chapters of their own: the guide still names them after the event
+    written = json.loads((schedule.profile_folder("preset_1") / "preset_1_schedule_1.json").read_text(encoding="utf-8"))
+    matches = [m for m in written["media"] if m["id"] != "closedown" and not m.get("break")]
+    assert matches and all(c["title"] == "1998 FIFA World Cup" for m in matches for c in m["chapters"])
 
 
 @pytest.mark.parametrize("name, takes", [("ITV", True), ("BBC One", False), ("CBBC", False)])

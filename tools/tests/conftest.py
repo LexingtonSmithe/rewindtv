@@ -65,6 +65,10 @@ def nothing_written_outside(tmp_path, monkeypatch):
     monkeypatch.setattr(enrich, "NOT_FOUND_FILE", tmp_path / "reports" / "enrich_not_found.txt")
     monkeypatch.setattr(enrich, "HELD_FILE", tmp_path / "reports" / "enrich_held.txt")
     monkeypatch.setattr(enrich, "TIMINGS_FILE", tmp_path / "reports" / "enrich_timings.tsv")
+    # the channels' schedules (web/public/schedules/): a test that lays a channel out once overwrote preset_1's
+    from rewind.services import schedule
+    monkeypatch.setattr(schedule, "SCHEDULES", tmp_path / "public" / "schedules")
+    monkeypatch.setattr(schedule, "ROOT", tmp_path)   # (it prints where it wrote, relative to this)
     # the video shop's data (web/public/vhs/) and its report
     from rewind.services import vhs_schedule
     monkeypatch.setattr(vhs_schedule, "OUT", tmp_path / "public" / "vhs")
