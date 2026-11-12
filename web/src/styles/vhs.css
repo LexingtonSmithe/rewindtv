@@ -108,15 +108,45 @@
   font-size: clamp(16px, 2.5vw, 24px);
 }
 
-/* ---------- the deck ---------- */
+/* ---------- the deck: big square buttons, every one on one row with the counter (under 860px, the buttons
+   take a full-width row of their own) ---------- */
+.controls.vcr {
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+.controls.vcr input[type='range'] {
+  width: 80px;
+  flex-shrink: 1;
+  min-width: 50px;
+}
 .controls.vcr .deck {
   display: flex;
-  gap: 4px;
+  gap: 6px;
+  margin-left: auto;
 }
 .controls.vcr .deck button {
-  background: #2a2a33;
-  min-width: 3.2em;
+  width: 64px;
+  height: 64px;
+  padding: 4px;
+  flex-direction: column;
   justify-content: center;
+  gap: 2px;
+  background: #2a2a33;
+  border-bottom: 4px solid #000;
+}
+.controls.vcr .deck button:active:not(:disabled) {
+  border-bottom-width: 1px;
+  transform: translateY(3px);
+}
+.controls.vcr .deck .sym {
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: -2px;
+}
+.controls.vcr .deck small {
+  font-size: var(--fs-tiny);
+  line-height: 1;
+  letter-spacing: 1px;
 }
 .controls.vcr #playPause {
   background: var(--tt-green);
@@ -132,16 +162,56 @@
   opacity: 0.4;
   cursor: default;
 }
-/* The tape counter, in the deck's green figures */
+/* The tape counter, in the deck's green figures, as tall as the buttons */
 .counter {
-  min-width: 6.5ch;
-  padding: 2px 8px;
-  font: var(--fs-lead) / 1 var(--font-display);
+  display: grid;
+  place-items: center;
+  height: 64px;
+  min-width: 7ch;
+  padding: 0 10px;
+  font: 34px / 1 var(--font-display);
   letter-spacing: 2px;
   color: #7cfc00;
   background: #020702;
   border: 1px solid #1d3a1d;
-  text-align: right;
+}
+
+/* Taking the tape back: a big button at the foot of the box, live only once the tape is ejected */
+.return-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+#returnBtn {
+  font: var(--fs-head) / 1 var(--font-display);
+  letter-spacing: 1px;
+  padding: 12px 28px;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  color: #000;
+  background: var(--tt-yellow);
+  border-bottom: 4px solid #8a8a00;
+}
+#returnBtn:hover:not(:disabled) {
+  background: var(--tt-cyan);
+}
+#returnBtn:focus-visible {
+  outline: 3px solid var(--tt-yellow);
+  outline-offset: 3px;
+}
+#returnBtn:disabled {
+  color: #555;
+  background: #1a1a1a;
+  border-bottom-color: #000;
+  cursor: default;
+}
+.return-row small {
+  font-size: var(--fs-small);
+  color: var(--text-dim);
 }
 
 /* ---------- P301 as the cassette box ---------- */
@@ -204,15 +274,28 @@
   background: var(--tt-green);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 860px) {
+  .controls.vcr {
+    flex-wrap: wrap;
+  }
   .controls.vcr .deck {
     order: 5;
     width: 100%;
-    justify-content: space-between;
+    margin-left: 0;
+    gap: 4px;
   }
   .controls.vcr .deck button {
     flex: 1;
+    width: auto;
     min-width: 0;
-    padding: 4px 6px;
+    height: 56px;
+  }
+  .controls.vcr .deck .sym {
+    font-size: 22px;
+  }
+  .counter {
+    height: 40px;
+    margin-left: auto;
+    font-size: 26px;
   }
 }

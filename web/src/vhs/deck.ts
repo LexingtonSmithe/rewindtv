@@ -9,7 +9,7 @@ import { PendingJump, SETTLE, scanSign } from './vcr';
 const LOAD_TIMEOUT = 45_000; // archive.org can take 20s to answer and as long again to seek into a big file
 const CARD_TICK = 250;
 
-export type DeckState = 'stopped' | 'playing' | 'paused' | 'scanning' | 'rewinding' | 'ended';
+export type DeckState = 'stopped' | 'playing' | 'paused' | 'scanning' | 'rewinding' | 'ended' | 'ejected';
 
 export class Deck {
   state: DeckState = 'stopped';
@@ -60,7 +60,8 @@ export class Deck {
   /** Where the tape is now (s, through the whole tape). */
   get position(): number {
     const piece = this.piece;
-    if (!piece || this.state === 'stopped' || this.state === 'ended') return this.tape.position;
+    if (!piece || this.state === 'stopped' || this.state === 'ended' || this.state === 'ejected')
+      return this.tape.position;
     if (piece.kind === 'card') return piece.start + this.cardOffset();
     return clamp(piece.start + (this.video.currentTime || 0), this.tape);
   }
@@ -80,7 +81,7 @@ export class Deck {
   }
 
   toggle(): void {
-    if (this.busy || this.state === 'ended') return; // (at the end of the tape: Rewind or Eject)
+    if (this.busy || this.state === 'ended' || this.state === 'ejected') return; // (at the end: Rewind or Eject)
     if (this.state === 'playing') this.pause();
     else if (this.state === 'stopped') this.start();
     else this.resume();
@@ -105,7 +106,7 @@ export class Deck {
 
   /** ◀◀ ◀ ▶ ▶▶ (R3.3): the jumps add up while the scan shows, then the deck seeks once they stop. */
   jump(by: number): void {
-    if (this.state === 'rewinding') return;
+    if (this.state === 'rewinding' || this.state === 'ejected') return;
     if (!this.busy) this.resumeAfter = this.state === 'playing' || this.state === 'stopped';
     const now = performance.now();
     this.shown = this.pending.press(this.tape, this.position, by, now);
@@ -122,7 +123,7 @@ export class Deck {
 
   /** Rewind to the start (R3.4): the counter runs back, then the tape waits on its first piece, paused. */
   rewindAll(): Promise<void> {
-    if (this.state === 'rewinding') return Promise.resolve();
+    if (this.state === 'rewinding' || this.state === 'ejected') return Promise.resolve();
     clearTimeout(this.settleTimer);
     this.pending.take();
     const from = this.busy ? (this.shown ?? this.position) : this.position;
@@ -144,6 +145,31 @@ export class Deck {
       };
       requestAnimationFrame(step);
     });
+  }
+
+  /** Take the tape out (R4.2): it stops where it is, ready to go back to the shop, or to go in again. */
+  eject(): void {
+    if (this.busy || this.state === 'ejected') return;
+    this.tape.position = this.position;
+    clearTimeout(this.loadTimer);
+    clearTimeout(this.settleTimer);
+    this.pending.take();
+    this.video.pause();
+    this.video.removeAttribute('src');
+    this.video.load();
+    this.index = -1;
+    this.tv.classList.remove('testcard-on');
+    this.card.hidden = false;
+    byId('tapeCardText').textContent = 'TAPE EJECTED';
+    this.endScan(true);
+    this.setState('ejected');
+  }
+
+  /** Put the ejected tape back in: it waits, paused, where it was taken out. */
+  insert(): void {
+    if (this.state !== 'ejected') return;
+    this.setState('stopped');
+    this.seek(this.tape.position, false);
   }
 
   updateVolume(): void {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rentals } from '../lib/rental';
 import type { Tape, VhsFilm } from '../lib/tape';
-import { estimateNote, factLine, rentState } from './shop';
+import { SHELF_SIZE, SHELVES, estimateNote, factLine, rentState, stockShelf } from './shop';
 
 const film = (over: Partial<VhsFilm> = {}): VhsFilm => ({
   key: 'film:hook',
@@ -47,5 +47,39 @@ describe('the back of the box', () => {
     expect(factLine(film({ ratingEstimated: true, runtime: undefined }))).toBe('1991 · Rated PG*');
     expect(estimateNote(film({ ratingEstimated: true }))).toContain('estimated');
     expect(estimateNote(film())).toBe('');
+  });
+});
+
+describe('the shelves', () => {
+  it('puts U with PG and 12 with 15, and 18 on its own (owner, 12 Nov 2026)', () => {
+    expect(SHELVES.map((s) => s.ratings)).toEqual([['U', 'PG'], ['12', '15'], ['18']]);
+  });
+
+  it('makes a shelf up with fillers, the films kept in their order', () => {
+    const films = ['a', 'b', 'c'];
+    const boxes = stockShelf(films, '2026-11-13T00:00:00Z:2');
+    expect(boxes).toHaveLength(SHELF_SIZE);
+    expect(boxes.flatMap((b) => ('film' in b ? [b.film] : []))).toEqual(films);
+  });
+
+  it('has one snack a shelf at most, the other gaps empty cases', () => {
+    const fillers = stockShelf(['a'], 'week').flatMap((b) => ('filler' in b ? [b.filler.kind] : []));
+    expect(fillers.filter((k) => k === 'snack')).toHaveLength(1);
+    expect(fillers.every((k) => ['snack', 'rented', 'empty'].includes(k))).toBe(true);
+    // A shelf one short gets an empty case, not a snack; a full one gets nothing
+    expect(
+      stockShelf(Array.from({ length: SHELF_SIZE - 1 }, String), 'week').some(
+        (b) => 'filler' in b && b.filler.kind === 'snack',
+      ),
+    ).toBe(false);
+    expect(stockShelf(Array.from({ length: SHELF_SIZE + 2 }, String), 'week')).toHaveLength(SHELF_SIZE + 2);
+  });
+
+  it('looks the same all week, and different another week', () => {
+    const shape = (seed: string) =>
+      stockShelf(['a', 'b', 'c'], seed).map((b) => ('film' in b ? b.film : b.filler.kind));
+    expect(shape('2026-11-13T00:00:00Z:0')).toEqual(shape('2026-11-13T00:00:00Z:0'));
+    const weeks = ['2026-11-13', '2026-11-20', '2026-11-27', '2026-12-04'].map((w) => shape(`${w}:0`).join());
+    expect(new Set(weeks).size).toBeGreaterThan(1);
   });
 });

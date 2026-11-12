@@ -22,6 +22,7 @@ const STATE_TEXT: Record<DeckState, string> = {
   scanning: '',
   rewinding: '',
   ended: 'STOP',
+  ejected: 'EJECT',
 };
 
 startClock();
@@ -35,9 +36,10 @@ const tape: Tape | null = rentals.out;
 if (!tape) {
   byId('insert').hidden = true;
   byId('noTape').hidden = false;
-  document.querySelectorAll<HTMLButtonElement>('.controls.vcr .deck button, #rewindAll, #eject').forEach((b) => {
+  document.querySelectorAll<HTMLButtonElement>('.controls.vcr .deck button').forEach((b) => {
     b.disabled = true;
   });
+  byId('returnHint').textContent = 'No tape out';
 } else {
   void play(tape);
 }
@@ -108,9 +110,22 @@ async function play(t: Tape): Promise<void> {
   };
   deck.onState = (state) => {
     const playing = state === 'playing';
-    const button = byId('playPause');
-    button.textContent = playing ? '❚❚' : '▶';
-    button.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    const ejected = state === 'ejected';
+    byId('playSym').textContent = playing ? '❚❚' : '▶';
+    byId('playWord').textContent = playing ? 'Pause' : 'Play';
+    byId('playPause').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    // Ejected: the tape is out, so nothing on the deck works but putting it back in; the shop will take it now
+    for (const id of ['back5', 'back30', 'playPause', 'fwd30', 'fwd5', 'rewindAll'])
+      byId<HTMLButtonElement>(id).disabled = ejected;
+    byId('ejectSym').textContent = ejected ? '▲' : '⏏︎';
+    byId('ejectWord').textContent = ejected ? 'Insert' : 'Eject';
+    byId('eject').setAttribute('aria-label', ejected ? 'Put the tape back in' : 'Eject');
+    byId<HTMLButtonElement>('returnBtn').disabled = !ejected;
+    byId('returnHint').textContent = ejected
+      ? deck.position > 0
+        ? 'Not rewound: it keeps your place'
+        : 'Rewound. Thank you!'
+      : 'Eject the tape first';
     osd.textContent = state === 'ended' ? 'END OF TAPE' : STATE_TEXT[state];
     osd.classList.remove('hide');
     clearTimeout(osdTimer);
@@ -145,7 +160,17 @@ async function play(t: Tape): Promise<void> {
     insert.hidden = true;
     void deck.rewindAll();
   });
-  byId('eject').addEventListener('click', () => eject(deck));
+  byId('eject').addEventListener('click', () => {
+    insert.hidden = true;
+    if (deck.state === 'ejected') deck.insert();
+    else eject(deck);
+  });
+  byId('returnBtn').addEventListener('click', () => {
+    if (deck.state !== 'ejected') return;
+    keep(deck);
+    save((rentals = returnTape(rentals, deck.position <= 0)));
+    location.href = 'video.html';
+  });
   byId('muteBtn').addEventListener('click', () => volume.toggleMute());
 
   document.addEventListener('keydown', (e) => {
@@ -159,7 +184,10 @@ async function play(t: Tape): Promise<void> {
       return volume.nudge(k === 'arrowup' ? 0.05 : -0.05);
     }
     if (k === 'm') return volume.toggleMute();
-    if (k === 'e') return eject(deck);
+    if (k === 'e') {
+      insert.hidden = true;
+      return deck.state === 'ejected' ? deck.insert() : eject(deck);
+    }
     if (begin()) return;
     if (k === ' ') {
       e.preventDefault();
@@ -177,25 +205,20 @@ async function play(t: Tape): Promise<void> {
   addEventListener('pagehide', () => keep(deck));
 }
 
-/** Return the tape to the shop (R4.2): asked first unless it's rewound. */
+/** Eject the tape (R4.2): asked first to be kind and rewind it, unless it is. Then Return takes it to the shop. */
 function eject(deck: Deck): void {
-  const back = (rewound: boolean) => {
-    keep(deck);
-    save((rentals = returnTape(rentals, rewound)));
-    location.href = 'video.html';
-  };
   if (deck.busy) return;
   deck.pause();
-  if (deck.position <= 0) return back(true);
+  if (deck.position <= 0) return deck.eject();
   const dialog = byId<HTMLDialogElement>('beKind');
   const close = () => dialog.close();
   byId('kindRewind').onclick = () => {
     close();
-    void deck.rewindAll().then(() => back(true));
+    void deck.rewindAll().then(() => deck.eject());
   };
   byId('kindAsIs').onclick = () => {
     close();
-    back(false);
+    deck.eject();
   };
   byId('kindCancel').onclick = close;
   dialog.showModal();

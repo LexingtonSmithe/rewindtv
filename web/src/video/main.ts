@@ -1,12 +1,12 @@
-// Rewind Video, the shop (rewind-video R2): this week's tapes on five shelves, one per rating. Selecting a box opens
+// Rewind Video, the shop (rewind-video R2): this week's tapes on three shelves (U and PG, 12 and 15, 18). Selecting a box opens
 // out its back; Rent puts the tape in the VCR (vhs.html). One tape out at a time.
 import '../styles/base.css';
 import '../styles/video.css';
 import { byId, el, headerMenu, startClock } from '../lib/dom';
 import { load, rent, save } from '../lib/rental';
-import { RATINGS, type Rating, type VhsFilm, type Week, currentWeek, makeTape } from '../lib/tape';
+import { type Rating, type VhsFilm, type Week, currentWeek, makeTape } from '../lib/tape';
 import { loadFilms, loadPreroll, loadWeeks } from '../lib/vhsData';
-import { NEXT_SHELF, SHELF_NAMES, estimateNote, factLine, rentState, ratingText } from './shop';
+import { type Filler, NEXT_SHELF, SHELVES, estimateNote, factLine, rentState, ratingText, stockShelf } from './shop';
 
 const shelves = byId('shelves');
 let open: { key: string; back: HTMLElement; box: HTMLButtonElement } | null = null;
@@ -102,21 +102,47 @@ function toggle(film: VhsFilm, outOfStock: boolean, box: HTMLButtonElement, back
   back.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+/** A box that isn't a film: an empty case, or a reminder of what's at the counter. Not a control. */
+function fillerBox(filler: Filler): HTMLElement {
+  if (filler.kind === 'snack') {
+    const box = el('div', 'box snack');
+    box.setAttribute('role', 'note');
+    box.setAttribute('aria-label', `${filler.name}: ${filler.line}`);
+    box.append(
+      el('span', 'snack-tag', 'AT THE COUNTER'),
+      el('strong', 'box-title', filler.name),
+      el('span', 'snack-line', filler.line),
+    );
+    return box;
+  }
+  const box = el('div', 'box empty');
+  box.setAttribute('aria-hidden', 'true');
+  box.append(el('span', 'box-vhs', filler.kind === 'rented' ? 'RENTED' : 'OUT OF STOCK'));
+  return box;
+}
+
 function drawShelves(week: Week, films: Map<string, VhsFilm>): void {
   const gone = new Set(week.out_of_stock);
   shelves.replaceChildren(
-    ...RATINGS.flatMap((rating) => {
-      const keys = (week.films[rating] ?? []).filter((k) => films.has(k));
-      if (!keys.length) return [];
+    ...SHELVES.flatMap(({ ratings, name }, i) => {
+      const onShelf = ratings.flatMap((rating) =>
+        (week.films[rating] ?? []).filter((k) => films.has(k)).map((key) => ({ key, rating })),
+      );
+      if (!onShelf.length) return [];
       const shelf = el('section', 'shelf');
-      shelf.setAttribute('aria-label', `Rated ${rating}: ${SHELF_NAMES[rating]}`);
+      shelf.setAttribute('aria-label', `Rated ${ratings.join(' and ')}: ${name}`);
       const sign = el('div', 'shelf-sign');
-      sign.append(el('span', `cert r${rating}`, rating), el('span', '', SHELF_NAMES[rating]));
+      sign.append(...ratings.map((r) => el('span', `cert r${r}`, r)), el('span', '', name));
       const row = el('div', 'boxes');
       const back = el('div', 'back');
       back.hidden = true;
-      back.id = `back-${rating}`;
-      for (const key of keys) {
+      back.id = `back-${i}`;
+      for (const item of stockShelf(onShelf, `${week.start}:${i}`)) {
+        if ('filler' in item) {
+          row.append(fillerBox(item.filler));
+          continue;
+        }
+        const { key, rating } = item.film;
         const film = films.get(key)!;
         const box = boxFront(film, rating, gone.has(key));
         box.setAttribute('aria-controls', back.id);
