@@ -54,7 +54,7 @@
             <button class="icon" id="muteBtn" title="Mute (M)" aria-label="Mute"></button>
             <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="Volume" />
             <span class="pct" id="volPct">80%</span>
-            <div class="deck" role="group" aria-label="Tape">
+            <div class="deck" id="deckButtons" role="group" aria-label="Tape">
               <button id="back5" title="Back 5 minutes (Shift ←)" aria-label="Back 5 minutes">
                 <span class="sym">◀◀</span><small>5m</small>
               </button>
@@ -78,6 +78,17 @@
               </button>
             </div>
             <span class="counter" id="counter" aria-label="Tape counter">0:00:00</span>
+            <div class="deck" role="group" aria-label="Player size">
+              <button id="sizeLarge" title="Large or standard (S)" aria-label="Large" aria-pressed="false">
+                <span class="sym">&#x2922;</span><small id="sizeWord">Large</small>
+              </button>
+              <button id="sizeFull" title="Full screen (F)" aria-label="Full screen">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" />
+                </svg>
+                <small>Full</small>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -145,7 +156,8 @@
 
       <p class="keys">
         <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 30 seconds · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd>
-        5 minutes · <kbd>R</kbd> rewind · <kbd>E</kbd> eject · <kbd>↑</kbd><kbd>↓</kbd> volume · <kbd>M</kbd> mute
+        5 minutes · <kbd>R</kbd> rewind · <kbd>E</kbd> eject · <kbd>↑</kbd><kbd>↓</kbd> volume · <kbd>M</kbd> mute · <kbd>S</kbd> size ·
+        <kbd>F</kbd> full screen
       </p>
     </div>
     <!-- rewind:footer -->

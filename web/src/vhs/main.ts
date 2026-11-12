@@ -10,8 +10,10 @@ import { VHS_CHANNEL, VHS_PROFILE } from '../lib/reports';
 import { type Piece, type Tape, fmtCounter } from '../lib/tape';
 import { loadPreroll } from '../lib/vhsData';
 import { ReportButton } from '../tv/report';
+import { PlayerSize } from '../tv/size';
 import { Volume, levellingGain } from '../tv/volume';
 import { type DeckState, Deck } from './deck';
+import { DeckSounds } from './sounds';
 import { BIG_JUMP, PIECE_LABEL, SMALL_JUMP } from './vcr';
 
 const SAVE_EVERY = 5000;
@@ -30,13 +32,29 @@ headerMenu();
 
 const volume = new Volume();
 const report = new ReportButton();
+const sounds = new DeckSounds();
+const size = new PlayerSize();
+
+// Standard, large and full screen, as on the TV: Large toggles back to Standard, Full fills the screen (Escape leaves)
+function showSize(): void {
+  const large = document.body.dataset.size === 'large';
+  byId('sizeLarge').setAttribute('aria-pressed', String(large));
+  byId('sizeWord').textContent = large ? 'Smaller' : 'Large';
+  byId('sizeLarge').setAttribute('aria-label', large ? 'Standard size' : 'Large');
+}
+size.onResize = showSize;
+showSize();
+byId('sizeLarge').addEventListener('click', () => size.toggleLarge());
+byId('sizeFull').addEventListener('click', () => size.set('fullscreen'));
+sounds.level = volume.level;
+sounds.muted = volume.muted;
 let rentals: Rentals = load();
 const tape: Tape | null = rentals.out;
 
 if (!tape) {
   byId('insert').hidden = true;
   byId('noTape').hidden = false;
-  document.querySelectorAll<HTMLButtonElement>('.controls.vcr .deck button').forEach((b) => {
+  document.querySelectorAll<HTMLButtonElement>('#deckButtons button').forEach((b) => {
     b.disabled = true;
   });
   byId('returnHint').textContent = 'No tape out';
@@ -93,6 +111,8 @@ async function play(t: Tape): Promise<void> {
   volume.onChange = () => {
     deck.muted = volume.muted;
     deck.updateVolume();
+    sounds.level = volume.level;
+    sounds.muted = volume.muted;
   };
   deck.onPiece = (piece) => {
     describe(t, piece);
@@ -145,6 +165,13 @@ async function play(t: Tape): Promise<void> {
   const begin = () => {
     if (insert.hidden) return false;
     insert.hidden = true;
+    // The tape going in: the first time a new rental is played (owner, 12 Nov 2026), and never again for it
+    const out = rentals.out;
+    if (out && !out.inserted) {
+      sounds.play('insert');
+      rentals = { ...rentals, out: { ...out, inserted: true } };
+      save(rentals);
+    }
     deck.start();
     return true;
   };
@@ -161,7 +188,7 @@ async function play(t: Tape): Promise<void> {
   press('fwd5', () => deck.jump(BIG_JUMP));
   byId('rewindAll').addEventListener('click', () => {
     insert.hidden = true;
-    void deck.rewindAll();
+    void rewind(deck);
   });
   byId('eject').addEventListener('click', () => {
     insert.hidden = true;
@@ -179,6 +206,8 @@ async function play(t: Tape): Promise<void> {
   document.addEventListener('keydown', (e) => {
     const el = e.target as HTMLElement;
     if (byId<HTMLDialogElement>('beKind').open) return;
+    if (e.key === 'Escape' && size.escape()) return;
+    size.wake();
     if (el.matches?.('input, button, a') && [' ', 'Enter'].includes(e.key)) return; // (the control's own press)
     if (el.matches?.('input')) return;
     const k = e.key.toLowerCase();
@@ -187,6 +216,8 @@ async function play(t: Tape): Promise<void> {
       return volume.nudge(k === 'arrowup' ? 0.05 : -0.05);
     }
     if (k === 'm') return volume.toggleMute();
+    if (k === 'f') return size.set('fullscreen');
+    if (k === 's') return size.toggleLarge();
     if (k === 'e') {
       insert.hidden = true;
       return deck.state === 'ejected' ? deck.insert() : eject(deck);
@@ -198,7 +229,7 @@ async function play(t: Tape): Promise<void> {
     } else if (k === 'arrowleft' || k === 'arrowright') {
       e.preventDefault();
       deck.jump((k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? BIG_JUMP : SMALL_JUMP));
-    } else if (k === 'r') void deck.rewindAll();
+    } else if (k === 'r') void rewind(deck);
   });
 
   setInterval(() => {
@@ -208,20 +239,34 @@ async function play(t: Tape): Promise<void> {
   addEventListener('pagehide', () => keep(deck));
 }
 
+/** Rewind to the start, with the whirr of the motor until the counter gets there. */
+function rewind(deck: Deck): Promise<void> {
+  if (deck.state === 'rewinding' || deck.state === 'ejected') return Promise.resolve();
+  sounds.play('rewind');
+  return deck.rewindAll().then(() => sounds.stop('rewind'));
+}
+
+/** The tape comes out, with the clunk of the eject. */
+function ejectNow(deck: Deck): void {
+  if (deck.state === 'ejected') return;
+  sounds.play('eject');
+  deck.eject();
+}
+
 /** Eject the tape (R4.2): asked first to be kind and rewind it, unless it is. Then Return takes it to the shop. */
 function eject(deck: Deck): void {
   if (deck.busy) return;
   deck.pause();
-  if (deck.position <= 0) return deck.eject();
+  if (deck.position <= 0) return ejectNow(deck);
   const dialog = byId<HTMLDialogElement>('beKind');
   const close = () => dialog.close();
   byId('kindRewind').onclick = () => {
     close();
-    void deck.rewindAll().then(() => deck.eject());
+    void rewind(deck).then(() => ejectNow(deck));
   };
   byId('kindAsIs').onclick = () => {
     close();
-    deck.eject();
+    ejectNow(deck);
   };
   byId('kindCancel').onclick = close;
   dialog.showModal();

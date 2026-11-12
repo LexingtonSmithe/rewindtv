@@ -121,8 +121,9 @@ test.describe('the VCR', () => {
     await page.goto('/vhs.html');
     await expect(page.locator('#noTape')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Rent one from Rewind Video' })).toBeVisible();
-    await expect(page.locator('.controls.vcr .deck button')).toHaveCount(7);
-    for (const b of await page.locator('.controls.vcr .deck button').all()) await expect(b).toBeDisabled();
+    await expect(page.locator('#deckButtons button')).toHaveCount(7);
+    for (const b of await page.locator('#deckButtons button').all()) await expect(b).toBeDisabled();
+    await expect(page.locator('#sizeLarge')).toBeEnabled(); // (the size works with or without a tape)
     await expect(page.locator('#returnBtn')).toBeDisabled();
     await expect(page.locator('#returnHint')).toHaveText('No tape out');
   });
@@ -257,5 +258,71 @@ test.describe('Report Issue on the VCR', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.refused).toBeNull();
     expect(sent[0]!.body).toMatchObject({ id: 'e2e-hook', file: 'Hook.mp4', profile: 'vhs', channel: 0 });
+  });
+});
+
+test.describe('the VCR’s sounds', () => {
+  /** Records each sound the page plays (by file), without needing real audio. */
+  async function listen(page: import('@playwright/test').Page): Promise<() => Promise<string[]>> {
+    await page.addInitScript(() => {
+      const played: string[] = [];
+      (window as unknown as { played: string[] }).played = played;
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        if (this instanceof HTMLAudioElement) played.push(this.src.replace(/^.*\/([a-z-]+)[^/]*\.mp3$/, '$1'));
+        return Promise.resolve();
+      };
+    });
+    return () => page.evaluate(() => (window as unknown as { played: string[] }).played);
+  }
+
+  test('a new rental clunks in the first time it plays, and not again', async ({ page }) => {
+    const played = await listen(page);
+    await withTapeOut(page, hookTape());
+    await page.goto('/vhs.html');
+    await page.locator('#insert').click();
+    expect(await played()).toEqual(['vhs-insert']);
+    await page.reload();
+    await page.locator('#insert').click();
+    expect(await played()).toEqual([]);
+  });
+
+  test('Eject clunks out, and Rewind whirrs', async ({ page }) => {
+    const played = await listen(page);
+    await withTapeOut(page, hookTape(600));
+    await page.goto('/vhs.html');
+    await page.getByRole('button', { name: 'Rewind to the start' }).click();
+    await page.clock.runFor(3000);
+    await page.getByRole('button', { name: 'Eject' }).click();
+    expect(await played()).toEqual(['vhs-rewind', 'vhs-eject']);
+  });
+
+  test('stay quiet with the site sounds off', async ({ page }) => {
+    const played = await listen(page);
+    await page.addInitScript(() => localStorage.setItem('customise', JSON.stringify({ sounds: false })));
+    await withTapeOut(page, hookTape());
+    await page.goto('/vhs.html');
+    await page.locator('#insert').click();
+    expect(await played()).toEqual([]);
+  });
+});
+
+test.describe('the VCR’s size', () => {
+  test('Large toggles back to standard, and Full fills the screen', async ({ page }) => {
+    await page.goto('/vhs.html');
+    const large = page.locator('#sizeLarge');
+    await large.click();
+    await expect(page.locator('body')).toHaveAttribute('data-size', 'large');
+    await expect(large).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#sizeWord')).toHaveText('Smaller');
+    await large.click();
+    await expect(page.locator('body')).toHaveAttribute('data-size', 'standard');
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => !!document.fullscreenElement || document.getElementById('player')!.classList.contains('fill'),
+        ),
+      )
+      .toBe(true);
   });
 });

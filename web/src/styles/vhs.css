@@ -114,6 +114,23 @@
   flex-wrap: nowrap;
   gap: 10px;
 }
+/* The slider shows the level: no room for the percentage on one row */
+.controls.vcr .pct {
+  display: none;
+}
+.controls.vcr .deck svg {
+  width: 26px;
+  height: 26px;
+}
+.controls.vcr #sizeLarge[aria-pressed='true'] {
+  background: var(--tt-yellow);
+  color: #000;
+}
+/* Full screen: the whole deck row floats over the picture */
+.player:fullscreen .controls.vcr,
+.player.fill .controls.vcr {
+  width: min(1000px, calc(100vw - 32px));
+}
 .controls.vcr input[type='range'] {
   width: 80px;
   flex-shrink: 1;

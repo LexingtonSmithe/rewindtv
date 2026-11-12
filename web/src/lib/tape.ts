@@ -83,6 +83,8 @@ export interface Tape {
   box?: VhsFilm;
   /** The last renter didn't rewind it: it came out of the shop at the credits. */
   leftUnrewound?: boolean;
+  /** It has been in the VCR: the sound of the tape going in plays only the first time. */
+  inserted?: boolean;
 }
 
 export const WARNING_TEXT =
