@@ -188,3 +188,68 @@ def test_years_are_one_or_a_range(text, years):
 def test_other_years_are_refused(text):
     with pytest.raises(ValueError):
         service.parse_years(text)
+
+
+def test_an_upload_or_a_search_that_cant_be_fetched_is_noted_and_the_run_carries_on(f2):
+    """archive.org's odd bad minute (a timeout in 1987 stopped the first real run): the failure is noted, the rest
+    are kept, and a second run picks up what failed."""
+    import urllib.error
+
+    asked, sources = fakes()
+    metadata = sources["metadata"]
+
+    def flaky(identifier):
+        if identifier == "jaws-2-vhs-trailer":
+            raise urllib.error.URLError("timed out")
+        return metadata(identifier)
+
+    def find(year):
+        if year == 1996:
+            raise urllib.error.URLError("search down")
+        return sources["find"](year)
+
+    log = service.run([1995, 1996], **{**sources, "metadata": flaky, "find": find})
+    assert any(x.startswith("jaws-2-vhs-trailer: couldn't be fetched") for x in log["failed"])
+    assert any(x.startswith("the search for 1996") for x in log["failed"])
+    assert {t["film_name"] for t in store.pool()} >= {"Speed"} and "Jaws 2" not in {t["film_name"] for t in store.pool()}
+    assert "Failed (2):" in service.REPORT.read_text(encoding="utf-8")
+
+    _, again = fakes()
+    service.run([1995], **again)
+    assert "Jaws 2" in {t["film_name"] for t in store.pool()}
+
+
+def test_the_report_is_written_however_the_run_ends(f2):
+    _, sources = fakes()
+
+    def interrupted(identifier):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        service.run([1995], **{**sources, "metadata": interrupted})
+    assert service.REPORT.read_text(encoding="utf-8").startswith("trailers --years 1995")
+
+
+def test_a_date_given_as_a_list_is_its_first_value(f2):
+    """The 2002 run stopped on an upload whose date archive.org gives as a list."""
+    _, sources = fakes()
+    metadata = sources["metadata"]
+
+    def listed(identifier):
+        meta = metadata(identifier)
+        return {**meta, "metadata": {**meta["metadata"], "date": ["2002", "2002-05-01"], "addeddate": ["2010-01-01"]}}
+
+    service.run([1995], **{**sources, "metadata": listed})
+    assert connection().execute("SELECT date FROM archive_items WHERE identifier = 'speed-trailer'").fetchone() == (
+        "2002",)
+    assert rules.year_of({"date": ["", "1994-01-01"]}) == 1994 and rules.year_of({"date": []}) is None
+
+
+def test_an_upload_only_looked_at_before_is_still_taken(f2):
+    """Fetching an upload's metadata keeps a "not classified" row: that isn't an upload held as something else."""
+    from rewind.store import archive
+    archive.save_raw_metadata("speed-trailer", {"metadata": {"title": "Speed (1994) trailer"}, "files": []})
+    _, sources = fakes()
+    log = service.run([1995], **sources)
+    assert not any(x.startswith("speed-trailer") for x in log["left"])
+    assert "Speed" in {t["film_name"] for t in store.pool()}

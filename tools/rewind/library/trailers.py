@@ -42,11 +42,16 @@ TRAILER_WORDS = re.compile(
 
 
 def year_of(md):
-    """The year archive.org has for an upload, or None."""
-    try:
-        return int(str(md.get("year") or md.get("date") or "")[:4])
-    except ValueError:
-        return None
+    """The year archive.org has for an upload, or None. A field may be a list: its first value counts."""
+    for field in ("year", "date"):
+        v = md.get(field)
+        if isinstance(v, list):
+            v = next((x for x in v if x), None)
+        try:
+            return int(str(v or "")[:4])
+        except ValueError:
+            continue
+    return None
 
 
 def film_from(label, year=None):

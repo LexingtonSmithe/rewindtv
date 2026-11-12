@@ -13,8 +13,12 @@ For each year (the list in), one search; then for each upload, one at a time:
 5. saved in one transaction: the upload and its files (kind `trailer`, loudness not yet measured) and a `trailers`
    row each.
 
-What it kept and turned away goes to reports/function_reports/trailers.txt.
+What it kept and turned away goes to reports/function_reports/trailers.txt. archive.org has the odd bad minute: a
+search or an upload that can't be fetched is noted as failed and the run carries on, and the report is written however
+the run ends. Running it again picks up what failed (it leaves alone what it already holds).
 """
+import http.client
+import urllib.error
 from datetime import datetime, timezone
 
 from ..config import FUNCTION_REPORTS
@@ -32,6 +36,8 @@ from ..store.connect import transaction
 from ._run import writing
 
 REPORT = FUNCTION_REPORTS / "trailers.txt"
+# What a source can throw when archive.org or TMDB doesn't answer: the upload (or year) is failed, the run goes on
+FETCH_FAILED = (urllib.error.URLError, OSError, http.client.HTTPException, ValueError, KeyError)
 
 
 def parse_years(text):
@@ -51,32 +57,58 @@ def _text(v):
     return strip_html(" ".join(str(x) for x in as_list(v)))
 
 
+def _first(v):
+    """The first of a metadata field archive.org may give as one value or a list ("date": ["2002", "2002-05-01"])."""
+    values = [str(x) for x in as_list(v) if x not in (None, "")]
+    return values[0] if values else None
+
+
+def _held_otherwise(identifier):
+    """Whether an upload is held as something other than a trailer: classified (ok, or turned away) by another
+    retrieval. One only fetched and not yet classified ("not classified": its metadata kept by a look, a trailer run's
+    included) isn't held, so a trailer run can still take it."""
+    held = archive.item(identifier)
+    return bool(held) and not (held["status"] == "rejected" and held["reason"] == "not classified")
+
+
 def run(years, *, find=find_trailers, metadata=item_metadata, search=tmdb_search_movie, details=tmdb_movie,
         probe=probe_link, now=None):
     """Find and keep the trailers dated `years`. The sources are passed in so the tests can stand in for them.
-    Returns {"kept": [...], "turned away": [...], "left": [...]}, each a line for the report."""
+    Returns {"kept": [...], "turned away": [...], "failed": [...], "left": [...]}, each a line for the report."""
     now = now or datetime.now(timezone.utc)
     stamp = now.isoformat(timespec="seconds")
-    log = {"kept": [], "turned away": [], "left": []}
-    with writing("trailers"):
-        excluded = upload_excludes.reasons()
-        held_trailers = store.identifiers()
-        held = {t["tmdb"]: t["rating"] for t in bridge.legacy_titles(kind="film") if t.get("tmdb") and t.get("rating")}
-        for year in years:
-            hits = find(year)
-            say(f"Trailers dated {year}: {len(hits)} uploads to look at")
-            for identifier, found_title in hits.items():
-                why = ("excluded by you" if identifier in excluded else "already held as a trailer"
-                       if identifier in held_trailers else "already held as another upload"
-                       if archive.item(identifier) else None)
-                if why:
-                    log["left"].append(f"{identifier}: {why}")
+    log = {"kept": [], "turned away": [], "failed": [], "left": []}
+    try:
+        with writing("trailers"):
+            excluded = upload_excludes.reasons()
+            held_trailers = store.identifiers()
+            held = {t["tmdb"]: t["rating"] for t in bridge.legacy_titles(kind="film")
+                    if t.get("tmdb") and t.get("rating")}
+            for year in years:
+                try:
+                    hits = find(year)
+                except FETCH_FAILED as e:
+                    log["failed"].append(f"the search for {year}: {e}")
+                    say(f"Trailers dated {year}: the search failed ({e}); run again for this year")
                     continue
-                _one(identifier, found_title, held, metadata, search, details, probe, stamp, log)
-                held_trailers.add(identifier)
-    _report(years, log, stamp)
-    say(f"Trailers: {len(log['kept'])} kept, {len(log['turned away'])} turned away, {len(log['left'])} left alone "
-        f"-> {REPORT}")
+                say(f"Trailers dated {year}: {len(hits)} uploads to look at")
+                for identifier, found_title in hits.items():
+                    why = ("excluded by you" if identifier in excluded else "already held as a trailer"
+                           if identifier in held_trailers else "already held as another upload"
+                           if _held_otherwise(identifier) else None)
+                    if why:
+                        log["left"].append(f"{identifier}: {why}")
+                        continue
+                    try:
+                        _one(identifier, found_title, held, metadata, search, details, probe, stamp, log)
+                    except FETCH_FAILED as e:
+                        log["failed"].append(f"{identifier}: couldn't be fetched ({e})")
+                        continue
+                    held_trailers.add(identifier)
+    finally:
+        _report(years, log, stamp)   # (however the run ends, Ctrl+C included)
+    say(f"Trailers: {len(log['kept'])} kept, {len(log['turned away'])} turned away, {len(log['failed'])} failed "
+        f"(run again for those), {len(log['left'])} left alone -> {REPORT}")
     return log
 
 
@@ -105,8 +137,9 @@ def _one(identifier, found_title, held, metadata, search, details, probe, stamp,
         keep.append((t, tmdb_id, rating, source))
     if not keep:
         return
-    item = {"identifier": identifier, "title": title, "description": desc[:4000], "date": md.get("date"),
-            "year": rules.year_of(md), "region": None, "added_at": md.get("addeddate") or md.get("publicdate"),
+    item = {"identifier": identifier, "title": title, "description": desc[:4000], "date": _first(md.get("date")),
+            "year": rules.year_of(md), "region": None,
+            "added_at": _first(md.get("addeddate")) or _first(md.get("publicdate")),
             "status": "ok", "reason": None, "recorded_from": None}
     rows = [{"identifier": identifier, "file_name": t["file"], "kind": "trailer", "title": t["label"], "year": t["year"],
              "duration": t["length"], "chapters": [], "timing": None, "nudity": None, "playable": True,
@@ -123,7 +156,7 @@ def _one(identifier, found_title, held, metadata, search, details, probe, stamp,
 def _report(years, log, stamp):
     span = f"{years[0]}-{years[-1]}" if len(years) > 1 else str(years[0])
     lines = [f"trailers --years {span}, {stamp}", ""]
-    for section in ("kept", "turned away", "left"):
+    for section in ("kept", "turned away", "failed", "left"):
         lines += [f"{section.capitalize()} ({len(log[section])}):", *(f"  {x}" for x in log[section]), ""]
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(lines), encoding="utf-8")
