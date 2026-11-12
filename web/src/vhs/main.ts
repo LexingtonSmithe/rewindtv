@@ -3,7 +3,6 @@
 import '../styles/base.css';
 import '../styles/tv.css';
 import '../styles/vhs.css';
-import '../styles/popcorn.css';
 import { byId, headerMenu, startClock } from '../lib/dom';
 import { panelView } from '../lib/panel';
 import { type Rentals, load, returnTape, save, setPosition } from '../lib/rental';

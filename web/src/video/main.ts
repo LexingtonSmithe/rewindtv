@@ -2,7 +2,6 @@
 // out its back; Rent puts the tape in the VCR (vhs.html). One tape out at a time.
 import '../styles/base.css';
 import '../styles/video.css';
-import '../styles/popcorn.css';
 import { byId, el, headerMenu, startClock } from '../lib/dom';
 import { load, rent, save } from '../lib/rental';
 import { type Rating, type VhsFilm, type Week, currentWeek, daysInto, makeTape } from '../lib/tape';
