@@ -55,7 +55,11 @@ def main(argv=None):
     s.add_argument("--profile", choices=all_profile_ids(), help="just this profile (default: every one)")
     sub.add_parser("vhs-schedule", help="plan the video shop's weekly shelves and write its data (web/public/vhs/)")
     tr = sub.add_parser("trailers", help="find film trailers of their era on archive.org for Rewind Video's pre-roll")
-    tr.add_argument("--years", required=True, help="the years to search: one (1997) or a range (1985-2010)")
+    which = tr.add_mutually_exclusive_group(required=True)
+    which.add_argument("--years", help="the years to search: one (1997) or a range (1985-2010)")
+    which.add_argument("--recheck", action="store_true",
+                       help="judge the trailers already held again by today's rules (writes a plan; --yes applies it)")
+    tr.add_argument("--yes", action="store_true", help="with --recheck: apply the plan")
     en = sub.add_parser("enrich", help="find one missing piece (an episode summary, a title summary, a Wikipedia link) "
                                        "for exactly the titles on a list (see data-reports enrichment-gaps)")
     en.add_argument("list", type=Path, help="a flat list of names (the request-list format)")
@@ -139,6 +143,9 @@ def run_command(args):
         vhs_schedule.run()
     elif args.cmd == "trailers":
         from .services import trailers
+        if args.recheck:
+            trailers.recheck(apply=args.yes)
+            return
         try:
             years = trailers.parse_years(args.years)
         except ValueError as e:

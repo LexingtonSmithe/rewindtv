@@ -29,14 +29,14 @@ def test_a_trailer_of_its_era_names_its_film_and_year():
 
 @pytest.mark.parametrize("title, why", [
     ("Jurassic Park (1993)", "not a trailer"),
-    ("Jurassic Park full movie trailer", "not a trailer: a film"),
-    ("Jurassic Park trailer - behind the scenes", "not a trailer: a film"),
+    ("Jurassic Park full movie trailer", "not a film's trailer"),
+    ("Jurassic Park trailer - behind the scenes", "not a film's trailer"),
     ("Jurassic Park 4K trailer", "not of its era"),
     ("Jurassic Park Trailer HD 1080p", "not of its era"),
     ("Jurassic Park trailer remastered", "not of its era"),
     ("Jurassic Park fan made trailer", "not of its era"),
     ("Jurassic Park trailer reaction", "not of its era"),
-    ("Jurassic Park PS2 game trailer", "not a trailer: a film"),
+    ("Jurassic Park PS2 game trailer", "not a film's trailer"),
     ("Jurassic World (2015) trailer", "a trailer from after 2010"),
     ("Jurassic Park trailer (German dub)", "not in English"),
 ])
@@ -111,7 +111,8 @@ UPLOADS = {
     "held-film": ("Hook (1991) trailer", [video("Hook.mp4")]),
 }
 TMDB = {"Jaws 2": {"id": 579, "title": "Jaws 2", "original_title": "Jaws 2", "release_date": "1978-06-16"},
-        "Speed": {"id": 1637, "title": "Speed", "original_title": "Speed", "release_date": "1994-06-09"}}
+        "Speed": {"id": 1637, "title": "Speed", "original_title": "Speed", "release_date": "1994-06-09"},
+        "Heat": {"id": 949, "title": "Heat", "original_title": "Heat", "release_date": "1995-12-15"}}
 
 
 def fakes():
@@ -168,15 +169,101 @@ def test_a_second_run_leaves_the_trailers_it_holds_alone(f2):
     assert store.pool() == kept
 
 
-def test_tmdb_out_of_reach_keeps_the_trailer_by_its_own_name(f2):
+def test_tmdb_out_of_reach_fails_the_upload_to_try_again_and_keeps_nothing_unmatched(f2):
     _, sources = fakes()
 
     def broken(q, year=None):
         raise OSError("no TMDB key")
 
-    service.run([1995], **{**sources, "search": broken})
-    assert {t["rating_source"] for t in store.pool()} == {"unknown"}
-    assert {t["film_name"] for t in store.pool()} >= {"Jaws 2", "Speed"}
+    log = service.run([1995], **{**sources, "search": broken})
+    assert store.pool() == []
+    assert any(x.startswith("jaws-2-vhs-trailer: couldn't be fetched (TMDB: no TMDB key") for x in log["failed"])
+
+
+def test_a_trailer_for_no_film_on_tmdb_is_turned_away(f2):
+    """Owner, 12 Nov 2026: what matched no film was mostly games, demos and promotions."""
+    _, sources = fakes()
+    log = service.run([1995], **{**sources, "search": lambda q, year=None: []})
+    assert store.pool() == []
+    assert any("speed-trailer/Speed.mp4: no film called Speed (1994) on TMDB" in x for x in log["turned away"])
+
+
+# ---------- the recheck: today's rules over the trailers held (a correction, steering historic-data-changes) ----------
+
+def hold(identifier, title, file_name, film, year, tmdb_id=None, rating="15", source="unknown", files=None):
+    """A trailer held from an earlier run: its upload's metadata kept, its file and its trailers row."""
+    from rewind.store import archive
+    archive.save_raw_metadata(identifier, {"metadata": {"title": title, "year": str(year)},
+                                           "files": files or [video(file_name)]})
+    with transaction() as conn:
+        ids = archive.save_classified_in(
+            conn, {"identifier": identifier, "title": title, "status": "ok"},
+            [{"identifier": identifier, "file_name": file_name, "kind": "trailer", "duration": 120.0}])
+        store.save(conn, ids[file_name], film, year, rating, source, film_tmdb_id=tmdb_id)
+
+
+def test_the_recheck_plans_without_changing_anything(f2):
+    hold("speed-trailer", "Speed (1994) trailer", "Speed.mp4", "Speed", 1994, 1637, "15", "tmdb-us")
+    hold("g4-preview", "g4tv.com-video7592: Soul Taker Ep. 6 Preview", "g4.mp4", "Soul Taker", 2003)
+    hold("disney-toy-story", "Disney's Toy Story - VHS Trailer", "ts.mp4", "Disney's Toy Story", 1996)
+    hold("deus-ex", "Deus Ex - Trailers", "dx.mp4", "Deus Ex", 2000)
+    _, sources = fakes()
+    search = {**TMDB, "Toy Story": {"id": 862, "title": "Toy Story", "original_title": "Toy Story",
+                                    "release_date": "1995-11-22"}}
+    before = store.held()
+    plan = service.recheck(search=lambda q, year=None: [search[q]] if q in search else [],
+                           details={1637: {"ratings": {"US": "R"}}, 862: {"ratings": {"GB": "PG"}}}.get)
+    assert store.held() == before   # (a plan only)
+    assert [x.split(":")[0] for x in plan["removed"]] == ["deus-ex/dx.mp4", "g4-preview/g4.mp4"]
+    assert plan["changed"] == ["disney-toy-story/ts.mp4: Disney's Toy Story (1996) tmdb:None, 15 (unknown) -> "
+                               "Toy Story (1996) tmdb:862, PG (tmdb-gb)"]
+    assert plan["kept"] == ["speed-trailer/Speed.mp4: Speed (1994) tmdb:1637, 15 (tmdb-us)"]
+    assert "plan only: nothing changed" in service.RECHECK_REPORT.read_text(encoding="utf-8")
+
+
+def test_the_recheck_applied_removes_the_files_too_and_turns_the_empty_upload_away(f2):
+    hold("speed-trailer", "Speed (1994) trailer", "Speed.mp4", "Speed", 1994, 1637, "15", "tmdb-us")
+    hold("deus-ex", "Deus Ex - Trailers", "dx.mp4", "Deus Ex", 2000)
+    _, sources = fakes()
+    service.recheck(apply=True, search=sources["search"], details=sources["details"])
+    assert [t["film_name"] for t in store.held()] == ["Speed"]
+    gone = connection().execute("SELECT COUNT(*) FROM media_files WHERE file_name = 'dx.mp4'").fetchone()[0]
+    status, reason = connection().execute(
+        "SELECT status, reason FROM archive_items WHERE identifier = 'deus-ex'").fetchone()
+    assert gone == 0 and status == "rejected" and reason.startswith("not a film trailer: no film called Deus Ex")
+    # A later search leaves the turned-away upload alone
+    assert service._held_otherwise("deus-ex")
+
+
+def test_a_recheck_with_tmdb_out_of_reach_leaves_the_trailer_as_it_is(f2):
+    hold("speed-trailer", "Speed (1994) trailer", "Speed.mp4", "Speed", 1994, 1637, "15", "tmdb-us")
+
+    def broken(q, year=None):
+        raise OSError("down")
+
+    plan = service.recheck(apply=True, search=broken, details={}.get)
+    assert plan["unjudged"] and len(store.held()) == 1
+
+
+def test_film_names_lose_where_the_copy_came_from():
+    assert rules.film_from("Disney's Toy Story - VHS Trailer", 1996) == ("Toy Story", 1996)
+    assert rules.film_from("Absolute Power Movie Trailer Promo CBS/WOIO 19 1997-02-12") == ("Absolute Power", 1997)
+    assert rules.film_from("Scooby-Doo on Zombie Island (1998) Home Video Trailer") == ("Scooby-Doo on Zombie Island",
+                                                                                       1998)
+    assert rules.film_from("Gumby: The Movie - VHS Trailer", 1995) == ("Gumby: The Movie", 1995)
+
+
+@pytest.mark.parametrize("title", ["Star Wars: Episode I trailer", "The Game (1997) trailer", "Spy Game trailer"])
+def test_film_titles_with_game_or_episode_in_them_are_still_trailers(title):
+    assert rules.label_problem(title) is None
+
+
+def test_a_file_named_by_a_code_takes_the_uploads_title():
+    files = [video("M4V10012.mp4"), video("Heat (1995) trailer.mp4")]
+    found = classify("Grand Theft Auto: Liberty City Stories - Trailer 2", files, md={"year": "2005"})
+    # The coded file goes by the upload's title (a game's: the TMDB rule turns it away later); the named one by its own
+    films = {t["file"]: t["film"] for t in found}
+    assert films["M4V10012.mp4"].startswith("Grand Theft Auto") and films["Heat (1995) trailer.mp4"] == "Heat"
 
 
 @pytest.mark.parametrize("text, years", [("1997", [1997]), ("1985-1988", [1985, 1986, 1987, 1988])])
@@ -253,3 +340,22 @@ def test_an_upload_only_looked_at_before_is_still_taken(f2):
     log = service.run([1995], **sources)
     assert not any(x.startswith("speed-trailer") for x in log["left"])
     assert "Speed" in {t["film_name"] for t in store.pool()}
+
+
+@pytest.mark.parametrize("label, film", [
+    ("Cyborg (1989) - Original Trailer_ 360p", "Cyborg"),
+    ('Strike Commando "In Production" (1986) trailer', "Strike Commando"),
+    ("bully trailer1 final 480x270", "bully trailer1 final"),
+])
+def test_a_copys_size_and_a_quoted_note_come_off_the_name(label, film):
+    assert rules.film_from(label, 1986)[0] == film
+
+
+def test_a_film_known_by_two_names_is_looked_for_under_each():
+    assert rules.names_of("Freaky Fairy-Tales aka Deadtime Stories") == [
+        "Freaky Fairy-Tales aka Deadtime Stories", "Freaky Fairy-Tales", "Deadtime Stories"]
+    assert rules.names_of("Speed") == ["Speed"]
+    found = {"Deadtime Stories": {"id": 42, "title": "Deadtime Stories", "original_title": "Deadtime Stories",
+                                  "release_date": "1986-01-01"}}
+    t = {"film": "Freaky Fairy-Tales aka Deadtime Stories", "year": 1986}
+    assert service._film_on_tmdb(t, lambda q, year=None: [found[q]] if q in found else []) == 42

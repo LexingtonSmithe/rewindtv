@@ -75,6 +75,7 @@ def nothing_written_outside(tmp_path, monkeypatch):
     monkeypatch.setattr(vhs_schedule, "REPORT", tmp_path / "function_reports" / "vhs_schedule.txt")
     from rewind.services import trailers
     monkeypatch.setattr(trailers, "REPORT", tmp_path / "function_reports" / "trailers.txt")
+    monkeypatch.setattr(trailers, "RECHECK_REPORT", tmp_path / "function_reports" / "trailers_recheck.txt")
     # uploads.json, read only by migration 22's move: each test's own (absent unless the test writes it), not the real one
     from rewind.library.steps import upload_excludes_import
     monkeypatch.setattr(upload_excludes_import, "UPLOADS_JSON", tmp_path / "uploads.json")

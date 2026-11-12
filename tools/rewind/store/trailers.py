@@ -46,3 +46,20 @@ def identifiers(conn=None):
     return {i for (i,) in (conn or connection()).execute(
         "SELECT DISTINCT a.identifier FROM trailers t JOIN media_files f ON f.id = t.media_file_id "
         "JOIN archive_items a ON a.id = f.item_id")}
+
+
+def held(conn=None):
+    """Every trailer held, as {media_file_id, identifier, file, film_name, film_year, film_tmdb_id, rating,
+    rating_source}, by upload: what a recheck judges again."""
+    return [{"media_file_id": fid, "identifier": identifier, "file": file_name, "film_name": name, "film_year": year,
+             "film_tmdb_id": tmdb, "rating": rating, "rating_source": source}
+            for fid, identifier, file_name, name, year, tmdb, rating, source in (conn or connection()).execute(
+                "SELECT t.media_file_id, a.identifier, f.file_name, t.film_name, t.film_year, t.film_tmdb_id, r.name, "
+                "t.rating_source FROM trailers t JOIN media_files f ON f.id = t.media_file_id "
+                "JOIN archive_items a ON a.id = f.item_id JOIN ratings r ON r.id = t.rating_id "
+                "ORDER BY a.identifier, f.file_name")]
+
+
+def delete(conn, media_file_id):
+    """Take a trailer off the list (a recheck that finds it isn't one), on the caller's connection."""
+    return conn.execute("DELETE FROM trailers WHERE media_file_id = ?", (media_file_id,)).rowcount > 0

@@ -564,8 +564,14 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
 - **Trailers** (phase 2): `python -I tools/catalogue.py trailers --years 1985-2010` (`services/trailers.py`,
   `library/trailers.py`, `steps/find.find_trailers`) finds trailers of their era a year at a time, rates each by its
   film (held title, TMDB GB, TMDB US, else 15), link-checks and saves them (kind `trailer`, `trailers` table); it never
-  touches an upload already held as something else. Report: `reports/function_reports/trailers.txt`. Then `loudness`,
-  `vhs-schedule`, deploy.
+  touches an upload already held as something else. **A trailer is kept only for a film TMDB knows** (owner, 12 Nov
+  2026: the first run's unmatched 1,575 were mostly games, demos and promotions); TMDB out of reach fails the upload,
+  to be retried. A failed search or upload is noted and the run carries on; the report is written however it ends.
+  Report: `reports/function_reports/trailers.txt`. Then `loudness`, `vhs-schedule`, deploy.
+- `trailers --recheck` judges the trailers held again by today's rules, from the stored archive.org metadata, and
+  writes a plan (`reports/function_reports/trailers_recheck.txt`); `--recheck --yes` applies it (a removed trailer's
+  file goes too, so `loudness` skips it, and an emptied upload is turned away with why). Applied 12 Nov 2026: 2,704 ->
+  1,152 (U 111, PG 155, 12 112, 15 678, 18 96).
 - The pre-roll pool: single British adverts (10–90s, up to 40 a year), **Looney Tunes** cartoons from before 1985 of
   10 minutes or less (`PREROLL_CARTOONS`, by title key; owner's choice: Looney Tunes only), and trailers (phase 2:
   the `trailers` table, owner `store/trailers.py`, empty until the `trailers` service exists). The page chooses a

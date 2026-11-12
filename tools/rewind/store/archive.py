@@ -164,6 +164,29 @@ def save_classified_in(conn, item, files):
     return ids
 
 
+def drop_unused_files(conn, file_ids):
+    """Delete files nothing rests on (no copy, advert, trailer, loudness or viewer report), on the caller's
+    connection: a trailer recheck's files that turn out not to be trailers, so `loudness` doesn't spend hours on them.
+    Returns how many went. A file something rests on is kept."""
+    gone = 0
+    for fid in file_ids:
+        gone += conn.execute(
+            "DELETE FROM media_files WHERE id = ? AND NOT EXISTS (SELECT 1 FROM copies WHERE media_file_id = ?) "
+            "AND NOT EXISTS (SELECT 1 FROM adverts WHERE media_file_id = ?) "
+            "AND NOT EXISTS (SELECT 1 FROM trailers WHERE media_file_id = ?) "
+            "AND NOT EXISTS (SELECT 1 FROM loudness WHERE media_file_id = ?) "
+            "AND NOT EXISTS (SELECT 1 FROM viewer_reports WHERE media_file_id = ?)", (fid,) * 6).rowcount
+    return gone
+
+
+def reject_if_empty(conn, identifier, reason):
+    """An upload left with no files is turned away, with why, so later searches leave it alone. Returns whether it was."""
+    return conn.execute(
+        "UPDATE archive_items SET status = 'rejected', reason = ? WHERE identifier = ? "
+        "AND NOT EXISTS (SELECT 1 FROM media_files f WHERE f.item_id = archive_items.id)",
+        (reason, identifier)).rowcount > 0
+
+
 def _has_language_column(conn):
     """Whether `media_files.language` exists yet (migration 3). A plan run before the schema migrations have been
     applied sees it absent: every file is then "without language"."""

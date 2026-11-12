@@ -28,17 +28,33 @@ UNKNOWN_RATING = "15"            # a trailer whose film's rating can't be found 
 
 TRAILER = re.compile(r"\btrailers?\b|\bteasers?\b|\bpreviews?\b|\btv spots?\b", re.I)
 NOT_OF_ERA = re.compile(
-    r"\b(4k|uhd|hd|1080p|720p|2160p|remaster(ed)?|restored|upscaled?|fan[ -]?made|fan trailer|re-?cut|recut|mashup|"
+    r"\b(4k|uhd|f?hd|1080p|720p|2160p|remaster(ed)?|restored|upscaled?|fan[ -]?made|fan trailer|re-?cut|recut|mashup|"
     r"concept trailer|reaction|review|recap|explained|breakdown|parody|honest trailers?|youtube|vimeo|blu-?ray)\b",
     re.I)
+# Not a film's trailer: an episode's, a game's, a product demo or a channel's own promotion (the first full run kept
+# g4tv.com game previews, HDTV "Demo World" reels and episode previews, 12 Nov 2026)
 NOT_A_TRAILER = re.compile(
-    r"\b(full (movie|film|episode)|episode|making of|behind the scenes|featurette|interview|music video|soundtrack|"
-    r"video ?game|game trailer|ps[1-5]|playstation|xbox|nintendo|n64|gamecube|sega|dreamcast|pc game|sims)\b", re.I)
-# What an uploader adds to a film's name to say it's a trailer (never words a title might have: "US Marshals",
-# "The Final Countdown", "New Jack City")
+    r"\b(full (movie|film|episode)|episodes? \d+|ep\.? ?\d+|making of|behind the scenes|featurette|interview|"
+    r"music video|soundtrack|video ?game|gameplay|ps[1-5]|playstation|psp|xbox|wii|nintendo|n64|"
+    r"gamecube|gba|game ?boy|sega|dreamcast|pc game|sims|g4(tv)?|e3|demo|demo world|hdtv|windows|software|"
+    r"sing-?along|kidsongs|karaoke|workout|exercise|cinemas? signature)\b", re.I)
+# Subtitled or dubbed into another language: not the English version
+NOT_IN_ENGLISH = re.compile(r"\b(subbed|subtitled|dubbed|deu|ger|esp|fra|ita|vostfr|legendado)\b", re.I)
+# A TV station's stamp on an off-air promotion: "CBS/WOIO 19 1997-02-12", "WB/WPIX 11 2000-11-16"
+STATION = re.compile(r"\b[A-Z]{2,4}/[A-Z]{3,5}\s+\d{1,2}\b.*$")
+# What an uploader adds to a film's name to say it's a trailer, or where the copy came from (never words a title
+# might have: "US Marshals", "The Final Countdown", "New Jack City", "Gumby: The Movie")
 TRAILER_WORDS = re.compile(
-    r"\b(official|original|theatrical|international|domestic|uk|vhs|dvd|hq|lq)\b|"
+    r"^disney'?s\s+|\bmovie (?=promo|trailer)|"
+    r"\b(official|original|theatrical|international|domestic|uk|vhs|dvd|vhs/dvd|hq|lq|home video|capture|"
+    r"on regular|tv|35 ?mm|usa video|promo clip|promo|version|directors cut|special edition)\b|"
     r"\btrailers?\b|\bteasers?\b|\bpreviews?\b|\btv spots?\b|#\s*\d+", re.I)
+# A copy's size ("360p", "480x270") and a note in quotes ("In Production") are no part of a film's name
+RESOLUTION = re.compile(r"\b\d{3,4}p\b|\b\d{3,4}x\d{3,4}\b", re.I)
+QUOTED = re.compile(r'"[^"]*"')
+AKA = re.compile(r"\s+a\.?k\.?a\.?\s+", re.I)
+# A file named by a code, not by what's on it ("M4V10012", "mcmi5", "frontier ftdvd"): the upload's own title stands in
+CODE_NAME = re.compile(r"^(?=(?:\S*?\d){3})\S+$|\bftdvd\b|^[a-z]+\d$", re.I)   # (one word with 3+ digits in it)
 
 
 def year_of(md):
@@ -58,8 +74,29 @@ def film_from(label, year=None):
     """The film a trailer advertises, from its title: (name, year). 'Jurassic Park (1993) Theatrical Trailer' ->
     ('Jurassic Park', 1993). The year is the title's own, else the upload's."""
     years = [y for y in years_in(label) if 1900 < y <= LATEST]
-    name = film_name(TRAILER_WORDS.sub(" ", label))
-    return re.sub(r"\s+", " ", name).strip(" -:|.,"), (years[0] if years else year)
+    cleaned = QUOTED.sub(" ", RESOLUTION.sub(" ", STATION.sub(" ", label)))
+    name = film_name(TRAILER_WORDS.sub(" ", cleaned))
+    return re.sub(r"\s+", " ", name).strip(" -:|.,/"), (years[0] if years else year)
+
+
+def names_of(film):
+    """The names a film may be found under on TMDB: as given, then each side of an "aka" ("Freaky Fairy-Tales aka
+    Deadtime Stories")."""
+    parts = [p.strip(" -:,") for p in AKA.split(film) if p.strip(" -:,")]
+    return [film] + [p for p in parts if p != film] if len(parts) > 1 else [film]
+
+
+def label_problem(label):
+    """Why a title (an upload's, or one file's in it) isn't a film's trailer of its era in English, or None."""
+    if NOT_A_TRAILER.search(label):
+        return "not a film's trailer: an episode's, a game's, a demo or an extra"
+    if NOT_OF_ERA.search(label):
+        return "not of its era: a modern, HD, fan-made or recut upload"
+    if any(y > LATEST for y in years_in(label)):
+        return f"a trailer from after {LATEST}"
+    if NOT_ENGLISH.search(label) or NOT_IN_ENGLISH.search(label):
+        return "not in English"
+    return None
 
 
 def _height(pick):
@@ -75,15 +112,9 @@ def trailer_problem(title, desc, language):
     """Why an upload isn't a trailer of its era, or None if it is."""
     if not TRAILER.search(title):
         return "not a trailer"
-    if NOT_A_TRAILER.search(title):
-        return "not a trailer: a film, an episode, an extra or a game's"
-    if NOT_OF_ERA.search(title):
-        return "not of its era: a modern, HD, fan-made or recut upload"
-    if any(y > LATEST for y in years_in(title)):
-        return f"a trailer from after {LATEST}"
-    if NOT_ENGLISH.search(title) or (language and language != "English"):
+    if language and language != "English":
         return "not in English"
-    return None
+    return label_problem(title)
 
 
 def classify_trailer(identifier, md, files, title, desc):
@@ -109,6 +140,10 @@ def classify_trailer(identifier, md, files, title, desc):
             long_ += 1
             continue
         label = file_label(v["file"]["name"]) if many else title
+        if many and CODE_NAME.search(label.strip()):
+            label = title   # (a file named by a code: the upload's title says what it is)
+        if many and label_problem(label):
+            continue
         film, film_year = film_from(label, year)
         if not film or film_year is None:
             continue
