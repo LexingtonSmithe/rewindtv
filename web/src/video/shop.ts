@@ -18,7 +18,7 @@ export const SHELF_SIZE = 9;
 export const SNACKS: readonly { name: string; line: string }[] = [
   { name: 'Popcorn', line: 'Sweet or salted. Ask at the counter' },
   { name: "Pick 'n' Mix", line: 'Fill a bag at the till' },
-  { name: 'Ice Cream', line: 'Tubs in the freezer by the door' },
+  { name: 'Popcorn', line: 'Fresh from the machine' },
   { name: 'Crisps & Pop', line: 'Two for a pound' },
   { name: 'Chocolate', line: 'Big bars for a big film' },
 ];
