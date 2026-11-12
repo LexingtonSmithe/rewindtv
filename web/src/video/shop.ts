@@ -10,8 +10,9 @@ export const SHELVES: readonly { ratings: readonly Rating[]; name: string }[] = 
   { ratings: ['18'], name: 'Eighteen and over' },
 ];
 
-/** Boxes on a shelf, films and fillers together: a shelf with fewer films is made up with fillers. */
-export const SHELF_SIZE = 10;
+/** Boxes on a shelf, films and fillers together: one row (video.css's columns). A shelf with fewer films is made up
+ * with fillers. */
+export const SHELF_SIZE = 9;
 
 /** The shop's own boxes between the tapes: reminders of what's at the counter. */
 export const SNACKS: readonly { name: string; line: string }[] = [

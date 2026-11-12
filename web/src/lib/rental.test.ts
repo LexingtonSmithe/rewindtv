@@ -39,6 +39,10 @@ describe('rentals', () => {
     expect(setPosition({ out: tape('hook'), shelf: {} }, 600).out?.position).toBe(600);
     expect(setPosition({ out: tape('hook'), shelf: {} }, 1e9).out?.position).toBe(5400);
     expect(setPosition(none, 600)).toBe(none);
+    // Once the viewer moves it, a tape left at the credits by the last renter is theirs
+    const inherited = { out: { ...tape('hook', 5000), leftUnrewound: true }, shelf: {} };
+    expect(setPosition(inherited, 5000).out?.leftUnrewound).toBe(true);
+    expect(setPosition(inherited, 5010).out?.leftUnrewound).toBeUndefined();
   });
 
   it('is kept in storage, and anything that isn’t a tape is dropped (R4.1)', () => {

@@ -9,6 +9,9 @@ export type Partials = Record<Part, string>;
 /** Pages that belong to another page's button: a title's page is part of the catalogue, the VCR of the video shop. */
 export const PAGE_OF: Readonly<Record<string, string>> = { 'title.html': 'catalogue.html', 'vhs.html': 'video.html' };
 
+/** The video shop's pages, whose logo reads REWIND VIDEO and goes to the shop; every other page is REWIND TV. */
+export const VIDEO_PAGES: readonly string[] = ['video.html', 'vhs.html'];
+
 const MARKER = /^([ \t]*)<!-- rewind:([a-z]+) -->[ \t]*$/gm;
 
 /** Indents every non-blank line of a partial to the marker's depth. */
@@ -26,6 +29,12 @@ export function markCurrent(header: string, page: string): string {
   return header.replace(`<a href="${href}">`, `<a href="${href}" aria-current="page">`);
 }
 
+/** The logo for this page: REWIND VIDEO (to the shop) on the video shop's pages, else as written (REWIND TV). */
+export function brand(header: string, page: string): string {
+  if (!VIDEO_PAGES.includes(page)) return header;
+  return header.replace(/(<a class="logo" href=")index\.html(">.*?)REWIND TV(<\/a>)/, '$1video.html$2REWIND VIDEO$3');
+}
+
 /** Puts the shared parts into one page. Every page must carry each marker exactly once. */
 export function fillPartials(html: string, page: string, partials: Partials): string {
   for (const part of PARTS) {
@@ -35,7 +44,7 @@ export function fillPartials(html: string, page: string, partials: Partials): st
   return html.replace(MARKER, (_marker, by: string, name: string) => {
     if (!(PARTS as readonly string[]).includes(name)) throw new Error(`${page}: no partial called ${name}`);
     const part = name as Part;
-    const text = part === 'header' ? markCurrent(partials.header, page) : partials[part];
+    const text = part === 'header' ? brand(markCurrent(partials.header, page), page) : partials[part];
     return indent(text, by);
   });
 }

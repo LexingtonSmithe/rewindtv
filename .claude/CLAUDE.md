@@ -566,12 +566,13 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
   the `trailers` table, owner `store/trailers.py`, empty until the `trailers` service exists). The page chooses a
   tape's pre-roll at rent time: trailers for films from the film's year to 5 years on, rated no higher than the film,
   up to 3; a cartoon when none suit; adverts suitable for children before a U or PG film.
-- The pages: **`video.html`** (the shop, P600: three shelves, U+PG, 12+15 and 18, each made up to ten boxes with empty
+- The pages: **`video.html`** (the shop, no teletext bar: three shelves, U+PG, 12+15 and 18, each made up to one row of nine boxes with empty
   "Rented"/"Out of stock" cases and a snack reminder; a box's back opens beneath its shelf, Rent) and
   **`vhs.html`** (the VCR: `src/vhs/deck.ts` plays the tape piece by piece with one `<video>`; ◀◀ 5m, ◀ 30s, 30s ▶,
   5m ▶▶ behind scan lines; Rewind; Eject, as big square buttons on one row; Eject asks "Be kind, rewind!" and only
   takes the tape out, then **Return tape to store** at the foot of P301 takes it back). With a tape out, `video.html` goes straight to the VCR. The rental lives in `localStorage` (`rewind.vhs`,
-  `lib/rental.ts`): one tape out, and a tape returned unrewound keeps its place for next time.
+  `lib/rental.ts`): one tape out, and a tape returned unrewound keeps its place for next time. A new rental may come unrewound from the
+  last renter, at the credits (`unrewoundChance`: 10% a day into the week, 60% at most; "NOT REWOUND!").
 - Report Issue on the VCR sends **profile `vhs`, channel 0** (no D1 change); `parseReport` only allows the two
   together, and `viewer-reports` names them "VHS".
 

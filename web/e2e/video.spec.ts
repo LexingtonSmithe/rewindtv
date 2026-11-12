@@ -6,8 +6,20 @@ import { mockReports } from './support/report';
 import { expect, test } from './support/test';
 import { HOOK_FILM_AT, hookTape, rentals, shelf, withTapeOut } from './support/video';
 
+test.describe('the header', () => {
+  test('reads REWIND VIDEO on the shop and the VCR, and REWIND TV elsewhere', async ({ page }) => {
+    for (const path of ['/video.html', '/vhs.html']) {
+      await page.goto(path);
+      await expect(page.locator('header .logo')).toHaveText('REWIND VIDEO');
+      await expect(page.locator('header .logo')).toHaveAttribute('href', 'video.html');
+    }
+    await page.goto('/guide.html');
+    await expect(page.locator('header .logo')).toHaveText('REWIND TV');
+  });
+});
+
 test.describe('the shop', () => {
-  test('has three shelves, U with PG, 12 with 15, and 18, each made up to ten boxes', async ({ page }) => {
+  test('has three shelves, U with PG, 12 with 15, and 18, each made up to one row of nine boxes', async ({ page }) => {
     await page.goto('/video.html');
     await expect(page.locator('#shopWeek')).toHaveText("This week's tapes · New films every Friday");
     await expect(page.locator('.shelf-sign')).toHaveText([
@@ -16,7 +28,7 @@ test.describe('the shop', () => {
       /18\s*Eighteen and over/,
     ]);
     for (const name of ['All the family', 'Twelve and over', 'Eighteen and over'])
-      await expect(shelf(page, name).locator('.box')).toHaveCount(10);
+      await expect(shelf(page, name).locator('.box')).toHaveCount(9);
     await expect(shelf(page, 'All the family').locator('button.box .box-title')).toHaveText([
       'Toy Story',
       'Babe',
@@ -78,6 +90,7 @@ test.describe('renting', () => {
   test('Rent puts the tape in the VCR: warning, the cartoon, an advert, the feature card, the film', async ({
     page,
   }) => {
+    await page.addInitScript(() => (Math.random = () => 0.99)); // (the last renter rewound it)
     await page.goto('/video.html');
     await page.getByRole('button', { name: /Hook/ }).click();
     await shelf(page, 'All the family').getByRole('button', { name: 'Rent' }).click();
@@ -88,6 +101,18 @@ test.describe('renting', () => {
     expect(out.film).toBe('film:e2e-hook');
     expect(out.pieces.map((p) => p.kind)).toEqual(['card', 'cartoon', 'advert', 'card', 'film']);
     expect(out.position).toBe(0);
+  });
+});
+
+test.describe('a tape the last renter didn’t rewind', () => {
+  test('late in the week, a new rental can start at the credits, and says so', async ({ page }) => {
+    await page.addInitScript(() => (Math.random = () => 0)); // (Thursday: a 60% chance, and this roll loses it)
+    await page.goto('/video.html');
+    await page.getByRole('button', { name: /Hook/ }).click();
+    await shelf(page, 'All the family').getByRole('button', { name: 'Rent' }).click();
+    await expect(page).toHaveURL(/\/vhs\.html$/);
+    await expect(page.locator('#counter')).toHaveText('1:37:37'); // 5 seconds before the end of the film
+    await expect(page.locator('#deckOsd')).toHaveText('NOT REWOUND!');
   });
 });
 

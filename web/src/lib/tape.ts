@@ -82,6 +82,8 @@ export interface Tape {
   rentedAt: string;
   /** The film's box as it was when rented, so the VCR can show it after the shelf has changed. */
   box?: VhsFilm;
+  /** The last renter didn't rewind it: it came out of the shop at the credits. */
+  leftUnrewound?: boolean;
 }
 
 export const WARNING_TEXT =
@@ -138,8 +140,32 @@ export function chooseAdverts(film: VhsFilm, pool: readonly AdvertPiece[], rng: 
   return shuffled(fit, rng).slice(0, count);
 }
 
-/** A new tape for a film: warning, trailers (or a cartoon), adverts, the feature card, the film (R5.1). */
-export function makeTape(film: VhsFilm, pool: Preroll, rng: () => number = Math.random, now = new Date()): Tape {
+/** The chance a tape comes back unrewound from the last renter, a day into the week: none on Friday. */
+export const UNREWOUND_PER_DAY = 0.1;
+export const UNREWOUND_MOST = 0.6;
+/** A tape left unrewound stops somewhere in the film's last three minutes: the credits. */
+export const CREDITS = 180;
+const CREDITS_FROM_END = 5;
+
+/**
+ * The chance the last renter didn't rewind a tape (owner, 12 Nov 2026): the further into the week, the more people
+ * have had it, so 10% a day after Friday's new shelf, 60% at most.
+ */
+export function unrewoundChance(daysIn: number): number {
+  return Math.min(UNREWOUND_MOST, Math.max(0, Math.floor(daysIn)) * UNREWOUND_PER_DAY);
+}
+
+/**
+ * A new tape for a film: warning, trailers (or a cartoon), adverts, the feature card, the film (R5.1). `daysIn` is
+ * how far into the week it's rented: with `unrewoundChance` of it, the last renter left it at the credits.
+ */
+export function makeTape(
+  film: VhsFilm,
+  pool: Preroll,
+  rng: () => number = Math.random,
+  now = new Date(),
+  daysIn = 0,
+): Tape {
   if (!film.copy) throw new Error(`${film.name} is out of stock`);
   const pieces: Piece[] = [];
   let at = 0;
@@ -160,7 +186,14 @@ export function makeTape(film: VhsFilm, pool: Preroll, rng: () => number = Math.
   for (const a of chooseAdverts(film, pool.adverts, rng)) play('advert', a, 'Advertisement');
   add({ kind: 'card', length: CARD_LENGTH, text: FEATURE_TEXT });
   play('film', film.copy, film.name);
-  return { v: 1, film: film.key, pieces, position: 0, rentedAt: now.toISOString(), box: film };
+  const tape: Tape = { v: 1, film: film.key, pieces, position: 0, rentedAt: now.toISOString(), box: film };
+  if (rng() < unrewoundChance(daysIn)) {
+    const filmAt = pieces[pieces.length - 1]!;
+    const back = CREDITS_FROM_END + rng() * (CREDITS - CREDITS_FROM_END);
+    tape.position = filmAt.start + Math.max(0, filmAt.length - back);
+    tape.leftUnrewound = true;
+  }
+  return tape;
 }
 
 /** How long the whole tape runs (s). */
@@ -194,6 +227,9 @@ export function fmtCounter(seconds: number): string {
 
 /** How long rewinding to the start takes (s, R3.4): longer the further in, about 5 at most. */
 export const rewindTime = (position: number): number => Math.min(5, 1 + Math.max(0, position) / 1200);
+
+/** How many days into its week `now` (ms) is: 0 on Friday. */
+export const daysInto = (week: Week, now: number): number => Math.max(0, (now - Date.parse(week.start)) / 86_400_000);
 
 /** The week on the shelves at `now` (ms): the latest begun, or null if none has (R1.2). */
 export function currentWeek(weeks: readonly Week[], now: number): Week | null {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillPartials, markCurrent, type Partials } from '../build/partials';
+import { brand, fillPartials, markCurrent, type Partials } from '../build/partials';
 
 const partials: Partials = {
   head: '<link rel="icon" />\n',
@@ -64,5 +64,25 @@ describe('markCurrent', () => {
 
   it('marks nothing for a page with no button', () => {
     expect(markCurrent(partials.header, 'games.html')).toBe(partials.header);
+  });
+});
+
+describe('brand', () => {
+  const header = [
+    '<header>',
+    '  <a class="logo" href="index.html"><span class="mosaic" aria-hidden="true"><i></i></span>REWIND TV</a>',
+    '</header>',
+  ].join('\n');
+
+  it('reads REWIND VIDEO, and goes to the shop, on the video shop and the VCR', () => {
+    for (const page of ['video.html', 'vhs.html']) {
+      const out = brand(header, page);
+      expect(out).toContain('<a class="logo" href="video.html">');
+      expect(out).toContain('</span>REWIND VIDEO</a>');
+    }
+  });
+
+  it('is REWIND TV everywhere else', () => {
+    for (const page of ['index.html', 'guide.html', 'catalogue.html']) expect(brand(header, page)).toBe(header);
   });
 });

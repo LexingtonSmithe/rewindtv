@@ -47,9 +47,10 @@
   color: var(--text);
   margin-bottom: 8px;
 }
+/* One row a shelf: as many columns as a shelf holds boxes (shop.ts SHELF_SIZE), each as wide as fits */
 .boxes {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 14px;
   padding: 0 10px 10px;
   /* the shelf the boxes stand on */
@@ -90,7 +91,8 @@
 /* ---------- a box ---------- */
 .box {
   position: relative;
-  width: 132px;
+  width: 100%;
+  max-width: 150px;
   aspect-ratio: 9 / 16;
   display: flex;
   flex-direction: column;
@@ -279,13 +281,14 @@ div.box:hover {
     font-size: 40px;
     letter-spacing: 3px;
   }
+  /* A phone: three to a row, the shelf several rows deep */
   .boxes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
     padding: 0 4px 8px;
   }
   .box {
-    width: calc((100% - 20px) / 3);
-    min-width: 92px;
+    max-width: none;
   }
   .box-title {
     font-size: var(--fs-body);

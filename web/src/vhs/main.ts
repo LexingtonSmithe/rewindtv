@@ -137,6 +137,9 @@ async function play(t: Tape): Promise<void> {
   // Before Play: the panel shows where the tape was left
   describe(t, t.pieces.find((p) => t.position < p.start + p.length) ?? t.pieces[t.pieces.length - 1]!);
   byId('counter').textContent = fmtCounter(t.position);
+  // The last renter didn't rewind it: the deck's display says so until it plays (a tape the viewer left isn't theirs to
+  // blame, so only one from the shop like that)
+  if (t.leftUnrewound && t.position > 0) osd.textContent = 'NOT REWOUND!';
 
   const insert = byId('insert');
   const begin = () => {

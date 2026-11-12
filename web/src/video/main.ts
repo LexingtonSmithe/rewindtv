@@ -4,11 +4,13 @@ import '../styles/base.css';
 import '../styles/video.css';
 import { byId, el, headerMenu, startClock } from '../lib/dom';
 import { load, rent, save } from '../lib/rental';
-import { type Rating, type VhsFilm, type Week, currentWeek, makeTape } from '../lib/tape';
+import { type Rating, type VhsFilm, type Week, currentWeek, daysInto, makeTape } from '../lib/tape';
 import { loadFilms, loadPreroll, loadWeeks } from '../lib/vhsData';
 import { type Filler, NEXT_SHELF, SHELVES, estimateNote, factLine, rentState, ratingText, stockShelf } from './shop';
 
 const shelves = byId('shelves');
+/** The week on the shelves, for how far into it a film is rented. */
+let thisWeek: Week | null = null;
 let open: { key: string; back: HTMLElement; box: HTMLButtonElement } | null = null;
 
 function shut(message: string): void {
@@ -75,7 +77,13 @@ async function rentFilm(film: VhsFilm, button: HTMLButtonElement): Promise<void>
   button.textContent = 'Fetching the tape…';
   const pool = await loadPreroll();
   const result = rent(load(), film.key, () =>
-    makeTape(film, pool ?? { loudness_target: null, adverts: [], cartoons: [], trailers: [] }),
+    makeTape(
+      film,
+      pool ?? { loudness_target: null, adverts: [], cartoons: [], trailers: [] },
+      Math.random,
+      new Date(),
+      thisWeek ? daysInto(thisWeek, Date.now()) : 0,
+    ),
   );
   if (!result.ok) {
     button.textContent = 'Return your tape first';
@@ -160,6 +168,7 @@ async function openShop(): Promise<void> {
   if (!weeks || !films) return shut('The shop is shut. Back soon.');
   const week = currentWeek(weeks, Date.now());
   if (!week) return shut('The shop opens soon.');
+  thisWeek = week;
   byId('shopWeek').textContent = `This week's tapes · ${NEXT_SHELF}`;
   showOut(films);
   drawShelves(week, films);

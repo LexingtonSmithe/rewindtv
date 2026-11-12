@@ -14,12 +14,14 @@ import {
   chooseTrailers,
   clamp,
   currentWeek,
+  daysInto,
   fmtCounter,
   jump,
   locate,
   makeTape,
   rewindTime,
   tapeEnd,
+  unrewoundChance,
 } from './tape';
 
 /** A fixed sequence of "random" numbers, so a choice can be checked. */
@@ -185,5 +187,36 @@ describe('the shelves', () => {
     expect(currentWeek(weeks, Date.parse('2026-11-12T23:59:00Z'))?.start).toBe('2026-11-06T00:00:00Z');
     expect(currentWeek(weeks, Date.parse('2026-11-13T00:00:00Z'))?.start).toBe('2026-11-13T00:00:00Z');
     expect(currentWeek(weeks, Date.parse('2026-01-01T00:00:00Z'))).toBeNull();
+  });
+});
+
+describe('a tape the last renter didn’t rewind', () => {
+  it('is more likely the further into the week: none on Friday, 10% a day, 60% at most', () => {
+    expect(unrewoundChance(0)).toBe(0);
+    expect(unrewoundChance(0.9)).toBe(0);
+    expect(unrewoundChance(1)).toBeCloseTo(0.1);
+    expect(unrewoundChance(3.5)).toBeCloseTo(0.3);
+    expect(unrewoundChance(6.8)).toBeCloseTo(0.6);
+    expect(unrewoundChance(20)).toBeCloseTo(0.6);
+  });
+
+  it('starts in the film’s last three minutes, the credits', () => {
+    const left = makeTape(film(), pool(), seq(0, 0, 0, 0), new Date(), 6); // (every roll: unrewound, 5s from the end)
+    const filmAt = left.pieces[left.pieces.length - 1]!;
+    expect(left.leftUnrewound).toBe(true);
+    expect(left.position).toBe(filmAt.start + filmAt.length - 5);
+    const late = makeTape(film(), pool(), seq(0, 0, 0, 0, 0, 0.999), new Date(), 6);
+    expect(late.position).toBeGreaterThanOrEqual(filmAt.start + filmAt.length - 180);
+  });
+
+  it('comes rewound on Friday, or when the roll says so', () => {
+    expect(makeTape(film(), pool(), first, new Date(), 0)).toMatchObject({ position: 0 });
+    expect(makeTape(film(), pool(), () => 0.99, new Date(), 6).leftUnrewound).toBeUndefined();
+  });
+
+  it('counts days from the week’s start', () => {
+    const week: Week = { start: '2025-12-26T00:00:00Z', films: {}, out_of_stock: [] };
+    expect(daysInto(week, Date.parse('2026-01-01T20:10:00Z'))).toBeCloseTo(6.84, 2);
+    expect(daysInto(week, Date.parse('2025-12-25T00:00:00Z'))).toBe(0);
   });
 });

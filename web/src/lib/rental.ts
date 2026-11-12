@@ -84,8 +84,13 @@ export function returnTape(rentals: Rentals, rewound: boolean): Rentals {
   return { out: null, shelf };
 }
 
-/** The tape out, moved to `position` (kept on the tape). */
+/** The tape out, moved to `position` (kept on the tape). Once it moves, where it is is the viewer's doing. */
 export function setPosition(rentals: Rentals, position: number): Rentals {
-  if (!rentals.out) return rentals;
-  return { ...rentals, out: { ...rentals.out, position: clamp(position, rentals.out) } };
+  const out = rentals.out;
+  if (!out) return rentals;
+  const at = clamp(position, out);
+  if (at === out.position) return rentals;
+  const moved = { ...out, position: at };
+  delete moved.leftUnrewound;
+  return { ...rentals, out: moved };
 }
