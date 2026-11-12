@@ -108,63 +108,48 @@
   font-size: clamp(16px, 2.5vw, 24px);
 }
 
-/* ---------- the deck: big square buttons, every one on one row with the counter (under 860px, the buttons
-   take a full-width row of their own) ---------- */
+/* ---------- the deck: the tape's buttons, big and square, centred on a row of their own; under it a row like the
+   TV's, of volume, the counter and the player's size ---------- */
 .controls.vcr {
-  flex-wrap: nowrap;
+  flex-direction: column;
+  align-items: stretch;
   gap: 10px;
-}
-/* The slider shows the level: no room for the percentage on one row */
-.controls.vcr .pct {
-  display: none;
-}
-.controls.vcr .deck svg {
-  width: 26px;
-  height: 26px;
-}
-.controls.vcr #sizeLarge[aria-pressed='true'] {
-  background: var(--tt-yellow);
-  color: #000;
-}
-/* Full screen: the whole deck row floats over the picture */
-.player:fullscreen .controls.vcr,
-.player.fill .controls.vcr {
-  width: min(1000px, calc(100vw - 32px));
-}
-.controls.vcr input[type='range'] {
-  width: 80px;
-  flex-shrink: 1;
-  min-width: 50px;
 }
 .controls.vcr .deck {
   display: flex;
+  justify-content: center;
   gap: 6px;
-  margin-left: auto;
 }
 .controls.vcr .deck button {
   width: 64px;
   height: 64px;
-  padding: 4px;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
+  padding: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: 0;
+  padding-bottom: 6px;
   background: #2a2a33;
   border-bottom: 4px solid #000;
+  text-align: center;
 }
 .controls.vcr .deck button:active:not(:disabled) {
   border-bottom-width: 1px;
   transform: translateY(3px);
 }
 .controls.vcr .deck .sym {
-  font-size: 30px;
+  display: block;
+  font-size: 28px;
   line-height: 1;
-  letter-spacing: -2px;
+  letter-spacing: 0;
   white-space: nowrap; /* "|◀◀" stays on one line */
 }
 .controls.vcr #rewindAll .sym {
-  font-size: 24px;
+  font-size: 22px;
 }
 .controls.vcr .deck small {
+  display: block;
   font-size: var(--fs-tiny);
   line-height: 1;
   letter-spacing: 1px;
@@ -183,18 +168,30 @@
   opacity: 0.4;
   cursor: default;
 }
-/* The tape counter, in the deck's green figures, as tall as the buttons */
+/* The second row: laid out as the TV's controls are */
+.vcr-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.vcr-settings .vol-ctl {
+  display: flex;
+  gap: 6px;
+}
+/* The tape counter, in the deck's green figures */
 .counter {
-  display: grid;
-  place-items: center;
-  height: 64px;
-  min-width: 7ch;
-  padding: 0 10px;
-  font: 34px / 1 var(--font-display);
+  padding: 2px 10px;
+  font: var(--fs-lead) / 1.2 var(--font-display);
   letter-spacing: 2px;
   color: #7cfc00;
   background: #020702;
   border: 1px solid #1d3a1d;
+}
+/* Full screen: both rows float over the picture */
+.player:fullscreen .controls.vcr,
+.player.fill .controls.vcr {
+  width: min(760px, calc(100vw - 32px));
 }
 
 /* Taking the tape back: a big button at the foot of the box, live only once the tape is ejected */
@@ -295,14 +292,8 @@
   background: var(--tt-green);
 }
 
-@media (max-width: 860px) {
-  .controls.vcr {
-    flex-wrap: wrap;
-  }
+@media (max-width: 600px) {
   .controls.vcr .deck {
-    order: 5;
-    width: 100%;
-    margin-left: 0;
     gap: 4px;
   }
   .controls.vcr .deck button {
@@ -314,9 +305,7 @@
   .controls.vcr .deck .sym {
     font-size: 22px;
   }
-  .counter {
-    height: 40px;
-    margin-left: auto;
-    font-size: 26px;
+  .controls.vcr #rewindAll .sym {
+    font-size: 18px;
   }
 }

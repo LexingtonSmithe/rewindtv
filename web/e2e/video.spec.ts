@@ -123,7 +123,7 @@ test.describe('the VCR', () => {
     await expect(page.getByRole('link', { name: 'Rent one from Rewind Video' })).toBeVisible();
     await expect(page.locator('#deckButtons button')).toHaveCount(7);
     for (const b of await page.locator('#deckButtons button').all()) await expect(b).toBeDisabled();
-    await expect(page.locator('#sizeLarge')).toBeEnabled(); // (the size works with or without a tape)
+    await expect(page.getByRole('button', { name: 'Large', exact: true })).toBeEnabled(); // (with or without a tape)
     await expect(page.locator('#returnBtn')).toBeDisabled();
     await expect(page.locator('#returnHint')).toHaveText('No tape out');
   });
@@ -306,15 +306,14 @@ test.describe('the VCR’s sounds', () => {
   });
 });
 
-test.describe('the VCR’s size', () => {
-  test('Large toggles back to standard, and Full fills the screen', async ({ page }) => {
+test.describe('the VCR’s second row', () => {
+  test('has the TV’s sizes: Standard, Large and Full screen', async ({ page }) => {
     await page.goto('/vhs.html');
-    const large = page.locator('#sizeLarge');
+    const large = page.getByRole('button', { name: 'Large', exact: true });
     await large.click();
     await expect(page.locator('body')).toHaveAttribute('data-size', 'large');
     await expect(large).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#sizeWord')).toHaveText('Smaller');
-    await large.click();
+    await page.getByRole('button', { name: 'Standard', exact: true }).click();
     await expect(page.locator('body')).toHaveAttribute('data-size', 'standard');
     await page.getByRole('button', { name: 'Full screen' }).click();
     await expect
@@ -324,5 +323,17 @@ test.describe('the VCR’s size', () => {
         ),
       )
       .toBe(true);
+  });
+
+  test('V+ and V− step the volume by tens, and the deck’s buttons sit on a row of their own', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('volume', JSON.stringify({ vol: 0.43, muted: false })));
+    await page.goto('/vhs.html');
+    await page.getByRole('button', { name: 'Volume up' }).click();
+    await expect(page.locator('#volPct')).toHaveText('50%');
+    await page.getByRole('button', { name: 'Volume down' }).click();
+    await expect(page.locator('#volPct')).toHaveText('40%');
+    const deck = await page.locator('#deckButtons').boundingBox();
+    const volume = await page.locator('#volume').boundingBox();
+    expect(volume!.y).toBeGreaterThan(deck!.y + deck!.height - 1);
   });
 });

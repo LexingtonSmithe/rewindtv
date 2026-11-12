@@ -9,8 +9,8 @@ import { loadCustomise, soundLevel } from '../lib/customise';
 export type DeckSound = 'insert' | 'eject' | 'rewind';
 
 const URLS: Record<DeckSound, string> = { insert: insertUrl, eject: ejectUrl, rewind: rewindUrl };
-/** Under the programmes, as the TV's own sounds sit; times the viewer's site sounds setting. */
-const EFFECTS_VOLUME = 0.6 * soundLevel(loadCustomise());
+/** Under the programmes (owner, 12 Nov 2026: halved from 0.6), times the viewer's site sounds setting. */
+const EFFECTS_VOLUME = 0.3 * soundLevel(loadCustomise());
 const FADE_MS = 250;
 
 export class DeckSounds {

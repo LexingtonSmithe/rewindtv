@@ -569,14 +569,15 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
 - The pages: **`video.html`** (the shop, no teletext bar: three shelves, U+PG, 12+15 and 18, each made up to one row of nine boxes with empty
   "Rented"/"Out of stock" cases and a snack reminder; a box's back opens beneath its shelf, Rent) and
   **`vhs.html`** (the VCR: `src/vhs/deck.ts` plays the tape piece by piece with one `<video>`; ◀◀ 5m, ◀ 30s, 30s ▶,
-  5m ▶▶ behind scan lines; Rewind; Eject, as big square buttons on one row; Eject asks "Be kind, rewind!" and only
+  5m ▶▶ behind scan lines; Rewind; Eject, as big square buttons on a row of their own; Eject asks "Be kind, rewind!" and only
   takes the tape out, then **Return tape to store** at the foot of P301 takes it back). With a tape out, `video.html` goes straight to the VCR. The rental lives in `localStorage` (`rewind.vhs`,
   `lib/rental.ts`): one tape out, and a tape returned unrewound keeps its place for next time. A new rental may come unrewound from the
   last renter, at the credits (`unrewoundChance`: 10% a day into the week, 60% at most; "NOT REWOUND!").
 - The VCR's sounds (`src/vhs/sounds.ts`, `src/assets/sounds/`, trimmed and levelled from the owner's WAVs): the tape
   going in on a new rental's first Play (`inserted` on the tape), the eject once it's confirmed, and the rewind's whirr
   (faded out when the counter reaches the start). They follow Customise's site sounds and the VCR's volume and mute.
-  The VCR has the TV's sizes too (`tv/size.ts`): Large toggles back to Standard, Full fills the screen; S and F keys.
+  The VCR's controls are two rows: the deck's seven square buttons, then a row like the TV's (mute, volume, V−/V+,
+  the counter, and the TV's Standard / Large / Full screen through `tv/size.ts`; S and F keys).
 - Report Issue on the VCR sends **profile `vhs`, channel 0** (no D1 change); `parseReport` only allows the two
   together, and `viewer-reports` names them "VHS".
 

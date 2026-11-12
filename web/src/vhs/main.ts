@@ -35,17 +35,9 @@ const report = new ReportButton();
 const sounds = new DeckSounds();
 const size = new PlayerSize();
 
-// Standard, large and full screen, as on the TV: Large toggles back to Standard, Full fills the screen (Escape leaves)
-function showSize(): void {
-  const large = document.body.dataset.size === 'large';
-  byId('sizeLarge').setAttribute('aria-pressed', String(large));
-  byId('sizeWord').textContent = large ? 'Smaller' : 'Large';
-  byId('sizeLarge').setAttribute('aria-label', large ? 'Standard size' : 'Large');
-}
-size.onResize = showSize;
-showSize();
-byId('sizeLarge').addEventListener('click', () => size.toggleLarge());
-byId('sizeFull').addEventListener('click', () => size.set('fullscreen'));
+// Standard, large and full screen, as on the TV: its size control wires up the buttons (Escape leaves full screen)
+byId('volUp').addEventListener('click', () => volume.step(1));
+byId('volDown').addEventListener('click', () => volume.step(-1));
 sounds.level = volume.level;
 sounds.muted = volume.muted;
 let rentals: Rentals = load();

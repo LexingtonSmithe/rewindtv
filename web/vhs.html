@@ -51,9 +51,7 @@
           </div>
 
           <div class="controls vcr">
-            <button class="icon" id="muteBtn" title="Mute (M)" aria-label="Mute"></button>
-            <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="Volume" />
-            <span class="pct" id="volPct">80%</span>
+            <!-- The deck: the tape's own buttons, big and square, on a row of their own -->
             <div class="deck" id="deckButtons" role="group" aria-label="Tape">
               <button id="back5" title="Back 5 minutes (Shift ←)" aria-label="Back 5 minutes">
                 <span class="sym">◀◀</span><small>5m</small>
@@ -77,17 +75,27 @@
                 <span class="sym" id="ejectSym">⏏&#xFE0E;</span><small id="ejectWord">Eject</small>
               </button>
             </div>
-            <span class="counter" id="counter" aria-label="Tape counter">0:00:00</span>
-            <div class="deck" role="group" aria-label="Player size">
-              <button id="sizeLarge" title="Large or standard (S)" aria-label="Large" aria-pressed="false">
-                <span class="sym">&#x2922;</span><small id="sizeWord">Large</small>
-              </button>
-              <button id="sizeFull" title="Full screen (F)" aria-label="Full screen">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" />
-                </svg>
-                <small>Full</small>
-              </button>
+            <!-- The rest, as on the TV: volume, the tape counter, and the player's size -->
+            <div class="vcr-settings">
+              <button class="icon" id="muteBtn" title="Mute (M)" aria-label="Mute"></button>
+              <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="Volume" />
+              <span class="pct" id="volPct">80%</span>
+              <div class="vol-ctl" role="group" aria-label="Volume">
+                <button id="volDown" title="Volume down" aria-label="Volume down">V−</button>
+                <button id="volUp" title="Volume up" aria-label="Volume up">V+</button>
+              </div>
+              <span class="counter" id="counter" aria-label="Tape counter">0:00:00</span>
+              <span class="spacer"></span>
+              <div class="sizes" role="group" aria-label="Player size">
+                <button data-size="standard" title="Standard (S)">Standard</button>
+                <button data-size="large" title="Large (S)">Large</button>
+                <button data-size="fullscreen" title="Full screen (F)">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" />
+                  </svg>
+                  Full screen
+                </button>
+              </div>
             </div>
           </div>
         </div>
