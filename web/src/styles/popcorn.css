@@ -1,18 +1,32 @@
-/* Rewind Video's floor: popcorn dropped round the footer, as on any video shop's carpet. Drawn, not content: it sits
-   behind the footer and takes no clicks. Shared by the shop (video.css) and the VCR (vhs.css). */
+/* Rewind Video's floor: popcorn dropped round the footer, as on any video shop's carpet. A picture, not content: it
+   sits behind the footer's words (spilling up into the gap above, so the footer keeps its own size), takes no clicks,
+   and screen readers skip it. The words carry a dark outline so they read over it. The picture (assets/popcorn.webp,
+   from the owner's popcorn.png) tiles side to side. Shared by the shop and the VCR. */
 footer {
   position: relative;
   isolation: isolate;
-  padding: 40px 0; /* room above and below the words for the popcorn, which stays off them */
+  text-shadow:
+    0 0 2px #000,
+    0 0 4px #000,
+    1px 1px 0 #000,
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000;
 }
 footer::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -10px -16px 0;
+  top: -90px;
+  bottom: 0;
+  left: -16px;
+  right: -16px;
   pointer-events: none;
-  opacity: 0.9;
-  /* A strip of kernels, each a cluster of puffs, some buttered; repeated along the footer */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='96' viewBox='0 0 520 96'%3E%3Cg stroke='%23c9a640' stroke-width='0.8'%3E%3Cg transform='translate(18 14) rotate(20)' fill='%23fff6dc'%3E%3Ccircle cx='0' cy='0' r='5'/%3E%3Ccircle cx='5' cy='3' r='4.5'/%3E%3Ccircle cx='1' cy='6' r='4'/%3E%3Ccircle cx='3' cy='3' r='1.6' fill='%23f2c94c'/%3E%3C/g%3E%3Cg transform='translate(74 84) rotate(-35)' fill='%23fff2cc'%3E%3Ccircle cx='0' cy='0' r='4.5'/%3E%3Ccircle cx='5' cy='-2' r='4'/%3E%3Ccircle cx='4' cy='4' r='4.2'/%3E%3C/g%3E%3Cg transform='translate(131 7) rotate(70)' fill='%23fff8e6'%3E%3Ccircle cx='0' cy='0' r='4'/%3E%3Ccircle cx='4' cy='2' r='3.6'/%3E%3Ccircle cx='0' cy='5' r='3.4'/%3E%3C/g%3E%3Cg transform='translate(178 82) rotate(10)' fill='%23ffe9a8'%3E%3Ccircle cx='0' cy='0' r='5.2'/%3E%3Ccircle cx='6' cy='1' r='4.4'/%3E%3Ccircle cx='3' cy='-4' r='3.8'/%3E%3Ccircle cx='3' cy='0' r='1.8' fill='%23e8b830'/%3E%3C/g%3E%3Cg transform='translate(236 8) rotate(-60)' fill='%23fff6dc'%3E%3Ccircle cx='0' cy='0' r='4.4'/%3E%3Ccircle cx='5' cy='1' r='4'/%3E%3Ccircle cx='2' cy='5' r='3.6'/%3E%3C/g%3E%3Cg transform='translate(291 90) rotate(40)' fill='%23fff8e6'%3E%3Ccircle cx='0' cy='0' r='3.8'/%3E%3Ccircle cx='4' cy='-2' r='3.4'/%3E%3C/g%3E%3Cg transform='translate(338 12) rotate(110)' fill='%23ffe9a8'%3E%3Ccircle cx='0' cy='0' r='5'/%3E%3Ccircle cx='5' cy='3' r='4.4'/%3E%3Ccircle cx='0' cy='6' r='4'/%3E%3Ccircle cx='-4' cy='3' r='3.4'/%3E%3C/g%3E%3Cg transform='translate(392 78) rotate(-15)' fill='%23fff6dc'%3E%3Ccircle cx='0' cy='0' r='4.6'/%3E%3Ccircle cx='5' cy='2' r='4'/%3E%3Ccircle cx='2' cy='-4' r='3.6'/%3E%3C/g%3E%3Cg transform='translate(447 88) rotate(80)' fill='%23fff2cc'%3E%3Ccircle cx='0' cy='0' r='4.2'/%3E%3Ccircle cx='4' cy='3' r='3.8'/%3E%3Ccircle cx='-1' cy='5' r='3.2'/%3E%3Ccircle cx='2' cy='2' r='1.4' fill='%23f2c94c'/%3E%3C/g%3E%3Cg transform='translate(498 74) rotate(-80)' fill='%23fff8e6'%3E%3Ccircle cx='0' cy='0' r='3.6'/%3E%3Ccircle cx='3' cy='3' r='3.2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")
-    0 100% / 520px 96px repeat-x;
+  background: url('../assets/popcorn.webp') 0 100% / 160px 160px repeat-x;
+}
+@media (max-width: 600px) {
+  footer::before {
+    top: -60px;
+    background-size: 120px 120px;
+  }
 }
