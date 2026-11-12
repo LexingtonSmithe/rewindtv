@@ -50,15 +50,22 @@ export interface TrailerPiece extends VhsCopy {
   film: string;
 }
 
+/** What opens every tape (owner, 12 Nov 2026): the anti-piracy advert. */
+export interface OpenerPiece extends VhsCopy {
+  name: string;
+}
+
 /** What a tape's pre-roll is chosen from (preroll.json). */
 export interface Preroll {
   loudness_target: number | null;
+  /** First on every tape, before the warning, trailers and adverts (absent in data written before it). */
+  opener?: OpenerPiece;
   adverts: AdvertPiece[];
   cartoons: CartoonPiece[];
   trailers: TrailerPiece[];
 }
 
-export type PieceKind = 'card' | 'trailer' | 'cartoon' | 'advert' | 'film';
+export type PieceKind = 'opener' | 'card' | 'trailer' | 'cartoon' | 'advert' | 'film';
 
 /** One thing on a tape, and where on the tape it starts (s). A card is drawn, not played: it has text, no file. */
 export interface Piece {
@@ -160,7 +167,8 @@ export function unrewoundChance(daysIn: number): number {
 }
 
 /**
- * A new tape for a film: warning, trailers (or a cartoon), adverts, the feature card, the film (R5.1). `daysIn` is
+ * A new tape for a film: the opener (the anti-piracy advert), warning, trailers (or a cartoon), adverts, the feature
+ * card, the film (R5.1). `daysIn` is
  * how far into the week it's rented: with `unrewoundChance` of it, the last renter left it at the credits.
  */
 export function makeTape(
@@ -180,6 +188,7 @@ export function makeTape(
   const play = (kind: PieceKind, c: VhsCopy, text: string) =>
     add({ kind, id: c.id, file: c.file, length: c.length, text, ...(c.lufs === undefined ? {} : { lufs: c.lufs }) });
 
+  if (pool.opener) play('opener', pool.opener, pool.opener.name);
   add({ kind: 'card', length: CARD_LENGTH, text: WARNING_TEXT });
   const trailers = chooseTrailers(film, pool.trailers, rng);
   for (const t of trailers) play('trailer', t, `Trailer: ${t.film}`);

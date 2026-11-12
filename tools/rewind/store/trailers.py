@@ -39,3 +39,10 @@ def pool(conn=None):
                 "JOIN ratings r ON r.id = t.rating_id "
                 "WHERE f.playable IS NOT 0 AND f.broken IS NULL AND f.duration > 0 "
                 "ORDER BY t.film_year, a.identifier, f.file_name")]
+
+
+def identifiers(conn=None):
+    """The archive.org uploads already held as trailers: a search doesn't fetch them again."""
+    return {i for (i,) in (conn or connection()).execute(
+        "SELECT DISTINCT a.identifier FROM trailers t JOIN media_files f ON f.id = t.media_file_id "
+        "JOIN archive_items a ON a.id = f.item_id")}

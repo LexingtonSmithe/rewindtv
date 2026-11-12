@@ -561,6 +561,13 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
   never changed**, later weeks are planned again each run (new films join the end of their queue, a film with no
   playable copy leaves; one on a week begun shows "Out of stock"). Weeks are kept by title key, not id.
 - UK time is worked out in `library/vhs` (`friday_start`), not `zoneinfo`: there's no `tzdata` on this machine.
+- **Every tape opens with "You Wouldn't Steal a Car"** (archive.org `piac_psa`; `library/vhs.OPENER`, `opener` in
+  preroll.json), before the warning card.
+- **Trailers** (phase 2): `python -I tools/catalogue.py trailers --years 1985-2010` (`services/trailers.py`,
+  `library/trailers.py`, `steps/find.find_trailers`) finds trailers of their era a year at a time, rates each by its
+  film (held title, TMDB GB, TMDB US, else 15), link-checks and saves them (kind `trailer`, `trailers` table); it never
+  touches an upload already held as something else. Report: `reports/function_reports/trailers.txt`. Then `loudness`,
+  `vhs-schedule`, deploy.
 - The pre-roll pool: single British adverts (10–90s, up to 40 a year), **Looney Tunes** cartoons from before 1985 of
   10 minutes or less (`PREROLL_CARTOONS`, by title key; owner's choice: Looney Tunes only), and trailers (phase 2:
   the `trailers` table, owner `store/trailers.py`, empty until the `trailers` service exists). The page chooses a

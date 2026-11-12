@@ -1,0 +1,129 @@
+"""The `trailers` command (rewind-video phase 2, design 3): find film trailers on archive.org for the years it's given,
+and keep the ones of their era for Rewind Video's pre-roll. Nothing else: `loudness` measures them, `vhs-schedule`
+puts them in the pool, and the owner deploys.
+
+For each year (the list in), one search; then for each upload, one at a time:
+
+1. screened: the owner's excluded uploads, uploads already held as trailers, and uploads already held as anything
+   else (a trailer search never rewrites a film's or a show's upload) are left alone;
+2. classified (`library.trailers.classify_trailer`): a trailer a video file, or why not;
+3. each trailer matched to the TMDB film it advertises (`resolve.choose_tmdb_film`) and rated
+   (`library.trailers.rate`);
+4. link-checked, outside any transaction; one that doesn't play is left out;
+5. saved in one transaction: the upload and its files (kind `trailer`, loudness not yet measured) and a `trailers`
+   row each.
+
+What it kept and turned away goes to reports/function_reports/trailers.txt.
+"""
+from datetime import datetime, timezone
+
+from ..config import FUNCTION_REPORTS
+from ..library import trailers as rules
+from ..library.progress import say
+from ..library.sources.archive import item_metadata, probe_link
+from ..library.sources.tmdb import tmdb_movie, tmdb_search_movie
+from ..library.steps.find import find_trailers
+from ..library.steps.link_check import check
+from ..library.steps.resolve import choose_tmdb_film
+from ..library.text import as_list, strip_html
+from ..store import archive, bridge, upload_excludes
+from ..store import trailers as store
+from ..store.connect import transaction
+from ._run import writing
+
+REPORT = FUNCTION_REPORTS / "trailers.txt"
+
+
+def parse_years(text):
+    """'1985-2010' or '1997' -> the years, in order. Anything else is refused."""
+    text = str(text).strip()
+    try:
+        first, _, last = text.partition("-")
+        lo, hi = int(first), int(last or first)
+    except ValueError:
+        raise ValueError(f"--years takes a year or a range, like 1997 or 1985-2010, not {text!r}") from None
+    if not 1900 <= lo <= hi <= 2100:
+        raise ValueError(f"--years must run forwards, between 1900 and 2100: {text!r}")
+    return list(range(lo, hi + 1))
+
+
+def _text(v):
+    return strip_html(" ".join(str(x) for x in as_list(v)))
+
+
+def run(years, *, find=find_trailers, metadata=item_metadata, search=tmdb_search_movie, details=tmdb_movie,
+        probe=probe_link, now=None):
+    """Find and keep the trailers dated `years`. The sources are passed in so the tests can stand in for them.
+    Returns {"kept": [...], "turned away": [...], "left": [...]}, each a line for the report."""
+    now = now or datetime.now(timezone.utc)
+    stamp = now.isoformat(timespec="seconds")
+    log = {"kept": [], "turned away": [], "left": []}
+    with writing("trailers"):
+        excluded = upload_excludes.reasons()
+        held_trailers = store.identifiers()
+        held = {t["tmdb"]: t["rating"] for t in bridge.legacy_titles(kind="film") if t.get("tmdb") and t.get("rating")}
+        for year in years:
+            hits = find(year)
+            say(f"Trailers dated {year}: {len(hits)} uploads to look at")
+            for identifier, found_title in hits.items():
+                why = ("excluded by you" if identifier in excluded else "already held as a trailer"
+                       if identifier in held_trailers else "already held as another upload"
+                       if archive.item(identifier) else None)
+                if why:
+                    log["left"].append(f"{identifier}: {why}")
+                    continue
+                _one(identifier, found_title, held, metadata, search, details, probe, stamp, log)
+                held_trailers.add(identifier)
+    _report(years, log, stamp)
+    say(f"Trailers: {len(log['kept'])} kept, {len(log['turned away'])} turned away, {len(log['left'])} left alone "
+        f"-> {REPORT}")
+    return log
+
+
+def _one(identifier, found_title, held, metadata, search, details, probe, stamp, log):
+    """One upload, from its metadata to saved (or turned away, with why)."""
+    meta = metadata(identifier)
+    md, files = meta.get("metadata", {}), meta.get("files", [])
+    title = _text(md.get("title")) or found_title
+    desc = _text(md.get("description"))
+    found = rules.classify_trailer(identifier, md, files, title, desc)
+    if isinstance(found, str):
+        log["turned away"].append(f"{identifier}: {found} ({title})")
+        return
+    keep = []
+    for t in found:
+        try:
+            tmdb_id, _how = choose_tmdb_film(t["film"], t["year"], search=search)
+        except Exception as e:   # (TMDB unreachable or no key: the trailer is kept by its own name and year)
+            tmdb_id, _how = None, f"TMDB unavailable: {e}"
+        rating, source = rules.rate(tmdb_id, held, details)
+        state = check({"identifier": identifier, "file_name": t["file"], "playable": None, "fail_count": 0}, stamp,
+                      probe=probe)
+        if not state["playable"]:
+            log["turned away"].append(f"{identifier}/{t['file']}: doesn't play")
+            continue
+        keep.append((t, tmdb_id, rating, source))
+    if not keep:
+        return
+    item = {"identifier": identifier, "title": title, "description": desc[:4000], "date": md.get("date"),
+            "year": rules.year_of(md), "region": None, "added_at": md.get("addeddate") or md.get("publicdate"),
+            "status": "ok", "reason": None, "recorded_from": None}
+    rows = [{"identifier": identifier, "file_name": t["file"], "kind": "trailer", "title": t["label"], "year": t["year"],
+             "duration": t["length"], "chapters": [], "timing": None, "nudity": None, "playable": True,
+             "checked_at": stamp, "fail_count": 0, "language": "English"} for t, *_ in keep]
+    with transaction() as conn:
+        ids = archive.save_classified_in(conn, item, rows)
+        for t, tmdb_id, rating, source in keep:
+            store.save(conn, ids[t["file"]], t["film"], t["year"], rating, source, film_tmdb_id=tmdb_id)
+    for t, tmdb_id, rating, source in keep:
+        film = f"{t['film']} ({t['year']})" + (f" tmdb:{tmdb_id}" if tmdb_id else " (not on TMDB)")
+        log["kept"].append(f"{identifier}/{t['file']}: {film}, rated {rating} ({source})")
+
+
+def _report(years, log, stamp):
+    span = f"{years[0]}-{years[-1]}" if len(years) > 1 else str(years[0])
+    lines = [f"trailers --years {span}, {stamp}", ""]
+    for section in ("kept", "turned away", "left"):
+        lines += [f"{section.capitalize()} ({len(log[section])}):", *(f"  {x}" for x in log[section]), ""]
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text("\n".join(lines), encoding="utf-8")

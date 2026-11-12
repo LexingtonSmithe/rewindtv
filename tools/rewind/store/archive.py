@@ -149,11 +149,19 @@ def save_classified(item, files):
     already knows of each file: its link state, marks and `loudness_check`. A new file starts with its loudness
     unmeasured. Files the store has for the item that aren't listed now are left alone (copies may rest on them)."""
     with transaction() as conn:
-        item_id = _save_item(conn, item)
-        for f in files:
-            if f["identifier"] != item["identifier"]:
-                raise ValueError(f"file {f['identifier']}/{f['file_name']} given with item {item['identifier']}")
-            _save_file(conn, item_id, item["identifier"], f)
+        save_classified_in(conn, item, files)
+
+
+def save_classified_in(conn, item, files):
+    """save_classified on the caller's connection, so a service can save what rests on the files (a trailer's row) in
+    the same transaction. Returns {file name: media file id}."""
+    item_id = _save_item(conn, item)
+    ids = {}
+    for f in files:
+        if f["identifier"] != item["identifier"]:
+            raise ValueError(f"file {f['identifier']}/{f['file_name']} given with item {item['identifier']}")
+        ids[f["file_name"]] = _save_file(conn, item_id, item["identifier"], f)
+    return ids
 
 
 def _has_language_column(conn):

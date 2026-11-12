@@ -43,6 +43,7 @@ export const scanSign = (by: number): string => (by >= 0 ? '▶▶ FF' : '◀◀
 
 /** What a piece is called at the top of the box panel. */
 export const PIECE_LABEL = {
+  opener: 'ON TAPE',
   card: 'ON TAPE',
   trailer: 'TRAILER',
   cartoon: 'CARTOON',

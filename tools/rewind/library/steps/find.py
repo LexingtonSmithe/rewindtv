@@ -2,7 +2,11 @@
 shares its name with siblings, by the shared name too (title-matching R2.2). The way in for a requested title; the
 later kinds (recurring events, segments, adverts, discovery) supply their own and reuse the steps after it (screen,
 classify, place)."""
-from ..programme_match import programme_hits
+import time
+import urllib.parse
+
+from ..programme_match import SEARCH_PAUSE, programme_hits
+from ..sources.archive import fetch_json
 from ..text import name_key, norm
 
 
@@ -27,6 +31,30 @@ def find_film(name, also=()):
     """The uploads that may be copies of the film `name`, as find does but in every collection, feature films
     included (film-collection-coverage R1): how far each is trusted is decided later, by films.trust_tier."""
     return _search(name, also, films=True)
+
+
+TRAILER_QUERY = "mediatype:movies AND (title:trailer OR title:trailers OR title:teaser OR title:preview) AND year:{year}"
+TRAILER_ROWS = 1000
+
+
+def find_trailers(year, fetch=None, pause=None):
+    """Uploads that may be film trailers, dated `year` on archive.org (rewind-video design 3): {identifier: upload
+    title}, in identifier order. One polite search, a page at a time: a year at a time keeps it within what the search
+    will page through. `fetch` and `pause` for tests."""
+    fetch = fetch or fetch_json
+    pause = SEARCH_PAUSE if pause is None else pause
+    q = urllib.parse.quote(TRAILER_QUERY.format(year=int(year)))
+    found, page = {}, 1
+    while True:
+        r = fetch(f"https://archive.org/advancedsearch.php?q={q}&fl[]=identifier&fl[]=title&rows={TRAILER_ROWS}"
+                  f"&page={page}&output=json")["response"]
+        time.sleep(pause)
+        for d in r["docs"]:
+            found.setdefault(d["identifier"], str(d.get("title", "")))
+        if page * TRAILER_ROWS >= r["numFound"] or not r["docs"]:
+            break
+        page += 1
+    return dict(sorted(found.items()))
 
 
 def _search(name, also, films):

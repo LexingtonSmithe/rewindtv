@@ -151,6 +151,14 @@ describe('a tape', () => {
     expect(withTrailer.pieces.some((p) => p.kind === 'cartoon')).toBe(false);
   });
 
+  it('opens with the opener, before the warning and everything else', () => {
+    const opener = { id: 'piac_psa', file: 'piracy.ia.mp4', length: 47.86, name: "You Wouldn't Steal a Car" };
+    const tape = makeTape(film(), pool({ opener, cartoons: [cartoon('1')] }), first);
+    expect(tape.pieces.map((p) => p.kind)).toEqual(['opener', 'card', 'cartoon', 'card', 'film']);
+    expect(tape.pieces[0]).toMatchObject({ start: 0, id: 'piac_psa', text: "You Wouldn't Steal a Car" });
+    expect(tape.pieces[1]!.start).toBe(47.86);
+  });
+
   it('refuses a film that is out of stock', () => {
     expect(() => makeTape(film({ copy: null }), pool())).toThrow('out of stock');
   });

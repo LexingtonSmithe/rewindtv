@@ -33,6 +33,9 @@ CARTOON_LONGEST = 10 * 60
 ADVERT_SHORTEST, ADVERT_LONGEST = 10, 90   # one advert, not a reel
 ADVERTS_PER_YEAR = 40    # the pool is a sample: the advert catalogue is far bigger than a pre-roll needs
 LOUDNESS_HEADROOM = 6    # dB below a typical programme, as the schedules level to
+# What opens every tape, before anything else (owner, 12 Nov 2026): "You Wouldn't Steal a Car", the 2004 anti-piracy
+# advert (archive.org piac_psa). The browser-playable copy and its length, from the item's metadata.
+OPENER = {"id": "piac_psa", "file": "piracy.ia.mp4", "length": 47.86, "name": "You Wouldn't Steal a Car"}
 
 
 # ---------- weeks (R1.2) ----------
@@ -238,6 +241,15 @@ def trailer_pool(trailers, loudness):
             piece["lufs"] = level
         out.append(piece)
     return out
+
+
+def opener(loudness):
+    """What opens every tape (OPENER), with its level if it has been measured."""
+    piece = dict(OPENER)
+    level = loudness.get(f"{OPENER['id']}/{OPENER['file']}")
+    if level is not None:
+        piece["lufs"] = level
+    return piece
 
 
 def loudness_target(loudness):

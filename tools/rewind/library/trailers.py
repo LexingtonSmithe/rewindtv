@@ -1,0 +1,133 @@
+"""Film trailers for Rewind Video's pre-roll (rewind-video R6, design 3): which uploads are trailers as they went out
+on tape or TV, which film each advertises, and how that film is rated. No network here: the `trailers` service
+fetches and saves, and passes in what it found.
+
+- **A trailer** (R6.4, R6.5): an upload called a trailer, teaser or preview, 30 seconds to 4 minutes long, in
+  English, and of its era: not an HD re-upload, a remaster, a fan-made or recut trailer, a reaction or review, or a
+  video game's. A file taller than 576 lines didn't come off a tape.
+- **Several trailers in one upload** (a file each) are a trailer each, named by the file. A reel of trailers in one
+  long file is turned away for now (R6.6, open question 3: split by chapters later).
+- **The film it advertises**: the upload's (or file's) title with the trailer words taken off, and its year.
+- **Its rating** (R6.3): the held film's, else TMDB's GB certificate, else its US one converted, else 15 (open
+  question 1: so it plays only before 15 and 18 films).
+"""
+import re
+
+from .films import film_name
+from .language import detect
+from .programme_match import NOT_ENGLISH
+from .steps.files import video_files
+from .steps.tag import GB_RATINGS, US_RATINGS
+from .text import file_label, years_in
+
+SHORTEST, LONGEST = 30, 4 * 60   # a trailer, not a clip or a reel
+TALLEST = 576                    # PAL's lines: anything taller is a modern upload, not off a tape
+LATEST = 2010                    # trailers for films up to 2005, and five years after (R5.2)
+MAX_FILES = 40                   # trailers taken from one upload
+UNKNOWN_RATING = "15"            # a trailer whose film's rating can't be found (open question 1)
+
+TRAILER = re.compile(r"\btrailers?\b|\bteasers?\b|\bpreviews?\b|\btv spots?\b", re.I)
+NOT_OF_ERA = re.compile(
+    r"\b(4k|uhd|hd|1080p|720p|2160p|remaster(ed)?|restored|upscaled?|fan[ -]?made|fan trailer|re-?cut|recut|mashup|"
+    r"concept trailer|reaction|review|recap|explained|breakdown|parody|honest trailers?|youtube|vimeo|blu-?ray)\b",
+    re.I)
+NOT_A_TRAILER = re.compile(
+    r"\b(full (movie|film|episode)|episode|making of|behind the scenes|featurette|interview|music video|soundtrack|"
+    r"video ?game|game trailer|ps[1-5]|playstation|xbox|nintendo|n64|gamecube|sega|dreamcast|pc game|sims)\b", re.I)
+# What an uploader adds to a film's name to say it's a trailer (never words a title might have: "US Marshals",
+# "The Final Countdown", "New Jack City")
+TRAILER_WORDS = re.compile(
+    r"\b(official|original|theatrical|international|domestic|uk|vhs|dvd|hq|lq)\b|"
+    r"\btrailers?\b|\bteasers?\b|\bpreviews?\b|\btv spots?\b|#\s*\d+", re.I)
+
+
+def year_of(md):
+    """The year archive.org has for an upload, or None."""
+    try:
+        return int(str(md.get("year") or md.get("date") or "")[:4])
+    except ValueError:
+        return None
+
+
+def film_from(label, year=None):
+    """The film a trailer advertises, from its title: (name, year). 'Jurassic Park (1993) Theatrical Trailer' ->
+    ('Jurassic Park', 1993). The year is the title's own, else the upload's."""
+    years = [y for y in years_in(label) if 1900 < y <= LATEST]
+    name = film_name(TRAILER_WORDS.sub(" ", label))
+    return re.sub(r"\s+", " ", name).strip(" -:|.,"), (years[0] if years else year)
+
+
+def _height(pick):
+    for f in (pick["file"], pick["original"]):
+        try:
+            return int(float(f.get("height") or 0))
+        except (TypeError, ValueError):
+            continue
+    return 0
+
+
+def trailer_problem(title, desc, language):
+    """Why an upload isn't a trailer of its era, or None if it is."""
+    if not TRAILER.search(title):
+        return "not a trailer"
+    if NOT_A_TRAILER.search(title):
+        return "not a trailer: a film, an episode, an extra or a game's"
+    if NOT_OF_ERA.search(title):
+        return "not of its era: a modern, HD, fan-made or recut upload"
+    if any(y > LATEST for y in years_in(title)):
+        return f"a trailer from after {LATEST}"
+    if NOT_ENGLISH.search(title) or (language and language != "English"):
+        return "not in English"
+    return None
+
+
+def classify_trailer(identifier, md, files, title, desc):
+    """The trailers in an upload: [{file, length, label, film, year}], one per video file that is one; or why the
+    upload isn't any (a string)."""
+    language, _ = detect(md.get("language"), title, desc)
+    problem = trailer_problem(title, desc, language)
+    if problem:
+        return problem
+    videos = video_files(files)
+    if not videos:
+        return "no browser-playable video"
+    if any(_height(v) > TALLEST for v in videos):
+        return f"not off a tape: taller than {TALLEST} lines"
+    many = len(videos) > 1
+    year = year_of(md)
+    out, short, long_ = [], 0, 0
+    for v in sorted(videos, key=lambda v: v["file"]["name"])[:MAX_FILES]:
+        if v["length"] < SHORTEST:
+            short += 1
+            continue
+        if v["length"] > LONGEST:
+            long_ += 1
+            continue
+        label = file_label(v["file"]["name"]) if many else title
+        film, film_year = film_from(label, year)
+        if not film or film_year is None:
+            continue
+        out.append({"file": v["file"]["name"], "length": round(v["length"], 2), "label": label, "film": film,
+                    "year": film_year})
+    if out:
+        return out
+    if long_ and not short:
+        return "a reel of trailers in one file (not split yet)"
+    if short and not long_:
+        return f"shorter than {SHORTEST} seconds"
+    return "no trailer with a film name and year"
+
+
+def rate(tmdb_id, held, details):
+    """A trailer's rating and where it came from (R6.3): the held film's (`held`: {tmdb id: rating}), else TMDB's
+    certificates (`details(tmdb_id)`, `sources.tmdb.tmdb_movie`), GB first, then US converted; else 15, unknown."""
+    if tmdb_id is not None and held.get(tmdb_id):
+        return held[tmdb_id], "title"
+    certs = ((details(tmdb_id) or {}).get("ratings") or {}) if tmdb_id is not None else {}
+    gb = GB_RATINGS.get((certs.get("GB") or "").strip().upper())
+    if gb:
+        return gb, "tmdb-gb"
+    us = US_RATINGS.get((certs.get("US") or "").strip().upper())
+    if us:
+        return us, "tmdb-us"
+    return UNKNOWN_RATING, "unknown"

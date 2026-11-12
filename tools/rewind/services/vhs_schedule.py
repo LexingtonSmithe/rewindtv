@@ -51,6 +51,7 @@ def run(out=None, now=None):
         boxes = [vhs.film_box(films[k], media[k] if k in showable else None, loudness)
                  for k in sorted(shown) if k in films]
         preroll = {"version": VERSION, "loudness_target": vhs.loudness_target(loudness),
+                   "opener": vhs.opener(loudness),
                    "adverts": vhs.advert_pool(list(items.values()), loudness),
                    "cartoons": vhs.cartoon_pool(titles, found, items, loudness),
                    "trailers": vhs.trailer_pool(trailers.pool(), loudness)}

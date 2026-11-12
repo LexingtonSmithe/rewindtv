@@ -243,6 +243,7 @@ def test_the_service_saves_the_weeks_and_writes_the_shop(catalogue, tmp_path):
     assert box["info"]["kind"] == "film"
     preroll = json.loads((out / "preroll.json").read_text(encoding="utf-8"))
     assert [a["id"] for a in preroll["adverts"]] == ["ad1"] and preroll["trailers"] == []
+    assert preroll["opener"]["id"] == "piac_psa" and preroll["opener"]["file"] == "piracy.ia.mp4"
     assert preroll["loudness_target"] == -24.0
     assert len(vhs_shelves.weeks()) == 8 * 15
     report = vhs_schedule.REPORT.read_text(encoding="utf-8")

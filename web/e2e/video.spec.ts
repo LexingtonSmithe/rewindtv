@@ -87,7 +87,7 @@ test.describe('the shop', () => {
 });
 
 test.describe('renting', () => {
-  test('Rent puts the tape in the VCR: warning, the cartoon, an advert, the feature card, the film', async ({
+  test('Rent puts the tape in the VCR: the opener, warning, the cartoon, an advert, the feature card, the film', async ({
     page,
   }) => {
     await page.addInitScript(() => (Math.random = () => 0.99)); // (the last renter rewound it)
@@ -99,7 +99,8 @@ test.describe('renting', () => {
     await expect(page.locator('#returnBtn')).toBeDisabled();
     const out = (await rentals(page)).out!;
     expect(out.film).toBe('film:e2e-hook');
-    expect(out.pieces.map((p) => p.kind)).toEqual(['card', 'cartoon', 'advert', 'card', 'film']);
+    expect(out.pieces.map((p) => p.kind)).toEqual(['opener', 'card', 'cartoon', 'advert', 'card', 'film']);
+    expect(out.pieces[0]).toMatchObject({ id: 'piac_psa', file: 'piracy.ia.mp4' });
     expect(out.position).toBe(0);
   });
 });
@@ -111,7 +112,7 @@ test.describe('a tape the last renter didn’t rewind', () => {
     await page.getByRole('button', { name: /Hook/ }).click();
     await shelf(page, 'All the family').getByRole('button', { name: 'Rent' }).click();
     await expect(page).toHaveURL(/\/vhs\.html$/);
-    await expect(page.locator('#counter')).toHaveText('1:37:37'); // 5 seconds before the end of the film
+    await expect(page.locator('#counter')).toHaveText('1:38:25'); // 5 seconds before the end of the film
     await expect(page.locator('#deckOsd')).toHaveText('NOT REWOUND!');
   });
 });

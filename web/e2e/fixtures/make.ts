@@ -873,6 +873,7 @@ function videoShop(): void {
   ];
   const preroll: Preroll = {
     loudness_target: -29,
+    opener: { id: 'piac_psa', file: 'piracy.ia.mp4', length: 48, name: "You Wouldn't Steal a Car" },
     adverts: [{ id: 'e2e-advert-1991', file: 'Advert.mp4', length: 30, year: 1991, children: true }],
     cartoons: [
       {
