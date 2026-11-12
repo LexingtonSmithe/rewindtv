@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS reports (
     id               TEXT NOT NULL,     -- archive.org identifier
     file             TEXT NOT NULL,     -- the video file within it
     profile          TEXT NOT NULL,     -- classic, alex...
-    channel          INTEGER NOT NULL,  -- 1 to 5, within the profile
+    channel          INTEGER NOT NULL,  -- 1 to 5, within the profile; 0 from the VCR (profile "vhs")
     report           TEXT NOT NULL,     -- "reason:detail" (broken:freezes, nsfw:gore… see src/lib/reports.ts);
                                         -- before November 2026 a reason alone (broken, not_as_listed, poor_quality,
                                         -- nsfw, freezing, too_loud)

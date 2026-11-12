@@ -83,13 +83,18 @@ export interface ReportBody {
   id: string;
   /** the video file within the upload */
   file: string;
-  /** the profile watched (preset_0…preset_5): channel numbers mean different channels in each */
+  /** the profile watched (preset_0…preset_5): channel numbers mean different channels in each; `vhs` for the VCR */
   profile: string;
+  /** 1 to 5 within the profile, or 0 for the VCR (rewind-video R7) */
   channel: number;
   report: Reason;
   /** seconds into the video file when it was reported */
   video_timestamp: number;
 }
+
+/** A report from Rewind Video's VCR: no profile and no channel, so these stand in (rewind-video R7). */
+export const VHS_PROFILE = 'vhs';
+export const VHS_CHANNEL = 0;
 
 const ID = /^[A-Za-z0-9._-]{1,128}$/;
 // A profile id as lib/profile.ts names them: preset_0…preset_5 (and the legacy "classic" in old reports)
@@ -110,8 +115,10 @@ export function parseReport(v: unknown): ReportBody | string {
   if (typeof r.id !== 'string' || !ID.test(r.id)) return 'bad id';
   if (typeof r.file !== 'string' || !r.file || r.file.length > 300 || BAD_FILE.test(r.file)) return 'bad file';
   if (typeof r.profile !== 'string' || !PROFILE.test(r.profile)) return 'bad profile';
-  if (typeof r.channel !== 'number' || !Number.isInteger(r.channel) || r.channel < 1 || r.channel > 5)
+  if (typeof r.channel !== 'number' || !Number.isInteger(r.channel) || r.channel < 0 || r.channel > 5)
     return 'bad channel';
+  // The VCR's stand-ins go together: channel 0 only from the VCR, and the VCR only as channel 0
+  if ((r.channel === VHS_CHANNEL) !== (r.profile === VHS_PROFILE)) return 'bad channel';
   if (!isReason(r.report)) return 'bad report';
   const at = r.video_timestamp;
   if (typeof at !== 'number' || !Number.isFinite(at) || at < 0 || at > LONGEST_VIDEO) return 'bad video_timestamp';

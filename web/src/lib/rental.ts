@@ -1,0 +1,91 @@
+// The viewer's rentals (rewind-video R4, design 7): the tape in the player, and the tapes returned without being
+// rewound, which keep their place for next time. Kept in this browser only (localStorage); nothing is sent anywhere.
+// Without storage it all still works for the visit: the tape just doesn't keep its place (R4.6).
+import { type Tape, clamp } from './tape';
+
+export const KEY = 'rewind.vhs';
+
+export interface Rentals {
+  /** The tape out: the one in the VCR. */
+  out: Tape | null;
+  /** Tapes returned unrewound, by film key: renting the film again picks up where it was left (R4.3). */
+  shelf: Record<string, Tape>;
+}
+
+/** Storage as the page has it; a test passes its own. */
+export interface Store {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** The browser's storage, or null where it can't be used (private windows, blocked storage). */
+export function browserStore(): Store | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const empty = (): Rentals => ({ out: null, shelf: {} });
+
+const isTape = (t: unknown): t is Tape =>
+  typeof t === 'object' &&
+  t !== null &&
+  (t as Tape).v === 1 &&
+  typeof (t as Tape).film === 'string' &&
+  Array.isArray((t as Tape).pieces) &&
+  typeof (t as Tape).position === 'number';
+
+/** What's kept, checked: anything that isn't a tape is dropped rather than trusted. */
+export function load(store: Store | null = browserStore()): Rentals {
+  try {
+    const raw: unknown = JSON.parse(store?.getItem(KEY) ?? 'null');
+    if (typeof raw !== 'object' || raw === null) return empty();
+    const r = raw as Partial<Rentals>;
+    const shelf: Record<string, Tape> = {};
+    for (const [k, t] of Object.entries(r.shelf ?? {})) if (isTape(t) && t.film === k) shelf[k] = t;
+    return { out: isTape(r.out) ? r.out : null, shelf };
+  } catch {
+    return empty();
+  }
+}
+
+export function save(rentals: Rentals, store: Store | null = browserStore()): void {
+  try {
+    store?.setItem(KEY, JSON.stringify(rentals));
+  } catch {
+    /* not kept: the tape won't keep its place, that's all */
+  }
+}
+
+export type RentResult = { ok: true; rentals: Rentals } | { ok: false; reason: 'other-out'; out: string };
+
+/**
+ * Rent a film (R2.5): one tape out at a time. Renting the film already out is fine. A tape returned unrewound comes
+ * back off the shelf where it was left; otherwise `make` makes a new one.
+ */
+export function rent(rentals: Rentals, film: string, make: () => Tape): RentResult {
+  if (rentals.out && rentals.out.film !== film) return { ok: false, reason: 'other-out', out: rentals.out.film };
+  if (rentals.out) return { ok: true, rentals };
+  const { [film]: kept, ...rest } = rentals.shelf;
+  return { ok: true, rentals: { out: kept ?? make(), shelf: rest } };
+}
+
+/**
+ * Return the tape out (R4.2–R4.4). Rewound (or never played), it's dropped and the next rental is a new tape;
+ * otherwise it goes back on the shelf with its place kept.
+ */
+export function returnTape(rentals: Rentals, rewound: boolean): Rentals {
+  const out = rentals.out;
+  if (!out) return rentals;
+  const shelf = Object.fromEntries(Object.entries(rentals.shelf).filter(([film]) => film !== out.film));
+  if (!rewound && out.position > 0) shelf[out.film] = out;
+  return { out: null, shelf };
+}
+
+/** The tape out, moved to `position` (kept on the tape). */
+export function setPosition(rentals: Rentals, position: number): Rentals {
+  if (!rentals.out) return rentals;
+  return { ...rentals, out: { ...rentals.out, position: clamp(position, rentals.out) } };
+}

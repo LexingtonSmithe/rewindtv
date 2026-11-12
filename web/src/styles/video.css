@@ -1,0 +1,238 @@
+/* Rewind Video, the shop: shelves of VHS boxes, one shelf per rating, each box's back opening out beneath its shelf. */
+:root {
+  --cert-u: var(--tt-green);
+  --cert-pg: var(--tt-yellow);
+  --cert-12: #ff9a1f;
+  --cert-15: #ff4fa0;
+  --cert-18: var(--tt-red);
+  --shelf-wood: #5a3519;
+  --shelf-edge: #8a5a2e;
+  --box-bg: #111018;
+}
+
+.shop-head {
+  padding: 18px 0 6px;
+  text-align: center;
+}
+.shop-head h1 {
+  margin: 0;
+  font-weight: normal;
+  font-size: 56px;
+  letter-spacing: 6px;
+  color: var(--tt-yellow);
+  text-shadow:
+    3px 3px 0 var(--tt-blue),
+    6px 6px 0 var(--tt-red);
+}
+.shop-week {
+  margin: 6px 0 0;
+  font-size: var(--fs-lead);
+  color: var(--tt-cyan);
+}
+.shop-out {
+  margin: 6px 0 0;
+  font-size: var(--fs-body);
+  color: var(--text);
+}
+
+/* ---------- the shelves ---------- */
+.shelf {
+  margin-top: 22px;
+}
+.shelf-sign {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-lead);
+  color: var(--text);
+  margin-bottom: 8px;
+}
+.boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 0 10px 10px;
+  /* the shelf the boxes stand on */
+  border-bottom: 12px solid var(--shelf-wood);
+  box-shadow: 0 6px 0 0 var(--shelf-edge);
+}
+
+/* A rating's badge: our own round sign, not a certificate's artwork */
+.cert {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.1em;
+  height: 2.1em;
+  padding: 0 0.3em;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  font-size: var(--fs-small);
+  line-height: 1;
+  color: var(--cert, var(--text));
+  background: #000;
+}
+.rU {
+  --cert: var(--cert-u);
+}
+.rPG {
+  --cert: var(--cert-pg);
+}
+.r12 {
+  --cert: var(--cert-12);
+}
+.r15 {
+  --cert: var(--cert-15);
+}
+.r18 {
+  --cert: var(--cert-18);
+}
+
+/* ---------- a box ---------- */
+.box {
+  position: relative;
+  width: 132px;
+  aspect-ratio: 9 / 16;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 8px 8px;
+  text-align: left;
+  font: var(--fs-body) / 1.05 var(--font-display);
+  color: var(--text);
+  background:
+    linear-gradient(180deg, var(--cert) 0 10px, transparent 10px), linear-gradient(160deg, #1d1b2b, var(--box-bg) 60%);
+  border: 2px solid #2a2838;
+  border-radius: 3px;
+  box-shadow: 4px 0 0 #07060b inset;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+.box:hover,
+.box.picked {
+  transform: translateY(-8px);
+  border-color: var(--cert);
+}
+.box:focus-visible {
+  outline: 3px solid var(--tt-yellow);
+  outline-offset: 2px;
+}
+.box .cert {
+  align-self: flex-end;
+  margin-top: 8px;
+  font-size: var(--fs-tiny);
+  color: var(--cert);
+}
+.box-title {
+  font-weight: normal;
+  font-size: var(--fs-lead);
+  color: var(--tt-yellow);
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+}
+.box-year {
+  color: var(--tt-cyan);
+}
+.box-vhs {
+  margin-top: auto;
+  align-self: flex-start;
+  padding: 0 6px;
+  font-size: var(--fs-tiny);
+  letter-spacing: 2px;
+  color: #000;
+  background: var(--text);
+}
+.box.gone {
+  opacity: 0.55;
+}
+.box.gone .box-vhs {
+  background: var(--tt-red);
+  color: var(--text);
+}
+
+/* ---------- a box's back ---------- */
+.back {
+  margin: 16px 10px 0;
+  padding: 12px 14px;
+  border: 2px solid var(--tt-blue);
+  background: #050510;
+}
+.back h2 {
+  margin: 0;
+  font-weight: normal;
+  font-size: var(--fs-head);
+  color: var(--tt-yellow);
+}
+.back .facts {
+  margin: 4px 0 0;
+  color: var(--tt-cyan);
+  font-size: var(--fs-body);
+}
+.back .blurb {
+  margin: 10px 0 0;
+  font-size: var(--fs-body);
+  color: var(--text);
+  max-width: 70ch;
+}
+.back .labels {
+  margin: 8px 0 0;
+  color: var(--tt-green);
+  font-size: var(--fs-small);
+}
+.back .estimate-note {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.back .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.back .rent {
+  font: var(--fs-lead) / 1 var(--font-display);
+  letter-spacing: 1px;
+  padding: 6px 18px;
+  border: none;
+  border-radius: 0;
+  color: var(--button-text);
+  background: var(--button-bg);
+  text-decoration: none;
+  cursor: pointer;
+}
+.back .rent:hover {
+  background: var(--button-hover);
+}
+.back .rent:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.back .state {
+  font-size: var(--fs-lead);
+  color: var(--tt-yellow);
+}
+
+@media (max-width: 600px) {
+  .shop-head h1 {
+    font-size: 40px;
+    letter-spacing: 3px;
+  }
+  .boxes {
+    gap: 10px;
+    padding: 0 4px 8px;
+  }
+  .box {
+    width: calc((100% - 20px) / 3);
+    min-width: 92px;
+  }
+  .box-title {
+    font-size: var(--fs-body);
+  }
+  .back {
+    margin: 12px 0 0;
+  }
+}

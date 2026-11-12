@@ -3,6 +3,18 @@ import { currentProfile } from '../lib/profile';
 import { REASONS, type Reason, type ReportBody, hasReported, markReported, videoKey } from '../lib/reports';
 import { type At, nowSec } from '../lib/schedule';
 
+/** What a report is about: the video on screen, where it's watched, and how far into the file the viewer is. */
+export interface ReportTarget {
+  id: string;
+  file: string;
+  /** the profile watched, or `vhs` for the VCR (lib/reports VHS_PROFILE) */
+  profile: string;
+  /** the channel (1–5), or 0 for the VCR */
+  channel: number;
+  /** seconds into the file now */
+  timestamp: () => number;
+}
+
 // Cloudflare Turnstile: tells people from bots without a puzzle for most viewers. Loaded the first time someone
 // opens the list, so viewers who never report don't load it.
 interface Turnstile {
@@ -52,6 +64,19 @@ export function videoTimestamp(at: At, now = nowSec()): number {
   return Math.max(0, (at.slot.start ?? 0) + (now - at.startsAt));
 }
 
+/** What's on a channel as a report's subject, or null when there's nothing to report (a closedown). */
+export function tvTarget(at: At): ReportTarget | null {
+  const { slot } = at;
+  if (slot.closedown || !slot.file) return null;
+  return {
+    id: slot.id,
+    file: slot.file,
+    profile: currentProfile().id,
+    channel: at.schedule.number,
+    timestamp: () => videoTimestamp(at),
+  };
+}
+
 /**
  * "Report Issue" at the foot of P301: a fixed list of what can be wrong with what's on. One report per video per
  * session; once sent, the button says "Reported :)" for as long as that video is on, and whenever it's on again.
@@ -63,7 +88,7 @@ export class ReportButton {
   private readonly details = byId('reportDetails');
   private readonly msg = byId('reportMsg');
   private reasonButtons = new Map<string, HTMLButtonElement>();
-  private at: At | null = null;
+  private target: ReportTarget | null = null;
   private shown = '';
   private sending = false;
   private widget: string | null = null;
@@ -121,18 +146,16 @@ export class ReportButton {
     this.details.replaceChildren();
   }
 
-  /** Called as what's on changes (and every second, cheaply). */
-  update(at: At): void {
-    this.at = at;
-    const { slot } = at;
-    const reportable = !slot.closedown && !!slot.file;
-    this.box.hidden = !reportable;
-    const key = reportable ? videoKey(slot) : '';
+  /** Called as what's on changes (and every second, cheaply): null when there's nothing to report. */
+  update(target: ReportTarget | null): void {
+    this.target = target;
+    this.box.hidden = !target;
+    const key = target ? videoKey(target) : '';
     if (key === this.shown) return;
     this.shown = key;
     this.close();
     this.msg.textContent = '';
-    this.showState(reportable && hasReported(slot));
+    this.showState(!!target && hasReported(target));
   }
 
   private showState(done: boolean): void {
@@ -208,20 +231,20 @@ export class ReportButton {
   }
 
   private async send(report: Reason): Promise<void> {
-    const at = this.at;
-    if (!at || this.sending || hasReported(at.slot)) return;
-    const { slot } = at;
+    const target = this.target;
+    if (!target || this.sending || hasReported(target)) return;
+    const slot = { id: target.id, file: target.file };
     this.sending = true;
     this.list.hidden = true;
     this.details.hidden = true;
     this.msg.textContent = 'Sending…';
     const body: ReportBody = {
-      id: slot.id,
-      file: slot.file,
-      profile: currentProfile().id,
-      channel: at.schedule.number,
+      id: target.id,
+      file: target.file,
+      profile: target.profile,
+      channel: target.channel,
       report,
-      video_timestamp: Math.round(videoTimestamp(at) * 10) / 10,
+      video_timestamp: Math.round(target.timestamp() * 10) / 10,
     };
     try {
       if (!SITE_KEY) throw new Error('not set up');

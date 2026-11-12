@@ -10,7 +10,7 @@ import { type Airing, favouriteOnAir, followWhileWatching } from './follow';
 import { MiniGuide } from './miniGuide';
 import { Captions, NowPanel } from './now';
 import { Player } from './player';
-import { ReportButton } from './report';
+import { ReportButton, tvTarget } from './report';
 import { Screen } from './screen';
 import { PlayerSize } from './size';
 import { Volume } from './volume';
@@ -43,7 +43,7 @@ player.muted = volume.muted;
 player.onSlot = (at) => {
   captions.slotStarted(at);
   nowPanel.update(at);
-  report.update(at);
+  report.update(tvTarget(at));
   guide.render();
 };
 
@@ -91,7 +91,7 @@ function setChannel(n: ChannelNumber): void {
     if (!player.tunedIn) {
       const at = schedule.locate(nowSec());
       nowPanel.update(at);
-      report.update(at);
+      report.update(tvTarget(at));
       guide.render();
     }
   });
@@ -197,7 +197,7 @@ setInterval(() => {
   followFavourites();
   if (!player.current) return;
   nowPanel.update(player.current); // moves on to the next chapter as it starts
-  report.update(player.current);
+  report.update(tvTarget(player.current));
   captions.tick(player.current);
 }, 1000);
 setChannel(channel);

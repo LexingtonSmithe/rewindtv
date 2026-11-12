@@ -374,3 +374,9 @@ def test_nsfw_never_on_the_childrens_channel(tmp_path, monkeypatch):
     slots = run_channel(tmp_path, monkeypatch, ch, *[nsfw_fixture()[i] for i in (0, 1, 2)])
     assert any(m.get("file") == "Beta-1.mp4" for _, m in slots)
     assert not any(m.get("file") == "Alpha-1.mp4" for _, m in slots)
+
+
+def test_a_report_from_the_vcr_is_named_vhs():
+    """rewind-video R7: the VCR sends profile "vhs" and channel 0, which name no profile's channel."""
+    from rewind.services.viewer_reports import channel_name
+    assert channel_name("vhs", 0) == "VHS"

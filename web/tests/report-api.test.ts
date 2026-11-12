@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Deps, LIMITS, type Store, type StoredReport, handleReport } from '../functions/api/report';
 import { PROFILES } from '../src/lib/profile';
-import { parseReport } from '../src/lib/reports';
+import { VHS_CHANNEL, VHS_PROFILE, parseReport } from '../src/lib/reports';
 
 const SITE = 'https://rewindtv.pages.dev';
 const good = {
@@ -44,6 +44,13 @@ function post(body: unknown, headers: Record<string, string> = {}): Request {
 describe('parseReport', () => {
   it('accepts a good report and rounds the timestamp', () => {
     expect(parseReport({ ...good, token: 'x' })).toEqual({ ...good, video_timestamp: 123.5 });
+  });
+
+  it('accepts a report from the VCR as profile vhs, channel 0 (rewind-video R7)', () => {
+    const vhs = { ...good, profile: VHS_PROFILE, channel: VHS_CHANNEL };
+    expect(parseReport(vhs)).toMatchObject({ profile: 'vhs', channel: 0 });
+    expect(parseReport({ ...good, channel: VHS_CHANNEL })).toBe('bad channel'); // channel 0 only from the VCR
+    expect(parseReport({ ...good, profile: VHS_PROFILE })).toBe('bad channel'); // the VCR only as channel 0
   });
 
   it.each(PROFILES.map((p) => p.id))('accepts the profile the site sends: %s', (profile) => {

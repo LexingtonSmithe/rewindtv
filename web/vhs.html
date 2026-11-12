@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rewind Video VCR</title>
+    <meta name="description" content="Your tape from Rewind Video, on the VCR. Be kind, rewind." />
+    <!-- rewind:head -->
+    <meta property="og:title" content="Rewind Video VCR" />
+    <meta property="og:description" content="Your tape from Rewind Video, on the VCR. Be kind, rewind." />
+    <meta property="og:type" content="website" />
+    <script type="module" src="/src/vhs/main.ts"></script>
+  </head>
+  <body data-size="standard">
+    <div class="page">
+      <!-- rewind:header -->
+
+      <div class="stage">
+        <div class="player" id="player">
+          <div class="tv vcr-screen" id="tv">
+            <video id="video" playsinline preload="auto"></video>
+            <!-- A card on the tape (the warning, "Feature presentation"), or the end of the tape -->
+            <div class="tape-card" id="tapeCard" hidden><p id="tapeCardText"></p></div>
+            <div class="testcard">
+              <div class="bars">
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+              </div>
+              <p id="cardMsg">This tape is chewed</p>
+            </div>
+            <!-- Fast forward and rewind: scan lines and a sign over the picture while the deck seeks -->
+            <div class="scan" id="scan" hidden><span id="scanSign">▶▶ FF</span></div>
+            <div class="grain"></div>
+            <div class="crt"></div>
+            <div class="deck-osd" id="deckOsd">STOP</div>
+            <div class="vol hide" id="volBar"></div>
+            <div class="tunein" id="insert">
+              <b>PLAY</b>
+              <small>click or press any key</small>
+            </div>
+            <div class="no-tape" id="noTape" hidden>
+              <b>NO TAPE</b>
+              <small><a href="video.html">Rent one from Rewind Video</a></small>
+            </div>
+          </div>
+
+          <div class="controls vcr">
+            <button class="icon" id="muteBtn" title="Mute (M)" aria-label="Mute"></button>
+            <input type="range" id="volume" min="0" max="100" step="1" value="80" aria-label="Volume" />
+            <span class="pct" id="volPct">80%</span>
+            <div class="deck" role="group" aria-label="Tape">
+              <button id="back5" title="Back 5 minutes (Shift ←)" aria-label="Back 5 minutes">◀◀ 5m</button>
+              <button id="back30" title="Back 30 seconds (←)" aria-label="Back 30 seconds">◀ 30s</button>
+              <button id="playPause" title="Play or pause (Space)" aria-label="Play">▶</button>
+              <button id="fwd30" title="Forward 30 seconds (→)" aria-label="Forward 30 seconds">30s ▶</button>
+              <button id="fwd5" title="Forward 5 minutes (Shift →)" aria-label="Forward 5 minutes">5m ▶▶</button>
+            </div>
+            <span class="counter" id="counter" aria-label="Tape counter">0:00:00</span>
+            <span class="spacer"></span>
+            <button id="rewindAll" title="Rewind to the start (R)">Rewind</button>
+            <button id="eject" title="Return the tape to the store (E)">Eject</button>
+          </div>
+        </div>
+
+        <!-- P301 as the cassette box: what's playing, and Report Issue -->
+        <section class="panel now cassette">
+          <div class="ttbar">
+            <span class="pg">P301</span>
+            <span class="svc">VHS</span>
+            <span class="spacer"></span>
+            <span class="tt-date"></span>
+            <span class="tt-clock"></span>
+          </div>
+          <div class="head">
+            <span class="tag" id="pieceTag">ON TAPE</span>
+            <span id="nowMeta"></span>
+          </div>
+          <div class="titlerow">
+            <div class="ptitle" id="nowTitle">No tape in the machine</div>
+            <span class="kind" id="nowKind" hidden>Film</span>
+          </div>
+          <div class="ep" id="nowEp"></div>
+          <p class="sum" id="nowSum"></p>
+          <div class="factrow">
+            <div class="facts">
+              <div id="nowAired"></div>
+              <div id="nowRating"></div>
+            </div>
+            <div class="tags" id="nowTags"></div>
+          </div>
+          <div class="about-tape" id="aboutTape">
+            About this tape:
+            <a id="tapeLink" href="#" target="_blank" rel="noopener">Archive.org</a>
+          </div>
+          <div class="about-show" id="aboutShow" hidden>
+            About this film:
+            <a id="showLink" href="#" target="_blank" rel="noopener">Wikipedia</a>
+          </div>
+          <div class="estimate-note" id="nowEstimateNote" hidden></div>
+          <div class="report" id="report" hidden>
+            <div class="report-row">
+              <button type="button" id="reportBtn" aria-expanded="false" aria-controls="reportList">Report Issue</button>
+              <span id="reportMsg" role="status" aria-live="polite"></span>
+            </div>
+            <div class="report-list" id="reportList" role="group" aria-label="Report a problem" hidden></div>
+            <div class="report-details" id="reportDetails" role="group" hidden></div>
+            <div id="reportCheck"></div>
+          </div>
+        </section>
+      </div>
+
+      <dialog class="be-kind" id="beKind" aria-labelledby="beKindTitle">
+        <h2 id="beKindTitle">Be kind, rewind!</h2>
+        <p>This tape isn't rewound. Rewind it before it goes back?</p>
+        <div class="be-kind-buttons">
+          <button type="button" id="kindRewind">Rewind</button>
+          <button type="button" id="kindAsIs">Return as it is</button>
+          <button type="button" id="kindCancel">Keep watching</button>
+        </div>
+      </dialog>
+
+      <p class="keys">
+        <kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 30 seconds · <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd>
+        5 minutes · <kbd>R</kbd> rewind · <kbd>E</kbd> eject · <kbd>↑</kbd><kbd>↓</kbd> volume · <kbd>M</kbd> mute
+      </p>
+    </div>
+    <!-- rewind:footer -->
+  </body>
+</html>

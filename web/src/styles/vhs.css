@@ -1,0 +1,218 @@
+/* Rewind Video's VCR: the TV page's set (tv.css) playing a tape, with a deck under it, scan lines over the picture
+   while it seeks, and P301 dressed as the cassette box. */
+
+/* Overlays here are hidden by the attribute, whatever display their own rule gives them */
+.vcr-screen [hidden],
+.cassette [hidden] {
+  display: none !important;
+}
+
+/* A card on the tape: the blue screen of a VCR with the tape's own words on it */
+.tape-card {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 8%;
+  background: #1530c8;
+  text-align: center;
+}
+.tape-card p {
+  margin: 0;
+  font: clamp(20px, 3.6vw, 40px) / 1.2 var(--font-display);
+  letter-spacing: 1px;
+  color: #fff;
+  text-shadow: 2px 2px 0 #000;
+}
+
+/* Fast forward and rewind: lines tearing across the picture, and the deck's sign */
+.scan {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.16) 0 2px, transparent 2px 7px),
+    linear-gradient(
+      180deg,
+      transparent 0 30%,
+      rgba(255, 255, 255, 0.35) 30% 34%,
+      transparent 34% 70%,
+      rgba(255, 255, 255, 0.25) 70% 73%,
+      transparent 73%
+    ),
+    rgba(10, 10, 30, 0.55);
+  animation: scan-roll 0.35s steps(4) infinite;
+}
+.scan span {
+  position: absolute;
+  right: 5%;
+  top: 5%;
+  font: clamp(22px, 4vw, 44px) / 1 var(--font-display);
+  color: #fff;
+  text-shadow:
+    2px 0 rgba(255, 0, 0, 0.6),
+    -2px 0 rgba(0, 0, 255, 0.6);
+}
+@keyframes scan-roll {
+  from {
+    background-position:
+      0 0,
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0 14px,
+      0 100%,
+      0 0;
+  }
+}
+
+/* The deck's own display over the picture: PLAY, PAUSE, STOP */
+.deck-osd {
+  position: absolute;
+  z-index: 6;
+  left: 4%;
+  top: 4%;
+  font: clamp(20px, 3.5vw, 36px) / 1 var(--font-display);
+  color: #7cfc00;
+  text-shadow:
+    2px 0 rgba(255, 0, 0, 0.5),
+    -2px 0 rgba(0, 0, 255, 0.5);
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+.deck-osd.hide {
+  opacity: 0;
+}
+
+/* No tape in the machine: the same overlay as tuning in, pointing to the shop */
+.no-tape {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+  font-family: var(--font-display);
+}
+.no-tape b {
+  font-size: clamp(32px, 7vw, 72px);
+  color: var(--tt-yellow);
+}
+.no-tape small {
+  font-size: clamp(16px, 2.5vw, 24px);
+}
+
+/* ---------- the deck ---------- */
+.controls.vcr .deck {
+  display: flex;
+  gap: 4px;
+}
+.controls.vcr .deck button {
+  background: #2a2a33;
+  min-width: 3.2em;
+  justify-content: center;
+}
+.controls.vcr #playPause {
+  background: var(--tt-green);
+  color: #000;
+}
+.controls.vcr #rewindAll {
+  background: var(--tt-blue);
+}
+.controls.vcr #eject {
+  background: var(--tt-red);
+}
+.controls.vcr button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* The tape counter, in the deck's green figures */
+.counter {
+  min-width: 6.5ch;
+  padding: 2px 8px;
+  font: var(--fs-lead) / 1 var(--font-display);
+  letter-spacing: 2px;
+  color: #7cfc00;
+  background: #020702;
+  border: 1px solid #1d3a1d;
+  text-align: right;
+}
+
+/* ---------- P301 as the cassette box ---------- */
+.panel.cassette {
+  border: 3px solid #1a1a1a;
+  background: linear-gradient(90deg, transparent 0 calc(100% - 10px), #141414 calc(100% - 10px)), var(--panel-bg);
+  box-shadow:
+    0 0 0 1px #333,
+    8px 8px 0 #060606,
+    0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.panel.cassette .ttbar {
+  border-bottom-color: var(--tt-red);
+}
+
+/* ---------- Be kind, rewind ---------- */
+.be-kind {
+  max-width: 420px;
+  padding: 18px 20px;
+  border: 3px solid var(--tt-yellow);
+  background: #000;
+  color: var(--text);
+  font-family: var(--font-display);
+  text-align: center;
+}
+.be-kind::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+.be-kind h2 {
+  margin: 0;
+  font-weight: normal;
+  font-size: var(--fs-title);
+  color: var(--tt-yellow);
+}
+.be-kind p {
+  margin: 8px 0 14px;
+  font-size: var(--fs-lead);
+  color: var(--tt-cyan);
+}
+.be-kind-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.be-kind button {
+  font: var(--fs-lead) / 1 var(--font-display);
+  padding: 6px 14px;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  color: var(--button-text);
+  background: var(--button-bg);
+}
+.be-kind button:hover,
+.be-kind button:focus-visible {
+  background: var(--button-hover);
+}
+#kindRewind {
+  background: var(--tt-green);
+}
+
+@media (max-width: 600px) {
+  .controls.vcr .deck {
+    order: 5;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .controls.vcr .deck button {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 6px;
+  }
+}

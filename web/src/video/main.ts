@@ -1,0 +1,144 @@
+// Rewind Video, the shop (rewind-video R2): this week's tapes on five shelves, one per rating. Selecting a box opens
+// out its back; Rent puts the tape in the VCR (vhs.html). One tape out at a time.
+import '../styles/base.css';
+import '../styles/video.css';
+import { byId, el, headerMenu, startClock } from '../lib/dom';
+import { load, rent, save } from '../lib/rental';
+import { RATINGS, type Rating, type VhsFilm, type Week, currentWeek, makeTape } from '../lib/tape';
+import { loadFilms, loadPreroll, loadWeeks } from '../lib/vhsData';
+import { NEXT_SHELF, SHELF_NAMES, estimateNote, factLine, rentState, ratingText } from './shop';
+
+const shelves = byId('shelves');
+let open: { key: string; back: HTMLElement; box: HTMLButtonElement } | null = null;
+
+function shut(message: string): void {
+  byId('shopWeek').textContent = message;
+  shelves.replaceChildren();
+}
+
+function showOut(films: Map<string, VhsFilm>): void {
+  const out = load().out;
+  const line = byId('shopOut');
+  line.hidden = !out;
+  if (!out) return;
+  const name = out.box?.name ?? films.get(out.film)?.name ?? 'A tape';
+  line.replaceChildren(`You have ${name} out. `, Object.assign(el('a', '', 'Watch it'), { href: 'vhs.html' }));
+}
+
+/** A box's front (R2.2): the title, the year and the rating, no pictures. */
+function boxFront(film: VhsFilm, rating: Rating, outOfStock: boolean): HTMLButtonElement {
+  const box = el('button', `box r${rating}`);
+  box.type = 'button';
+  box.setAttribute('aria-expanded', 'false');
+  box.append(
+    el('span', 'cert', ratingText(film) || rating),
+    el('strong', 'box-title', film.name),
+    el('span', 'box-year', film.year ? String(film.year) : ''),
+    el('span', 'box-vhs', outOfStock ? 'OUT OF STOCK' : 'VHS'),
+  );
+  if (outOfStock) box.classList.add('gone');
+  return box;
+}
+
+/** A box's back (R2.3): the blurb and the facts, and Rent or why not. */
+function boxBack(film: VhsFilm, outOfStock: boolean, back: HTMLElement): void {
+  back.replaceChildren();
+  back.append(el('h2', '', film.name), el('p', 'facts', factLine(film)));
+  if (film.summary) back.append(el('p', 'blurb', film.summary));
+  const labels = [...(film.genres ?? []), ...(film.countries ?? [])];
+  if (labels.length) back.append(el('p', 'labels', labels.join(' · ')));
+  const note = estimateNote(film);
+  if (note) back.append(el('p', 'estimate-note', note));
+
+  const actions = el('div', 'actions');
+  const state = rentState(film, outOfStock, load());
+  if (state.kind === 'rent') {
+    const b = el('button', 'rent', 'Rent');
+    b.type = 'button';
+    b.addEventListener('click', () => void rentFilm(film, b));
+    actions.append(b);
+  } else if (state.kind === 'yours') {
+    actions.append(el('span', 'state', 'Rented by you'), Object.assign(el('a', 'rent', 'Watch'), { href: 'vhs.html' }));
+  } else if (state.kind === 'other-out') {
+    actions.append(
+      el('span', 'state', `Return ${state.film} first`),
+      Object.assign(el('a', 'rent', 'To the VCR'), { href: 'vhs.html' }),
+    );
+  } else {
+    actions.append(el('span', 'state', 'Out of stock'));
+  }
+  back.append(actions);
+}
+
+async function rentFilm(film: VhsFilm, button: HTMLButtonElement): Promise<void> {
+  button.disabled = true;
+  button.textContent = 'Fetching the tape…';
+  const pool = await loadPreroll();
+  const result = rent(load(), film.key, () =>
+    makeTape(film, pool ?? { loudness_target: null, adverts: [], cartoons: [], trailers: [] }),
+  );
+  if (!result.ok) {
+    button.textContent = 'Return your tape first';
+    return;
+  }
+  save(result.rentals);
+  location.href = 'vhs.html';
+}
+
+function toggle(film: VhsFilm, outOfStock: boolean, box: HTMLButtonElement, back: HTMLElement): void {
+  const same = open?.key === film.key;
+  if (open) {
+    open.back.hidden = true;
+    open.box.setAttribute('aria-expanded', 'false');
+    open.box.classList.remove('picked');
+    open = null;
+  }
+  if (same) return;
+  boxBack(film, outOfStock, back);
+  back.hidden = false;
+  box.setAttribute('aria-expanded', 'true');
+  box.classList.add('picked');
+  open = { key: film.key, back, box };
+  back.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function drawShelves(week: Week, films: Map<string, VhsFilm>): void {
+  const gone = new Set(week.out_of_stock);
+  shelves.replaceChildren(
+    ...RATINGS.flatMap((rating) => {
+      const keys = (week.films[rating] ?? []).filter((k) => films.has(k));
+      if (!keys.length) return [];
+      const shelf = el('section', 'shelf');
+      shelf.setAttribute('aria-label', `Rated ${rating}: ${SHELF_NAMES[rating]}`);
+      const sign = el('div', 'shelf-sign');
+      sign.append(el('span', `cert r${rating}`, rating), el('span', '', SHELF_NAMES[rating]));
+      const row = el('div', 'boxes');
+      const back = el('div', 'back');
+      back.hidden = true;
+      back.id = `back-${rating}`;
+      for (const key of keys) {
+        const film = films.get(key)!;
+        const box = boxFront(film, rating, gone.has(key));
+        box.setAttribute('aria-controls', back.id);
+        box.addEventListener('click', () => toggle(film, gone.has(key), box, back));
+        row.append(box);
+      }
+      shelf.append(sign, row, back);
+      return [shelf];
+    }),
+  );
+}
+
+async function openShop(): Promise<void> {
+  const [weeks, films] = await Promise.all([loadWeeks(), loadFilms()]);
+  if (!weeks || !films) return shut('The shop is shut. Back soon.');
+  const week = currentWeek(weeks, Date.now());
+  if (!week) return shut('The shop opens soon.');
+  byId('shopWeek').textContent = `This week's tapes · ${NEXT_SHELF}`;
+  showOut(films);
+  drawShelves(week, films);
+}
+
+startClock();
+headerMenu();
+void openShop();

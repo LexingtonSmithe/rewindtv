@@ -566,6 +566,12 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
   the `trailers` table, owner `store/trailers.py`, empty until the `trailers` service exists). The page chooses a
   tape's pre-roll at rent time: trailers for films from the film's year to 5 years on, rated no higher than the film,
   up to 3; a cartoon when none suit; adverts suitable for children before a U or PG film.
+- The pages: **`video.html`** (the shop, P600: five shelves, a box's back opens beneath its shelf, Rent) and
+  **`vhs.html`** (the VCR: `src/vhs/deck.ts` plays the tape piece by piece with one `<video>`; ◀◀ 5m, ◀ 30s, 30s ▶,
+  5m ▶▶ behind scan lines; Rewind; Eject asks "Be kind, rewind!"). The rental lives in `localStorage` (`rewind.vhs`,
+  `lib/rental.ts`): one tape out, and a tape returned unrewound keeps its place for next time.
+- Report Issue on the VCR sends **profile `vhs`, channel 0** (no D1 change); `parseReport` only allows the two
+  together, and `viewer-reports` names them "VHS".
 
 ## Open issues and ideas
 

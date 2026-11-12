@@ -12,6 +12,8 @@ export const SITE_PAGES = {
   games: 'games.html',
   stats: 'stats.html',
   customise: 'customise.html',
+  video: 'video.html',
+  vhs: 'vhs.html',
 } as const;
 
 /** The back office: its own root and its own output, outside dist/ and public/ (back-office R1.4). */

@@ -148,7 +148,7 @@ export function isFilmPart(s: Media): boolean {
 }
 
 /** archive.org's address for a slot's video file. */
-export function sourceUrl(s: Media): string {
+export function sourceUrl(s: Pick<Media, 'id' | 'file'>): string {
   return `https://archive.org/download/${s.id}/${s.file.split('/').map(encodeURIComponent).join('/')}`;
 }
 

@@ -1,0 +1,202 @@
+// Rewind Video's VCR (rewind-video R3, R4): the rented tape, played at the viewer's own pace. The tape keeps its
+// place; Eject takes it back to the shop, asking first to be kind and rewind it.
+import '../styles/base.css';
+import '../styles/tv.css';
+import '../styles/vhs.css';
+import { byId, headerMenu, startClock } from '../lib/dom';
+import { panelView } from '../lib/panel';
+import { type Rentals, load, returnTape, save, setPosition } from '../lib/rental';
+import { VHS_CHANNEL, VHS_PROFILE } from '../lib/reports';
+import { type Piece, type Tape, fmtCounter } from '../lib/tape';
+import { loadPreroll } from '../lib/vhsData';
+import { ReportButton } from '../tv/report';
+import { Volume, levellingGain } from '../tv/volume';
+import { type DeckState, Deck } from './deck';
+import { BIG_JUMP, PIECE_LABEL, SMALL_JUMP } from './vcr';
+
+const SAVE_EVERY = 5000;
+const STATE_TEXT: Record<DeckState, string> = {
+  stopped: 'STOP',
+  playing: 'PLAY ▶',
+  paused: 'PAUSE ❚❚',
+  scanning: '',
+  rewinding: '',
+  ended: 'STOP',
+};
+
+startClock();
+headerMenu();
+
+const volume = new Volume();
+const report = new ReportButton();
+let rentals: Rentals = load();
+const tape: Tape | null = rentals.out;
+
+if (!tape) {
+  byId('insert').hidden = true;
+  byId('noTape').hidden = false;
+  document.querySelectorAll<HTMLButtonElement>('.controls.vcr .deck button, #rewindAll, #eject').forEach((b) => {
+    b.disabled = true;
+  });
+} else {
+  void play(tape);
+}
+
+/** Keeps the tape's place in storage (R4.1). */
+function keep(deck: Deck): void {
+  rentals = setPosition(rentals, deck.position);
+  save(rentals);
+}
+
+/** The box panel (R3.6): the film from its box, or what else is on the tape. */
+function describe(t: Tape, piece: Piece): void {
+  byId('pieceTag').textContent = PIECE_LABEL[piece.kind];
+  const box = t.box;
+  const film = piece.kind === 'film';
+  const set = (id: string, text: string) => (byId(id).textContent = text);
+  if (film && box?.info) {
+    const v = panelView(box.info);
+    set('nowTitle', v.show);
+    set('nowSum', v.description);
+    set('nowAired', v.aired);
+    set('nowRating', v.rating && `Rated ${v.rating}`);
+    set('nowTags', v.tags.join(' · '));
+    set('nowEstimateNote', v.estimateNote);
+    byId('nowEstimateNote').hidden = !v.estimateNote;
+    byId<HTMLAnchorElement>('showLink').href = v.showLink || '#';
+    byId('aboutShow').hidden = !v.showLink;
+  } else {
+    set('nowTitle', piece.text ?? box?.name ?? '');
+    set('nowSum', piece.kind === 'card' ? '' : `On your tape of ${box?.name ?? 'the film'}.`);
+    for (const id of ['nowAired', 'nowRating', 'nowTags', 'nowEstimateNote']) set(id, '');
+    byId('nowEstimateNote').hidden = true;
+    byId('aboutShow').hidden = true;
+  }
+  byId('nowKind').hidden = !film;
+  set('nowEp', '');
+  set('nowMeta', box ? `${box.name}${box.year ? ` (${box.year})` : ''}` : '');
+  byId('aboutTape').hidden = !piece.id;
+  if (piece.id) byId<HTMLAnchorElement>('tapeLink').href = `https://archive.org/details/${piece.id}`;
+}
+
+async function play(t: Tape): Promise<void> {
+  const pool = await loadPreroll();
+  const target = pool?.loudness_target ?? null;
+  const deck = new Deck(t);
+  const osd = byId('deckOsd');
+  let osdTimer: number | undefined;
+
+  deck.volumeFor = (piece) => volume.level * levellingGain(piece.lufs, target);
+  deck.muted = volume.muted;
+  volume.onChange = () => {
+    deck.muted = volume.muted;
+    deck.updateVolume();
+  };
+  deck.onPiece = (piece) => {
+    describe(t, piece);
+    report.update(
+      piece.id && piece.file
+        ? {
+            id: piece.id,
+            file: piece.file,
+            profile: VHS_PROFILE,
+            channel: VHS_CHANNEL,
+            timestamp: () => Math.max(0, deck.position - piece.start),
+          }
+        : null,
+    );
+  };
+  deck.onState = (state) => {
+    const playing = state === 'playing';
+    const button = byId('playPause');
+    button.textContent = playing ? '❚❚' : '▶';
+    button.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    osd.textContent = state === 'ended' ? 'END OF TAPE' : STATE_TEXT[state];
+    osd.classList.remove('hide');
+    clearTimeout(osdTimer);
+    // Paused or stopped stays up, as a VCR's display does; playing shows for a moment
+    if (playing) osdTimer = window.setTimeout(() => osd.classList.add('hide'), 3000);
+    if (state !== 'scanning' && state !== 'rewinding') keep(deck);
+  };
+
+  // Before Play: the panel shows where the tape was left
+  describe(t, t.pieces.find((p) => t.position < p.start + p.length) ?? t.pieces[t.pieces.length - 1]!);
+  byId('counter').textContent = fmtCounter(t.position);
+
+  const insert = byId('insert');
+  const begin = () => {
+    if (insert.hidden) return false;
+    insert.hidden = true;
+    deck.start();
+    return true;
+  };
+  insert.addEventListener('click', begin);
+
+  const press = (id: string, then: () => void) =>
+    byId(id).addEventListener('click', () => {
+      if (!begin()) then();
+    });
+  press('playPause', () => deck.toggle());
+  press('back5', () => deck.jump(-BIG_JUMP));
+  press('back30', () => deck.jump(-SMALL_JUMP));
+  press('fwd30', () => deck.jump(SMALL_JUMP));
+  press('fwd5', () => deck.jump(BIG_JUMP));
+  byId('rewindAll').addEventListener('click', () => {
+    insert.hidden = true;
+    void deck.rewindAll();
+  });
+  byId('eject').addEventListener('click', () => eject(deck));
+  byId('muteBtn').addEventListener('click', () => volume.toggleMute());
+
+  document.addEventListener('keydown', (e) => {
+    const el = e.target as HTMLElement;
+    if (byId<HTMLDialogElement>('beKind').open) return;
+    if (el.matches?.('input, button, a') && [' ', 'Enter'].includes(e.key)) return; // (the control's own press)
+    if (el.matches?.('input')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'arrowup' || k === 'arrowdown') {
+      e.preventDefault();
+      return volume.nudge(k === 'arrowup' ? 0.05 : -0.05);
+    }
+    if (k === 'm') return volume.toggleMute();
+    if (k === 'e') return eject(deck);
+    if (begin()) return;
+    if (k === ' ') {
+      e.preventDefault();
+      deck.toggle();
+    } else if (k === 'arrowleft' || k === 'arrowright') {
+      e.preventDefault();
+      deck.jump((k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? BIG_JUMP : SMALL_JUMP));
+    } else if (k === 'r') void deck.rewindAll();
+  });
+
+  setInterval(() => {
+    byId('counter').textContent = fmtCounter(deck.counter);
+  }, 250);
+  setInterval(() => deck.state === 'playing' && keep(deck), SAVE_EVERY);
+  addEventListener('pagehide', () => keep(deck));
+}
+
+/** Return the tape to the shop (R4.2): asked first unless it's rewound. */
+function eject(deck: Deck): void {
+  const back = (rewound: boolean) => {
+    keep(deck);
+    save((rentals = returnTape(rentals, rewound)));
+    location.href = 'video.html';
+  };
+  if (deck.busy) return;
+  deck.pause();
+  if (deck.position <= 0) return back(true);
+  const dialog = byId<HTMLDialogElement>('beKind');
+  const close = () => dialog.close();
+  byId('kindRewind').onclick = () => {
+    close();
+    void deck.rewindAll().then(() => back(true));
+  };
+  byId('kindAsIs').onclick = () => {
+    close();
+    back(false);
+  };
+  byId('kindCancel').onclick = close;
+  dialog.showModal();
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rewind Video</title>
+    <meta name="description" content="Rewind Video: rent a film for the night. New tapes every Friday." />
+    <!-- rewind:head -->
+    <meta property="og:title" content="Rewind Video" />
+    <meta property="og:description" content="Rewind Video: rent a film for the night. New tapes every Friday." />
+    <meta property="og:type" content="website" />
+    <script type="module" src="/src/video/main.ts"></script>
+  </head>
+  <body>
+    <div class="page">
+      <!-- rewind:header -->
+
+      <section class="panel shop">
+        <div class="ttbar">
+          <span class="pg">P600</span>
+          <span class="svc">Rewind Video</span>
+          <span class="spacer"></span>
+          <span class="tt-date"></span>
+          <span class="tt-clock"></span>
+        </div>
+        <div class="shop-head">
+          <h1>REWIND VIDEO</h1>
+          <p class="shop-week" id="shopWeek">Opening up…</p>
+          <p class="shop-out" id="shopOut" hidden></p>
+        </div>
+        <div id="shelves"></div>
+      </section>
+    </div>
+    <!-- rewind:footer -->
+  </body>
+</html>
