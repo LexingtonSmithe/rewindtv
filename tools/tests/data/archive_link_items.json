@@ -1,0 +1,335 @@
+{
+ "barney-the-dog-the-complete-series-1988-89": {
+  "metadata": {
+   "identifier": "barney-the-dog-the-complete-series-1988-89",
+   "mediatype": "movies",
+   "collection": "saturdaymorningcartoons",
+   "creator": "Barney Entertainments Ltd., Pegbar Productions and TVC London",
+   "date": "1988-12-27",
+   "description": "<i style=\"color:rgb(44,44,44);font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:14px;background-color:rgb(255,255,255);\"><b style=\"font-weight:bold;\">Barney</b></i><span style=\"color:rgb(44,44,44);font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:14px;background-color:rgb(255,255,255);\"> is a British animated children's television series that aired on BBC One from 27 December 1988 to 26 April 1989. It also aired on The Disney Channel in the United States as a segment on the program Lunch Box and later on Cartoon Network as part of their anthology series for younger children called Small World as well as airing in several other countries including Sweden, France, Singapore, Australia, Finland, Ireland, Israel, South Africa, Hungary, New Zealand, Hong Kong and Canada and on British forces overseas television which airs the series in Germany, Cyprus and the Falkland Islands.</span><div style=\"color:rgb(44,44,44);font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:14px;background-color:rgb(255,255,255);\"><br /></div><div style=\"color:rgb(44,44,44);font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:14px;background-color:rgb(255,255,255);\"><u><b style=\"font-weight:bold;\">Characters</b></u></div><div style=\"color:rgb(44,44,44);font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;font-size:14px;background-color:rgb(255,255,255);\"><div><ul style=\"margin-top:0px;margin-bottom:10px;\"><li>Barney (voiced by Tim Brooke-Taylor): A good-natured Old English Sheepdog who has many adventures with his best friend Roger and constantly looks for fame and fortune.</li><li>Roger (voiced by Harry Enfield): A mischievous mouse who lives on the top of Barney's head inside his hair.</li><li>Desmond (voiced by Harry Enfield): An Afghan dog friend with sunglasses whose voice resembles that of Michael Caine, who serves as head of the TV house.</li><li>Corneila (voiced by Jan Ravens): a female chihuahua who sometimes isn't very keen on Barney's attitude.</li><li>Francine (voiced by Jan Ravens): a friendly Irish setter who helps Barney on his quest for stardom.</li><li>Mr Prophet (voiced by Enn Reitel): a Spaniel who sometimes has a depressed attitude but is a good friend of Barney.</li><li>Lost and Found (voices uncredited): Two Dalmatian puppies who were found on Christmas Eve by Barney, and were given to a delighted Mr Prophet as a Christmas present.</li></ul><div>A collection of over 13 episodes with Barney the Dog and all his friends.</div></div></div>",
+   "language": "eng",
+   "subject": [
+    "barney",
+    "barney the dog",
+    "cbbc",
+    "children's bbc",
+    "cbeebies",
+    "children's shows"
+   ],
+   "title": "Barney the Dog: The Complete Series (1988-89)",
+   "publicdate": "2025-08-15 08:42:38",
+   "addeddate": "2025-08-15 08:42:38"
+  },
+  "files": [
+   {
+    "name": "Barney (1989) E01 - Barney's Christmas Surprise.mkv",
+    "source": "original",
+    "size": "259993171",
+    "format": "Matroska",
+    "length": "301.36",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E01 - Barney's Christmas Surprise.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E01 - Barney's Christmas Surprise.mkv",
+    "size": "30177757",
+    "length": "301.39",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E02 - Barney Gets Into Mischief.mkv",
+    "source": "original",
+    "size": "246768619",
+    "format": "Matroska",
+    "length": "300.88",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E02 - Barney Gets Into Mischief.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E02 - Barney Gets Into Mischief.mkv",
+    "size": "29071091",
+    "length": "300.91",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E03 - Barney's Hungry Day.mkv",
+    "source": "original",
+    "size": "255646369",
+    "format": "Matroska",
+    "length": "300.88",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E03 - Barney's Hungry Day.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E03 - Barney's Hungry Day.mkv",
+    "size": "28954889",
+    "length": "300.91",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E04 - Barney's Treasure Hunt.mkv",
+    "source": "original",
+    "size": "246292809",
+    "format": "Matroska",
+    "length": "300.84",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E04 - Barney's Treasure Hunt.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E04 - Barney's Treasure Hunt.mkv",
+    "size": "29089424",
+    "length": "300.88",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E05 - Barney's Forgotten Birthday.mkv",
+    "source": "original",
+    "size": "244226911",
+    "format": "Matroska",
+    "length": "300.92",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E05 - Barney's Forgotten Birthday.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E05 - Barney's Forgotten Birthday.mkv",
+    "size": "29216228",
+    "length": "300.94",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E06 - Barney Nabs a Crook.mkv",
+    "source": "original",
+    "size": "242089329",
+    "format": "Matroska",
+    "length": "300.64",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E06 - Barney Nabs a Crook.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E06 - Barney Nabs a Crook.mkv",
+    "size": "29126848",
+    "length": "300.65",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E07 - Barney's Big Spring Clean.mkv",
+    "source": "original",
+    "size": "252622339",
+    "format": "Matroska",
+    "length": "300.64",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E07 - Barney's Big Spring Clean.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E07 - Barney's Big Spring Clean.mkv",
+    "size": "29069613",
+    "length": "300.65",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E08 - Barney's TV Act.mkv",
+    "source": "original",
+    "size": "256836249",
+    "format": "Matroska",
+    "length": "300.96",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E08 - Barney's TV Act.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E08 - Barney's TV Act.mkv",
+    "size": "28966307",
+    "length": "300.97",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E09 - Barney the TV Director.mkv",
+    "source": "original",
+    "size": "242026395",
+    "format": "Matroska",
+    "length": "301.64",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E09 - Barney the TV Director.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E09 - Barney the TV Director.mkv",
+    "size": "29114002",
+    "length": "301.68",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E10 - Barney's Winter Holiday.mkv",
+    "source": "original",
+    "size": "256369601",
+    "format": "Matroska",
+    "length": "301.36",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E10 - Barney's Winter Holiday.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E10 - Barney's Winter Holiday.mkv",
+    "size": "29046060",
+    "length": "301.39",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E11 - Barney Goes to the Seaside.mkv",
+    "source": "original",
+    "size": "250400082",
+    "format": "Matroska",
+    "length": "301.4",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E11 - Barney Goes to the Seaside.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E11 - Barney Goes to the Seaside.mkv",
+    "size": "29286216",
+    "length": "301.42",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E12 - Barney Gets a Visitor.mkv",
+    "source": "original",
+    "size": "241476908",
+    "format": "Matroska",
+    "length": "300.64",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E12 - Barney Gets a Visitor.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E12 - Barney Gets a Visitor.mkv",
+    "size": "29356457",
+    "length": "300.65",
+    "width": "640",
+    "height": "480"
+   },
+   {
+    "name": "Barney (1989) E13 - Barney on TV.mkv",
+    "source": "original",
+    "size": "246380877",
+    "format": "Matroska",
+    "length": "301.04",
+    "width": "768",
+    "height": "576"
+   },
+   {
+    "name": "Barney (1989) E13 - Barney on TV.mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "Barney (1989) E13 - Barney on TV.mkv",
+    "size": "29384887",
+    "length": "301.07",
+    "width": "640",
+    "height": "480"
+   }
+  ]
+ },
+ "batmanbeyond-themovie-ultimate": {
+  "metadata": {
+   "identifier": "batmanbeyond-themovie-ultimate",
+   "mediatype": "movies",
+   "collection": [
+    "vhskids",
+    "vhsvault"
+   ],
+   "date": "2024-09-09",
+   "description": "Batman Beyond: The Movie - Ultimate Edition (1999) is a 80 minutes Feature Length FanEdit movie version of same name on VHS and inspired by FanEditor Belgarath<div><br /></div><div>1. Batman Beyond: The Movie - The Bat VHS Cut &gt;&gt; <a href=\"https://archive.org/details/batmanbeyond-rebirth-restored\" rel=\"ugc nofollow\">https://archive.org/details/batmanbeyond-rebirth-restored</a></div><div>* ReBirth Part 1 and 2 (Episode 1 and 2)</div><div>2. Meltdown (Episode 5)</div><div>3. Ascension (Episode 13)</div><div><br /><div><br /></div><div>Video Credits to </div><div>Batman Beyond: The Movie (FanEdit) by Belgarath &gt;&gt; <a href=\"https://fanedit.org/batman-beyond-the-movie/\" rel=\"ugc nofollow\">https://fanedit.org/batman-beyond-the-movie/</a></div><p style=\"margin:0px;color:rgb(44,44,44);font-size:13px;line-height:normal;font-family:'Helvetica Neue';\">Batman Beyond: The Movie by D.C. Comic and Warner Bros./Warner Home Video</p><div><span style=\"font-family:'Helvetica Neue';font-size:13px;\">Batman Beyond Complete Series by EileenDove &gt;&gt;</span><span style=\"font-family:'Helvetica Neue';font-size:13px;\"> </span><a href=\"https://archive.org/details/dc-batman-beyond-1999-season-one_202309\" style=\"font-family:'Helvetica Neue';font-size:13px;background:none;color:rgb(75,100,255);text-decoration:none;\" rel=\"ugc nofollow\">https://archive.org/details/dc-batman-beyond-1999-season-one_202309</a> </div></div>",
+   "language": "eng",
+   "subject": [
+    "Batman",
+    "BatmanBeyond",
+    "VHS",
+    "HD",
+    "FanEdit",
+    "90s",
+    "90sKids",
+    "Kids&Family",
+    "DCComic",
+    "KidsWB",
+    "WarnerBros",
+    "Superhero",
+    "ComicBook",
+    "recreation",
+    "reedited",
+    "Kids and Family",
+    "Cartoon",
+    "Fan Edit",
+    "90sCartoon",
+    "90's Cartoon",
+    "90's Kids"
+   ],
+   "title": "Batman Beyond: The Movie - Ultimate Edition (1999)",
+   "publicdate": "2024-09-10 07:51:31",
+   "addeddate": "2024-09-10 07:51:31",
+   "year": "2024",
+   "creator": "Stephen Bryant"
+  },
+  "files": [
+   {
+    "name": "BatmanBeyond-TheMovie(UltimateEdition).MP4",
+    "source": "original",
+    "size": "2934858280",
+    "format": "MPEG4",
+    "length": "4755.13",
+    "width": "1280",
+    "height": "720"
+   },
+   {
+    "name": "BatmanBeyond-TheMovie(UltimateEdition).mp4",
+    "source": "derivative",
+    "format": "h.264",
+    "original": "BatmanBeyond-TheMovie(UltimateEdition).MP4",
+    "size": "466674141",
+    "length": "4755.18",
+    "width": "854",
+    "height": "480"
+   }
+  ]
+ }
+}

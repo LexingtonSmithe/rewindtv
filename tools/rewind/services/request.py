@@ -20,7 +20,8 @@ from ..library import profiles
 from ..library.films import film_reference
 from ..library.progress import done, say, step
 from ..library.request_list import read_list, tag_of
-from ..library.steps import link_check, place, retire, tag
+from ..library.sources.archive import item_metadata
+from ..library.steps import link_check, place, retire, tag, whole_item
 from ..library.steps.classify import classify_found, stored
 from ..library.steps.find import find, find_film, request_prog
 from ..library.steps.resolve import RESOLVE_VERSION, AutoPick, resolve, to_title
@@ -678,8 +679,9 @@ class ItemRefused(ValueError):
 
 
 def _item_entries(title, identifier):
-    """The item's classified entries for this title (classify_found, as the copy search reads an upload; metadata
-    cached), keyed by file, and why it was turned away if nothing in it is a copy."""
+    """The item's entries for this title, keyed by file: as the copy search reads an upload (classify_found; metadata
+    cached), or, when that finds nothing, read as vouched for (whole_item.vouched_entries, link-request stage 2). Also
+    why the copy search turned it away, if it did."""
     if title["kind"] not in ITEM_KINDS:
         raise ItemRefused(f"{title['name']} is a {title['kind']}: a whole item is for a TV show or a film")
     why = upload_excludes.reasons().get(identifier)
@@ -689,7 +691,15 @@ def _item_entries(title, identifier):
     rejected = {}
     entries = classify_found(identifier, request_prog(title["name"]), None,
                              title["kind"], film_reference(title) if film else None, rejected)
+    if not entries:
+        entries = whole_item.vouched_entries(identifier, item_metadata(identifier), title["name"], title["kind"])
     return {e["file"]: e for e in entries}, rejected.get(identifier)
+
+
+def _placing(by_file):
+    """The entries as a whole item is placed and checked (whole_item.for_placing: no date from the item's
+    description), by file."""
+    return {f: whole_item.for_placing(e) for f, e in by_file.items()}
 
 
 def _episode_titles(title):
@@ -711,7 +721,8 @@ def item_preview(key, identifier):
         raise ItemRefused(f"nothing in {identifier} is a copy of {title['name']}"
                           + (f" ({turned_away})" if turned_away else ""))
     names = match_names(title)
-    placed, clashes = place.without_kind_clashes(title, place.placements(title, list(by_file.values()), names))
+    placed, clashes = place.without_kind_clashes(title, place.placements(title, list(_placing(by_file).values()),
+                                                                         names))
     held_copies = copies.of_title(key)
     adds, replaces = place.plan_copies(title, placed, held_copies, {}, now_iso(), None,
                                        copies.scores([c["id"] for c in held_copies]), copies.strengths(), names)
@@ -807,8 +818,9 @@ def item_save(key, identifier, rows, s=None):
         archive.save_classified(item, files)
         for file_key, state in states.items():
             archive.set_link_state(file_key, state["playable"], state["checked_at"], state["fail_count"])
+        placing = _placing(by_file)
         for r in chosen:
-            entry, how = by_file[r["file"]], r.get("how") or "hand-link"
+            entry, how = placing[r["file"]], r.get("how") or "hand-link"
             copy = place.new_copy(key, entry, r.get("season"), r.get("episode"), how, stamp)
             checks = place.checks_for(title, entry, r.get("season"), r.get("episode"), how, None, True, names)
             copy_id = (copies.replace(r["replaces"], copy, checks) if r.get("replaces") is not None

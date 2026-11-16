@@ -513,6 +513,14 @@ notes}`) checks each value (422 by field), then writes and tags the title again 
   guard): each video link-checked, then one transaction (the item, every row's file and link state, a copy per row that
   plays and is in English, an `owner_requests` row `via` item, migration 20, and the title tagged), what failed left out
   with why; the API then marks wrong the copies chosen "instead". Events keep one link per night.
+  **Link-request stage 2** (`library/steps/whole_item.py`, 16 Nov 2026): a whole item is placed and checked without its
+  description or a date found in it (`for_placing`), so a bundle described "aired from 27 December 1988" doesn't put
+  every file on that day or hide each file's own number (`E08` goes on episode 8; a gap stays a gap; a number past the
+  run is unplaced, never shifted onto a special). Only when the copy search's classifier finds nothing in the item
+  (owner's choice) is it **read as vouched for** (`vouched_entries`): a show's every video, a film's each of 40 minutes
+  or more (the Batman Beyond fan edit), with no name or collection checks; plays and English are still checked on save.
+  Formal archive.org collections were dropped (paste each member item). Tests: `test_whole_item.py`, on archive.org's
+  real answers for the Barney bundle and the Batman edit (`tools/tests/data/archive_link_items.json`).
 - **The Wikipedia link** is a value too (`wikipedia_link`, migration 19 widened the table's CHECK): set, or `""` for
   none, it's written onto `titles.wikipedia_link` (`titles.set_wikipedia_link`) and `enrich` leaves the title alone;
   cleared, it goes back to what enrich finds. Not a label: tag reads `title_values.labels_of`.

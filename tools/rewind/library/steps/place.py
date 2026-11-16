@@ -44,7 +44,8 @@ def words(text, names=()):
     """The words of a title that say which episode it is: its own name, without the show's name, numbers or noise."""
     t = f" {norm(fold(text or ''))} "
     for n in names:
-        t = t.replace(n, " ")
+        while n in t:   # (the name twice running, "Barney: Barney (1989) E05": one pass would leave the second)
+            t = t.replace(n, " ")
     return {w for w in WORD_NOISE.sub(" ", t).split() if not w.isdigit() and w not in PART_WORDS and len(w) > 1}
 
 
@@ -150,11 +151,12 @@ def by_title_in_season(text, regular, names, season):
 def agrees(text, e, names, family=None):
     """Whether an upload's own title (if it has one) could be episode `e`: not a sibling's (its words carry a
     sibling's marker and not the chosen title's: R3.1, under every placing rule), and either no words of its own or
-    some in common with the episode's."""
+    some in common with the episode's. An episode whose title has no words of its own once the show's name and the
+    short words are dropped ("Barney on TV") can't be contradicted, so it agrees."""
     if family and judge(text, family)[0] == "another":
         return False
-    have = words(text, names)
-    return not have or bool(have & words(e["title"], names))
+    have, want = words(text, names), words(e["title"], names)
+    return not have or not want or bool(have & want)
 
 
 # ---------- the evidence an upload gives about a title's run ----------
