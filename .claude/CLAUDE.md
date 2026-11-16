@@ -12,9 +12,7 @@
 >   warning first, then a targeted correction proposal, and waits for the owner's go-ahead.
 > - **`.kiro/specs/architecture/architecture.md`**: the architecture as it is: the layers, who writes what, how each
 >   piece works, a flow diagram for each scenario, the decisions, and what's still open.
-> - **`.kiro/specs/`**: the specs still open (link-request stage 2; archive-title-leak until migration 30 is applied; rewind-video,
->   finished, kept as the shop's record),
->   and four finished ones kept until this file describes them (favourites, guide-details, page-layout, stats-page).
+> - **`.kiro/specs/`**: the specs still open (link-request stage 2; rewind-video, finished, kept as the shop's record).
 >   Finished specs are deleted once this file and the architecture doc describe them (owner, 16 Nov 2026), so a
 >   citation such as "back-office R7" in the code may name a spec that's gone: this file is the record.
 >
@@ -171,7 +169,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   (`match.segment_role`, season inference, copy ordering) uses — not a scheduling parser any more.
 - Every profile's schedules go in a folder of its own, `web/public/schedules/<id>/` (`<id>_schedule_N.json`,
   `<id>_listings.json`, `<id>_stats.json`) — no more Classic-at-root special case. The site's profile menu sits
-  next to Teletext, is stored in `localStorage`; switching clears stars and reloads. A new profile needs adding to
+  next to Teletext, is stored in `localStorage`; switching reloads (each preset keeps its own favourites). A new profile needs adding to
   `PROFILES` in `web/src/lib/profile.ts` (`{id, name}`; `dataUrl` builds `schedules/<id>/<id>_<file>`).
 
 ## Player (`web/src/tv/player.ts`)
@@ -183,9 +181,42 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 - A file shorter than its listing (e.g. Robot Wars S01E06 is 28.8s, listed as 29 minutes) calls
   `fail(…, forGood)` and shows the test card.
 - Volume: gain = 10^((target − lufs)/20), where target = median − 6 dB. An unmeasured video gets 0.5.
-- Stars (`web/src/lib/stars.ts`, `sessionStorage`, cleared on reload): `followStars` in `main.ts` changes channel as a
-  starred programme starts. The earliest-started star wins an overlap, and the viewer can change away without being
-  pulled back (`followedStar`).
+- **Favourites** (`web/src/lib/stars.ts`; they replaced the old per-airing stars): the star is the toggle, and a
+  favourite is a **title** (a show or film, which takes in all its episodes) or **one episode**, never an airing. Kept
+  in `localStorage` under `favourites:<presetId>`, one set per preset: they survive reloads and profile switches and
+  never cross presets. Set from the catalogue (its Favourite column, off for a title this preset doesn't carry; filters
+  **In this preset** and **Favourites only**), the title page (the show, and each episode), and both guides (a guide's
+  star favourites **that episode**, `chapterEpKey`). The scheduler writes a build stamp (`built`) into each preset's
+  schedule files; a new `schedule` run changes it and the page wipes that preset's favourites (`ensureFreshFavs`), as
+  they key onto a loop that's gone.
+- **Following favourites** (`tv/main.ts` `followFavourites`): if what's on isn't a favourite and a favourite begins on
+  another channel, the TV changes to it; if what's on is a favourite, it stays. On load or a profile change it moves to
+  a favourite on air now (`moveToOnAirFavourite`).
+
+## The site's pages (`web/`)
+
+- **One frame** (`styles/base.css`): every page is `--frame` wide (1440px at most), with the scrollbar's room kept
+  (`scrollbar-gutter: stable`), so moving between pages doesn't jump. Page stylesheets don't set `.page` or `body`
+  widths, and don't style bare elements (`p`, `table`…): About's rules are scoped to `.prose`, the
+  catalogue's to `#table` (the table itself is base.css's). Panels take their inner margin from base; the full guide opts out with `.panel.flush`.
+- **One header and footer, written once**: `web/partials/head.html`, `header.html` and `footer.html`, put into every
+  page at build time and by the dev server (`build/partials.ts`, wired in `vite.config.ts`; the `<!-- rewind:head -->` / `header` / `footer` markers;
+  pages are listed in `build/pages.ts`). The header is sticky everywhere and marks the current page
+  (`aria-current="page"`, from the file name, no script). A new page needs its markers and a line in `pages.ts`.
+- **Teletext bars** all run: page number (`.pg`), service name, spacer, the page's extras, then date and clock.
+- **Type sizes and colours are tokens** in base.css: `--fs-tiny` 15, `--fs-small` 18, `--fs-body` 20, `--fs-lead` 22,
+  `--fs-head` 26, `--fs-title` 34 (one step down below 600px, the one narrow breakpoint), and role colours (`--bg`,
+  `--text`, `--accent`, `--button-bg`…; `--tt-*` is the teletext palette). A theme is one block in `themes.css`, put on
+  as `<html data-theme>` from Customise (`lib/customise.ts`); the default teletext look is `:root`. Write new rules
+  with these tokens, not literals.
+- **The guides say what P301 says** (`lib/programmeDetails.ts`, through `panelView`, so they never disagree):
+  P302's picked programme shows P301's details in its order and wording. The full guide's boxes read "S03 E02 ·
+  Marooned" (a film "Film · 1964 · PG"; a tape's programme, its upload label) with the rating in the hover title, and
+  its details box adds a facts line and **Also on**, the next two airings of the same show or film in the coming week.
+  A programme cut from an off-air tape has no `info`: its label, summary "via Wikipedia" or "From: <tape>".
+- **Stats** (`stats.html`, P200, Teletext menu): the current preset's numbers from `<id>_stats.json` (tiles, a table
+  per channel, the biggest shows), reloaded with the preset. About keeps prose only, and its "How the schedule works"
+  names no preset or channel number.
 
 ## Working with this user
 
