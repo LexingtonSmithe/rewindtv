@@ -695,6 +695,39 @@ def _rename_event_files_plan(conn):
     return "\n".join(lines)
 
 
+# Two legacy films carry an upload's year, not their release year (found 16 Nov 2026 by reading all 956 stored films
+# against their cached TMDB details; both are the right film): key -> (stored year, TMDB's release year)
+FILM_YEARS = {"tmdb-film:16288": (1983, 1987),    # Creepshow 2, matched "far" from an upload dated 1983
+              "tmdb-film:114609": (1978, 1976)}   # Death Rage
+
+
+def _film_years_found(conn):
+    """[(title id, key, name, stored, wanted)] for each FILM_YEARS film still at the year it was found with: one
+    already corrected, changed by hand or gone is left alone."""
+    out = []
+    for key, (was, wanted) in FILM_YEARS.items():
+        row = conn.execute("SELECT t.id, t.name, t.year, f.release_year FROM titles t JOIN films f ON f.title_id = t.id "
+                           "WHERE t.key = ?", (key,)).fetchone()
+        if row and was in (row[2], row[3]):
+            out.append((row[0], key, row[1], was, wanted))
+    return out
+
+
+def _film_years(conn):
+    for tid, _key, _name, was, wanted in _film_years_found(conn):
+        conn.execute("UPDATE titles SET year = ? WHERE id = ? AND year = ?", (wanted, tid, was))
+        conn.execute("UPDATE films SET release_year = ? WHERE title_id = ? AND release_year = ?", (wanted, tid, was))
+
+
+def _film_years_plan(conn):
+    found = _film_years_found(conn)
+    lines = [f"{len(found)} films carry an upload's year, not their release year; each title's year and its film's "
+             "release year become TMDB's. The film, its copies and its TMDB match don't change. Run `site`, "
+             "`schedule` and `vhs-schedule` afterwards. Undone by restoring the backup.", ""]
+    lines += [f"  {key} {name}: {was} -> {wanted}" for _tid, key, name, was, wanted in found]
+    return "\n".join(lines)
+
+
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     # The additive schema-column migrations (2, 3, 4) run first, before any back-fill that reads those columns: for
@@ -771,7 +804,9 @@ MIGRATIONS = [
     Migration(27, "event files renamed after their event and episode as stored now (WWF, WWE)", _rename_event_files,
               changes_data=True, plan=_rename_event_files_plan),
     Migration(28, "Rewind Video: the trailer kind, trailers and vhs_shelves (the video shop's weeks)", _rewind_video),
-    # Migration(29, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(29, "Creepshow 2 and Death Rage take their release years (1987, 1976), not an upload's", _film_years,
+              changes_data=True, plan=_film_years_plan),
+    # Migration(30, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

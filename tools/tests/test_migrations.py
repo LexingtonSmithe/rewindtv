@@ -396,6 +396,34 @@ def test_migration_27_renames_event_files_after_their_event_as_it_is_now(built):
     assert files[named] == ("WWF", right) and files[crawled] == ("Royal Rumble 1990 (VHS)", [])
 
 
+def test_migration_29_gives_the_two_films_their_release_years_and_leaves_the_rest(built):
+    """Creepshow 2 and Death Rage carried an upload's year: each takes TMDB's, on the title and the film. One whose
+    year has already been changed (here Death Rage, by hand) and any other film are left alone."""
+    conn = sqlite3.connect(built, isolation_level=None)
+    conn.execute("DELETE FROM schema_migrations WHERE number = 29")
+
+    def film(key, name, year, release_year):
+        tid = conn.execute("INSERT INTO titles (key, name, year, kind_id, resolve_version) VALUES (?, ?, ?, "
+                           "(SELECT id FROM title_kinds WHERE name = 'film'), 'legacy')", (key, name, year)).lastrowid
+        conn.execute("INSERT INTO films (title_id, tmdb_id, release_year) VALUES (?, ?, ?)",
+                     (tid, int(key.split(":")[1]), release_year))
+
+    film("tmdb-film:16288", "Creepshow 2", 1983, 1983)
+    film("tmdb-film:114609", "Death Rage", 1977, 1977)   # (changed since it was found: not touched)
+    film("tmdb-film:694", "The Shining", 1980, 1980)
+    conn.close()
+
+    out = io.StringIO()
+    assert migrations.migrate_schema(built, show_plan=True, out=out) == []
+    assert "1 films carry an upload's year" in out.getvalue() and "Creepshow 2: 1983 -> 1987" in out.getvalue()
+    assert migrations.migrate_schema(built, yes=True, out=io.StringIO()) == [29]
+    with sqlite3.connect(built) as conn:
+        years = {k: (y, r) for k, y, r in conn.execute(
+            "SELECT t.key, t.year, f.release_year FROM titles t JOIN films f ON f.title_id = t.id")}
+    assert years == {"tmdb-film:16288": (1987, 1987), "tmdb-film:114609": (1977, 1977),
+                     "tmdb-film:694": (1980, 1980)}
+
+
 def at_migration_14(tmp_path):
     """A database recorded up to migration 14, with one show and one film in it."""
     old = tmp_path / "old.db"
