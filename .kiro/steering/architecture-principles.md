@@ -27,8 +27,8 @@ easy place to put something is usually the wrong one.
    labels set by hand, which listing a name means) are rows in `title_values` and `name_pins`, set in the back office
    (title-values spec). `catalogue/corrections/titles.json` is retired, and so is `uploads.json`: the owner's upload excludes are rows in
    `upload_excludes` (upload-excludes spec), set on the back office's Excluded page. Requests by link are
-   made only in the back office; name requests (`catalogue/requests.txt`, `request`) stay until a later page replaces
-   them.
+   made only in the back office; name requests (`catalogue/requests.txt`, `request`, or the back
+   office's add page, queued one after another) stay: no requests page is planned (owner, 16 Nov 2026).
 7. **Services import the shared library, never each other.** Sources (archive.org, TVmaze, TMDB, Wikipedia), the
    retrieval steps, the store, and text/progress/timings helpers are the library. A helper lives in the module its
    subject belongs to, not the one that first needed it. Only the **front doors** import services: the command line
