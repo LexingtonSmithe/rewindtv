@@ -199,7 +199,7 @@ def pick_film(found, keys, year):
 FAR_YEARS = 5   # an upload's year that's this far out still finds the one film of exactly its title ("far")
 
 
-def choose_tmdb_film(title, year, hand=None, search=tmdb_search_movie):
+def choose_tmdb_film(title, year, hand=None, search=None):
     """The TMDB film an upload is: (id or None, how). Searched in its year first, then at all, for the upload's title
     and then the cleaned ones of film_queries; with a year, also for shorter starts of the cleaned title.
 
@@ -209,6 +209,7 @@ def choose_tmdb_film(title, year, hand=None, search=tmdb_search_movie):
     of exactly the upload's own title, up to FAR_YEARS out (Creepshow 2, uploaded as 1983). A hand correction wins."""
     if hand and "tmdb" in hand:
         return hand["tmdb"], "hand"
+    search = search or tmdb_search_movie   # (looked up when called, so a stand-in for the source reaches it too)
     queries = film_queries(title)
     first = []
     for q in queries:
@@ -482,7 +483,10 @@ def build_film(name, window, cand, hand, pinned=False):
     """Build the one confident film title from its TMDB candidate (year-filter confidence, R2b.2). `pinned`: the
     candidate was settled by the line's release year (request-kind-tag R2.7), so it is taken as it is."""
     tmdb, how = (None, None) if pinned else choose_tmdb_film(name, window[1] if window else None, (hand or {}))
-    if not tmdb:   # the window's upper year didn't pin it; take the single survivor the filter left
+    if how != "hand" and tmdb != cand["id"]:
+        # The candidate is the film the resolve settled on, and its year is the one stored. A second, name-only pick
+        # may land on another film of the name, any year (with no year, the earliest: "Dark Star" 1974 became 1919's
+        # "The Dark Star", Charade 1963 the 1953 one), so only a hand pin overrides it.
         tmdb, how = cand["id"], "exact"
     return {"key": f"tmdb-film:{tmdb}", "kind": "film", "name": name, "year": cand["year"], "tvmaze": None,
             "tmdb": tmdb, "matched": how}

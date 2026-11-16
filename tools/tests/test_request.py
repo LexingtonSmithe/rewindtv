@@ -14,6 +14,7 @@ from rewind.services import data_reports, request
 from rewind.store import archive, availability, connect, copies, lock, title_values, titles, upload_excludes
 
 DATA = Path(__file__).parent / "data"
+REAL_CHOOSE_TMDB_FILM = resolver.choose_tmdb_film   # (the world stands in for it; the Dark Star tests need the real one)
 SEARCHES = json.loads((DATA / "tvmaze_searches.json").read_text(encoding="utf-8"))
 SHOWS = json.loads((DATA / "tvmaze_shows.json").read_text(encoding="utf-8"))
 DETAILS = {"genres": ["Comedy", "Sci-Fi & Fantasy"], "keywords": ["sitcom"], "ratings": {"GB": "12"},
@@ -1153,6 +1154,29 @@ def test_a_film_lines_year_leaves_out_a_later_sequel(world, monkeypatch, tmp_pat
     films_only(monkeypatch, DENNIS)
     assert request.run(write_list(tmp_path, "Dennis the Menace (1993) [FILM]\n"), "human") == {"resolved": 1}
     assert only_title()["key"] == "tmdb-film:12139"
+
+
+DARK_STAR = [   # (TMDB's answers, as cached)
+    {"id": 1410, "title": "Dark Star", "original_title": "Dark Star", "release_date": "1974-03-30"},
+    {"id": 758952, "title": "The Dark Star", "original_title": "The Dark Star", "release_date": "1919-08-03"}]
+
+
+def test_a_film_resolved_to_one_candidate_keeps_that_film_not_the_earliest_of_its_name(world, monkeypatch, tmp_path):
+    """"Dark Star" exactly names only the 1974 film; the second, name-only pick took the earliest film of the name
+    (1919's "The Dark Star"), stored with 1974 as its year. The candidate stands, its id and year together."""
+    films_only(monkeypatch, DARK_STAR)
+    monkeypatch.setattr(resolver, "choose_tmdb_film", REAL_CHOOSE_TMDB_FILM)
+    assert request.run(write_list(tmp_path, "Dark Star\n"), "human") == {"resolved": 1}
+    t = only_title()
+    assert t["key"] == "tmdb-film:1410" and t["year"] == 1974
+
+
+def test_a_hand_pin_still_names_the_film_over_the_candidate(world, monkeypatch, tmp_path):
+    films_only(monkeypatch, DARK_STAR)
+    monkeypatch.setattr(resolver, "choose_tmdb_film", REAL_CHOOSE_TMDB_FILM)
+    title_values.set_pin("dark star", "tmdb", 758952)
+    request.run(write_list(tmp_path, "Dark Star\n"), "human")
+    assert only_title()["key"] == "tmdb-film:758952"
 
 
 def test_an_untagged_lone_year_still_reads_as_a_run_and_diverts(world, monkeypatch, tmp_path):
