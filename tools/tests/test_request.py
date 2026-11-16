@@ -2,6 +2,7 @@
 resolved, found, screened, classified, placed, link-checked, flagged for loudness, tagged, scored and saved as one
 unit."""
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -322,11 +323,12 @@ def test_an_nsfw_mark_from_the_hand_corrections_is_kept_on_the_file(world, tmp_p
 
 
 def test_a_re_found_upload_keeps_its_marks_and_link_checks(world, tmp_path):
+    checked = date.today().isoformat()       # checked today, so never due (a fixed date fell due 14 days on)
     archive.save_classified({"identifier": "rd1", "title": "Red Dwarf", "description": "d", "date": None, "year": 1988,
                              "region": None, "added_at": None, "status": "ok", "reason": None, "recorded_from": None},
                             [{"identifier": "rd1", "file_name": "rd1.mp4", "kind": "episode", "title": None,
                               "year": 1988, "duration": 1500.0, "chapters": [], "timing": "exact", "nudity": None,
-                              "nsfw": True, "playable": True, "checked_at": "2026-11-01", "fail_count": 2}])
+                              "nsfw": True, "playable": True, "checked_at": checked, "fail_count": 2}])
     archive.save_raw_metadata("rd1", {"metadata": {"title": "Red Dwarf"}, "files": []})
     world.uploads("Red Dwarf", entry("rd1"))
     request.run(write_list(tmp_path, "Red Dwarf\n"), "human")
