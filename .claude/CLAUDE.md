@@ -225,9 +225,12 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 ## Working with this user
 
 - **Ask before committing, pushing or deploying.** Use the wrap-up question; the user usually answers "Yes,
-  commit and deploy". Deploy is `cd web && npm run deploy` (run it in the background: it was cut off once in the
-  foreground), after `python -I tools/catalogue.py schedule` if the catalogue changed and `match` (or `tag`) if the
-  titles did: the deploy publishes whatever is in `web/public/`, none of which is in git.
+  commit and deploy". **`python -I tools/catalogue.py publish`** rebuilds everything the site shows (`site`,
+  `schedule`, `vhs-schedule`, in that order, each under its own guard), stops at the first that fails, and deploys
+  (`npm run deploy` in `web/`); `--no-deploy` rebuilds only. Run it in the background (a deploy was once cut off in
+  the foreground). A change to the site's code alone needs only `cd web && npm run deploy`. Either way the deploy
+  publishes whatever is in `web/public/`, none of which is in git. `publish` names files still waiting for
+  `loudness` (they play at the default volume) but never runs it: that's hours, and the owner's call.
 - **Don't do browser or visual checks.** The user does those to save tokens. Build and run the unit tests only:
   - `cd web && npm run typecheck && npm run lint && npm test`
   - `python -m pytest`

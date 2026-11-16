@@ -293,10 +293,12 @@ npx wrangler pages project create rewindtv --production-branch main
 Each release:
 
 ```bash
-python -I tools/catalogue.py schedule    # rebuild every profile's schedules (web/public/schedules/<id>/)
-python -I tools/catalogue.py site        # rebuild the catalogue page's data
-cd web && npm run deploy                 # typecheck, build, upload
+python -I tools/catalogue.py publish     # site, schedule and vhs-schedule, then typecheck, build, upload
 ```
+
+`publish` stops at the first step that fails, before anything is uploaded; `--no-deploy` rebuilds without
+uploading. It names any files `loudness` hasn't measured yet (they play at the default volume) but doesn't run it.
+A change to the site's code alone needs only `cd web && npm run deploy`.
 
 Everything in `web/public/` that's generated (schedules, listings, catalogue and title pages) is built here and
 uploaded as it is, so a deploy publishes whatever the last `schedule` and `tag` wrote.

@@ -1,5 +1,5 @@
 """The command line: request, tag, enrich, link-check, loudness, viewer-reports, site, data-reports, schedule,
-import-legacy, migrate-schema, backoffice, backup, vhs-schedule, trailers. See the package docstring."""
+import-legacy, migrate-schema, backoffice, backup, vhs-schedule, trailers, publish. See the package docstring."""
 import argparse
 import sys
 from pathlib import Path
@@ -84,6 +84,9 @@ def main(argv=None):
     bk = sub.add_parser("backup", help="copy the whole database to the backup folder (REWIND_BACKUP_DIR), checked, "
                                        "keeping the newest few")
     bk.add_argument("--keep", type=int, default=7, help="how many backups to keep (default 7)")
+    pb = sub.add_parser("publish", help="rebuild everything the site shows (site, schedule, vhs-schedule, in that "
+                                        "order) and deploy it; stops at the first that fails")
+    pb.add_argument("--no-deploy", action="store_true", help="rebuild, but don't deploy")
     ap.epilog = f"Data is kept in {DATABASE.path} (set REWIND_DATABASE to move it)."
     args = ap.parse_args(argv)
     print(f"Database: {DATABASE.path}", file=sys.stderr)
@@ -101,6 +104,42 @@ def main(argv=None):
         run_command(args)
     except (SchemaBehind, Busy, BadCorrections, BadList) as e:   # migrate-schema first; busy; or fix the hand file
         sys.exit(str(e))
+
+
+def deploy_site():
+    """`npm run deploy` in web/: typecheck, build, and upload whatever web/public holds. Raises if it fails."""
+    import shutil
+    import subprocess
+    npm = shutil.which("npm")
+    if not npm:
+        sys.exit("publish needs npm on the PATH to deploy (everything else was rebuilt)")
+    subprocess.run([npm, "run", "deploy"], cwd=ROOT / "web", check=True)
+
+
+def publish(deploy=True, steps=None, deployer=deploy_site):
+    """Everything the site shows, rebuilt in order and then deployed (owner, 16 Nov 2026): the catalogue page's data,
+    every profile's schedules, the video shop's. Each step is its own service under its own run guard, as if run by
+    hand one after another, so the chaining is the owner's (they ask for it by name) and no service calls another.
+    Stops at the first step that fails, before anything is deployed. Files still waiting for `loudness` are named
+    first: they go out at the default volume. `steps` and `deployer` are for the tests."""
+    from .services import schedule, site, vhs_schedule
+    from .store import archive
+    waiting = len(archive.files_needing_loudness())
+    if waiting:
+        print(f"Publish: {waiting} files haven't been measured by `loudness`; they'll play at the default volume.",
+              file=sys.stderr)
+    if steps is None:
+        steps = [("site", site.run), ("schedule", lambda: schedule.schedule_all(1997, None, None, None)),
+                 ("vhs-schedule", vhs_schedule.run)]
+    for name, run in steps:
+        print(f"Publish: {name}...", file=sys.stderr)
+        run()
+    if deploy:
+        print("Publish: deploying...", file=sys.stderr)
+        deployer()
+        print("Publish: done, deployed.", file=sys.stderr)
+    else:
+        print("Publish: rebuilt; not deployed (--no-deploy).", file=sys.stderr)
 
 
 def run_command(args):
@@ -141,6 +180,8 @@ def run_command(args):
     elif args.cmd == "vhs-schedule":
         from .services import vhs_schedule
         vhs_schedule.run()
+    elif args.cmd == "publish":
+        publish(deploy=not args.no_deploy)
     elif args.cmd == "trailers":
         from .services import trailers
         if args.recheck:
