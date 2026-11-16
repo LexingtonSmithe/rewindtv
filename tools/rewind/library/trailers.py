@@ -6,7 +6,7 @@ fetches and saves, and passes in what it found.
   English, and of its era: not an HD re-upload, a remaster, a fan-made or recut trailer, a reaction or review, or a
   video game's. A file taller than 576 lines didn't come off a tape.
 - **Several trailers in one upload** (a file each) are a trailer each, named by the file. A reel of trailers in one
-  long file is turned away for now (R6.6, open question 3: split by chapters later).
+  long file is turned away (R6.6: task 14 closed, 16 Nov 2026, as none found had a timed listing to split by).
 - **The film it advertises**: the upload's (or file's) title with the trailer words taken off, and its year.
 - **Its rating** (R6.3): the held film's, else TMDB's GB certificate, else its US one converted, else 15 (open
   question 1: so it plays only before 15 and 18 films).
@@ -152,7 +152,7 @@ def classify_trailer(identifier, md, files, title, desc):
     if out:
         return out
     if long_ and not short:
-        return "a reel of trailers in one file (not split yet)"
+        return "a reel of trailers in one file"
     if short and not long_:
         return f"shorter than {SHORTEST} seconds"
     return "no trailer with a film name and year"

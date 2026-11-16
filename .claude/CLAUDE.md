@@ -575,7 +575,7 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
 - The pre-roll pool: single British adverts (10–90s, up to 40 a year), **Looney Tunes** cartoons from before 1985 of
   10 minutes or less (`PREROLL_CARTOONS`, by title key; owner's choice: Looney Tunes only), and trailers (the
   `trailers` table, owner `store/trailers.py`, filled by the `trailers` service below; reels of several trailers in
-  one file are turned away until task 14). The page chooses a
+  one file are turned away: task 14 closed, none found had a timed listing). The page chooses a
   tape's pre-roll at rent time: trailers for films from the film's year to 5 years on, rated no higher than the film,
   up to 3; a cartoon when none suit; adverts suitable for children before a U or PG film.
 - The pages: **`video.html`** (the shop, no teletext bar: three shelves, U+PG, 12+15 and 18, each made up to one row of nine boxes with empty

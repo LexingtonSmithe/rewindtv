@@ -54,7 +54,7 @@ def test_taller_than_a_tape_is_a_modern_upload():
 
 def test_too_short_or_a_long_reel_is_turned_away():
     assert classify("Speed (1994) trailer", [video("a.mp4", length=12)]) == "shorter than 30 seconds"
-    assert classify("Trailers from 1994", [video("a.mp4", length=1800)]) == "a reel of trailers in one file (not split yet)"
+    assert classify("Trailers from 1994", [video("a.mp4", length=1800)]) == "a reel of trailers in one file"
 
 
 def test_an_upload_of_many_trailers_gives_one_each_named_by_its_file():
