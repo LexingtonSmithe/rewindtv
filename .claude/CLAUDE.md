@@ -12,7 +12,8 @@
 >   warning first, then a targeted correction proposal, and waits for the owner's go-ahead.
 > - **`.kiro/specs/architecture/architecture.md`**: the architecture as it is: the layers, who writes what, how each
 >   piece works, a flow diagram for each scenario, the decisions, and what's still open.
-> - **`.kiro/specs/`**: the specs still open (link-request stage 2, rewind-video's open question, archive-title-leak),
+> - **`.kiro/specs/`**: the specs still open (link-request stage 2; archive-title-leak until migration 30 is applied; rewind-video,
+>   finished, kept as the shop's record),
 >   and four finished ones kept until this file describes them (favourites, guide-details, page-layout, stats-page).
 >   Finished specs are deleted once this file and the architecture doc describe them (owner, 16 Nov 2026), so a
 >   citation such as "back-office R7" in the code may name a spec that's gone: this file is the record.

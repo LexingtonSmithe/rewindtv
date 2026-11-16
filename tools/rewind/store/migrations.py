@@ -728,6 +728,39 @@ def _film_years_plan(conn):
     return "\n".join(lines)
 
 
+# Three legacy films named after their archive.org upload by the retired `match`, rip tags and all (the
+# archive-title-leak investigation, 16 Nov 2026): key -> (stored name, TMDB's title). No path today names a title
+# from an upload, so these are the only ones.
+LEAKED_NAMES = {"tmdb-film:1270315": ("Freezer Burn Dvdripxvid", "Freezer Burn"),
+                "tmdb-film:42786": ("Kitten.With.A.Whip. . .Blu Ray.H264.AAC-RARBG", "Kitten with a Whip"),
+                "tmdb-film:29193": ("The. Spanish. Prisoner. . DVD. Rip", "The Spanish Prisoner")}
+
+
+def _leaked_names_found(conn):
+    """[(title id, key, was, wanted)] for each LEAKED_NAMES film still under its leaked name: one renamed since is left
+    alone."""
+    out = []
+    for key, (was, wanted) in LEAKED_NAMES.items():
+        row = conn.execute("SELECT id FROM titles WHERE key = ? AND name = ?", (key, was)).fetchone()
+        if row:
+            out.append((row[0], key, was, wanted))
+    return out
+
+
+def _leaked_names(conn):
+    for tid, _key, was, wanted in _leaked_names_found(conn):
+        conn.execute("UPDATE titles SET name = ? WHERE id = ? AND name = ?", (wanted, tid, was))
+
+
+def _leaked_names_plan(conn):
+    found = _leaked_names_found(conn)
+    lines = [f"{len(found)} films carry their archive.org upload's title as their name; each takes TMDB's title. The "
+             "film, its year, copies and TMDB match don't change. Run `site`, `schedule` and `vhs-schedule` "
+             "afterwards. Undone by restoring the backup.", ""]
+    lines += [f"  {key}: {was!r} -> {wanted!r}" for _tid, key, was, wanted in found]
+    return "\n".join(lines)
+
+
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     # The additive schema-column migrations (2, 3, 4) run first, before any back-fill that reads those columns: for
@@ -806,7 +839,9 @@ MIGRATIONS = [
     Migration(28, "Rewind Video: the trailer kind, trailers and vhs_shelves (the video shop's weeks)", _rewind_video),
     Migration(29, "Creepshow 2 and Death Rage take their release years (1987, 1976), not an upload's", _film_years,
               changes_data=True, plan=_film_years_plan),
-    # Migration(30, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(30, "three films named after their upload take TMDB's titles (Freezer Burn, Kitten with a Whip, "
+                  "The Spanish Prisoner)", _leaked_names, changes_data=True, plan=_leaked_names_plan),
+    # Migration(31, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

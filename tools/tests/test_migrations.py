@@ -424,6 +424,33 @@ def test_migration_29_gives_the_two_films_their_release_years_and_leaves_the_res
                      "tmdb-film:694": (1980, 1980)}
 
 
+def test_migration_30_gives_the_leaked_films_tmdbs_titles_and_leaves_the_rest(built):
+    """Three films carried their upload's title, rip tags and all: each takes TMDB's. One renamed since (here Kitten
+    with a Whip), an initialism like D.O.A. and any other film are left alone."""
+    conn = sqlite3.connect(built, isolation_level=None)
+    conn.execute("DELETE FROM schema_migrations WHERE number = 30")
+
+    def film(key, name):
+        conn.execute("INSERT INTO titles (key, name, kind_id, resolve_version) VALUES (?, ?, "
+                      "(SELECT id FROM title_kinds WHERE name = 'film'), 'legacy')", (key, name))
+
+    film("tmdb-film:1270315", "Freezer Burn Dvdripxvid")
+    film("tmdb-film:29193", "The. Spanish. Prisoner. . DVD. Rip")
+    film("tmdb-film:42786", "Kitten With A Whip")   # (renamed since: not touched)
+    film("tmdb-film:18995", "D.O.A.")
+    conn.close()
+
+    out = io.StringIO()
+    assert migrations.migrate_schema(built, show_plan=True, out=out) == []
+    assert "2 films carry their archive.org upload's title" in out.getvalue()
+    assert "'Freezer Burn Dvdripxvid' -> 'Freezer Burn'" in out.getvalue()
+    assert migrations.migrate_schema(built, yes=True, out=io.StringIO()) == [30]
+    with sqlite3.connect(built) as conn:
+        names = dict(conn.execute("SELECT key, name FROM titles"))
+    assert names == {"tmdb-film:1270315": "Freezer Burn", "tmdb-film:29193": "The Spanish Prisoner",
+                     "tmdb-film:42786": "Kitten With A Whip", "tmdb-film:18995": "D.O.A."}
+
+
 def at_migration_14(tmp_path):
     """A database recorded up to migration 14, with one show and one film in it."""
     old = tmp_path / "old.db"
