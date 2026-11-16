@@ -12,7 +12,10 @@
 >   warning first, then a targeted correction proposal, and waits for the owner's go-ahead.
 > - **`.kiro/specs/architecture/architecture.md`**: the architecture as it is: the layers, who writes what, how each
 >   piece works, a flow diagram for each scenario, the decisions, and what's still open.
-> - **`.kiro/specs/methodical-catalogue/`** and **`.kiro/specs/title-matching/`**: the specs being built now.
+> - **`.kiro/specs/`**: the specs still open (link-request stage 2, rewind-video's open question, archive-title-leak),
+>   and four finished ones kept until this file describes them (favourites, guide-details, page-layout, stats-page).
+>   Finished specs are deleted once this file and the architecture doc describe them (owner, 16 Nov 2026), so a
+>   citation such as "back-office R7" in the code may name a spec that's gone: this file is the record.
 >
 > In particular: `crawl`, `match` and `programmes` are being retired. Don't extend them. Don't add jobs onto
 > existing commands. Tools never write into `catalogue/`.
@@ -96,7 +99,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 - News comes from titles with the News genre, pooled and shown a random edition every `news_every`, between 17:00
   and 22:00 UTC (or a channel's last 3 hours if it has limited `hours`).
 - Soaps are soaps by their **Soap** genre, and news bulletins by **News**: the soaps and news hand lists, and the
-  after-watershed list, moved into the owner's title values (migration 24, spec `.kiro/specs/retire-hand-lists/`:
+  after-watershed list, moved into the owner's title values (migration 24, retire-hand-lists:
   `genres+`, `first_shown_on`, `countries` where the list was what gave them) and their files are gone; so is
   `distinct_names.json`, which decided nothing once every copy search went by request. A soap goes out in the
   evening. Only `favourites.json` and `hand_programmes.json` are left in `catalogue/lists/`.
@@ -112,7 +115,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   breaks (`is_break_reel`): no shows in the title and no programme-length chapters.
 - The guides show breaks as pink "Ads" (or "Continuity") blocks. Breaks inside a film fold into the film.
 - Each loop runs until the longest show's run finishes, up to the profile's `max_loop_days` (365).
-- Double bills (spec `.kiro/specs/double-bills/`): a show with at least twice the channel's median episode count
+- Double bills: a show with at least twice the channel's median episode count
   (`DOUBLE_BILL_FROM`; never a soap, tape, film or news) goes out as two episodes back to back by the `double_bills`
   chance. The second is the next in run order (never the finale then episode 1), at most one a show a day, only if it
   fits and may air then. The pair is one showing for `max_per_day`/`repeat_gap`, and the second episode is free under
@@ -221,8 +224,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 
 ## The catalogue: titles, copies, tags (`match.py`, `copies.py`, `tag.py`, `tags.py`)
 
-Phases 1, 2 and 2b of the tagged-profiles change. The spec is in `.kiro/specs/tagged-profiles/` (requirements,
-design and tasks, with each phase's tasks ticked off as done). **The schedules are built from this now** (phase 3,
+Phases 1, 2 and 2b of the tagged-profiles change (its spec is finished and gone). **The schedules are built from this now** (phase 3,
 task 34): every channel, Classic's included, is chosen from these tagged titles and their playable copies.
 
 The user's principle: the catalogue is *our* data (titles, their episodes, tags, ratings, what's missing), and the
@@ -278,7 +280,7 @@ the rules work out.
   (`tags.ESTIMATE_MARK`) and the user's note `tags.ESTIMATE_NOTE`, wherever ratings or guessed completeness are
   shown; keep that when tags and ratings go into the site's descriptions. Viewers' NSFW reports rate the matched
   episode 18.
-- **The owner's values** (title-values spec, `.kiro/specs/title-values/`): rows in `title_values` (owner
+- **The owner's values** (the title-values change): rows in `title_values` (owner
   `store/title_values.py`), one per title and field: `genres` (replaces), `genres+`, `genres-`, `subjects`, `rating`,
   `seasons` (`{"3": {"rating": "15"}}`), `special` (`{"0x2": true}`), `first_shown_on`, `countries`, `format`,
   `animated`, `audience`, each with its source (`hand`, or `hand-link` for an unlisted title's or event's own values),
@@ -357,7 +359,7 @@ only a single confident match: an **exact** name match beats a **loose** one acr
 beats "The Red Dwarf" the film), the passed-over one logged to `reports/function_reports/requests_resolved_check.txt`; a genuine
 exact/exact tie, several in-era series, or UK/US versions divert to `reports/function_reports/requests_unresolved.txt` (nothing
 committed — the owner edits and re-feeds). A line may end in a kind tag, `[TV]` or `[FILM]` (any case, e.g.
-`Zulu (1964) [FILM]`; spec `.kiro/specs/request-kind-tag/`): both services are still searched, but only that kind is
+`Zulu (1964) [FILM]`): both services are still searched, but only that kind is
 decided on, so a show/film tie resolves; within the kind the usual diverts hold, and nothing of that kind diverts
 `unresolved` (never falls back to the other kind). On a `[FILM]` line a lone year is the release year (`(1995)` =
 1995 only, and an exact-name film of that very year beats namesakes a year either side); elsewhere a lone year is a
@@ -401,7 +403,7 @@ nothing.
   them.
 - It never runs `retire`, `request`, `schedule` or `site`; the next `schedule` picks the title up.
 
-## The back office (`tools/rewind/backoffice/`, `web/backoffice/`; spec `.kiro/specs/back-office/`)
+## The back office (`tools/rewind/backoffice/`, `web/backoffice/`)
 
 A small website on the owner's machine for managing the catalogue. Its first page adds a title: by name, with its
 copies searched for, or by link. (`catalogue/requests.txt` and `request` still work for any request, single or bulk.)
@@ -485,7 +487,7 @@ notes}`) checks each value (422 by field), then writes and tags the title again 
 - **The save prompt warns** of every field left blank (genres, first shown on, countries, rating, audience, format,
   Wikipedia link: `blankWarnings`).
 
-### Excluded uploads (`excluded.html`; spec `.kiro/specs/upload-excludes/`)
+### Excluded uploads (`excluded.html`)
 
 The owner's "never use this upload" is a row in `upload_excludes` (migration 21; owner `store/upload_excludes.py`), one
 per archive.org identifier, with why, when, its source (`hand`, or `file` for the 218 moved in from
