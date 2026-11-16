@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from ..config import FUNCTION_REPORTS, SCHEDULES
 from ..library.progress import say, step
 from ..library.request_list import keys_for, read_list
-from ..library.steps.loudness import METHOD_VERSION, measure_loudness
+from ..library.steps.loudness import METHOD_VERSION, SHORT_MARK, measure_file, short_by
 from ..store import archive, copies, titles
 from ..store import loudness as levels
 from ._run import writing
@@ -59,13 +59,14 @@ def airing_order(now=None):
 
 
 def run(list_path=None, measure=None):
-    """Measure the files that need it (of the list's titles, when given), saving each level as it arrives. `measure`
-    takes {id, file, duration} and gives LUFS or None: ffmpeg's, unless a test gives another. Returns how many files
-    were measured and how many of those couldn't be read."""
+    """Measure the files that need it (of the list's titles, when given), saving each level and the file's length as
+    they arrive. A file far shorter than its listing is marked broken as it's saved (`short_by`), so nothing schedules
+    it. `measure` takes {id, file, duration} and gives (LUFS or None, seconds or None), or just LUFS: ffmpeg's, unless
+    a test gives another. Returns how many files were measured and how many of those couldn't be read."""
     if measure is None:
         if not shutil.which("ffmpeg"):
             sys.exit("loudness needs ffmpeg on the PATH (nothing was changed)")
-        measure = measure_loudness
+        measure = measure_file
     only = None
     if list_path is not None:
         keys, missing = keys_for(read_list(list_path), titles.names())
@@ -78,20 +79,27 @@ def run(list_path=None, measure=None):
                        key=lambda f: (rank.get(f"{f['identifier']}/{f['file_name']}", len(rank)),
                                       f["identifier"], f["file_name"]))
         say(f"{len(files)} files to measure, {AT_ONCE} at a time")
-        started, unreadable = time.time(), 0
+        started, unreadable, short = time.time(), 0, []
         with ThreadPoolExecutor(AT_ONCE) as pool, step("Measuring") as s:
             s.count(len(files), "files")
             jobs = [{"id": f["identifier"], "file": f["file_name"], "duration": f["duration"] or 0} for f in files]
-            for t, lufs in zip(jobs, pool.map(measure, jobs)):   # (in order, so a stop keeps the soonest first)
-                levels.save_level((t["id"], t["file"]), lufs, False, METHOD_VERSION)
+            for t, got in zip(jobs, pool.map(measure, jobs)):   # (in order, so a stop keeps the soonest first)
+                lufs, seconds = got if isinstance(got, tuple) else (got, None)
+                why = short_by(seconds, t["duration"])
+                levels.save_level((t["id"], t["file"]), lufs, False, METHOD_VERSION, seconds, why, SHORT_MARK)
                 unreadable += lufs is None
+                if why:
+                    short.append(f"{t['id']}/{t['file']}: {why}")
                 s.tick()
         known = sorted(v for v, _ in levels.levels().values() if v is not None)
-    summary = f"{len(files)} measured ({unreadable} couldn't be read) in {time.time() - started:.0f}s"
+    summary = (f"{len(files)} measured ({unreadable} couldn't be read, {len(short)} far shorter than listed and marked "
+               f"broken) in {time.time() - started:.0f}s")
     if known:
         summary += (f"; {len(known)} levels known: quietest {known[0]:.1f}, median {known[len(known) // 2]:.1f}, "
                     f"loudest {known[-1]:.1f} LUFS")
     say(summary)
     REPORT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT.write_text(f"# Loudness\n\n{summary}\n", encoding="utf-8")
+    too_short = "".join(f"- {line}\n" for line in short)
+    REPORT.write_text(f"# Loudness\n\n{summary}\n" + (f"\n## Too short to air\n\n{too_short}" if short else ""),
+                      encoding="utf-8")
     return len(files), unreadable

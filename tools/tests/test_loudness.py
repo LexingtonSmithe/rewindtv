@@ -58,3 +58,89 @@ def test_a_measurement_that_cannot_be_read_is_kept_as_none(f2, monkeypatch):
     measured, unreadable = loudness.run(measure=lambda t: None)
     assert measured == 1 and unreadable == 1
     assert levels.levels()[("up", "a.mp4")] == (None, False)
+
+
+# ---------- a file far shorter than its listing ----------
+
+NO_SCHEDULES = type("P", (), {"glob": lambda self, pattern: []})()
+# ffmpeg's report on a sample, as it prints it (trimmed): the input's length, then the R128 summary
+REPORT = """Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'https://archive.org/download/rw/s01e06.mp4':
+  Duration: 00:00:28.80, start: 0.000000, bitrate: 512 kb/s
+[Parsed_ebur128_0 @ 0000] Summary:
+
+  Integrated loudness:
+    I:         -24.3 LUFS
+"""
+
+
+def test_the_level_and_the_files_length_are_read_from_ffmpegs_report():
+    from rewind.library.steps import loudness as step
+    assert step.length_in(REPORT) == 28.8 and step.level_in(REPORT) == -24.3
+    assert step.length_in("  Duration: 01:02:03.50, start: 0") == 3723.5
+    assert step.length_in("no input") is None and step.level_in(None) is None
+
+
+def test_a_file_is_short_only_under_half_its_listing():
+    from rewind.library.steps.loudness import short_by
+    assert short_by(28.8, 1740) == "short: measured 29s of 1740s listed"
+    assert short_by(1500, 1740) is None and short_by(None, 1740) is None and short_by(28.8, 0) is None
+
+
+def mark(key):
+    from rewind.store import archive
+    return archive.file(*key)["broken"]
+
+
+def test_a_file_far_shorter_than_listed_is_marked_broken_and_reported(f2, monkeypatch, tmp_path):
+    """Robot Wars S01E06: 28.8 seconds, listed as 29 minutes. Marked as it's saved, so nothing schedules it."""
+    f2.file("rw", "s01e06.mp4", duration=1740.0)
+    f2.file("rw", "s01e07.mp4", duration=1740.0)
+    monkeypatch.setattr(loudness, "SCHEDULES", NO_SCHEDULES)
+    monkeypatch.setattr(loudness, "REPORT", tmp_path / "loudness.md")
+    lengths = {"s01e06.mp4": 28.8, "s01e07.mp4": 1738.0}
+    loudness.run(measure=lambda t: (-24.0, lengths[t["file"]]))
+    assert mark(("rw", "s01e06.mp4")) == "short: measured 29s of 1740s listed"
+    assert mark(("rw", "s01e07.mp4")) is None
+    report = (tmp_path / "loudness.md").read_text(encoding="utf-8")
+    assert "1 far shorter than listed" in report and "rw/s01e06.mp4: short:" in report
+
+
+def test_the_length_is_kept_with_the_level(f2):
+    f2.file("rw", "a.mp4", duration=1740.0)
+    levels.save_level(("rw", "a.mp4"), -23.0, False, "1", 1738.0)
+    from rewind.store.connect import connection
+    assert connection().execute("SELECT file_seconds FROM loudness").fetchone() == (1738.0,)
+
+
+def test_a_viewers_mark_is_never_overwritten_or_cleared_by_a_length(f2):
+    from rewind.store import archive
+    f2.file("rw", "a.mp4", duration=1740.0)
+    archive.mark_broken(("rw", "a.mp4"), "reports: no video")
+    levels.save_level(("rw", "a.mp4"), -23.0, False, "1", 28.8, "short: measured 29s of 1740s listed")
+    assert mark(("rw", "a.mp4")) == "reports: no video"
+    levels.save_level(("rw", "a.mp4"), -23.0, False, "1", 1738.0, None)
+    assert mark(("rw", "a.mp4")) == "reports: no video"
+
+
+def test_a_short_mark_clears_when_the_file_measures_whole_but_not_on_a_level_alone(f2):
+    """A replaced upload measured again at its full length is no longer short; a viewer's report measuring the level
+    again (no length) leaves the mark as it was."""
+    key = ("rw", "a.mp4")
+    f2.file(*key, duration=1740.0)
+    levels.save_level(key, -23.0, False, "1", 28.8, "short: measured 29s of 1740s listed")
+    levels.save_level(key, -22.0, False, "1")             # (a level alone, as Set the level does)
+    assert mark(key) == "short: measured 29s of 1740s listed"
+    levels.save_level(key, -22.0, False, "1", 1738.0, None)
+    assert mark(key) is None
+
+
+def test_a_file_marked_short_is_no_usable_copy(f2):
+    """The mark is the one every reader honours: the usable_copies view, so availability and the pick skip it."""
+    f2.show("tvmaze:1", "Robot Wars")
+    f2.file("rw", "s01e06.mp4", duration=1740.0)
+    f2.place("tvmaze:1", ("rw", "s01e06.mp4"), 1, 1)
+    from rewind.store.connect import connection
+    usable = lambda: connection().execute("SELECT COUNT(*) FROM usable_copies").fetchone()[0]   # noqa: E731
+    assert usable() == 1
+    levels.save_level(("rw", "s01e06.mp4"), -24.0, False, "1", 28.8, "short: measured 29s of 1740s listed")
+    assert usable() == 0

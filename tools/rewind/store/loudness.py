@@ -17,12 +17,26 @@ def levels(file_keys=None):
     return {k: v for k, v in out.items() if k in wanted}
 
 
-def save_level(file_key, lufs, estimated, method_version):
-    """Keep a file's level (`estimated`: taken from another file of the same upload) and mark it measured."""
+def save_level(file_key, lufs, estimated, method_version, seconds=None, short=None, short_mark="short:"):
+    """Keep a file's level (`estimated`: taken from another file of the same upload) and mark it measured, in one
+    transaction. With its measured length (`seconds`), the file's mark follows the length: `short` (the reason, from
+    the library's rule) marks it broken unless a viewer's mark is there already; a length that isn't short clears a
+    mark of `short_mark`'s own, never a viewer's. A level measured without a length (a viewer's report measured
+    again) keeps the length and the mark as they were."""
     with transaction() as conn:
         fid = archive.file_id(file_key, conn)
         if fid is None:
             raise archive.UnknownFile(file_key)
-        conn.execute("INSERT OR REPLACE INTO loudness (media_file_id, lufs, estimated, measured_at, method_version) "
-                     "VALUES (?, ?, ?, ?, ?)", (fid, lufs, int(bool(estimated)), now(), method_version))
+        measured = seconds is not None
+        if not measured:
+            row = conn.execute("SELECT file_seconds FROM loudness WHERE media_file_id = ?", (fid,)).fetchone()
+            seconds = row[0] if row else None
+        conn.execute("INSERT OR REPLACE INTO loudness (media_file_id, lufs, estimated, measured_at, method_version, "
+                     "file_seconds) VALUES (?, ?, ?, ?, ?, ?)",
+                     (fid, lufs, int(bool(estimated)), now(), method_version, seconds))
         archive.set_loudness_check(file_key, True)
+        broken = conn.execute("SELECT broken FROM media_files WHERE id = ?", (fid,)).fetchone()[0]
+        if measured and short and broken is None:
+            archive.mark_broken(file_key, short)
+        elif measured and not short and broken and broken.startswith(short_mark):
+            archive.mark_broken(file_key, None)

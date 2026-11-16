@@ -44,7 +44,11 @@ to the user's work accounts.
 2. `crawl` searches archive.org (advancedsearch and metadata APIs), classifies each upload
    (`tools/rewind/classify.py`) as a tape, episode, film or reject, and link-checks it. Results go into SQLite.
 3. `loudness` runs ffmpeg `ebur128` over each video in airing order (two passes: one file per upload first,
-   then everything) and stores the LUFS.
+   then everything) and stores the LUFS, and the file's real length from the same run (`file_seconds`, migration
+   31). A file running under half its listed length (`library/steps/loudness.short_by`; Robot Wars S01E06, 28.8s
+   listed as 29 minutes) is marked broken as it's saved, `short: measured 29s of 1740s listed`, so the view, the
+   pick and the schedule skip it, and it's listed under "Too short to air" in `loudness.md`. A viewer's mark is never
+   overwritten; a later measurement at full length clears only a `short:` mark.
 4. `schedule` writes a folder per profile under `web/public/schedules/<id>/`: `<id>_schedule_N.json` (format v2:
    `{channel, number, loudness_target, version:2, media:[...], slots:[[m, duration, start?]]}`) plus `<id>_stats.json`
    and `<id>_listings.json`. None are committed. Every profile — preset_0 (Classic) included — is built from the
@@ -656,9 +660,9 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
   Ground Force and Newsround are held (requested) but no copy was found; Countdown, Countryfile, Flog It!, Animal
   Hospital and Going for a Song aren't held yet (16 Nov 2026).
 - The news pool is thin (about 29 editions), and there's none for CBBC (Newsround is held, with no copy found).
-- Broken-file detection could happen offline: parse ffmpeg's "Duration" during the loudness pass and drop short
-  files before they air. A short file already fails measuring (the sample is past its end) and plays at the default
-  gain; what acts on the length is the owner's call (the loudness service owns only `loudness`).
+- Short files are caught by `loudness` now (16 Nov 2026), but only as files are measured: the 32,134 measured
+  before keep no length. 1,769 files on live copies couldn't be read then (a short file fails that way: the sample
+  is past its end); measuring those again would find the short ones (a correction, waiting for the owner).
 - Win, Lose or Draw raised a media error in the browser (an early note). Not reproduced (16 Nov 2026): its 20 copies
   are h.264 `.mp4`, each link-checked playable, archive.org serves them with byte ranges, and no viewer has
   reported one. Drop this once it's seen playing.

@@ -761,6 +761,12 @@ def _leaked_names_plan(conn):
     return "\n".join(lines)
 
 
+def _file_seconds(conn):
+    """How long a file really runs, as ffmpeg measured it when `loudness` took its level (None: not measured since, or
+    couldn't be read). A column only: files measured before it gain a length when they're measured again."""
+    conn.execute("ALTER TABLE loudness ADD COLUMN file_seconds REAL")
+
+
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     # The additive schema-column migrations (2, 3, 4) run first, before any back-fill that reads those columns: for
@@ -841,7 +847,9 @@ MIGRATIONS = [
               changes_data=True, plan=_film_years_plan),
     Migration(30, "three films named after their upload take TMDB's titles (Freezer Burn, Kitten with a Whip, "
                   "The Spanish Prisoner)", _leaked_names, changes_data=True, plan=_leaked_names_plan),
-    # Migration(31, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(31, "loudness keeps each file's measured length (file_seconds), so a file far shorter than its listing "
+                  "is skipped", _file_seconds),
+    # Migration(32, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"
