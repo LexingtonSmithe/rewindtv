@@ -644,15 +644,21 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
   Cloudflare Pages allows 20,000 files per deploy and 25 MB per file, and every `tag` changes and re-uploads them
   all. When the catalogue nears about 10,000 titles, or a page nears 5 MB, move title data into D1 (or R2) and
   serve it from Pages Functions (`/api/title?t=…`, and a paged `/api/catalogue`), as reports already are. Soaps'
-  episode lists could also be loaded a year at a time. (Tracked in the tagged-profiles tasks, "Later".)
-- Wrong matches to fix by hand: Click (2007 uploads dated against TVmaze's 2012–17 listing), Doug (the uploads
-  are wrestling), This Week (the American programme). 148 shows have uploads that couldn't be put to episodes
-  (Live & Kicking's "Live & Kicking: 00"), so their completeness is a guess.
+  episode lists could also be loaded a year at a time.
+- Wrong matches (checked 16 Nov 2026): **Doug**'s 56 live copies are all other Dougs (Doug Batchelor's sermons,
+  Doug Furnas's wrestling, Doug Christie, Doug Wead), none placed; **This Week** has one American programme
+  (copy 6752) among 45 genuine BBC recordings of 2010–13. Those 57 uploads were excluded (owner's go-ahead, after a
+  backup): Doug has no copy now, This Week 45. **Click** is fine: its placed copies are genuine 2013–17 BBC News recordings on the right day.
+  148 shows have uploads that couldn't be put to episodes (Live & Kicking's "Live & Kicking: 00"), so their
+  completeness is a guess.
 
-- Daytime favourites are missing from the popular-programme list (`wikipedia_entries`; request them instead) (Countdown, Changing Rooms, Ground Force, Countryfile,
-  Flog It!, Animal Hospital, Going for a Song). They're probably in Wikipedia categories that aren't read yet.
-- The news pool is thin (about 29 editions), and there's none for CBBC (no Newsround).
+- Daytime favourites missing from the popular-programme list (`wikipedia_entries`): request them. Changing Rooms,
+  Ground Force and Newsround are held (requested) but no copy was found; Countdown, Countryfile, Flog It!, Animal
+  Hospital and Going for a Song aren't held yet (16 Nov 2026).
+- The news pool is thin (about 29 editions), and there's none for CBBC (Newsround is held, with no copy found).
 - Broken-file detection could happen offline: parse ffmpeg's "Duration" during the loudness pass and drop short
-  files before they air.
-- Win, Lose or Draw raises a media error in the browser.
-- `npm audit` reports moderate issues, in dev dependencies only.
+  files before they air. A short file already fails measuring (the sample is past its end) and plays at the default
+  gain; what acts on the length is the owner's call (the loudness service owns only `loudness`).
+- Win, Lose or Draw raised a media error in the browser (an early note). Not reproduced (16 Nov 2026): its 20 copies
+  are h.264 `.mp4`, each link-checked playable, archive.org serves them with byte ranges, and no viewer has
+  reported one. Drop this once it's seen playing.
