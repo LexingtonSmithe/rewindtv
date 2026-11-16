@@ -184,6 +184,8 @@ python -I tools/catalogue.py viewer-reports              # pull viewer reports a
 python -I tools/catalogue.py backoffice                  # the back office: add a title by name or by link (see How it works)
 python -I tools/catalogue.py backup [--keep N]           # a checked copy of the whole database (REWIND_BACKUP_DIR)
 python -I tools/catalogue.py vhs-schedule               # plan Rewind Video's weekly shelves, write web/public/vhs/
+python -I tools/catalogue.py trailers --years 1985-2010  # find era trailers for films TMDB knows (hours; see Rewind Video)
+python -I tools/catalogue.py trailers --recheck [--yes]  # judge held trailers again by today's rules; --yes applies the plan
 ```
 
 `crawl`, `match` and `programmes` are retired: titles come in by `request`, one at a time, each finished (resolved,
@@ -300,6 +302,28 @@ Everything in `web/public/` that's generated (schedules, listings, catalogue and
 uploaded as it is, so a deploy publishes whatever the last `schedule` and `tag` wrote.
 
 `web/public/_headers` sets caching: browsers check the schedules every few minutes and keep the built assets.
+
+## Rewind Video
+
+A video shop beside the TV (`video.html`), separate from the profiles. Every Friday at 00:00 UK time the shelf
+changes: 15 films, three each of U, PG, 12, 15 and 18, the same for everyone. Each rating's films are a shuffled
+queue worked through three a week, so every film comes round once a cycle. A viewer rents one tape and plays it on the
+VCR (`vhs.html`) at their own pace: "You Wouldn't Steal a Car", then the warning card, then pre-roll chosen at rent
+time (trailers of the film's era rated no higher than it, else a Looney Tunes cartoon, and adverts before a U or PG),
+then the film. The rental is kept in the browser (`localStorage`); there's one tape out at a time.
+
+```bash
+python -I tools/catalogue.py trailers --years 1985-2010  # occasionally: new trailers (hours, in the background)
+python -I tools/catalogue.py loudness                    # measure the new trailers
+python -I tools/catalogue.py vhs-schedule                # plan the weeks into vhs_shelves, write web/public/vhs/
+cd web && npm run deploy
+```
+
+`vhs-schedule` never changes a week that has begun, and plans later weeks again on each run: new films join the end
+of their queue, and a film with no playable copy leaves (one on a week already begun shows "Out of stock"). It plans to
+the end of the longest rating's current cycle and at least eight weeks ahead, so a site left undeployed still has
+shelves. Its report is
+`reports/function_reports/vhs_schedule.txt`; the trailer search's is `trailers.txt`.
 
 ## Viewer reports
 
