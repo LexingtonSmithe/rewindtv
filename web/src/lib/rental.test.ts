@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { KEY, type Rentals, type Store, load, rent, returnTape, save, setPosition } from './rental';
-import type { Tape } from './tape';
+import {
+  KEY,
+  type Rentals,
+  type Store,
+  collectOverdue,
+  dueBack,
+  forgetLate,
+  lateFee,
+  load,
+  rent,
+  returnTape,
+  save,
+  setPosition,
+} from './rental';
+import type { Tape, Week } from './tape';
 
 const tape = (film: string, position = 0): Tape => ({
   v: 1,
@@ -66,5 +79,50 @@ describe('rentals', () => {
     };
     expect(load(broken)).toEqual(none);
     expect(() => save(none, broken)).not.toThrow();
+  });
+});
+
+describe('a tape kept past its week (open question 2)', () => {
+  // The tape was rented on Friday 13 Nov at 20:00 (UTC); new shelves on the 13th (00:00) and the 20th (00:00)
+  const week = (start: string): Week => ({ start, films: {}, out_of_stock: [] });
+  const weeks = [week('2026-11-13T00:00:00Z'), week('2026-11-20T00:00:00Z'), week('2026-11-27T00:00:00Z')];
+  const at = (iso: string) => Date.parse(iso);
+  const boxed = (film: string, position = 0): Tape => ({
+    ...tape(film, position),
+    box: { key: film, name: 'Hook' } as Tape['box'],
+  });
+
+  it('is due back when the next shelves go out, not before', () => {
+    expect(dueBack(weeks, '2026-11-13T20:00:00.000Z', at('2026-11-19T23:59:00Z'))).toBeNull();
+    expect(dueBack(weeks, '2026-11-13T20:00:00.000Z', at('2026-11-20T00:00:00Z'))).toBe(at('2026-11-20T00:00:00Z'));
+    expect(dueBack(weeks, '2026-11-13T20:00:00.000Z', at('2026-11-28T09:00:00Z'))).toBe(at('2026-11-20T00:00:00Z'));
+    expect(dueBack(weeks, 'not a date', at('2026-11-28T09:00:00Z'))).toBeNull();
+  });
+
+  it('stays out in its own week', () => {
+    const r: Rentals = { out: boxed('hook', 600), shelf: {} };
+    expect(collectOverdue(r, weeks, at('2026-11-19T23:00:00Z'))).toBe(r);
+    expect(collectOverdue(none, weeks, at('2026-12-01T00:00:00Z'))).toBe(none);
+  });
+
+  it('is taken back once the shelves change, its kept place too, with a notice to tell', () => {
+    const r: Rentals = { out: boxed('hook', 600), shelf: { hook: boxed('hook', 300), jaws: tape('jaws', 50) } };
+    const back = collectOverdue(r, weeks, at('2026-11-22T10:00:00Z'));
+    expect(back).toEqual({ out: null, shelf: { jaws: tape('jaws', 50) }, late: { name: 'Hook', days: 3 } });
+    expect(collectOverdue(r, weeks, at('2026-11-20T00:00:01Z')).late?.days).toBe(1); // (a day, however short)
+  });
+
+  it('is told once: the notice is kept, then forgotten', () => {
+    const store = memory();
+    const back = collectOverdue({ out: tape('hook', 600), shelf: {} }, weeks, at('2026-11-21T00:00:00Z'));
+    save(back, store);
+    expect(load(store).late).toEqual({ name: 'Your tape', days: 1 });
+    save(forgetLate(load(store)), store);
+    expect(load(store)).toEqual(none);
+  });
+
+  it('charges a joke fee a day, in pounds', () => {
+    expect(lateFee(1)).toBe('£1.50');
+    expect(lateFee(3)).toBe('£4.50');
   });
 });

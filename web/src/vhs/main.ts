@@ -5,10 +5,10 @@ import '../styles/tv.css';
 import '../styles/vhs.css';
 import { byId, headerMenu, startClock } from '../lib/dom';
 import { panelView } from '../lib/panel';
-import { type Rentals, load, returnTape, save, setPosition } from '../lib/rental';
+import { type Rentals, collectOverdue, load, returnTape, save, setPosition } from '../lib/rental';
 import { VHS_CHANNEL, VHS_PROFILE } from '../lib/reports';
 import { type Piece, type Tape, fmtCounter } from '../lib/tape';
-import { loadPreroll } from '../lib/vhsData';
+import { loadPreroll, loadWeeks } from '../lib/vhsData';
 import { ReportButton } from '../tv/report';
 import { PlayerSize } from '../tv/size';
 import { Volume, levellingGain } from '../tv/volume';
@@ -41,18 +41,31 @@ byId('volDown').addEventListener('click', () => volume.step(-1));
 sounds.level = volume.level;
 sounds.muted = volume.muted;
 let rentals: Rentals = load();
-const tape: Tape | null = rentals.out;
 
-if (!tape) {
+/** No tape in the VCR: nothing on the deck works. */
+function empty(): void {
   byId('insert').hidden = true;
   byId('noTape').hidden = false;
   document.querySelectorAll<HTMLButtonElement>('#deckButtons button').forEach((b) => {
     b.disabled = true;
   });
   byId('returnHint').textContent = 'No tape out';
-} else {
+}
+
+/** A tape out since before this week's shelves has been collected (open question 2): the shop tells the viewer. */
+async function start(): Promise<void> {
+  const tape: Tape | null = rentals.out;
+  if (!tape) return empty();
+  const weeks = await loadWeeks();
+  const collected = weeks ? collectOverdue(rentals, weeks, Date.now()) : rentals;
+  if (collected !== rentals) {
+    save((rentals = collected));
+    return location.replace('video.html');
+  }
   void play(tape);
 }
+
+void start();
 
 /** Keeps the tape's place in storage (R4.1). */
 function keep(deck: Deck): void {

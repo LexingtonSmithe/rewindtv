@@ -1,15 +1,27 @@
 // The viewer's rentals (rewind-video R4, design 7): the tape in the player, and the tapes returned without being
 // rewound, which keep their place for next time. Kept in this browser only (localStorage); nothing is sent anywhere.
 // Without storage it all still works for the visit: the tape just doesn't keep its place (R4.6).
-import { type Tape, clamp } from './tape';
+import { type Tape, type Week, clamp } from './tape';
 
 export const KEY = 'rewind.vhs';
+
+/** The joke late fee a day, in pounds (open question 2, owner 16 Nov 2026: nothing is charged). */
+export const LATE_FEE_A_DAY = 1.5;
+
+/** A tape kept past its week, taken back: told once, then forgotten. */
+export interface LateNotice {
+  name: string;
+  /** Whole days since it was due back, at least 1. */
+  days: number;
+}
 
 export interface Rentals {
   /** The tape out: the one in the VCR. */
   out: Tape | null;
   /** Tapes returned unrewound, by film key: renting the film again picks up where it was left (R4.3). */
   shelf: Record<string, Tape>;
+  /** A tape taken back because it was still out when the shelves changed, not yet told to the viewer. */
+  late?: LateNotice;
 }
 
 /** Storage as the page has it; a test passes its own. */
@@ -45,7 +57,10 @@ export function load(store: Store | null = browserStore()): Rentals {
     const r = raw as Partial<Rentals>;
     const shelf: Record<string, Tape> = {};
     for (const [k, t] of Object.entries(r.shelf ?? {})) if (isTape(t) && t.film === k) shelf[k] = t;
-    return { out: isTape(r.out) ? r.out : null, shelf };
+    const late = r.late;
+    const kept: Rentals = { out: isTape(r.out) ? r.out : null, shelf };
+    if (late && typeof late.name === 'string' && typeof late.days === 'number' && late.days >= 1) kept.late = late;
+    return kept;
   } catch {
     return empty();
   }
@@ -82,6 +97,40 @@ export function returnTape(rentals: Rentals, rewound: boolean): Rentals {
   const shelf = Object.fromEntries(Object.entries(rentals.shelf).filter(([film]) => film !== out.film));
   if (!rewound && out.position > 0) shelf[out.film] = out;
   return { out: null, shelf };
+}
+
+const DAY = 86_400_000;
+
+/** When a tape rented at `rentedAt` was due back: the first new shelf after it, or null if none has begun by `now`. */
+export function dueBack(weeks: readonly Week[], rentedAt: string, now: number): number | null {
+  const rented = Date.parse(rentedAt);
+  if (Number.isNaN(rented)) return null;
+  const starts = weeks.map((w) => Date.parse(w.start)).filter((s) => s > rented && s <= now);
+  return starts.length ? Math.min(...starts) : null;
+}
+
+/**
+ * A tape still out when the shelves changed is taken back (open question 2, owner 16 Nov 2026): it's no longer the
+ * viewer's, kept place or not, and they're told once, with a joke late fee. Anything else is left as it is (the same
+ * object, so a caller can tell nothing changed).
+ */
+export function collectOverdue(rentals: Rentals, weeks: readonly Week[], now: number): Rentals {
+  const out = rentals.out;
+  const due = out ? dueBack(weeks, out.rentedAt, now) : null;
+  if (!out || due === null) return rentals;
+  const shelf = Object.fromEntries(Object.entries(rentals.shelf).filter(([film]) => film !== out.film));
+  const days = Math.max(1, Math.ceil((now - due) / DAY));
+  return { out: null, shelf, late: { name: out.box?.name ?? 'Your tape', days } };
+}
+
+/** The late fee, in pounds and pence: "£4.50". */
+export const lateFee = (days: number): string => `£${(days * LATE_FEE_A_DAY).toFixed(2)}`;
+
+/** The notice told: it isn't shown again. */
+export function forgetLate(rentals: Rentals): Rentals {
+  const rest = { ...rentals };
+  delete rest.late;
+  return rest;
 }
 
 /** The tape out, moved to `position` (kept on the tape). Once it moves, where it is is the viewer's doing. */

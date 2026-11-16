@@ -276,6 +276,48 @@ div.box:hover {
   color: var(--tt-yellow);
 }
 
+/* A tape kept past its week, taken back: the late-fee notice (open question 2), as the VCR's "Be kind, rewind!" */
+.late-notice {
+  max-width: 420px;
+  padding: 18px 20px;
+  border: 3px solid var(--tt-red);
+  background: #000;
+  color: var(--text);
+  font-family: var(--font-display);
+  text-align: center;
+}
+.late-notice::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+.late-notice h2 {
+  margin: 0;
+  font-weight: normal;
+  font-size: var(--fs-title);
+  color: var(--tt-red);
+}
+.late-notice p {
+  margin: 8px 0 0;
+  font-size: var(--fs-lead);
+  color: var(--tt-cyan);
+}
+.late-notice .late-fee {
+  margin-bottom: 14px;
+  color: var(--tt-yellow);
+}
+.late-notice button {
+  font: var(--fs-lead) / 1 var(--font-display);
+  padding: 6px 14px;
+  border: none;
+  border-radius: 0;
+  cursor: pointer;
+  color: var(--button-text);
+  background: var(--button-bg);
+}
+.late-notice button:hover,
+.late-notice button:focus-visible {
+  background: var(--button-hover);
+}
+
 @media (max-width: 600px) {
   .shop-head h1 {
     font-size: 40px;

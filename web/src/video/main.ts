@@ -3,7 +3,7 @@
 import '../styles/base.css';
 import '../styles/video.css';
 import { byId, el, headerMenu, startClock } from '../lib/dom';
-import { load, rent, save } from '../lib/rental';
+import { collectOverdue, forgetLate, lateFee, load, rent, save } from '../lib/rental';
 import { type Rating, type VhsFilm, type Week, currentWeek, daysInto, makeTape } from '../lib/tape';
 import { loadFilms, loadPreroll, loadWeeks } from '../lib/vhsData';
 import { type Filler, NEXT_SHELF, SHELVES, estimateNote, factLine, rentState, ratingText, stockShelf } from './shop';
@@ -163,8 +163,23 @@ function drawShelves(week: Week, films: Map<string, VhsFilm>): void {
   );
 }
 
-async function openShop(): Promise<void> {
-  const [weeks, films] = await Promise.all([loadWeeks(), loadFilms()]);
+/** A tape kept past its week, taken back (open question 2): told once, with a joke late fee, then forgotten. */
+function tellLate(): void {
+  const rentals = load();
+  const late = rentals.late;
+  if (!late) return;
+  save(forgetLate(rentals));
+  byId('lateText').textContent =
+    `${late.name} was still out when the new tapes went on the shelves, so we've collected it.`;
+  byId('lateFee').textContent =
+    `Late fee: ${lateFee(late.days)} (${late.days} day${late.days === 1 ? '' : 's'} at ${lateFee(1)}). Just this once, it's on the house.`;
+  const dialog = byId<HTMLDialogElement>('lateNotice');
+  byId('lateOk').onclick = () => dialog.close();
+  dialog.showModal();
+}
+
+async function openShop(weeks: Week[] | null): Promise<void> {
+  const films = await loadFilms();
   if (!weeks || !films) return shut('The shop is shut. Back soon.');
   const week = currentWeek(weeks, Date.now());
   if (!week) return shut('The shop opens soon.');
@@ -175,11 +190,18 @@ async function openShop(): Promise<void> {
 }
 
 // With a tape out, the place to be is the VCR (owner, 12 Nov 2026): the shop is for choosing a tape, which comes once
-// it's back. `replace`, so Back doesn't bounce between the two.
-if (load().out) {
-  location.replace('vhs.html');
-} else {
+// it's back. `replace`, so Back doesn't bounce between the two. A tape out since before this week's shelves is taken
+// back first (open question 2), and the shop says so.
+async function start(): Promise<void> {
+  const weeks = await loadWeeks();
+  const rentals = load();
+  const collected = weeks ? collectOverdue(rentals, weeks, Date.now()) : rentals;
+  if (collected !== rentals) save(collected);
+  if (collected.out) return location.replace('vhs.html');
   startClock();
   headerMenu();
-  void openShop();
+  tellLate();
+  void openShop(weeks);
 }
+
+void start();
