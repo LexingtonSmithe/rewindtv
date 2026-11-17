@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quickfire · Rewind TV</title>
+    <meta name="description" content="Quickfire: a teletext quiz on Rewind TV. Ten questions a day, the same for everyone." />
+    <!-- rewind:head -->
+    <meta property="og:title" content="Quickfire · Rewind TV" />
+    <meta property="og:description" content="A teletext quiz on Rewind TV. Ten questions a day, the same for everyone." />
+    <meta property="og:type" content="website" />
+    <script type="module" src="/src/games/quiz/main.ts"></script>
+  </head>
+  <body>
+    <div class="page">
+      <!-- rewind:header -->
+
+      <section class="panel games quiz">
+        <div class="ttbar">
+          <span class="pg">P501</span>
+          <span class="svc">Quickfire</span>
+          <span class="spacer"></span>
+          <span class="tt-date"></span>
+          <span class="tt-clock"></span>
+        </div>
+        <div id="quiz" class="quiz-body" aria-live="polite">
+          <p class="quiz-loading">LOADING...</p>
+        </div>
+        <p class="credit">
+          Some questions from <a href="https://the-trivia-api.com">The Trivia API</a>
+          (<a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>).
+        </p>
+      </section>
+    </div>
+    <!-- rewind:footer -->
+  </body>
+</html>

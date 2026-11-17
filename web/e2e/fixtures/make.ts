@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import type { PanelInfo } from '../../src/lib/panel.ts';
 import type { Chapter, Media, ScheduleFile } from '../../src/lib/schedule.ts';
 import type { Preroll, Rating, VhsFilm, Week } from '../../src/lib/tape.ts';
+import type { Day, Question } from '../../src/games/quiz/game.ts';
 import { type Episode, type Title, type TitleSummary, nameKey } from '../../src/lib/titles.ts';
 
 const DAY = 86400;
@@ -892,9 +893,57 @@ function videoShop(): void {
   write(join(PUBLIC, 'vhs', 'preroll.json'), { version: 1, ...preroll });
 }
 
+// ---------- Quickfire: games/quiz_days.json and the practice pool ----------
+// Three days around the tests' clock (Thursday 1 January 2026, GMT): yesterday, today and tomorrow. Today's ten
+// questions have the right answer at A, B, C, D in turn, so a test can play them by their index; the third has no
+// hint and the first a link and an explanation.
+
+function quizQuestion(id: string, n: number, extra: Partial<Question> = {}): Question {
+  const right = n % 4;
+  const answers = ['Wrong one', 'Wrong two', 'Wrong three'];
+  answers.splice(right, 0, `Right ${n + 1}`);
+  return {
+    id,
+    source: n % 2 ? 'trivia' : 'catalogue',
+    text: `Question ${n + 1}?`,
+    answers,
+    right,
+    hint: `Hint ${n + 1}`,
+    ...extra,
+  };
+}
+
+function quiz(): void {
+  const day = (iso: string, prefix: string): Day => {
+    const starts = new Date(`${iso}T00:00:00Z`);
+    return {
+      day: iso,
+      starts: starts.toISOString().replace('.000', ''),
+      ends: new Date(starts.getTime() + DAY * 1000).toISOString().replace('.000', ''),
+      questions: Array.from({ length: 10 }, (_, n) => quizQuestion(`${prefix}:${n}`, n)),
+    };
+  };
+  const today = day('2026-01-01', 'cat:today');
+  today.questions[0] = quizQuestion('cat:today:0', 0, {
+    text: 'Which channel first showed Red Dwarf?',
+    answers: ['BBC Two', 'BBC One', 'ITV', 'Channel 4'],
+    explanation: 'It began on BBC Two in 1988.',
+    link: 'title.html?t=tvmaze-1',
+  });
+  delete today.questions[2]!.hint;
+  write(join(PUBLIC, 'games', 'quiz_days.json'), {
+    version: 1,
+    days: [day('2025-12-31', 'cat:yesterday'), today, day('2026-01-02', 'cat:tomorrow')],
+  });
+  const pool = Array.from({ length: 30 }, (_, n) => quizQuestion(`tta:practice-${n}`, n));
+  write(join(PUBLIC, 'games', 'quiz_pool_0.json'), pool);
+  write(join(PUBLIC, 'games', 'quiz_pool.json'), { version: 1, files: ['quiz_pool_0.json'], questions: pool.length });
+}
+
 rmSync(OUT, { recursive: true, force: true });
 rmSync(join(PUBLIC, 'titles'), { recursive: true, force: true });
 rmSync(join(PUBLIC, 'vhs'), { recursive: true, force: true });
+rmSync(join(PUBLIC, 'games'), { recursive: true, force: true });
 classic();
 oneFilm();
 shortYears();
@@ -902,4 +951,5 @@ onlyAds();
 lateNight();
 catalogue();
 videoShop();
+quiz();
 console.log(`Fixtures written to ${PUBLIC}`);

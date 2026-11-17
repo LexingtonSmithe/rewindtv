@@ -1,28 +1,272 @@
-/* Games: a teletext "coming soon" page. */
-.soon {
-  padding: 60px 14px 50px;
-  text-align: center;
-}
-.soon h1 {
-  margin: 0 0 12px;
+/* Games (P500) and Quickfire (P501): teletext pages, in the site's tokens. */
+
+/* ---------- P500: the list ---------- */
+.games-head,
+.quiz-title {
+  margin: 18px 0 10px;
   font-weight: normal;
-  font-size: 64px;
+  font-size: 56px;
   letter-spacing: 4px;
   color: var(--tt-yellow);
-  animation: soon-flash 1.2s steps(1) infinite;
 }
-.soon p {
-  margin: 8px 0 0;
+.game-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
   font-size: var(--fs-lead);
+}
+.game-list li {
+  display: grid;
+  grid-template-columns: 5ch 1fr;
+  column-gap: 1ch;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--panel-rule);
+}
+.game-list a {
+  display: contents;
+  color: var(--text);
+}
+.game-pg {
   color: var(--tt-cyan);
 }
-@keyframes soon-flash {
+.game-name {
+  color: var(--tt-yellow);
+}
+.game-list a:hover .game-name,
+.game-list a:focus-visible .game-name {
+  text-decoration: underline;
+}
+.game-what {
+  grid-column: 2;
+  color: var(--text);
+  font-size: var(--fs-body);
+}
+.game-list .soon .game-name,
+.game-list .soon .game-what {
+  color: var(--text-dim);
+}
+.games-tip,
+.quiz-note,
+.quiz-keys,
+.credit {
+  font-size: var(--fs-small);
+  color: var(--text-dim);
+}
+.credit a {
+  color: var(--link);
+}
+
+/* ---------- P501: Quickfire ---------- */
+.quiz-body {
+  min-height: 420px;
+  font-size: var(--fs-lead);
+}
+.quiz-loading {
+  color: var(--tt-cyan);
+}
+.quiz-card {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 2px solid var(--panel-rule);
+}
+.quiz-card h2 {
+  margin: 0 0 6px;
+  font-weight: normal;
+  font-size: var(--fs-head);
+  color: var(--tt-cyan);
+}
+.quiz-card p {
+  margin: 6px 0;
+}
+.quiz-button {
+  font: inherit;
+  font-size: var(--fs-lead);
+  margin: 6px 1ch 6px 0;
+  padding: 4px 14px;
+  border: 0;
+  color: var(--button-text);
+  background: var(--button-bg);
+  cursor: pointer;
+}
+.quiz-button:hover,
+.quiz-button:focus-visible {
+  background: var(--button-hover);
+}
+/* The main button: the theme's button colours, marked with an arrow in its text (no colour of its own, so every
+   theme keeps it readable) */
+.quiz-button.go {
+  font-weight: bold;
+}
+.quiz-score {
+  font-size: var(--fs-head);
+  color: var(--tt-yellow);
+}
+.result-line {
+  color: var(--text);
+  user-select: all;
+}
+
+.quiz-status {
+  display: flex;
+  align-items: center;
+  gap: 2ch;
+  margin: 12px 0 4px;
+  color: var(--tt-cyan);
+}
+.q-score {
+  margin-left: auto;
+}
+.lives {
+  display: inline-flex;
+  gap: 6px;
+}
+.life {
+  width: 18px;
+  height: 18px;
+  background: var(--tt-red);
+}
+.life.lost {
+  background: var(--level-off);
+}
+.q-text {
+  margin: 10px 0 14px;
+  font-weight: normal;
+  font-size: var(--fs-title);
+  line-height: 1.15;
+  color: var(--tt-yellow);
+}
+.hint {
+  margin: 0 0 12px;
+  color: var(--tt-magenta);
+}
+.quiz-options {
+  display: grid;
+  gap: 8px;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 2px solid transparent;
+  font: inherit;
+  font-size: var(--fs-lead);
+  text-align: left;
+  color: var(--text);
+  background: #000;
+  cursor: pointer;
+}
+.option .letter {
+  flex: none;
+  width: 2.2ch;
+  padding: 2px 0;
+  text-align: center;
+  color: #000;
+}
+.key-red .letter {
+  background: var(--tt-red);
+  color: #fff;
+}
+.key-green .letter {
+  background: var(--tt-green);
+}
+.key-yellow .letter {
+  background: var(--tt-yellow);
+}
+.key-blue .letter {
+  background: var(--tt-blue);
+  color: #fff;
+}
+.option:hover:not([disabled]),
+.option:focus-visible {
+  border-color: var(--tt-cyan);
+}
+.option[disabled] {
+  cursor: default;
+  color: var(--text-dim);
+}
+.option.right {
+  color: #000;
+  background: var(--tt-green);
+  animation: quiz-flash 0.5s steps(1) 4;
+}
+.option.wrong {
+  color: #fff;
+  background: var(--tt-red);
+}
+@keyframes quiz-flash {
   50% {
-    color: var(--tt-red);
+    color: var(--tt-green);
+    background: #000;
   }
 }
+.quiz-foot {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+  margin-top: 10px;
+}
+.q-worth {
+  color: var(--text-dim);
+  font-size: var(--fs-small);
+}
+.verdict {
+  margin-top: 12px;
+}
+.verdict-line {
+  margin: 0 0 6px;
+  font-size: var(--fs-head);
+}
+.verdict.right .verdict-line {
+  color: var(--tt-green);
+}
+.verdict.wrong .verdict-line {
+  color: var(--tt-red);
+}
+.explanation {
+  margin: 0 0 8px;
+  color: var(--text);
+}
+.title-link {
+  display: inline-block;
+  margin: 0 0 6px;
+  color: var(--link);
+}
+.verdict .quiz-button {
+  display: block;
+}
+.quiz-answers {
+  margin: 10px 0 0;
+  padding-left: 3ch;
+  font-size: var(--fs-body);
+}
+.quiz-answers li {
+  margin: 0 0 8px;
+}
+.quiz-answers span {
+  display: block;
+}
+.a-q {
+  color: var(--text);
+}
+.quiz-answers .right .a-mine {
+  color: var(--tt-green);
+}
+.quiz-answers .wrong .a-mine {
+  color: var(--tt-red);
+}
+.a-right {
+  color: var(--tt-cyan);
+}
+
 @media (max-width: 600px) {
-  .soon h1 {
-    font-size: 44px;
+  .games-head,
+  .quiz-title {
+    font-size: 40px;
+  }
+  .quiz-status {
+    gap: 1ch;
   }
 }

@@ -167,6 +167,22 @@ export const postExclude = (
 export const postExcludeLift = (identifier: string): Promise<{ identifier: string; lifted: boolean }> =>
   call('/api/exclude-lift', { identifier });
 
+/** A question Quickfire may ask, and its strike if the owner struck it (teletext-games R8). */
+export interface QuizRow {
+  id: string;
+  source: 'trivia' | 'catalogue';
+  text: string;
+  answer: string;
+  struck: { why: string; struck_at: string } | null;
+}
+/** Every question there is now, struck or not. */
+export const getQuiz = (): Promise<{ rows: QuizRow[] }> => call('/api/quiz');
+/** Strike a question, with why: the next `quiz` leaves it out. */
+export const postQuizStrike = (id: string, why: string): Promise<{ id: string; struck: boolean }> =>
+  call('/api/quiz-strike', { id, why });
+/** Lift a strike. */
+export const postQuizLift = (id: string): Promise<{ id: string; lifted: boolean }> => call('/api/quiz-lift', { id });
+
 /** One viewer's report, as kept: what they said, where and when, and what was done (null while open). */
 export interface ViewerReport {
   n: number;

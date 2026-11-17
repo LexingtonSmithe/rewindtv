@@ -237,6 +237,33 @@ def _rewind_video(conn):
         PRIMARY KEY (week_start, rating_id, position)) STRICT""")
 
 
+def _quiz(conn):
+    """teletext-games design 2: the quiz's tables, all empty. `trivia_questions` the questions kept from The Trivia
+    API; `quiz_days` each UK day's ten questions, kept whole so a day stays as planned whatever happens to its titles;
+    `quiz_strikes` the owner's struck questions, by question id (a trivia or a catalogue question alike)."""
+    conn.execute("""CREATE TABLE trivia_questions (
+        trivia_id     TEXT PRIMARY KEY CHECK (length(trim(trivia_id)) > 0),
+        question_text TEXT NOT NULL CHECK (length(trim(question_text)) > 0),
+        right_answer  TEXT NOT NULL CHECK (length(trim(right_answer)) > 0),
+        wrong_answers TEXT NOT NULL,
+        category      TEXT NOT NULL,
+        tags          TEXT NOT NULL,
+        difficulty    TEXT,
+        hint          TEXT,
+        explanation   TEXT,
+        fetched_at    TEXT NOT NULL) STRICT""")
+    conn.execute("""CREATE TABLE quiz_days (
+        day         TEXT NOT NULL,
+        position    INTEGER NOT NULL CHECK (position >= 0),
+        question_id TEXT NOT NULL CHECK (length(trim(question_id)) > 0),
+        question    TEXT NOT NULL,
+        PRIMARY KEY (day, position)) STRICT""")
+    conn.execute("""CREATE TABLE quiz_strikes (
+        question_id TEXT PRIMARY KEY CHECK (length(trim(question_id)) > 0),
+        why         TEXT NOT NULL CHECK (length(trim(why)) > 0),
+        struck_at   TEXT NOT NULL) STRICT""")
+
+
 def _after_watershed(conn):
     """retire-hand-lists R1, R4.1: the owner's "made for after the watershed" as one of a title's values. SQLite can't
     change a CHECK, so the table is rebuilt with the wider list and its rows copied across unchanged (as 19 did)."""
@@ -669,7 +696,8 @@ MIGRATIONS = [
                   "is skipped", _file_seconds),
     Migration(32, "the files loudness couldn't read are queued to be measured again (finding short ones)",
               _remeasure_unread, changes_data=True, plan=_remeasure_unread_plan),
-    # Migration(33, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(33, "the quiz: trivia_questions, quiz_days (today's quizzes planned) and quiz_strikes", _quiz),
+    # Migration(34, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

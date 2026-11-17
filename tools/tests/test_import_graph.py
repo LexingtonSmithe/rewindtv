@@ -151,8 +151,10 @@ def test_the_layout_is_there():
 
 def test_the_services_are_the_commands_and_the_legacy_ones_are_gone():
     commands = {"request", "tag", "enrich", "link_check", "loudness", "viewer_reports", "site", "data_reports",
-                "schedule", "migrate_schema", "backup", "vhs_schedule", "trailers"}
-    no_command = {"link_request", "title_values", "upload_excludes"}   # the back office's services: called per save
+                "schedule", "migrate_schema", "backup", "vhs_schedule", "trailers",
+                "trivia", "quiz"}
+    # the back office's services: called per save
+    no_command = {"link_request", "title_values", "upload_excludes", "quiz_strikes"}
     assert {p.stem for p in (PACKAGE / "services").glob("*.py")} - {"__init__", "_run"} == commands | no_command
     for gone in ("crawl", "match", "programmes", "reports"):
         assert not (PACKAGE / "services" / f"{gone}.py").exists(), gone

@@ -25,6 +25,7 @@ describe('teletext page numbers', () => {
     expect(PAGES[200]).toBe('stats.html');
     expect(PAGES[197]).toBe('about.html#p197');
     expect(PAGES[100]).toBe('index.html');
+    expect(PAGES[501]).toBe('quiz.html');
     expect(PAGES[123]).toBeUndefined();
   });
 });

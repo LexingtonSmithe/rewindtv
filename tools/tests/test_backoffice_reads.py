@@ -146,4 +146,4 @@ def test_every_read_is_routed():
     assert {path for method, path in api.ROUTES if method == "GET"} == {
         "/api/lookups", "/api/item", "/api/file-checks", "/api/listings", "/api/events", "/api/backup", "/api/jobs", "/api/find",
         "/api/title", "/api/titles", "/api/item-preview", "/api/excludes", "/api/exclude-copies",
-        "/api/reports"}
+        "/api/reports", "/api/quiz"}

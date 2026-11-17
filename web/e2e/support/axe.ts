@@ -12,6 +12,7 @@ export const PAGES = [
   { name: 'Catalogue', path: '/catalogue.html', ready: '.panel' },
   { name: 'Title', path: '/title.html?t=tvmaze-e2e-red-dwarf', ready: '.panel' },
   { name: 'Games', path: '/games.html', ready: '.panel' },
+  { name: 'Quickfire', path: '/quiz.html', ready: '.quiz-card' },
   { name: 'Stats', path: '/stats.html', ready: '#channels tr' },
   { name: 'Customise', path: '/customise.html', ready: '#themes input' },
   { name: 'About', path: '/about.html', ready: '#rDay' },

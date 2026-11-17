@@ -6,8 +6,13 @@ export const PARTS = ['head', 'header', 'footer'] as const;
 export type Part = (typeof PARTS)[number];
 export type Partials = Record<Part, string>;
 
-/** Pages that belong to another page's button: a title's page is part of the catalogue, the VCR of the video shop. */
-export const PAGE_OF: Readonly<Record<string, string>> = { 'title.html': 'catalogue.html', 'vhs.html': 'video.html' };
+/** Pages that belong to another page's button: a title's page is part of the catalogue, the VCR of the video shop, a
+ * game of Games. */
+export const PAGE_OF: Readonly<Record<string, string>> = {
+  'title.html': 'catalogue.html',
+  'vhs.html': 'video.html',
+  'quiz.html': 'games.html',
+};
 
 /** The video shop's pages, whose logo reads REWIND VIDEO and goes to the shop; every other page is REWIND TV. */
 export const VIDEO_PAGES: readonly string[] = ['video.html', 'vhs.html'];

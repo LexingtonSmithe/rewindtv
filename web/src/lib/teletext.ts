@@ -17,6 +17,7 @@ export const PAGES: Readonly<Record<number, string>> = {
   305: 'catalogue.html',
   400: 'customise.html',
   500: 'games.html',
+  501: 'quiz.html',
   600: 'pc.html',
 };
 

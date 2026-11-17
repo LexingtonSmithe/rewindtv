@@ -34,3 +34,7 @@ What's on at 20:10 (day one):
 December 2025 (Toy Story, Babe, Hook, Jumanji with a guessed PG, GoldenEye, Heat, and Alien out of stock) and the
 next from Friday 2 January (The Fugitive alone); one Looney Tunes cartoon and one advert in the pre-roll pool, no
 trailers. A rented tape of Hook runs warning, cartoon, advert, feature card, film (`e2e/support/video.ts`).
+
+**Quickfire** (`public/games/`): three days of ten questions (31 December 2025, 1 and 2 January 2026, GMT). Today's
+question n has its right answer at A, B, C, D in turn (n % 4); the first ("Which channel first showed Red Dwarf?") has
+an explanation and a catalogue link, the third no hint. One practice pool file of 30 questions.

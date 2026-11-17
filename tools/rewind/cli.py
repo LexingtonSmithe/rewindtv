@@ -1,5 +1,5 @@
 """The command line: request, tag, enrich, link-check, loudness, viewer-reports, site, data-reports, schedule,
-migrate-schema, backoffice, backup, vhs-schedule, trailers, publish. See the package docstring."""
+migrate-schema, backoffice, backup, vhs-schedule, trailers, trivia, quiz, publish. See the package docstring."""
 import argparse
 import sys
 from pathlib import Path
@@ -60,6 +60,12 @@ def main(argv=None):
     which.add_argument("--recheck", action="store_true",
                        help="judge the trailers already held again by today's rules (writes a plan; --yes applies it)")
     tr.add_argument("--yes", action="store_true", help="with --recheck: apply the plan")
+    tv = sub.add_parser("trivia", help="gather quiz questions of the era from The Trivia API for the tags given")
+    tv.add_argument("--tags", required=True, help="The Trivia API's tags, comma separated (era:1990s,topic:british-tv)")
+    tv.add_argument("--draws", type=int, default=20, help="stop a tag after this many answers in a row bring nothing new")
+    qz = sub.add_parser("quiz", help="write the games' data (web/public/games/): the questions, today's quizzes "
+                                     "planned ahead, the practice pool")
+    qz.add_argument("--days", type=int, default=28, help="days to plan ahead (default 28)")
     en = sub.add_parser("enrich", help="find one missing piece (an episode summary, a title summary, a Wikipedia link) "
                                        "for exactly the titles on a list (see data-reports enrichment-gaps)")
     en.add_argument("list", type=Path, help="a flat list of names (the request-list format)")
@@ -81,8 +87,8 @@ def main(argv=None):
     bk = sub.add_parser("backup", help="copy the whole database to the backup folder (REWIND_BACKUP_DIR), checked, "
                                        "keeping the newest few")
     bk.add_argument("--keep", type=int, default=7, help="how many backups to keep (default 7)")
-    pb = sub.add_parser("publish", help="rebuild everything the site shows (site, schedule, vhs-schedule, in that "
-                                        "order) and deploy it; stops at the first that fails")
+    pb = sub.add_parser("publish", help="rebuild everything the site shows (site, quiz, schedule, vhs-schedule, "
+                                        "in that order) and deploy it; stops at the first that fails")
     pb.add_argument("--no-deploy", action="store_true", help="rebuild, but don't deploy")
     ap.epilog = f"Data is kept in {DATABASE.path} (set REWIND_DATABASE to move it)."
     args = ap.parse_args(argv)
@@ -110,18 +116,19 @@ def deploy_site():
 
 def publish(deploy=True, steps=None, deployer=deploy_site):
     """Everything the site shows, rebuilt in order and then deployed (owner, 16 Nov 2026): the catalogue page's data,
-    every profile's schedules, the video shop's. Each step is its own service under its own run guard, as if run by
-    hand one after another, so the chaining is the owner's (they ask for it by name) and no service calls another.
-    Stops at the first step that fails, before anything is deployed. Files still waiting for `loudness` are named
-    first: they go out at the default volume. `steps` and `deployer` are for the tests."""
-    from .services import schedule, site, vhs_schedule
+    the games' data, every profile's schedules, the video shop's. Each step is its own service under its own run
+    guard, as if run by hand one after another, so the chaining is the owner's (they ask for it by name) and no
+    service calls another. Stops at the first step that fails, before anything is deployed. Files still waiting for
+    `loudness` are named first: they go out at the default volume. `steps` and `deployer` are for the tests."""
+    from .services import quiz, schedule, site, vhs_schedule
     from .store import archive
     waiting = len(archive.files_needing_loudness())
     if waiting:
         print(f"Publish: {waiting} files haven't been measured by `loudness`; they'll play at the default volume.",
               file=sys.stderr)
     if steps is None:
-        steps = [("site", site.run), ("schedule", lambda: schedule.schedule_all(1997, None, None, None)),
+        steps = [("site", site.run), ("quiz", quiz.run),
+                 ("schedule", lambda: schedule.schedule_all(1997, None, None, None)),
                  ("vhs-schedule", vhs_schedule.run)]
     for name, run in steps:
         print(f"Publish: {name}...", file=sys.stderr)
@@ -174,6 +181,16 @@ def run_command(args):
         vhs_schedule.run()
     elif args.cmd == "publish":
         publish(deploy=not args.no_deploy)
+    elif args.cmd == "trivia":
+        from .services import trivia
+        try:
+            tags = trivia.parse_tags(args.tags)
+        except ValueError as e:
+            sys.exit(str(e))
+        trivia.run(tags, draws=args.draws)
+    elif args.cmd == "quiz":
+        from .services import quiz
+        quiz.run(days=args.days)
     elif args.cmd == "trailers":
         from .services import trailers
         if args.recheck:

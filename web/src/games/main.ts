@@ -1,4 +1,4 @@
-// Games: a placeholder until games hosted elsewhere are linked in.
+// Games (P500): the list of teletext games (teletext-games R1). The list itself is in games.html.
 import '../styles/base.css';
 import '../styles/games.css';
 import { headerMenu, startClock } from '../lib/dom';

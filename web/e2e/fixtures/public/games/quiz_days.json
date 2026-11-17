@@ -1,0 +1,417 @@
+{
+ "version": 1,
+ "days": [
+  {
+   "day": "2025-12-31",
+   "starts": "2025-12-31T00:00:00Z",
+   "ends": "2026-01-01T00:00:00Z",
+   "questions": [
+    {
+     "id": "cat:yesterday:0",
+     "source": "catalogue",
+     "text": "Question 1?",
+     "answers": [
+      "Right 1",
+      "Wrong one",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 0,
+     "hint": "Hint 1"
+    },
+    {
+     "id": "cat:yesterday:1",
+     "source": "trivia",
+     "text": "Question 2?",
+     "answers": [
+      "Wrong one",
+      "Right 2",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 1,
+     "hint": "Hint 2"
+    },
+    {
+     "id": "cat:yesterday:2",
+     "source": "catalogue",
+     "text": "Question 3?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Right 3",
+      "Wrong three"
+     ],
+     "right": 2,
+     "hint": "Hint 3"
+    },
+    {
+     "id": "cat:yesterday:3",
+     "source": "trivia",
+     "text": "Question 4?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Wrong three",
+      "Right 4"
+     ],
+     "right": 3,
+     "hint": "Hint 4"
+    },
+    {
+     "id": "cat:yesterday:4",
+     "source": "catalogue",
+     "text": "Question 5?",
+     "answers": [
+      "Right 5",
+      "Wrong one",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 0,
+     "hint": "Hint 5"
+    },
+    {
+     "id": "cat:yesterday:5",
+     "source": "trivia",
+     "text": "Question 6?",
+     "answers": [
+      "Wrong one",
+      "Right 6",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 1,
+     "hint": "Hint 6"
+    },
+    {
+     "id": "cat:yesterday:6",
+     "source": "catalogue",
+     "text": "Question 7?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Right 7",
+      "Wrong three"
+     ],
+     "right": 2,
+     "hint": "Hint 7"
+    },
+    {
+     "id": "cat:yesterday:7",
+     "source": "trivia",
+     "text": "Question 8?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Wrong three",
+      "Right 8"
+     ],
+     "right": 3,
+     "hint": "Hint 8"
+    },
+    {
+     "id": "cat:yesterday:8",
+     "source": "catalogue",
+     "text": "Question 9?",
+     "answers": [
+      "Right 9",
+      "Wrong one",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 0,
+     "hint": "Hint 9"
+    },
+    {
+     "id": "cat:yesterday:9",
+     "source": "trivia",
+     "text": "Question 10?",
+     "answers": [
+      "Wrong one",
+      "Right 10",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 1,
+     "hint": "Hint 10"
+    }
+   ]
+  },
+  {
+   "day": "2026-01-01",
+   "starts": "2026-01-01T00:00:00Z",
+   "ends": "2026-01-02T00:00:00Z",
+   "questions": [
+    {
+     "id": "cat:today:0",
+     "source": "catalogue",
+     "text": "Which channel first showed Red Dwarf?",
+     "answers": [
+      "BBC Two",
+      "BBC One",
+      "ITV",
+      "Channel 4"
+     ],
+     "right": 0,
+     "hint": "Hint 1",
+     "explanation": "It began on BBC Two in 1988.",
+     "link": "title.html?t=tvmaze-1"
+    },
+    {
+     "id": "cat:today:1",
+     "source": "trivia",
+     "text": "Question 2?",
+     "answers": [
+      "Wrong one",
+      "Right 2",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 1,
+     "hint": "Hint 2"
+    },
+    {
+     "id": "cat:today:2",
+     "source": "catalogue",
+     "text": "Question 3?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Right 3",
+      "Wrong three"
+     ],
+     "right": 2
+    },
+    {
+     "id": "cat:today:3",
+     "source": "trivia",
+     "text": "Question 4?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Wrong three",
+      "Right 4"
+     ],
+     "right": 3,
+     "hint": "Hint 4"
+    },
+    {
+     "id": "cat:today:4",
+     "source": "catalogue",
+     "text": "Question 5?",
+     "answers": [
+      "Right 5",
+      "Wrong one",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 0,
+     "hint": "Hint 5"
+    },
+    {
+     "id": "cat:today:5",
+     "source": "trivia",
+     "text": "Question 6?",
+     "answers": [
+      "Wrong one",
+      "Right 6",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 1,
+     "hint": "Hint 6"
+    },
+    {
+     "id": "cat:today:6",
+     "source": "catalogue",
+     "text": "Question 7?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Right 7",
+      "Wrong three"
+     ],
+     "right": 2,
+     "hint": "Hint 7"
+    },
+    {
+     "id": "cat:today:7",
+     "source": "trivia",
+     "text": "Question 8?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Wrong three",
+      "Right 8"
+     ],
+     "right": 3,
+     "hint": "Hint 8"
+    },
+    {
+     "id": "cat:today:8",
+     "source": "catalogue",
+     "text": "Question 9?",
+     "answers": [
+      "Right 9",
+      "Wrong one",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 0,
+     "hint": "Hint 9"
+    },
+    {
+     "id": "cat:today:9",
+     "source": "trivia",
+     "text": "Question 10?",
+     "answers": [
+      "Wrong one",
+      "Right 10",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 1,
+     "hint": "Hint 10"
+    }
+   ]
+  },
+  {
+   "day": "2026-01-02",
+   "starts": "2026-01-02T00:00:00Z",
+   "ends": "2026-01-03T00:00:00Z",
+   "questions": [
+    {
+     "id": "cat:tomorrow:0",
+     "source": "catalogue",
+     "text": "Question 1?",
+     "answers": [
+      "Right 1",
+      "Wrong one",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 0,
+     "hint": "Hint 1"
+    },
+    {
+     "id": "cat:tomorrow:1",
+     "source": "trivia",
+     "text": "Question 2?",
+     "answers": [
+      "Wrong one",
+      "Right 2",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 1,
+     "hint": "Hint 2"
+    },
+    {
+     "id": "cat:tomorrow:2",
+     "source": "catalogue",
+     "text": "Question 3?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Right 3",
+      "Wrong three"
+     ],
+     "right": 2,
+     "hint": "Hint 3"
+    },
+    {
+     "id": "cat:tomorrow:3",
+     "source": "trivia",
+     "text": "Question 4?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Wrong three",
+      "Right 4"
+     ],
+     "right": 3,
+     "hint": "Hint 4"
+    },
+    {
+     "id": "cat:tomorrow:4",
+     "source": "catalogue",
+     "text": "Question 5?",
+     "answers": [
+      "Right 5",
+      "Wrong one",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 0,
+     "hint": "Hint 5"
+    },
+    {
+     "id": "cat:tomorrow:5",
+     "source": "trivia",
+     "text": "Question 6?",
+     "answers": [
+      "Wrong one",
+      "Right 6",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 1,
+     "hint": "Hint 6"
+    },
+    {
+     "id": "cat:tomorrow:6",
+     "source": "catalogue",
+     "text": "Question 7?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Right 7",
+      "Wrong three"
+     ],
+     "right": 2,
+     "hint": "Hint 7"
+    },
+    {
+     "id": "cat:tomorrow:7",
+     "source": "trivia",
+     "text": "Question 8?",
+     "answers": [
+      "Wrong one",
+      "Wrong two",
+      "Wrong three",
+      "Right 8"
+     ],
+     "right": 3,
+     "hint": "Hint 8"
+    },
+    {
+     "id": "cat:tomorrow:8",
+     "source": "catalogue",
+     "text": "Question 9?",
+     "answers": [
+      "Right 9",
+      "Wrong one",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 0,
+     "hint": "Hint 9"
+    },
+    {
+     "id": "cat:tomorrow:9",
+     "source": "trivia",
+     "text": "Question 10?",
+     "answers": [
+      "Wrong one",
+      "Right 10",
+      "Wrong two",
+      "Wrong three"
+     ],
+     "right": 1,
+     "hint": "Hint 10"
+    }
+   ]
+  }
+ ]
+}

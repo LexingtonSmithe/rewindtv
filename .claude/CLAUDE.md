@@ -13,7 +13,7 @@
 >   warning first, then a targeted correction proposal, and waits for the owner's go-ahead.
 > - **`.kiro/specs/architecture/architecture.md`**: the architecture as it is: the layers, who writes what, how each
 >   piece works, a flow diagram for each scenario, the decisions, and what's still open.
-> - **`.kiro/specs/`**: the specs still open (link-request stage 2; rewind-video, finished, kept as the shop's record).
+> - **`.kiro/specs/`**: the specs still open (link-request stage 2; teletext-games, phase 2 to come; rewind-video, finished, kept as the shop's record).
 >   Finished specs are deleted once this file and the architecture doc describe them (owner, 16 Nov 2026), so a
 >   citation such as "back-office R7" in the code may name a spec that's gone: this file is the record.
 >
@@ -225,7 +225,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   header itself): elsewhere (the video shop, the VCR, any tab added later) it shows the preset dimmed and won't open
   (`aria-disabled`, `.menu.off`). Putting a page in the Teletext menu is what gives it presets (owner, 17 Nov 2026).
 - **Teletext page numbers** (`lib/teletext.ts`, installed by `headerMenu` on every page): type a page's three digits
-  to go there (`PAGES`: 100 and 301 the TV, 303 guide, 304 catalogue, 200 Stats, 400 Customise, 500 Games, 600 the PC, 196–199
+  to go there (`PAGES`: 100 and 301 the TV, 303 guide, 304 catalogue, 200 Stats, 400 Customise, 500 Games, 501 Quickfire, 600 the PC, 196–199
   About's sections, `about.html#p197`…); on the TV, where digits change channel, press **T** first. A box top right
   shows "P30-" as it's typed, "NOT FOUND" for a number with no page; Escape cancels. The TV's own keys stand aside while
   a number is typed (`typingPage`).
@@ -264,7 +264,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 ## Working with this user
 
 - **Ask before committing, pushing or deploying.** Use the wrap-up question; the user usually answers "Yes,
-  commit and deploy". **`python -I tools/catalogue.py publish`** rebuilds everything the site shows (`site`,
+  commit and deploy". **`python -I tools/catalogue.py publish`** rebuilds everything the site shows (`site`, `quiz`,
   `schedule`, `vhs-schedule`, in that order, each under its own guard), stops at the first that fails, and deploys
   (`npm run deploy` in `web/`); `--no-deploy` rebuilds only. Run it in the background (a deploy was once cut off in
   the foreground). A change to the site's code alone needs only `cd web && npm run deploy`. Either way the deploy
@@ -678,6 +678,42 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
   the counter, and the TV's Standard / Large / Full screen through `tv/size.ts`; S and F keys).
 - Report Issue on the VCR sends **profile `vhs`, channel 0** (no D1 change); `parseReport` only allows the two
   together, and `viewer-reports` names them "VHS".
+
+## Games and Quickfire (`games.html` P500, `quiz.html` P501; spec `.kiro/specs/teletext-games/`)
+
+P500 lists the teletext games; P501 is **Quickfire**, an original teletext quiz in the spirit of the 90s teletext
+quizzes (not Bamboozle's name, look or characters). Phase 1 is built (17 Nov 2026); "Which came first?" (P502) is
+phase 2, and P500 shows it as coming soon.
+
+- **Two commands, one job each.** `python -I tools/catalogue.py trivia --tags era:1990s,topic:british-tv`
+  (`services/trivia.py`, `library/sources/trivia_api.py`) asks The Trivia API (no key; **CC BY-NC 4.0**, credited at the
+  foot of P501) for 50 questions a tag at a time, until `--draws` (20) answers in a row bring nothing new, and keeps
+  those of the era (`library/quiz.suits_era`: no `era:2010s`/`2020s` tag, no year after 2005, not niche, four answers)
+  in `trivia_questions`. It's network and the owner's call. `quiz` (`services/quiz.py`) gathers the trivia held and the
+  questions the catalogue makes (`library/quiz_pool.gather`), leaves out the owner's strikes, plans each UK day's ten
+  into `quiz_days` from tomorrow to `--days` (28) ahead (**a day begun never changes**; nothing repeats within 60 days;
+  six catalogue and four trivia, made up from the other when short), and writes `web/public/games/` (not committed):
+  `quiz_days.json` (yesterday on, each day with its `starts`/`ends` UTC instants), `quiz_pool_N.json` in 250s with
+  `quiz_pool.json` naming them, and `first_pool.json` for phase 2. `publish` runs `quiz` after `site`.
+- **Questions from the catalogue** (`library/quiz.catalogue_questions`), made fresh each run, never stored: which
+  channel first showed it (the six UK channels only), the year a show began (1984–2005), a film's year, which show had
+  an episode called '…' (a distinctive title only that show has), and "Which programme is this?" from the summary's
+  first sentence with the name taken out. Only shows and films with something to watch, never rated 18; wrong answers
+  are alike titles (same kind, nearest in year). Every choice is seeded by the question's id
+  (`cat:<kind>:<key>[:SxN]`; trivia `tta:<id>`), so the same catalogue makes the same question.
+- **Tables** (migration 33, owner `store/quiz.py`): `trivia_questions`, `quiz_days` (each question kept whole, JSON),
+  `quiz_strikes` (by question id, set on the back office's **Quiz** page, `services/quiz_strikes.py`, `/api/quiz`,
+  `/api/quiz-strike`, `/api/quiz-lift`; a strike reaches the next `quiz`).
+- **UK days** come from `library/uk_time.py` (BST without `zoneinfo`; the video shop uses it too). The page never works
+  out time zones: it picks the day whose `starts`/`ends` hold now (`games/quiz/game.dayAt`).
+- **The game** (`src/games/quiz/game.ts`, pure; `store.ts`; `main.ts` draws): four answers on the colour keys (red A,
+  green B, yellow C, blue D; the keys A–D, a click or a tap; digits stay teletext page numbers), three lives, 10 points
+  × the run of right answers, **R** reveals a hint for half, no timer. Today's quiz is one go a day, saved after each
+  answer (`quiz:today`, so a game left halfway counts), with a result line to copy; practice runs until the lives are
+  gone, not repeating the last 200 asked (`quiz:seen`), best score `quiz:best`. Its main button uses the theme's button
+  colours (a colour of its own failed contrast on some themes).
+- e2e: `e2e/games.spec.ts` against `e2e/fixtures/public/games/` (written by `make.ts`); Quickfire is in the a11y and
+  theme checks (`support/axe.ts`).
 
 ## Rewind PC (`pc.html`, P600; the pc-tab spec, finished and deleted 17 Nov 2026: this section is the record)
 

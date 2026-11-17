@@ -23,7 +23,7 @@ from ..library.steps.find_links import Divert, item, linked_file
 from ..library.tags import ESTIMATE_MARK, expand
 from ..library.text import name_key
 from ..library.title_values import BadValues
-from ..services import backup, link_request, viewer_reports
+from ..services import backup, link_request, quiz_strikes, viewer_reports
 from ..services import request as request_service
 from ..services import title_values as values_service
 from ..services import upload_excludes as excludes_service
@@ -856,6 +856,51 @@ def post_exclude_lift(body):
     return 200, {"identifier": identifier, "lifted": True}
 
 
+# ---------- the quiz's questions (the Quiz page, teletext-games R8) ----------
+
+def get_quiz(query):
+    """Every question there is now, trivia and the catalogue's, each with whether it's struck."""
+    return 200, {"rows": quiz_strikes.questions()}
+
+
+def _question_id(body):
+    qid = body.get("id")
+    if not isinstance(qid, str) or not qid.strip():
+        return None, problem("id", "say which question")
+    return qid.strip(), None
+
+
+def post_quiz_strike(body):
+    """`{id, why}`: strike a question, left out of the days not yet begun and the practice pool at the next `quiz`."""
+    qid, refused = _question_id(body)
+    if refused:
+        return refused
+    why = body.get("why")
+    if not isinstance(why, str) or not why.strip():
+        return problem("why", "say why it's struck")
+    refused = _schema_command_running()
+    if refused:
+        return refused
+    with _saving:
+        quiz_strikes.strike(qid, why)
+    return 200, {"id": qid, "struck": True}
+
+
+def post_quiz_lift(body):
+    """`{id}`: lift a strike; the next `quiz` may ask it again."""
+    qid, refused = _question_id(body)
+    if refused:
+        return refused
+    refused = _schema_command_running()
+    if refused:
+        return refused
+    with _saving:
+        lifted = quiz_strikes.lift(qid)
+    if not lifted:
+        return problem("id", f"{qid} isn't struck", 404)
+    return 200, {"id": qid, "lifted": True}
+
+
 # ---------- viewers' reports (the Reports page) ----------
 
 _measured, _measured_lock = {}, threading.Lock()   # {(identifier, file): LUFS measured here}, for "Set the level"
@@ -993,6 +1038,9 @@ ROUTES = {
     ("GET", "/api/exclude-copies"): get_exclude_copies,
     ("POST", "/api/exclude"): post_exclude,
     ("POST", "/api/exclude-lift"): post_exclude_lift,
+    ("GET", "/api/quiz"): get_quiz,
+    ("POST", "/api/quiz-strike"): post_quiz_strike,
+    ("POST", "/api/quiz-lift"): post_quiz_lift,
     ("GET", "/api/reports"): get_reports,
     ("POST", "/api/reports-pull"): post_reports_pull,
     ("POST", "/api/report-check"): post_report_check,

@@ -2,8 +2,7 @@
 pre-roll is chosen from. Plain data in and out, no database and no files: `services/vhs_schedule` reads and writes.
 
 - **Weeks** start every Friday at 00:00 UK time (R1.2), kept as the UTC instant. The UK's clock change is worked
-  out here (BST from the last Sunday of March to the last Sunday of October) rather than through `zoneinfo`, which
-  needs the `tzdata` package on Windows.
+  out in `library/uk_time`.
 - **The shelves** (R1.1, R1.3, R1.4): each rating has a queue of its films, shuffled; 3 a week go on its shelf until
   every one has been shown once (a cycle), then the queue is shuffled again. A week that has begun is never
   changed; weeks still to come are planned again on each run, keeping the order already planned and adding new films
@@ -13,8 +12,9 @@ pre-roll is chosen from. Plain data in and out, no database and no files: `servi
 """
 import math
 import random
-from datetime import date, datetime, timedelta, timezone
+from datetime import timedelta, timezone
 
+from . import uk_time
 from .adverts import suits, tags
 from .copies import ranked
 from .plan import panel_info
@@ -40,24 +40,12 @@ OPENER = {"id": "piac_psa", "file": "piracy.ia.mp4", "length": 47.86, "name": "Y
 
 # ---------- weeks (R1.2) ----------
 
-def _last_sunday(year, month):
-    d = date(year, month + 1, 1) - timedelta(days=1) if month < 12 else date(year, 12, 31)
-    return d - timedelta(days=(d.weekday() - 6) % 7)
-
-
-def _bst(day):
-    """Whether UK clocks are on summer time at midnight starting `day` (never a changeover day: those are Sundays)."""
-    return _last_sunday(day.year, 3) < day <= _last_sunday(day.year, 10)
-
-
 def friday_start(friday):
     """The UTC instant of 00:00 UK time on `friday` (a date)."""
-    midnight = datetime(friday.year, friday.month, friday.day, tzinfo=timezone.utc)
-    return midnight - timedelta(hours=1) if _bst(friday) else midnight
+    return uk_time.midnight(friday)
 
 
-def iso(instant):
-    return instant.strftime("%Y-%m-%dT%H:%M:%SZ")
+iso = uk_time.iso
 
 
 def current_friday(now):

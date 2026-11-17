@@ -10,6 +10,7 @@ export const SITE_PAGES = {
   catalogue: 'catalogue.html',
   title: 'title.html',
   games: 'games.html',
+  quiz: 'quiz.html',
   stats: 'stats.html',
   customise: 'customise.html',
   video: 'video.html',
@@ -22,6 +23,12 @@ export const BACKOFFICE = {
   root: 'backoffice',
   outDir: 'backoffice-dist',
   /** Its pages, relative to its root: adding a title, the titles held (title-values R4.2), the uploads excluded
-   * (upload-excludes R4.2), and viewers' reports to review and resolve. */
-  pages: { add: 'index.html', titles: 'titles.html', excluded: 'excluded.html', reports: 'reports.html' },
+   * (upload-excludes R4.2), viewers' reports to review and resolve, and the quiz's questions (teletext-games R8.2). */
+  pages: {
+    add: 'index.html',
+    titles: 'titles.html',
+    excluded: 'excluded.html',
+    reports: 'reports.html',
+    quiz: 'quiz.html',
+  },
 } as const;
