@@ -1167,3 +1167,16 @@ body:has(.player.fill) {
 .guide .grow[hidden] {
   display: none;
 }
+
+/* Less motion (base.css stops the loops): left at rest, the flicker would hold the CRT overlay at its peak and the hum
+   bar would sit still across the top of the picture, so the set would look darker and banded. Instead the overlay
+   holds its average and the hum bar goes: the same picture, still. */
+@media (prefers-reduced-motion: reduce) {
+  .crt {
+    animation: none !important;
+    opacity: 0.965;
+  }
+  .crt::after {
+    display: none;
+  }
+}

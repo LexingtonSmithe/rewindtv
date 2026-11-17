@@ -15,6 +15,7 @@ import { Player } from './player';
 import { ReportButton, tvTarget } from './report';
 import { Screen } from './screen';
 import { PlayerSize } from './size';
+import { onSwipe } from './swipe';
 import { Volume } from './volume';
 
 const screen = new Screen();
@@ -211,6 +212,7 @@ document.addEventListener('keydown', (e) => {
 
 startClock();
 headerMenu();
+onSwipe(byId('tv'), (by) => (tuneIn(), stepChannel(by))); // (a phone: flick the picture to change channel)
 bindMediaKeys({
   step: (by) => (tuneIn(), stepChannel(by)),
   muted: () => volume.muted,

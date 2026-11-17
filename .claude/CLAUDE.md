@@ -228,6 +228,8 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   a number is typed (`typingPage`).
 - **The TV's keys** (`tv/main.ts`): as before, plus **0**/Backspace back to the last channel (a remote's recall),
   **G** the full guide on this channel, and **?** the key list over the set (`#keysHelp`; ? or Escape closes it).
+  On a phone, **swiping the picture** changes channel (`tv/swipe.ts`): left for the next, right for the previous; only a
+  quick, clearly sideways flick of 50px or more counts, so a tap or a page scroll never does.
 - **Teletext bars** all run: page number (`.pg`), service name, spacer, the page's extras, then date and clock.
 - **Type sizes and colours are tokens** in base.css: `--fs-tiny` 15, `--fs-small` 18, `--fs-body` 20, `--fs-lead` 22,
   `--fs-head` 26, `--fs-title` 34 (one step down below 600px, the one narrow breakpoint), and role colours (`--bg`,
