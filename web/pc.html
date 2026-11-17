@@ -15,7 +15,7 @@
     <div class="page">
       <!-- rewind:header -->
 
-      <section class="pc" aria-label="Rewind PC">
+      <section class="pc" id="pc" aria-label="Rewind PC">
         <div class="monitor">
           <div class="bezel">
             <div class="screen" id="screen">
@@ -43,20 +43,56 @@
                 </div>
               </div>
 
+              <div class="start-menu" id="startMenu" hidden>
+                <div class="start-side" aria-hidden="true"><span>Rewind<b>95</b></span></div>
+                <ul class="start-items" id="startItems" role="menu" aria-label="Start"></ul>
+              </div>
+
+              <div class="safe" id="safeScreen" hidden>
+                <p>It's now safe to turn off<br />your computer.</p>
+              </div>
+
               <div class="taskbar">
-                <button type="button" class="start" id="startButton" aria-disabled="true">
+                <button type="button" class="start" id="startButton" aria-haspopup="menu" aria-expanded="false" aria-controls="startMenu">
                   <span class="flag" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Start
                 </button>
                 <div class="tasks" id="tasks"></div>
                 <div class="tray"><span id="pcClock"></span></div>
               </div>
 
+              <div class="tube" id="tube" aria-hidden="true"></div>
               <div class="pc-crt" aria-hidden="true"></div>
             </div>
           </div>
           <div class="chin">
             <span class="badge">REWIND</span>
             <span class="led" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="stand" aria-hidden="true"></div>
+
+        <div class="case">
+          <div class="case-left">
+            <span class="case-badge">REWIND <b>486</b> DX2</span>
+            <span class="vents" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="drive" title="3½-inch floppy drive">
+            <span class="slot" aria-hidden="true"></span>
+            <span class="drive-foot">
+              <span class="drive-led" id="driveLed" aria-hidden="true"></span>
+              <span class="drive-eject" aria-hidden="true"></span>
+            </span>
+          </div>
+          <div class="case-right">
+            <span class="lights" aria-hidden="true">
+              <span class="light power-light"></span>
+              <span class="light-label">POWER</span>
+              <span class="light disk-light" id="diskLed"></span>
+              <span class="light-label">HDD</span>
+            </span>
+            <button type="button" class="power" id="powerButton" aria-pressed="true" aria-label="Power" title="Power">
+              <span aria-hidden="true">⏻</span>
+            </button>
           </div>
         </div>
       </section>

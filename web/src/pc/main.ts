@@ -12,6 +12,12 @@ const desktop = byId('desktop');
 const win = byId('gameWindow');
 const area = byId('gameArea');
 const tasks = byId('tasks');
+const pc = byId('pc');
+
+/** The drive and disk lights, on while a game loads. */
+function busy(on: boolean): void {
+  pc.classList.toggle('busy', on);
+}
 
 /** Ends the open game; replaced on each open. */
 let closeCurrent: () => void = () => {};
@@ -81,8 +87,14 @@ function open(game: Game): void {
   frame.addEventListener('load', () => {
     running = runIn(frame, game.id, {
       progress: cover.progress,
-      running: cover.ready,
-      failed: cover.failed,
+      running: () => {
+        busy(false);
+        cover.ready();
+      },
+      failed: (why) => {
+        busy(false);
+        cover.failed(why);
+      },
     });
   });
   cover.onStart = () => running?.wake();
@@ -95,6 +107,7 @@ function open(game: Game): void {
   tasks.replaceChildren(task);
 
   win.hidden = false;
+  busy(true);
   closeCurrent = () => {
     cover.stop();
     running?.stop();
@@ -103,6 +116,7 @@ function open(game: Game): void {
     area.replaceChildren(); // the frame goes, and the game with it
     tasks.replaceChildren();
     win.hidden = true;
+    busy(false);
     closeCurrent = () => {};
   };
 }
@@ -254,7 +268,104 @@ function tick(): void {
 tick();
 setInterval(tick, 5000);
 
-// Start does nothing yet (its menu is stage 2)
-byId('startButton').addEventListener('click', (e) => e.preventDefault());
+// ----- the Start menu: the games, then Shut Down -----
+
+const startButton = byId('startButton');
+const startMenu = byId('startMenu');
+
+function startItem(label: string, art: HTMLElement, act: () => void, big = false): HTMLLIElement {
+  const li = el('li');
+  li.setAttribute('role', 'none');
+  const b = el('button', big ? 'start-item big' : 'start-item');
+  b.type = 'button';
+  b.setAttribute('role', 'menuitem');
+  b.append(art, el('span', '', label));
+  b.addEventListener('click', () => {
+    closeStart();
+    act();
+  });
+  li.append(b);
+  return li;
+}
+
+function glyph(text: string): HTMLElement {
+  const g = el('span', 'glyph', text);
+  g.setAttribute('aria-hidden', 'true');
+  return g;
+}
+
+const sep = el('li', 'sep');
+sep.setAttribute('role', 'separator');
+byId('startItems').append(
+  ...GAMES.map((game) => {
+    const img = el('img');
+    img.src = iconUrl(game);
+    img.alt = '';
+    img.loading = 'lazy';
+    return startItem(game.name, img, () => open(game));
+  }),
+  sep,
+  startItem('Shut Down...', glyph('⏻'), shutDown, true),
+);
+
+const items = (): HTMLElement[] => [...startMenu.querySelectorAll<HTMLElement>('.start-item')];
+
+function openStart(): void {
+  startMenu.hidden = false;
+  startButton.setAttribute('aria-expanded', 'true');
+  items().at(-1)?.focus(); // Shut Down, nearest the button, as Windows starts at the foot
+}
+
+function closeStart(back = false): void {
+  if (startMenu.hidden) return;
+  startMenu.hidden = true;
+  startButton.setAttribute('aria-expanded', 'false');
+  if (back) startButton.focus();
+}
+
+startButton.addEventListener('click', () => (startMenu.hidden ? openStart() : closeStart()));
+startMenu.addEventListener('keydown', (e) => {
+  const list = items();
+  const at = list.indexOf(document.activeElement as HTMLElement);
+  if (e.key === 'Escape') closeStart(true);
+  else if (e.key === 'ArrowDown') list[(at + 1) % list.length]?.focus();
+  else if (e.key === 'ArrowUp') list[(at - 1 + list.length) % list.length]?.focus();
+  else return;
+  e.preventDefault();
+});
+// a click anywhere else closes it
+document.addEventListener('click', (e) => {
+  if (e.target instanceof Node && !startMenu.contains(e.target) && !startButton.contains(e.target)) closeStart();
+});
+
+// ----- the power: Shut Down, the button, the tube going off -----
+
+const powerButton = byId('powerButton');
+const safe = byId('safeScreen');
+const screen = byId('screen');
+let poweredOn = true;
+
+/** Windows shuts down: the game closes, and the screen says it's safe to turn off. */
+function shutDown(): void {
+  closeCurrent();
+  safe.hidden = false;
+}
+
+function setPower(on: boolean): void {
+  poweredOn = on;
+  powerButton.setAttribute('aria-pressed', String(on));
+  if (!on) {
+    closeCurrent();
+    closeStart();
+    pc.classList.add('off', 'going');
+    window.setTimeout(() => pc.classList.remove('going'), prefersLessMotion() ? 0 : 500);
+  } else {
+    safe.hidden = true;
+    pc.classList.remove('off', 'going');
+  }
+  screen.inert = !on;
+}
+
+powerButton.addEventListener('click', () => setPower(!poweredOn));
 
 headerMenu();

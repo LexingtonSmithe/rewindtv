@@ -687,8 +687,9 @@ file it needs has CORS: `loader.js` from `emularity-config.ux-b.archive.org`, th
 `emularity-engine.ux-b.archive.org`, each game's metadata and zip from `cors.archive.org/cors/<id>/…`. The embed was
 dropped (17 Nov 2026) because it's always silent (the loader mutes on archive.org's host unless an `unmute` cookie is
 set, and the embed's path can't read the one archive.org sets) and fixes its canvas at 640×480 (a black bar in a wider
-frame). Stage 1 is built (17 Nov 2026); stage 2 (Start menu, Shut Down, maximise, full screen, phone note) and stage 3
-(a quick MicroStar BIOS screen booting into Windows 95) are still to do.
+frame). Built (17 Nov 2026): stage 1, and from stage 2 the Start menu and Shut Down, with a desktop case under the
+monitor. Still to do: maximise, full screen and the phone note (stage 2); a quick MicroStar BIOS screen booting into
+Windows 95, and the end-to-end test (stage 3).
 
 - **The list** is `web/src/pc/games.json` (`{id, name, year, size, run, keys, keysFrom}`), kept by hand: the owner asks Claude to add
   or remove a game. Only items with `emulator: dosbox` (MS-DOS only, owner's rule, so they load in a reasonable time)
@@ -708,6 +709,11 @@ frame). Stage 1 is built (17 Nov 2026); stage 2 (Start menu, Shut Down, maximise
   cover shows "PRESS ANY KEY TO START"; a key or a click lifts it, unmutes (resuming the audio context within the
   viewer's gesture, and again at the frame's first key or click), and focuses the game. A failed load shows the
   loader's reason and a link to play it on archive.org; after 45s still loading, a note offers that link too.
+- **The case and power:** the monitor sits on a beige 486 case (floppy drive, power and HDD lights, power button).
+  The drive and disk lights flicker while a game loads (`.pc.busy`). Power off closes any game, the picture shrinks to
+  a line (`.pc.off`, `.tube`) and the screen is made `inert`; on brings the desktop back.
+- **Start menu:** the games, then **Shut Down...**, which closes any game and shows "It's now safe to turn off your
+  computer" until the power button is pressed.
 - Presets are off here (it's not in the Teletext menu); the logo reads REWIND PC (`build/partials.BRANDS`).
 - No Report Issue on the PC.
 
