@@ -8,7 +8,9 @@ from pathlib import Path
 from rewind.library import copies as library_copies
 from rewind.library import language, plan, site_catalogue
 from rewind.library.copies import pick, ranked
-from rewind.store import archive, bridge
+from rewind.store import archive
+from rewind.store.archive import catalogue_files
+from rewind.store.copies import placements
 
 
 def chk(check, result, detail=None):
@@ -79,8 +81,8 @@ def test_the_schedule_and_the_catalogue_page_pick_the_same_copy(f2):
     assert f2.place("tvmaze:1", f2.file("a", "x.mp4"), 1, 1)
     assert f2.place("tvmaze:1", f2.file("b", "x.mp4"), 1, 1, checks=FEWER)
     assert f2.place("tvmaze:1", f2.file("c", "x.mp4"), 1, 1, checks=MORE)
-    items = {e.get("key", e["id"]): e for e in bridge.legacy_items()}
-    found = library_copies.copies(bridge.legacy_matches(), items)["tvmaze:1"][(1, 1)]
+    items = {e.get("key", e["id"]): e for e in catalogue_files()}
+    found = library_copies.copies(placements(), items)["tvmaze:1"][(1, 1)]
     assert len(found) == 3
     played = plan._media_for(found, items)
     link = site_catalogue.best_copy(found)
@@ -92,8 +94,8 @@ def test_the_pick_does_not_change_between_runs_over_the_same_data(f2):
     f2.show(episodes=[(1, 1)])
     for ident in ("a", "b", "c", "d"):
         f2.place("tvmaze:1", f2.file(ident, "x.mp4"), 1, 1, checks=MORE)
-    items = {e.get("key", e["id"]): e for e in bridge.legacy_items()}
-    picks = {plan._media_for(library_copies.copies(bridge.legacy_matches(), items)["tvmaze:1"][(1, 1)], items)["key"]
+    items = {e.get("key", e["id"]): e for e in catalogue_files()}
+    picks = {plan._media_for(library_copies.copies(placements(), items)["tvmaze:1"][(1, 1)], items)["key"]
              for _ in range(3)}
     assert len(picks) == 1
 

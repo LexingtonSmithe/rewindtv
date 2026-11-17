@@ -58,6 +58,11 @@ to the user's work accounts.
 6. The site (`web/`, Vite + strict TypeScript) loads the schedules. `Schedule.locate` binary-searches the slot
    for "now"; the player plays it.
 
+`schedule`, `site`, `vhs-schedule` and the data reports read the whole catalogue through `library/catalogue.py`:
+`files_by_key()` (`store.archive.catalogue_files`: every file with a live copy, and adverts), `copies.placements()`
+and `titles(completeness=…)` (`store.titles.catalogue_titles`, measured from the copies here, in the library). These
+replaced `store/bridge.py` (retired 17 Nov 2026), proved byte-identical on a copy of the database.
+
 The database is `%LOCALAPPDATA%\rewind-tv\rewind.db` (or set `REWIND_DATABASE`). It runs in WAL mode with one
 connection per thread. Tables: items, state, loudness, archive_meta (zlib), web_cache, reports, and the catalogue's
 own: titles, seasons, episodes, matches (see "The catalogue" below). It's not in git and takes hours to rebuild.

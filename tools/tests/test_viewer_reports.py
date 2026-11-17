@@ -162,9 +162,10 @@ def test_a_failed_pull_stops_the_command_with_why(f2, monkeypatch):
 
 def _pick(key):
     """library.copies.pick over the live copies of `key` (the schedule/site choice)."""
-    from rewind.store import bridge
-    items = {e.get("key", e["id"]): e for e in bridge.legacy_items()}
-    found = library_copies.copies(bridge.legacy_matches(), items).get(key, {})
+    from rewind.store.archive import catalogue_files
+    from rewind.store.copies import placements
+    items = {e.get("key", e["id"]): e for e in catalogue_files()}
+    found = library_copies.copies(placements(), items).get(key, {})
     return {spot: library_copies.pick(cs) for spot, cs in found.items()}
 
 

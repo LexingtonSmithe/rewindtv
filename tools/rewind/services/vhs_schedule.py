@@ -12,10 +12,12 @@ from collections import Counter
 from datetime import datetime, timezone
 
 from ..config import FUNCTION_REPORTS, ROOT
-from ..library import vhs
+from ..library import catalogue, vhs
 from ..library.copies import copies as build_copies
 from ..library.steps.tag import completeness
-from ..store import bridge, trailers, vhs_shelves
+from ..store import copies as copy_store
+from ..store import loudness as loudness_store
+from ..store import trailers, vhs_shelves
 from ..store.connect import transaction
 from ._run import writing
 
@@ -30,10 +32,10 @@ def run(out=None, now=None):
     now = now or datetime.now(timezone.utc)
     out = out or OUT
     with writing("vhs-schedule"):
-        items = {t.get("key", t["id"]): t for t in bridge.legacy_items()}
-        found = build_copies(bridge.legacy_matches(), items)
-        titles = bridge.legacy_titles(completeness=completeness)
-        loudness = bridge.legacy_loudness()
+        items = catalogue.files_by_key()
+        found = build_copies(copy_store.placements(), items)
+        titles = catalogue.titles(completeness=completeness)
+        loudness = loudness_store.levels_by_path()
         films = {t["key"]: t for t in titles if t["kind"] == "film"}
         media = {k: vhs.media_for(found.get(k, {}).get((None, None), []), items) for k in films}
         showable = {k: t["rating"] for k, t in films.items() if media[k] is not None and t.get("rating")}

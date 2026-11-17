@@ -40,3 +40,12 @@ def save_level(file_key, lufs, estimated, method_version, seconds=None, short=No
             archive.mark_broken(file_key, short)
         elif measured and not short and broken and broken.startswith(short_mark):
             archive.mark_broken(file_key, None)
+
+
+def levels_by_path(with_estimates=False, conn=None):
+    """{"identifier/file": LUFS} (or (LUFS, estimated) `with_estimates`), as the schedule and the shop
+    read them."""
+    conn = conn or connection()
+    rows = conn.execute("SELECT a.identifier || '/' || f.file_name, l.lufs, l.estimated FROM loudness l "
+                        "JOIN media_files f ON f.id = l.media_file_id JOIN archive_items a ON a.id = f.item_id")
+    return {k: (v, bool(e)) for k, v, e in rows} if with_estimates else {k: v for k, v, _ in rows}

@@ -536,3 +536,18 @@ def delete_for_title(key):
     """Remove every copy of a title, displaced ones too (the title is going: see titles.delete)."""
     with transaction() as conn:
         _delete_title_copies(conn, _title_id(conn, key))
+
+
+def placements(conn=None):
+    """{file key: {title, season, number, how, wrong_reason, score}} for every copy not displaced, as the scheduler,
+    the site, the shop and the reports read them. `score` is the copy's confidence parts (`agrees`, `disagrees`,
+    `basis`, `total`, from the `copy_scores` view), for the readers that rank or filter by it."""
+    conn = conn or connection()
+    return {key: {"title": title, "season": season, "number": number, "how": how, "wrong_reason": wrong_reason,
+                  "score": {"agrees": agrees, "disagrees": disagrees, "basis": basis, "total": total}}
+            for key, title, season, number, how, wrong_reason, agrees, disagrees, basis, total in conn.execute(
+                "SELECT f.key, t.key, COALESCE(e.season_number, c.season_number), e.episode_number, m.name, "
+                "c.wrong_reason, s.agrees, s.disagrees, s.basis, s.total "
+                "FROM copies c JOIN media_files f ON f.id = c.media_file_id JOIN titles t ON t.id = c.title_id "
+                "LEFT JOIN episodes e ON e.id = c.episode_id JOIN match_methods m ON m.id = c.method_id "
+                "JOIN copy_scores s ON s.copy_id = c.id WHERE c.replaced_by IS NULL")}

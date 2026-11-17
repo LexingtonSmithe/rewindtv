@@ -22,6 +22,7 @@ How `save` treats what it is given (so a retrieval never wipes what tagging or a
 An Episode's `seasonal` is None, a name, or (the one episode that is both Christmas and Halloween) a list of names;
 `save` takes either form.
 """
+import collections
 import re
 import unicodedata
 
@@ -660,3 +661,158 @@ def delete(key, force=False):
             conn.execute("DELETE FROM events WHERE title_id = ?", (tid,))
         conn.execute("DELETE FROM titles WHERE id = ?", (tid,))
     return True
+
+
+# ---------- the catalogue's titles, as its readers take them ----------
+
+EPISODIC = ("show", "event")   # the kinds with episodes (library/kinds.py; the store reaches nothing above it)
+
+
+def _set_present(out, key, value):
+    """Set only a known value: a missing one is left out, not written as None."""
+    if value is not None:
+        out[key] = value
+
+
+def _title_labels(conn):
+    """{title id: {"genres": [...], "subjects": [...], "countries": [...], "dayparts": [...], "seasonal": [...]}}."""
+    out = collections.defaultdict(lambda: collections.defaultdict(list))
+    for tid, name, role in conn.execute("SELECT tg.title_id, g.name, tg.role FROM title_genres tg "
+                                        "JOIN genres g ON g.id = tg.genre_id ORDER BY tg.title_id, tg.sort"):
+        out[tid]["genres" if role == "genre" else "subjects"].append(name)
+    for tid, name in conn.execute("SELECT tc.title_id, c.name FROM title_countries tc JOIN countries c "
+                                  "ON c.id = tc.country_id ORDER BY tc.title_id, tc.sort"):
+        out[tid]["countries"].append(name)
+    for tid, name in conn.execute("SELECT td.title_id, d.name FROM title_dayparts td JOIN dayparts d "
+                                  "ON d.id = td.daypart_id ORDER BY td.title_id, d.sort"):
+        out[tid]["dayparts"].append(name)
+    for tid, name in conn.execute("SELECT ts.title_id, s.name FROM title_seasonal ts JOIN seasonal_kinds s "
+                                  "ON s.id = ts.seasonal_kind_id ORDER BY ts.title_id, s.sort"):
+        out[tid]["seasonal"].append(name)
+    return out
+
+
+def _decade(year):
+    return f"{str(year)[2]}0s" if year else None
+
+
+def catalogue_titles(kind=None, conn=None):
+    """Every title (or every one of a `kind`), as the scheduler, the site, the shop and the reports read
+    them: its columns, labels, and `seasons` and `episodes` lists. Not yet measured: what its copies give
+    (copies, availability, completeness) is the library's to count (`library.catalogue.titles`), as the store
+    reaches nothing above it."""
+    conn = conn or connection()
+    labels = _title_labels(conn)
+    sources = dict(conn.execute("SELECT id, name FROM value_sources"))
+    titles = {}
+    where, args = ("WHERE k.name = ?", (kind,)) if kind else ("", ())
+    for row in conn.execute(
+            "SELECT t.id, t.key, k.name, t.name, t.year, t.summary, t.language, t.origin, t.links_checked_at, "
+            "t.requested_at, r.name, t.rating_source_id, t.rerated, au.name, t.audience_source_id, t.animated, "
+            "fs.name, t.renown_score, t.renown_confidence, t.wikipedia_views, t.tmdb_votes, t.tag_version, "
+            "s.tvmaze_id, s.tmdb_id, s.tvmaze_name, s.tvmaze_type, s.network, s.runtime, s.link, s.matched, "
+            "fo.name, s.first_year, s.last_year, f.tmdb_id, f.matched, sr.name, sg.recorded_on, sg.region, "
+            "t.first_shown_on_source_id, t.animated_source_id, s.format_source_id, t.wikipedia_link, "
+            "ev.tmdb_movie_id, ev.tmdb_tv_id, ev.tvmaze_id, ev.matched, fe.name, ev.format_source_id "
+            "FROM titles t JOIN title_kinds k ON k.id = t.kind_id LEFT JOIN ratings r ON r.id = t.rating_id "
+            "LEFT JOIN audiences au ON au.id = t.audience_id "
+            "LEFT JOIN first_shown_on_channels fs ON fs.id = t.first_shown_on_id "
+            "LEFT JOIN shows s ON s.title_id = t.id LEFT JOIN formats fo ON fo.id = s.format_id "
+            "LEFT JOIN films f ON f.title_id = t.id LEFT JOIN segments sg ON sg.title_id = t.id "
+            "LEFT JOIN events ev ON ev.title_id = t.id LEFT JOIN formats fe ON fe.id = ev.format_id "
+            f"LEFT JOIN segment_roles sr ON sr.id = sg.role_id {where} ORDER BY t.name", args):
+        (tid, key, k, name, year, summary, language, origin, checked, requested, rating, rating_src, rerated,
+         audience, audience_src, animated, first_shown_on, score, renown_conf, views, votes, tag_version,
+         tvmaze, s_tmdb, tvmaze_name, tvmaze_type, network, runtime, link, s_matched, fmt, first_year, last_year,
+         f_tmdb, f_matched, role, recorded_on, region, fso_src, anim_src, fmt_src, wikipedia_link,
+         e_movie, e_tv, e_tvmaze, e_matched, e_fmt, e_fmt_src) = row
+        if k == "event":   # (link-request design 2: an event's listing, if any, and its format are on `events`)
+            tvmaze, fmt, fmt_src = e_tvmaze, e_fmt, e_fmt_src
+        t = {"key": key, "kind": k, "name": name, "year": year, "tvmaze": tvmaze,
+             "tmdb": s_tmdb if k == "show" else (e_movie or e_tv) if k == "event" else f_tmdb,
+             "origin": origin, "links_checked_at": checked, "requested_at": requested}
+        _set_present(t, "language", language)
+        _set_present(t, "wikipedia_link", wikipedia_link)   # the panel's "about the show" link (scheduler-rebuild R2)
+        if k == "show":
+            years = [first_year, last_year] if first_year is not None else []
+            t.update(matched=s_matched, years=sorted(set(years)))
+            for f, v in (("tvmaze_name", tvmaze_name), ("tvmaze_type", tvmaze_type), ("network", network),
+                         ("runtime", runtime), ("summary", summary), ("link", link)):
+                _set_present(t, f, v)
+        elif k == "film":
+            _set_present(t, "matched", f_matched)
+            _set_present(t, "summary", summary)
+        elif k == "event":
+            _set_present(t, "matched", e_matched)
+            _set_present(t, "summary", summary)
+        else:
+            _set_present(t, "role", role)
+            _set_present(t, "date", recorded_on)
+            _set_present(t, "region", region)
+        if tag_version is not None:
+            lab = labels.get(tid, {})
+            hand = sorted({f for f, sid in (("first_shown_on", fso_src), ("animated", anim_src), ("format", fmt_src),
+                                            ("audience", audience_src), ("rating", rating_src))
+                           if sid is not None and sources.get(sid) == "hand"})
+            t.update(genres=list(lab.get("genres", [])), subjects=list(lab.get("subjects", [])),
+                     rating=rating, rating_source=sources.get(rating_src), rerated=rerated,
+                     countries=list(lab.get("countries", [])), audience=audience, hand=hand,
+                     renown={"tmdb_votes": votes, "wikipedia_views": views, "score": score,
+                             "renown_confidence": renown_conf})
+            if animated is not None:
+                t["animated"] = bool(animated)
+            if k in EPISODIC:
+                t.update(format=fmt, dayparts=list(lab.get("dayparts", [])), first_shown_on=first_shown_on)
+            elif k == "film":
+                t["seasonal"] = list(lab.get("seasonal", []))
+                if first_shown_on is not None:
+                    t["first_shown_on"] = first_shown_on
+            else:
+                t["first_shown_on"] = first_shown_on
+        t["seasons"], t["episodes"] = [], []
+        t["_id"] = tid
+        titles[tid] = t
+    seasonal = collections.defaultdict(list)
+    for eid, name in conn.execute("SELECT es.episode_id, s.name FROM episode_seasonal es JOIN seasonal_kinds s "
+                                  "ON s.id = es.seasonal_kind_id ORDER BY es.episode_id, s.sort"):
+        seasonal[eid].append(name)
+    for row in conn.execute(
+            "SELECT e.id, e.show_id, e.season_number, e.episode_number, e.title, e.aired, e.tvmaze_id, e.special, "
+            "e.special_listed, sk.name, e.aired_in_season, r.name, vs.name, e.summary FROM episodes e "
+            "LEFT JOIN special_kinds sk ON sk.id = e.special_kind_id LEFT JOIN ratings r ON r.id = e.rating_id "
+            "LEFT JOIN value_sources vs ON vs.id = e.rating_source_id "
+            "ORDER BY e.show_id, e.season_number, e.episode_number"):
+        eid, show, season, number, title, aired, tvmaze, special, listed, skind, ais, rating, rsrc, summary = row
+        if show not in titles:
+            continue
+        e = {"season": season, "number": number, "title": title, "aired": aired, "tvmaze": tvmaze,
+             "special": bool(special), "special_listed": bool(listed), "seasonal": seasonal.get(eid, [])}
+        _set_present(e, "summary", summary)   # the episode blurb, for the panel (scheduler-rebuild R2)
+        _set_present(e, "special_kind", skind)
+        _set_present(e, "aired_in_season", ais)
+        if rating:
+            e["rating"], e["rating_source"] = rating, rsrc
+        titles[show]["episodes"].append(e)
+    for t in titles.values():
+        del t["_id"]
+        if t["kind"] in EPISODIC:
+            t["seasons"] = _seasons(t["episodes"])
+    return list(titles.values())
+
+
+def _seasons(episodes):
+    """A show's seasons as today's rows, from its episodes (season figures are a view in F2, R11.4)."""
+    by_number = collections.defaultdict(list)
+    for e in episodes:
+        by_number[e["season"]].append(e)
+    seasons = []
+    for number in sorted(by_number):
+        eps = by_number[number]
+        regular = [e for e in eps if e["season"] and not e["special"]]
+        ys = sorted(int(e["aired"][:4]) for e in eps if e.get("aired"))
+        s = {"number": number, "first_aired": min((e["aired"] for e in regular if e.get("aired")), default=None),
+             "year": ys[0] if ys else None, "decade": _decade(ys[0]) if ys else None}
+        if number:
+            s["episodes_listed"] = len(regular)
+        seasons.append(s)
+    return seasons

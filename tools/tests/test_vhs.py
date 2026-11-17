@@ -8,7 +8,7 @@ import pytest
 
 from rewind.library import vhs
 from rewind.services import vhs_schedule
-from rewind.store import bridge, trailers, vhs_shelves
+from rewind.store import trailers, vhs_shelves
 from rewind.store.connect import transaction
 
 
@@ -223,10 +223,10 @@ def catalogue(f2, monkeypatch):
     items.append(advert("ad1", 1991))
     matches = {t["key"]: {"title": t["key"], "season": None, "number": None, "score": None}
                for t in titles if t["key"] != "no-copy"}
-    monkeypatch.setattr(bridge, "legacy_items", lambda: items)
-    monkeypatch.setattr(bridge, "legacy_matches", lambda: matches)
-    monkeypatch.setattr(bridge, "legacy_titles", lambda **kw: titles)
-    monkeypatch.setattr(bridge, "legacy_loudness", lambda: {"film-U-0/f.mp4": -18.0})
+    monkeypatch.setattr(vhs_schedule.catalogue, "files_by_key", lambda: {i.get("key", i["id"]): i for i in items})
+    monkeypatch.setattr(vhs_schedule.copy_store, "placements", lambda: matches)
+    monkeypatch.setattr(vhs_schedule.catalogue, "titles", lambda **kw: titles)
+    monkeypatch.setattr(vhs_schedule.loudness_store, "levels_by_path", lambda: {"film-U-0/f.mp4": -18.0})
     return titles
 
 
@@ -254,8 +254,8 @@ def test_a_second_run_keeps_the_week_begun_and_marks_a_lost_film_out_of_stock(ca
     out = tmp_path / "vhs"
     first = vhs_schedule.run(out=out, now=NOW)
     lost = first[0]["films"]["15"][0]
-    items = [i for i in bridge.legacy_items() if i["id"] != lost]
-    monkeypatch.setattr(bridge, "legacy_items", lambda: items)
+    items = {k: i for k, i in vhs_schedule.catalogue.files_by_key().items() if i["id"] != lost}
+    monkeypatch.setattr(vhs_schedule.catalogue, "files_by_key", lambda: items)
     again = vhs_schedule.run(out=out, now=NOW + timedelta(days=1))
     assert again[0]["films"] == first[0]["films"]
     assert again[0]["out_of_stock"] == [lost]

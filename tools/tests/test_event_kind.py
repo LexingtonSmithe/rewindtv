@@ -7,12 +7,14 @@ import pytest
 
 from rewind.config import ROOT
 from rewind.library import kinds, matches_report, missing_report, select, site_catalogue
+from rewind.library.catalogue import titles as catalogue_titles
 from rewind.library.copies import copies as build_copies
 from rewind.library.layout import programme_names
 from rewind.library.profile_v2 import read as read_profile
 from rewind.library.steps.tag import completeness
 from rewind.services import schedule
-from rewind.store import bridge
+from rewind.store.archive import catalogue_files
+from rewind.store.copies import placements
 
 LABELS = {
     "genres": [{"name": "Sport", "role": "genre", "source": "hand-link"}],
@@ -44,9 +46,9 @@ def world_cup(f2, labels=LABELS):
 
 
 def loaded():
-    items = bridge.legacy_items()
-    titles = bridge.legacy_titles(completeness=completeness)
-    copies = build_copies(bridge.legacy_matches(), {t.get("key", t["id"]): t for t in items})
+    items = catalogue_files()
+    titles = catalogue_titles(completeness=completeness)
+    copies = build_copies(placements(), {t.get("key", t["id"]): t for t in items})
     return items, titles, copies
 
 
@@ -109,9 +111,9 @@ def test_a_tape_naming_an_event_names_a_programme():
     assert "1998 fifa world cup" in programme_names([event_title(), {"kind": "film", "name": "Hook"}])
 
 
-# ---------- from the store: bridge, plan, layout, the site, the reports ----------
+# ---------- from the store: the catalogue reads, plan, layout, the site, the reports ----------
 
-def test_bridge_loads_an_event_with_its_labels_seasons_and_measures(f2):
+def test_the_catalogue_reads_an_event_with_its_labels_seasons_and_measures(f2):
     world_cup(f2)
     t = next(t for t in loaded()[1] if t["key"] == KEY)
     assert (t["kind"], t["first_shown_on"], t["format"], t["genres"]) == ("event", "ITV", "series", ["Sport"])
@@ -166,6 +168,6 @@ def test_the_listing_reports_leave_an_event_out_and_still_write(f2, tmp_path):
     assert "1998 FIFA World Cup" not in missing_report.names(titles)
     missing_report.write_report(titles, tmp_path / "missing.md")
     assert "1998 FIFA World Cup" not in (tmp_path / "missing.md").read_text(encoding="utf-8")
-    matches_report.write_report({i.get("key", i["id"]): i for i in items}, titles, bridge.legacy_matches(),
+    matches_report.write_report({i.get("key", i["id"]): i for i in items}, titles, placements(),
                                 tmp_path / "matches.md")
     assert "1998 FIFA World Cup" not in (tmp_path / "matches.md").read_text(encoding="utf-8")

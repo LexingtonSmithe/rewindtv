@@ -42,8 +42,7 @@ The layout (foundations R3): services import the library and the store, never ea
 store; only cli imports services.
     config      paths, where the database is, the user agent, load_json
     store/      the database: connect, the schema and its migrations, the lock, one owner per table, the import
-                from the pre-overhaul database; store/bridge.py rebuilds the legacy shapes for schedule, site and
-                data-reports until they read the owners directly
+                from the pre-overhaul database
     library/    no commands: what the services share
         sources/    archive.org (archive), TVmaze (tvmaze), TMDB (tmdb), Wikipedia (wikipedia), and how the
                     listings are asked and cached (fetch)

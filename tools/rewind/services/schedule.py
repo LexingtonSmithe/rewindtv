@@ -10,14 +10,16 @@ from collections import Counter
 from datetime import datetime, timezone
 
 from ..config import DATABASE, ROOT, SCHEDULES, load_json
-from ..library import plan
+from ..library import catalogue, plan
 from ..library.adverts import COMMERCIAL, FOR_CHILDREN, JUNCTION_REEL, tags  # noqa: F401
 from ..library.copies import copies as build_copies
 from ..library.layout import BREAK_LEN, JUNCTION_LEN, NEWS_HOURS, NEWS_REPEAT, break_reels, cut_reels, might_suit, no_watershed  # noqa: F401
 from ..library.profiles import all_profile_ids, read_profile
 from ..library.steps.tag import completeness
 from ..library.tags import AFTER_WATERSHED, ANY_TIME, PART_RULES, TAPE_PART_RULES
-from ..store import bridge, title_values
+from ..store import archive, title_values
+from ..store import copies as copy_store
+from ..store import loudness as loudness_store
 
 FILM_GAP = 16 * 3600      # a film starts every 16 hours or so: at least one a day, never more than two
 SCHEDULE_FIELDS = ("id", "title", "file", "duration", "description", "timing", "chapters", "date", "region")
@@ -163,18 +165,18 @@ def schedule_all(seed=1997, only=None, profile=None, film_seed=None):
     if film_seed is None:
         film_seed = random.SystemRandom().randrange(2 ** 31)
     print(f"Films shuffled with --film-seed {film_seed}", file=sys.stderr)
-    cat = {"items": bridge.legacy_items()}
+    cat = {"items": archive.catalogue_files()}
     if not cat["items"]:
         sys.exit(f"No archive.org uploads in the database ({DATABASE.path}): nothing to schedule. Run "
                  "`python -I tools/catalogue.py request` on a list, or point REWIND_DATABASE at the catalogue.")
-    titles = with_owner_flags(bridge.legacy_titles(completeness=completeness))
+    titles = with_owner_flags(catalogue.titles(completeness=completeness))
     if not titles:
         sys.exit(f"No titles in the database ({DATABASE.path}): nothing to schedule. Run "
                  "`python -I tools/catalogue.py request` on a list (it tags what it adds) first.")
     cat["updated"] = last_updated(cat["items"], titles)
     items_by_key = {t.get("key", t["id"]): t for t in cat["items"]}
-    copies = build_copies(bridge.legacy_matches(), items_by_key)
-    loudness = bridge.legacy_loudness()   # "id/file" -> LUFS
+    copies = build_copies(copy_store.placements(), items_by_key)
+    loudness = loudness_store.levels_by_path()   # "id/file" -> LUFS
     levels = sorted(v for v in loudness.values() if v is not None)
     # What the player levels each video to
     loudness_target = round(levels[len(levels) // 2] - LOUDNESS_HEADROOM, 1) if levels else None

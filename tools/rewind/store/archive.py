@@ -77,9 +77,9 @@ def item(identifier):
     return dict(zip(keys, row)) if row else None
 
 
-def raw_metadata(identifier):
+def raw_metadata(identifier, conn=None):
     """archive.org's metadata for the upload as fetched, or None."""
-    row = connection().execute("SELECT raw FROM archive_items WHERE identifier = ? AND raw IS NOT NULL",
+    row = (conn or connection()).execute("SELECT raw FROM archive_items WHERE identifier = ? AND raw IS NOT NULL",
                                (identifier,)).fetchone()
     return json.loads(zlib.decompress(row[0])) if row else None
 
@@ -298,3 +298,98 @@ def set_loudness_check(file_key, done):
     with transaction() as conn:
         conn.execute("UPDATE media_files SET loudness_check = ? WHERE id = ?",
                      (int(bool(done)), _need_file(conn, file_key)))
+
+
+# ---------- the catalogue's files, as its readers take them ----------
+
+ARCHIVE = "archive.org"
+COUNTRY_BACK = {"GB": "uk", "US": "us"}   # adverts' countries, lower-case as the readers expect ("uk")
+
+
+def _set_present(out, key, value):
+    """Set only a known value: a missing one is left out, not written as None."""
+    if value is not None:
+        out[key] = value
+
+
+def catalogue_files(conn=None):
+    """Every file in the current catalogue (one with a live copy, or an advert), and every upload turned away with
+    a reason, as the scheduler, the site, the shop and the reports read them: one dict each, keyed by its `key`
+    (else its identifier). What the crawl-era rows carried and the catalogue now works out is filled in here: an
+    upload's `programme` is the name of the show it's a copy of; `soap`/`news`, that show's Soap/News genre;
+    `special`, the copy was placed as one; a tape's `channel`, where it was recorded; `source`, archive.org."""
+    conn = conn or connection()
+    names = {}
+    for fid, title, genres, how in conn.execute(
+            "SELECT c.media_file_id, t.name, "
+            "(SELECT group_concat(g.name, '|') FROM title_genres tg JOIN genres g ON g.id = tg.genre_id "
+            " WHERE tg.title_id = t.id AND tg.role = 'genre'), m.name "
+            "FROM copies c JOIN titles t ON t.id = c.title_id JOIN title_kinds k ON k.id = t.kind_id "
+            "JOIN match_methods m ON m.id = c.method_id WHERE c.replaced_by IS NULL "
+            "ORDER BY k.name != 'show', c.id"):   # a show's name first; else whatever it's a copy of (a film)
+        names.setdefault(fid, (title, set((genres or "").split("|")), how))
+    out = []
+    for row in conn.execute(
+            "SELECT f.id, f.key, f.file_name, f.title, f.year, k.name, f.duration, f.chapters, tm.name, n.name, "
+            "f.playable, f.checked_at, f.fail_count, f.nsfw, a.identifier, a.description, a.date, a.region, "
+            "a.added_at, rc.name, ac.name, r.name, co.name, f.broken, a.title "
+            "FROM media_files f JOIN archive_items a ON a.id = f.item_id JOIN media_kinds k ON k.id = f.kind_id "
+            "LEFT JOIN timings tm ON tm.id = f.timing_id LEFT JOIN nudity_levels n ON n.id = f.nudity_id "
+            "LEFT JOIN recording_channels rc ON rc.id = a.recorded_from_id "
+            "LEFT JOIN adverts ad ON ad.media_file_id = f.id "
+            "LEFT JOIN advert_categories ac ON ac.id = ad.category_id LEFT JOIN ratings r ON r.id = ad.age_rating_id "
+            "LEFT JOIN countries co ON co.id = ad.country_id "
+            # Only files still in the current catalogue: one with a live copy (not displaced by consolidation),
+            # matching every other live read here. Adverts aren't copies of a title (no copy row), so they're
+            # kept by kind; episode/film/tape files without a live copy are history and left out.
+            "WHERE k.name = 'advert' OR EXISTS "
+            "(SELECT 1 FROM copies c WHERE c.media_file_id = f.id AND c.replaced_by IS NULL)"):
+        (fid, key, file_name, title, year, kind, duration, chapters, timing, nudity, playable, checked, fails, nsfw,
+         identifier, description, date, region, added, recorded, category, age, country, broken, item_title) = row
+        e = {"id": identifier}
+        if key != identifier:
+            e["key"] = key
+        e.update(kind=kind, status="ok", title=title, file=file_name)
+        _set_present(e, "item_title", item_title)   # the archive item's own title (place.item_series)
+        for k, v in (("added", added), ("year", year), ("duration", duration),
+                     ("chapters", json.loads(chapters) if chapters else None), ("timing", timing),
+                     ("nudity", nudity)):
+            _set_present(e, k, v)
+        e["description"] = description   # every accepted file had one (possibly empty)
+        if kind != "film":   # and every one but a film had a date and region, even when not known
+            e["region"], e["date"] = region, date
+        else:
+            _set_present(e, "region", region)
+            _set_present(e, "date", date)
+        if checked is not None or fails:
+            e["checked"], e["fails"] = checked, fails
+        _set_present(e, "playable", None if playable is None else bool(playable))
+        _set_present(e, "broken", broken)   # so the pick (library.copies.usable) drops a broken file, not only availability
+        if nsfw:
+            e["nsfw"] = True
+        if kind == "tape":
+            e["channel"] = recorded
+        if kind == "advert":
+            e.update(category=category, audience="children" if age == "U" else "general",
+                     country=COUNTRY_BACK.get(country, country))
+        if fid in names:
+            programme, genres, how = names[fid]
+            if kind == "episode":
+                e["programme"] = programme
+                if "Soap" in genres:
+                    e["soap"] = True
+                if "News" in genres:
+                    e["news"] = True
+            if how == "special":
+                e["special"] = True
+        e["source"] = ARCHIVE
+        out.append(e)
+    for identifier, title, reason, added, year in conn.execute(
+            "SELECT identifier, title, reason, added_at, year FROM archive_items "
+            "WHERE status = 'rejected' AND reason IS NOT 'not classified'"):
+        e = {"id": identifier, "kind": "rejected", "title": title, "status": "rejected", "reason": reason,
+             "added": added}
+        _set_present(e, "year", year)
+        out.append(e)
+    out.sort(key=lambda e: e.get("key", e["id"]))
+    return out

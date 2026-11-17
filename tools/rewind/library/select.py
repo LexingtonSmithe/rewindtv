@@ -64,7 +64,7 @@ def why_not(title, ch):
     animated either way, the minimum completeness and renown, then the years. Genres use tags.matches, so Sport
     takes Boxing; exclude_genres rules a title out even if genres let it in. first_shown_on, format and
     min_completeness apply to titles with episodes (shows and events, link-request design 11) alone: a film or
-    segment carries none of these (bridge.load_titles only sets them on a show or event), so they must not rule one
+    segment carries none of these (store.titles.catalogue_titles only sets them on a show or event), so they must not rule one
     out — they'd drop every film. An event's first shown on is what the Sport channel filters on (link-request
     R2b.7). `passes_filters` is this being None, so the two can't disagree."""
     if ch["exclude_genres"] and any(genre_matches(title, e) for e in ch["exclude_genres"]):

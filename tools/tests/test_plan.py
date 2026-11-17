@@ -439,7 +439,7 @@ def test_a_show_episode_carries_a_full_panelinfo():
     ch = channel(genres=["Comedy"], films="no")
     show_t = show("Red Dwarf", 2, genres=["Comedy", "Sci-Fi"], summary="<p>Mining ship in deep space.</p>",
                   wikipedia_link="https://en.wikipedia.org/wiki/Red_Dwarf", rating="12", year=1988)
-    # The chosen episodes carry their own title/aired/summary (now surfaced through the widened bridge).
+    # The chosen episodes carry their own title/aired/summary (read by store.titles.catalogue_titles).
     show_t["episodes"][0].update(title="The End", aired="1988-02-15", summary="Lister wakes three million years on.")
     show_t["episodes"][1].update(title="Future Echoes", aired="1988-02-22")   # no episode summary
     copies = {"Red Dwarf": show_copies("Red Dwarf", 2)}

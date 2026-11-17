@@ -131,7 +131,7 @@ def test_only_the_connection_and_the_builders_open_an_f2_file():
 def test_f2_owners_import_only_the_shared_config_and_each_other():
     """Owners may call another owner (a title's copies go with it); they may not reach up into services or the library."""
     reaching_up = re.compile(r"^\s*(?:from\s+(?:\.\.\.|rewind\.)(?!config\b)|import\s+rewind\b)")
-    offenders = [f"{p.name}: {line.strip()}" for p in sorted(F2.glob("*.py")) if p.name not in F2_BUILDERS | {"bridge.py"}
+    offenders = [f"{p.name}: {line.strip()}" for p in sorted(F2.glob("*.py")) if p.name not in F2_BUILDERS
                  for line in p.read_text(encoding="utf-8").splitlines() if reaching_up.match(line)]
     assert offenders == [], "\n".join(offenders)
 

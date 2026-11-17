@@ -22,6 +22,7 @@ import urllib.error
 from datetime import datetime, timezone
 
 from ..config import FUNCTION_REPORTS
+from ..library import catalogue
 from ..library import trailers as rules
 from ..library.progress import say
 from ..library.sources.archive import item_metadata, probe_link
@@ -30,7 +31,7 @@ from ..library.steps.find import find_trailers
 from ..library.steps.link_check import check
 from ..library.steps.resolve import choose_tmdb_film
 from ..library.text import as_list, strip_html
-from ..store import archive, bridge, upload_excludes
+from ..store import archive, upload_excludes
 from ..store import trailers as store
 from ..store.connect import transaction
 from ._run import writing
@@ -83,7 +84,7 @@ def run(years, *, find=find_trailers, metadata=item_metadata, search=tmdb_search
         with writing("trailers"):
             excluded = upload_excludes.reasons()
             held_trailers = store.identifiers()
-            held = {t["tmdb"]: t["rating"] for t in bridge.legacy_titles(kind="film")
+            held = {t["tmdb"]: t["rating"] for t in catalogue.titles(kind="film")
                     if t.get("tmdb") and t.get("rating")}
             for year in years:
                 try:
@@ -181,7 +182,7 @@ def recheck(apply=False, *, search=tmdb_search_movie, details=tmdb_movie, now=No
     stamp = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
     plan = {"kept": [], "changed": [], "removed": [], "unjudged": []}
     with writing("trailers"):
-        held_films = {t["tmdb"]: t["rating"] for t in bridge.legacy_titles(kind="film")
+        held_films = {t["tmdb"]: t["rating"] for t in catalogue.titles(kind="film")
                       if t.get("tmdb") and t.get("rating")}
         by_upload = {}
         for row in store.held():

@@ -30,20 +30,28 @@ A new question is added as its own entry here, not as an option on another. Ever
 import sys
 
 from ..config import USER_REPORTS
-from ..library import change_report, enrichment_report, low_confidence_report, matches_report, missing_report, tag_report
+from ..library import (
+    catalogue,
+    change_report,
+    enrichment_report,
+    low_confidence_report,
+    matches_report,
+    missing_report,
+    tag_report,
+)
 from ..library.steps.tag import completeness
-from ..store import archive, bridge, connect, copies, gaps, titles
+from ..store import archive, connect, copies, gaps, titles
 
 LIST_HEADER = "# Re-feedable list (one name per line, the request-list format). Written with {md}.\n"
 
 
 def _titles():
-    return bridge.legacy_titles(completeness=completeness)
+    return catalogue.titles(completeness=completeness)
 
 
 def _matches(out, **options):
-    items = {t.get("key", t["id"]): t for t in bridge.legacy_items()}
-    return matches_report.write_report(items, _titles(), bridge.legacy_matches(), out)
+    items = catalogue.files_by_key()
+    return matches_report.write_report(items, _titles(), copies.placements(), out)
 
 
 def _tags(out, **options):

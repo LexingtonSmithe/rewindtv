@@ -8,7 +8,7 @@ The import's copies have no `family` (D9): their `marker` check is left out, as 
 """
 import collections
 
-from ...store import archive, bridge, copies
+from ...store import archive, copies
 from ...store import titles as store_titles
 from ..language import detect
 from ..text import name_key
@@ -31,7 +31,7 @@ def language_answers(conn):
         items[identifier] = (title, description)
     meta_field = {}   # identifier -> archive.org's `language` field, when the raw metadata holds one
     for (identifier,) in conn.execute("SELECT identifier FROM archive_items WHERE raw IS NOT NULL"):
-        meta = bridge.archive_meta(conn, identifier) or {}
+        meta = archive.raw_metadata(identifier, conn) or {}
         field = (meta.get("metadata") or {}).get("language") if isinstance(meta, dict) else None
         if field:
             meta_field[identifier] = field
@@ -82,7 +82,7 @@ def check_rows(conn):
     No family (D9): the `marker` check is left out."""
     rows = copies.without_checks(conn)
     titles = store_titles.titles_on(conn, {title_key for _, title_key, *_ in rows})
-    entries = {e.get("key", e["id"]): e for e in bridge.load_items(conn)}
+    entries = {e.get("key", e["id"]): e for e in archive.catalogue_files(conn)}
     if archive._has_language_column(conn):
         languages = {(identifier, file_name): language for identifier, file_name, language in conn.execute(
             "SELECT a.identifier, f.file_name, f.language FROM media_files f "

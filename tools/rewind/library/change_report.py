@@ -25,13 +25,16 @@ def legacy_pick(cs):
 
 
 def _catalogue(conn):
-    """The flat items, tagged titles and copies on a connection, as the schedule builds them (bridge's legacy
-    shapes). Works on a raw connection to either database."""
-    from ..store import bridge
-    items = bridge.load_items(conn)
-    titles = bridge.load_titles(conn, completeness=completeness, items={i.get("key", i["id"]): i for i in items})
+    """The flat items, tagged titles and copies on a connection, as the schedule builds them (the catalogue
+    reads). Works on a raw connection to either database."""
+    from ..store import archive
+    from ..store import copies as copy_store
+    from . import catalogue
+    items = archive.catalogue_files(conn)
     items_by_key = {i.get("key", i["id"]): i for i in items}
-    copies = build_copies(bridge.load_matches(conn), items_by_key)
+    placements = copy_store.placements(conn)
+    titles = catalogue.titles(completeness=completeness, files=items_by_key, placements=placements, conn=conn)
+    copies = build_copies(placements, items_by_key)
     return {"items": items, "items_by_key": items_by_key}, titles, copies
 
 

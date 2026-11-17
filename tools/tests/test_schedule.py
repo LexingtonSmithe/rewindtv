@@ -113,10 +113,13 @@ def test_a_catalogue_with_displaced_copies_builds_its_stats_without_a_keyerror(f
     file flowed through load_items with no `programme`. With the live-copy filter it never reaches the stats, and
     the guarded comprehension couldn't crash on it anyway. Drive the stats build (empty channel list) over a
     catalogue that has a displaced episode copy."""
+    from rewind.library.catalogue import titles as catalogue_titles
     from rewind.library.steps.tag import completeness
     from rewind.services import schedule
-    from rewind.store import bridge, connect
+    from rewind.store import connect
     from rewind.store import copies as store_copies
+    from rewind.store.archive import catalogue_files
+    from rewind.store.copies import placements
 
     f2.show(episodes=[(1, 1)])
     keep = f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=())
@@ -125,10 +128,10 @@ def test_a_catalogue_with_displaced_copies_builds_its_stats_without_a_keyerror(f
         store_copies.displace_extras(conn, keep, [spare])
 
     monkeypatch.setattr(schedule, "SCHEDULES", tmp_path / "schedules")
-    items = bridge.legacy_items()
-    titles = bridge.legacy_titles(completeness=completeness)
+    items = catalogue_files()
+    titles = catalogue_titles(completeness=completeness)
     cat = {"items": items, "updated": None}
-    copies = build_copies(bridge.legacy_matches(), {t.get("key", t["id"]): t for t in items})
+    copies = build_copies(placements(), {t.get("key", t["id"]): t for t in items})
     settings = {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3, "min_film_gap": 6, "max_loop_days": 365,
                 "double_bills": 0.0}
     folder = schedule.profile_folder("preset_0")
@@ -144,18 +147,20 @@ def test_schedule_writes_a_build_stamp_that_changes_on_a_rebuild(f2, tmp_path, m
     the web client reads to wipe a preset's stale favourites."""
     import json
 
+    from rewind.library.catalogue import titles as catalogue_titles
     from rewind.library.steps.tag import completeness
     from rewind.services import schedule
-    from rewind.store import bridge
+    from rewind.store.archive import catalogue_files
+    from rewind.store.copies import placements
 
     f2.show(episodes=[(1, 1)])
     f2.place("tvmaze:1", f2.file("a", "a.mp4"), 1, 1, checks=())
 
     monkeypatch.setattr(schedule, "SCHEDULES", tmp_path / "schedules")
-    items = bridge.legacy_items()
-    titles = bridge.legacy_titles(completeness=completeness)
+    items = catalogue_files()
+    titles = catalogue_titles(completeness=completeness)
     cat = {"items": items, "updated": "2026-01-01"}
-    copies = build_copies(bridge.legacy_matches(), {t.get("key", t["id"]): t for t in items})
+    copies = build_copies(placements(), {t.get("key", t["id"]): t for t in items})
     settings = {"max_share": 0.06, "max_per_day": 4, "repeat_gap": 3, "min_film_gap": 6, "max_loop_days": 365,
                 "double_bills": 0.0}
     folder = schedule.profile_folder("preset_0")
