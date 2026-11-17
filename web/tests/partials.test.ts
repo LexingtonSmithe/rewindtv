@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brand, fillPartials, markCurrent, type Partials } from '../build/partials';
+import { brand, fillPartials, markCurrent, presetsOff, type Partials } from '../build/partials';
 
 const partials: Partials = {
   head: '<link rel="icon" />\n',
@@ -84,5 +84,28 @@ describe('brand', () => {
 
   it('is REWIND TV everywhere else', () => {
     for (const page of ['index.html', 'guide.html', 'catalogue.html']) expect(brand(header, page)).toBe(header);
+  });
+});
+
+describe('presetsOff', () => {
+  const header =
+    '<nav><a href="index.html">TV</a><a href="video.html">Video</a>' +
+    '<details class="menu"><summary>Teletext</summary><div class="menu-items">' +
+    '<a href="guide.html">TV Guide</a><a href="catalogue.html">Catalogue</a><a href="about.html">About</a></div></details>' +
+    '<details class="menu" id="profileMenu"><summary>Classic</summary></details></nav>';
+  const off = '<details class="menu off" id="profileMenu" aria-disabled="true">';
+
+  it('leaves presets on for the TV and the Teletext pages (a title page counts as the catalogue)', () => {
+    for (const page of ['index.html', 'guide.html', 'catalogue.html', 'title.html', 'about.html'])
+      expect(presetsOff(header, page)).toBe(header);
+  });
+
+  it("turns them off on the video shop's pages and on any tab added later", () => {
+    for (const page of ['video.html', 'vhs.html', 'radio.html']) expect(presetsOff(header, page)).toContain(off);
+  });
+
+  it('gives a page put in the Teletext menu its presets', () => {
+    const more = header.replace('</div></details>', '<a href="radio.html">Radio</a></div></details>');
+    expect(presetsOff(more, 'radio.html')).toBe(more);
   });
 });

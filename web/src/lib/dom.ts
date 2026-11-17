@@ -144,10 +144,16 @@ export function headerMenu(): void {
   if (menu) {
     const now = currentProfile();
     const summary = menu.querySelector('summary');
+    // Off on the video shop's pages (build/partials presetsOff): it shows the preset but won't open
+    const off = menu.getAttribute('aria-disabled') === 'true';
     if (summary) {
       summary.textContent = now.name;
-      summary.title = `Schedule: ${now.name}. Choose another`;
-      summary.setAttribute('aria-label', `Schedule: ${now.name}. Choose another schedule`);
+      summary.title = off ? `Schedule: ${now.name}. Change it from the TV` : `Schedule: ${now.name}. Choose another`;
+      summary.setAttribute(
+        'aria-label',
+        off ? `Schedule: ${now.name}. Not used here` : `Schedule: ${now.name}. Choose another schedule`,
+      );
+      if (off) summary.addEventListener('click', (e) => e.preventDefault());
     }
     menu.querySelector('.menu-items')?.replaceChildren(
       ...PROFILES.map((p) => {

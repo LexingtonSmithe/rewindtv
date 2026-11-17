@@ -35,6 +35,23 @@ export function brand(header: string, page: string): string {
   return header.replace(/(<a class="logo" href=")index\.html(">.*?)REWIND TV(<\/a>)/, '$1video.html$2REWIND VIDEO$3');
 }
 
+/**
+ * The preset menu, off on every page but the TV's and the Teletext menu's (owner, 17 Nov 2026): presets choose the TV's
+ * schedules, and other tabs (the video shop and the VCR) don't use them. It still shows the preset, dimmed, and won't
+ * open (lib/dom headerMenu).
+ */
+export function presetsOff(header: string, page: string): string {
+  // On for the TV and the Teletext menu's pages only, read from the header itself, so a tab added later starts with
+  // presets off, and a page put in the Teletext menu gets them (owner, 17 Nov 2026).
+  const href = PAGE_OF[page] ?? page;
+  const teletext = /<summary>Teletext<\/summary>([\s\S]*?)<\/details>/.exec(header)?.[1] ?? '';
+  if (href === 'index.html' || teletext.includes(`href="${href}"`)) return header;
+  return header.replace(
+    '<details class="menu" id="profileMenu">',
+    '<details class="menu off" id="profileMenu" aria-disabled="true">',
+  );
+}
+
 /** Puts the shared parts into one page. Every page must carry each marker exactly once. */
 export function fillPartials(html: string, page: string, partials: Partials): string {
   for (const part of PARTS) {
@@ -44,7 +61,7 @@ export function fillPartials(html: string, page: string, partials: Partials): st
   return html.replace(MARKER, (_marker, by: string, name: string) => {
     if (!(PARTS as readonly string[]).includes(name)) throw new Error(`${page}: no partial called ${name}`);
     const part = name as Part;
-    const text = part === 'header' ? brand(markCurrent(partials.header, page), page) : partials[part];
+    const text = part === 'header' ? presetsOff(brand(markCurrent(partials.header, page), page), page) : partials[part];
     return indent(text, by);
   });
 }

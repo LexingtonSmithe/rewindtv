@@ -221,6 +221,9 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   page at build time and by the dev server (`build/partials.ts`, wired in `vite.config.ts`; the `<!-- rewind:head -->` / `header` / `footer` markers;
   pages are listed in `build/pages.ts`). The header is sticky everywhere and marks the current page
   (`aria-current="page"`, from the file name, no script). A new page needs its markers and a line in `pages.ts`.
+  **The preset menu is on only for the TV and the Teletext menu's pages** (`build/partials.presetsOff`, read from the
+  header itself): elsewhere (the video shop, the VCR, any tab added later) it shows the preset dimmed and won't open
+  (`aria-disabled`, `.menu.off`). Putting a page in the Teletext menu is what gives it presets (owner, 17 Nov 2026).
 - **Teletext page numbers** (`lib/teletext.ts`, installed by `headerMenu` on every page): type a page's three digits
   to go there (`PAGES`: 100 and 301 the TV, 303 guide, 304 catalogue, 200 Stats, 400 Customise, 500 Games, 196–199
   About's sections, `about.html#p197`…); on the TV, where digits change channel, press **T** first. A box top right

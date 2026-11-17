@@ -370,6 +370,17 @@ footer a {
 .menu[open] summary {
   background: var(--button-hover);
 }
+/* The preset menu on the video shop's pages: the preset shown, dimmed, not to be opened (build/partials presetsOff) */
+.menu.off summary {
+  opacity: 0.45;
+  cursor: default;
+}
+.menu.off summary:hover {
+  background: var(--button-bg);
+}
+.menu.off summary::after {
+  content: '';
+}
 /* The list drops straight down from the button, as wide as it, in the same lettering */
 .menu-items {
   position: absolute;
