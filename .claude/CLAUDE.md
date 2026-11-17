@@ -203,6 +203,10 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   star favourites **that episode**, `chapterEpKey`). The scheduler writes a build stamp (`built`) into each preset's
   schedule files; a new `schedule` run changes it and the page wipes that preset's favourites (`ensureFreshFavs`), as
   they key onto a loop that's gone.
+- **The TV on its device** (`tv/device.ts`, 17 Nov 2026): once tuned in, the tab's title says what's on ("▶ 3 ·
+  Bergerac · Rewind TV"); the Media Session puts the programme and channel in the system's media controls, where next
+  and previous track change channel and pause/play mute and unmute (live TV can't pause); and a screen Wake Lock keeps a
+  phone awake, taken again whenever the tab comes back into view. Each does nothing where a browser lacks it.
 - **Following favourites** (`tv/main.ts` `followFavourites`): if what's on isn't a favourite and a favourite begins on
   another channel, the TV changes to it; if what's on is a favourite, it stays. On load or a profile change it moves to
   a favourite on air now (`moveToOnAirFavourite`).
@@ -228,6 +232,10 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   Marooned" (a film "Film · 1964 · PG"; a tape's programme, its upload label) with the rating in the hover title, and
   its details box adds a facts line and **Also on**, the next two airings of the same show or film in the coming week.
   A programme cut from an off-air tape has no `info`: its label, summary "via Wikipedia" or "From: <tape>".
+- **The catalogue's view is in its address** (`catalogue/address.ts`): search, type, completeness floor, letter, sort and
+  the two toggles, only what differs from the defaults (`?q=dwarf&type=show&letter=R`), kept up to date with
+  `replaceState`, so Back from a title's page returns to the same list and a filtered list can be linked to. Anything
+  unknown in an address is ignored.
 - **Stats** (`stats.html`, P200, Teletext menu): the current preset's numbers from `<id>_stats.json` (tiles, a table
   per channel, the biggest shows), reloaded with the preset. About keeps prose only, and its "How the schedule works"
   names no preset or channel number.

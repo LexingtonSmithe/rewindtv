@@ -6,6 +6,7 @@ import { byId, headerMenu, settings, startClock } from '../lib/dom';
 import { currentProfile, fetchBuildStamp } from '../lib/profile';
 import { CHANNELS, type ChannelNumber, type Schedule, isChannel, loadSchedule, nowSec } from '../lib/schedule';
 import { chapterEpKey, ensureFreshFavs, isFav, titleKeyOf } from '../lib/stars';
+import { bindMediaKeys, keepScreenAwake, showOnDevice } from './device';
 import { type Airing, favouriteOnAir, followWhileWatching } from './follow';
 import { MiniGuide } from './miniGuide';
 import { Captions, NowPanel } from './now';
@@ -67,6 +68,7 @@ function tuneIn(): void {
   byId('tunein').classList.add('hidden');
   screen.powerOn();
   player.tune();
+  keepScreenAwake();
 }
 
 // ---------- channels ----------
@@ -191,10 +193,23 @@ document.addEventListener('keydown', (e) => {
 
 startClock();
 headerMenu();
+bindMediaKeys({
+  step: (by) => (tuneIn(), stepChannel(by)),
+  muted: () => volume.muted,
+  setMuted: (on) => {
+    if (volume.muted !== on) volume.toggleMute();
+  },
+});
 // Stale favourites (from before the loop was rebuilt) are wiped first, so they never move the TV.
 const favsChecked = ensureFreshFavs(presetId, fetchBuildStamp);
 setInterval(() => {
   followFavourites();
+  showOnDevice(
+    player.tunedIn,
+    channel,
+    schedules.get(channel)?.name ?? `Channel ${channel}`,
+    onAirTitle(channel, nowSec()),
+  );
   if (!player.current) return;
   nowPanel.update(player.current); // moves on to the next chapter as it starts
   report.update(tvTarget(player.current));

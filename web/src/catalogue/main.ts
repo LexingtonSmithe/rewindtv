@@ -19,6 +19,7 @@ import {
   titlesUrl,
 } from '../lib/titles';
 import { type Totals, totalTiles } from '../lib/tiles';
+import { LEAST, LETTERS, type SortKey, fromQuery, toQuery } from './address';
 import { type Entry, type Filter, favKeyOf, passesFilters } from './filters';
 
 /** One line of a profile's listings.json: what its channels show (its own kinds: show, news, film, tape, reel) */
@@ -28,8 +29,6 @@ interface ListingEntry {
   kind: string;
   channels: number[];
 }
-type SortKey = 'name' | 'type' | 'tags' | 'year' | 'completeness' | 'favourite' | 'next';
-
 const FILTERS: [Filter, string][] = [
   ['all', 'All'],
   ['show', 'Shows'],
@@ -38,25 +37,10 @@ const FILTERS: [Filter, string][] = [
   ['segment', 'Segments'],
 ];
 const TYPE_ORDER: TitleType[] = ['show', 'film', 'event', 'segment'];
-const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0–9'];
 const PER_PAGE = 150; // longer than this, and the list is split into a tab per letter
 
-/** "Exclude below X% completeness": X (no limit), then 10% to 90% */
-const LEAST = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90];
-
-const state = {
-  search: '',
-  type: 'all' as Filter,
-  /** Anything less complete than this (per cent) is left out; 0: nothing is */
-  least: 0,
-  letter: 'A',
-  sort: 'name' as SortKey,
-  desc: false,
-  /** Show only titles this preset schedules (has channels) */
-  inPreset: false,
-  /** Show only favourited titles */
-  favsOnly: false,
-};
+/** The view: from the address (Back from a title's page, or a link), else the defaults. */
+const state = fromQuery(location.search);
 const presetId = currentProfile().id;
 let entries: Entry[] = [];
 
@@ -140,11 +124,19 @@ function render(): void {
     `${matches.length.toLocaleString('en-GB')} of ${entries.length.toLocaleString('en-GB')}` +
     (tabbed ? ` · showing ${shown.length} under ${state.letter}` : '');
   byId('typeHead').hidden = !showType();
+  keepInAddress();
   byId('rows').replaceChildren(...shown.map(row));
   document.querySelectorAll<HTMLElement>('th[data-sort]').forEach((th) => {
     const on = th.dataset.sort === state.sort;
     th.setAttribute('aria-sort', on ? (state.desc ? 'descending' : 'ascending') : 'none');
   });
+}
+
+/** The view in the address, replaced not pushed: Back leaves the catalogue, and comes back to this view. */
+function keepInAddress(): void {
+  const query = toQuery(state);
+  const want = query ? `?${query}` : location.pathname;
+  if ((query ? `?${query}` : '') !== location.search) history.replaceState(null, '', want);
 }
 
 function row(e: Entry): HTMLTableRowElement {
@@ -198,16 +190,19 @@ function controls(): void {
       return o;
     }),
   );
+  least.value = String(state.least);
   least.addEventListener('change', () => {
     state.least = Number(least.value) || 0;
     render();
   });
+  byId<HTMLInputElement>('search').value = state.search;
   byId<HTMLInputElement>('search').addEventListener('input', (ev) => {
     state.search = (ev.target as HTMLInputElement).value;
     render();
   });
   const toggle = (id: 'inPreset' | 'favsOnly') => {
     const b = byId<HTMLButtonElement>(id);
+    b.setAttribute('aria-pressed', String(state[id]));
     b.addEventListener('click', () => {
       state[id] = !state[id];
       b.setAttribute('aria-pressed', String(state[id]));
