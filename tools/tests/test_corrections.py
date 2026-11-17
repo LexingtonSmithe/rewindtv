@@ -1,6 +1,6 @@
 """Hand data in one place (foundations R6): the content hand lists in catalogue/lists/, each read through a loader
-that checks it and names the file and entry when it's wrong. (The corrections files have moved into the database:
-test_upload_excludes, test_title_values_import.)"""
+that checks it and names the file and entry when it's wrong. (The corrections files moved into the database long ago:
+title_values and upload_excludes.)"""
 import json
 
 import pytest

@@ -1,6 +1,6 @@
 """Schema migrations (foundations R1): the only way the database's shape changes once it exists.
 
-Migration 1 is the schema itself (store.schema), built only by `import-legacy` into a new file. Every later change is
+Migration 1 is the schema itself (store.schema), built only into a new file by `schema.open_new`. Every later change is
 a numbered migration here, run once, in its own transaction, recorded in `schema_migrations`. A database behind the
 code refuses to open (store.connect raises SchemaBehind) until `migrate-schema` brings it up to date, after a
 backup. A migration that changes stored data runs only once the owner has seen its plan (`migrate-schema --plan`,
@@ -10,17 +10,13 @@ Nothing is ever dropped when a database is opened.
 """
 import json
 import os
-import re
 import socket
 import sqlite3
 import sys
-import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-
-from .views import statements as view_statements
 
 RECORD = """
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -49,12 +45,13 @@ class Migration:
     apply: Callable[[sqlite3.Connection], None] | None = None
     changes_data: bool = False   # True: a correction, run only with --yes after its plan has been seen
     plan: Callable[[sqlite3.Connection], str] | None = None   # counts and a before/after sample, for --plan
+    retired: bool = False   # a correction whose code is gone (17 Nov 2026): every database still kept is past it
     # A data-changing migration whose evidence lives in the library (which the store can't import) leaves `apply` and
     # `plan` None: the service supplies them as a hook, {number: (apply(conn), plan(conn))}, at migrate_schema().
 
 
 def _built_new(conn):
-    raise CannotMigrate("migration 1 is the schema itself: it's only built new, by `import-legacy`")
+    raise CannotMigrate("migration 1 is the schema itself: it's only built new, by `schema.open_new`")
 
 
 def _sibling_method(conn):
@@ -153,52 +150,6 @@ def _link_requests(conn):
         outcome  TEXT NOT NULL CHECK (outcome IN ('added', 'held'))
     ) STRICT""")
     conn.execute("CREATE INDEX owner_requests_by_title ON owner_requests (title_id)")
-
-
-# ---------- migration 7: seed wikipedia_link from programmes.json (enrichment-display R5.3) ----------
-# A one-off, confirmed correction, and the ONLY reader of the legacy file for this. It fills titles.wikipedia_link
-# (the column added by migration 4) where it is NULL, matching a title's name to an entry's by name_key. It runs
-# last, after the schema columns and the other back-fills. Shows the file does not match, and every film, get their
-# link later from `enrich`. Nothing ongoing reads programmes.json for links.
-
-def _name_key(name):
-    """How names are compared, folded here so the store reaches nothing above it (it mirrors library.text.name_key:
-    accents and apostrophes dropped, case and punctuation folded). A one-off correction's own small helper."""
-    folded = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode()
-    folded = re.sub(r"['\u2019\u2018`]", "", folded)
-    return re.sub(r"[^a-z0-9]+", " ", folded.lower().replace("&", "and")).strip()
-
-
-def legacy_programmes():
-    """Where the retired popular-programme list was (retire-programmes-json R5): read only by migrations 7 and 11, and
-    gone now, so on a database that still needs them they find nothing and do nothing (R5.2)."""
-    from ..config import ROOT
-    return ROOT / "catalogue" / "programmes.json"
-
-
-def _programme_links():
-    """`{name_key: link}` from the legacy catalogue/programmes.json: the last entry wins if two fold to one name.
-    Reads the file once, here only; {} once it has gone."""
-    from ..config import load_json
-    return {_name_key(p["name"]): p["link"] for p in load_json(legacy_programmes(), [])
-            if p.get("name") and p.get("link")}
-
-
-def _link_matches(conn):
-    """The titles whose `wikipedia_link` is NULL and whose name matches a programmes.json entry: `[(id, name, link)]`.
-    Done in code because the match folds accents and punctuation, which SQL can't do."""
-    links = _programme_links()
-    out = []
-    for tid, name in conn.execute("SELECT id, name FROM titles WHERE wikipedia_link IS NULL"):
-        link = links.get(_name_key(name))
-        if link:
-            out.append((tid, name, link))
-    return out
-
-
-def _seed_links(conn):
-    for tid, _name, link in _link_matches(conn):
-        conn.execute("UPDATE titles SET wikipedia_link = ? WHERE id = ?", (link, tid))
 
 
 def _run_locks(conn):
@@ -309,150 +260,6 @@ def _after_watershed(conn):
 def _item_source(conn):
     """item-links R3.2: a whole archive.org item added from the Titles page is recorded as a request `via` item."""
     conn.execute("INSERT OR IGNORE INTO request_sources (name, sort) VALUES ('item', 3)")
-
-
-def _seed_links_plan(conn):
-    if "wikipedia_link" not in {r[1] for r in conn.execute("PRAGMA table_info(titles)")}:
-        # Shown before migration 4 (which adds the column) has run: it will add it empty, then this fills it.
-        n = len(_programme_links())
-        return (f"After migration 4 adds titles.wikipedia_link (empty), this would fill it from catalogue/"
-                f"programmes.json ({n} entries) for every title whose folded name matches one. Only NULL links are "
-                "filled; reversible by clearing wikipedia_link for the filled titles. Run with --yes to see the exact "
-                "counts and a sample (the column must exist first).")
-    if not _programme_links():
-        return "catalogue/programmes.json is gone: nothing to seed (the migration records itself and stops)."
-    matches = _link_matches(conn)
-    empty = conn.execute("SELECT COUNT(*) FROM titles WHERE wikipedia_link IS NULL").fetchone()[0]
-    lines = [f"{len(matches)} titles would get a Wikipedia link from catalogue/programmes.json (of {empty} with none; "
-             f"{len(_programme_links())} entries in the file). Only NULL links are filled; nothing already set is "
-             "touched. Reversible: clear wikipedia_link for these titles.",
-             "", "A sample of what would be filled (before: NULL):"]
-    for _tid, name, link in matches[:8]:
-        lines.append(f"  {name}  ->  {link}")
-    unmatched = empty - len(matches)
-    lines.append(f"\n{unmatched} titles with no link would match nothing in the file (they get theirs from `enrich`).")
-    return "\n".join(lines)
-
-
-# ---------- migration 12: three shows given the wrong programme's list entry (retire-programmes-json proposal A) ----------
-# The retired list named Trust, Finders Keepers and Space Cadets twice each. Readers always took a name's later entry,
-# so migration 11 did too, but for these three that entry is a different programme from the show. This puts the
-# fitting entry on each, its values copied from the retired file (`git show d70da58:catalogue/programmes.json`).
-# Targeted: a row changes only if the show holds exactly the wrong entry (by its years), so it is idempotent and
-# never touches a row anyone has changed since. Confirmed by the owner, 5 Nov 2026.
-
-_FITTING_ENTRIES = {
-    # title key: (the wrong entry's start year, the fitting entry)
-    "tvmaze:19741": (1999, {
-        "channel": "BBC One", "kids": 0, "views": 1646, "page": "Trust (British TV series)", "start": 2003, "end": 2003,
-        "summary": "Trust is a British television legal drama, produced, written and created by Simon Block, and "
-                   "broadcast on BBC One from 9 January until 13 February 2003. The series starred Robson Green, with "
-                   "Sarah Parish, Neil Stuke, Chiwetel Ejiofor, Eva Birthistle and Ian McShane. Only one series was "
-                   "made before the programme was decommissioned by the BBC…"}),
-    "tvmaze:23773": (1981, {
-        "channel": "ITV", "kids": 1, "views": 1787, "page": "Finders Keepers (1991 game show)", "start": 1991,
-        "end": 1996,
-        "summary": "Finders Keepers is a British children's game show based on the original American format of the same "
-                   "name. It was originally broadcast on ITV between 12 April 1991 and 6 August 1996, hosted by Neil "
-                   "Buchanan. It was then revived from 6 January to 14 April 2006, hosted by Jeff Brazier."}),
-    "tvmaze:24945": (1997, {
-        "channel": "Channel 4", "kids": 0, "views": 2485, "page": "Space Cadets (TV series)", "start": 2005,
-        "end": 2005,
-        "summary": "Space Cadets is a British television programme made by Zeppotron (a division of Endemol UK) for "
-                   "Channel 4. Presented by Johnny Vaughan, it was aired across ten consecutive nights from 7 to 16 "
-                   "December 2005…"}),
-}
-
-
-def _wrong_entries(conn):
-    """The shows of _FITTING_ENTRIES that still hold the wrong entry: [(title_id, key, name, held, fitting)]. None
-    where there is no wikipedia_entries table (a file recorded past migration 10 without it: nothing to correct)."""
-    out = []
-    if "wikipedia_entries" not in tables(conn):
-        return out
-    for key, (wrong_start, fitting) in _FITTING_ENTRIES.items():
-        row = conn.execute("SELECT w.title_id, t.name, w.channel, w.start_year, w.end_year, w.views FROM "
-                           "wikipedia_entries w JOIN titles t ON t.id = w.title_id WHERE t.key = ? AND w.start_year = ?",
-                           (key, wrong_start)).fetchone()
-        if row:
-            out.append((row[0], key, row[1], row[2:], fitting))
-    return out
-
-
-def _fit_entries(conn):
-    stamp = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
-    for tid, _key, _name, _held, e in _wrong_entries(conn):
-        conn.execute("UPDATE wikipedia_entries SET channel = ?, kids = ?, views = ?, page = ?, summary = ?, "
-                     "start_year = ?, end_year = ?, seeded_at = ? WHERE title_id = ?",
-                     (e["channel"], e["kids"], e["views"], e["page"], e["summary"], e["start"], e["end"], stamp, tid))
-
-
-def _fit_entries_plan(conn):
-    if "wikipedia_entries" not in tables(conn):
-        return "After migration 10 adds wikipedia_entries and 11 fills it, this corrects up to 3 shows' entries."
-    found = _wrong_entries(conn)
-    lines = [f"{len(found)} of 3 shows hold another programme's list entry and would get the fitting one (only the "
-             "wikipedia_entries row changes; retag them afterwards to carry it into their labels):"]
-    for _tid, key, name, (channel, start, end, views), e in found:
-        lines.append(f"  {name} ({key}): {channel} {start}-{end}, {views} views  ->  {e['channel']} "
-                     f"{e['start']}-{e['end']}, {e['views']} views")
-    return "\n".join(lines)
-
-
-# ---------- migration 14: the views rebuilt from the schema ----------
-# A view keeps the SQL it was created with. `usable_copies` on a database built before migration 9 has no
-# `c.wrong_reason IS NULL`, so every view over it (episode_availability, title_availability, season_figures) counted
-# copies marked wrong as usable, while the Python pick left them out. Dropping and recreating every view from
-# store.views.VIEWS (the schema's) makes the database's views the schema's again. Idempotent; undone by restoring
-# the backup.
-
-def _rebuild_views(conn):
-    statements = view_statements()
-    for name, _sql in reversed(statements):
-        conn.execute(f"DROP VIEW IF EXISTS {name}")
-    for _name, sql in statements:
-        conn.execute(sql)
-
-
-_FIGURES = [
-    ("usable copies", "SELECT COUNT(*) FROM usable_copies"),
-    ("episodes with a usable copy", "SELECT COUNT(*) FROM episode_availability WHERE usable > 0"),
-    ("episodes with copies but none usable", "SELECT COUNT(*) FROM episode_availability WHERE copies > 0 AND usable = 0"),
-    ("titles available", "SELECT COUNT(*) FROM title_availability WHERE available"),
-    ("regular episodes available (season_figures)", "SELECT IFNULL(SUM(episodes_available), 0) FROM season_figures"),
-]
-_TITLE_FIGURES = ("SELECT t.id, t.name, a.episodes_available, a.available FROM title_availability a "
-                  "JOIN titles t ON t.id = a.title_id")
-
-
-def _rebuild_views_plan(conn):
-    """Before/after counts: the rebuild is tried inside a transaction that is rolled back, so the 'after' figures
-    are the rebuilt views' own, read from this database."""
-    if "wrong_reason" not in {r[1] for r in conn.execute("PRAGMA table_info(copies)")}:
-        return "After migration 9 adds copies.wrong_reason, this rebuilds the views so usable_copies reads it."
-    marked = conn.execute("SELECT COUNT(*) FROM copies WHERE replaced_by IS NULL AND wrong_reason IS NOT NULL"
-                          ).fetchone()[0]
-    before = [conn.execute(q).fetchone()[0] for _label, q in _FIGURES]
-    titles_before = {tid: (eps, avail) for tid, _name, eps, avail in conn.execute(_TITLE_FIGURES)}
-    conn.execute("BEGIN")
-    try:
-        _rebuild_views(conn)
-        after = [conn.execute(q).fetchone()[0] for _label, q in _FIGURES]
-        titles_after = {tid: (name, eps, avail) for tid, name, eps, avail in conn.execute(_TITLE_FIGURES)}
-    finally:
-        conn.execute("ROLLBACK")
-    changed = sorted(((name, titles_before[tid], (eps, avail)) for tid, (name, eps, avail) in titles_after.items()
-                      if titles_before.get(tid) != (eps, avail)), key=lambda c: c[1][0] - c[2][0], reverse=True)
-    lines = [f"{marked} live copies are marked wrong. No stored row changes; the views are dropped and recreated from "
-             "the schema, so these copies stop counting as usable. Undone by restoring the backup.", "",
-             "Figure: before -> after"]
-    lines += [f"  {label}: {b} -> {a}" for (label, _q), b, a in zip(_FIGURES, before, after)]
-    lines.append(f"\n{len(changed)} titles' figures change (regular episodes available, available at all); "
-                 "the most first:")
-    for name, (eps_b, avail_b), (eps_a, avail_a) in changed[:15]:
-        lines.append(f"  {name}: {eps_b} -> {eps_a} episodes" + ("" if avail_b == avail_a else
-                                                              f", available {bool(avail_b)} -> {bool(avail_a)}"))
-    return "\n".join(lines)
 
 
 # ---------- migration 25: an event's files named by the event and who played ----------
@@ -802,49 +609,31 @@ def _remeasure_unread_plan(conn):
     return "\n".join(lines)
 
 
+# Corrections 5-22 (the data-changing migrations up to 22) are retired: their code is gone and only their numbers and
+# names stay, so a database's record of them still reads. Every database still kept (the live one, and the oldest
+# backup kept, at 22) is past them, and a new database records them without running them. One older than 22 is
+# refused (`_refuse_retired`): restore a newer backup.
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
-    # The additive schema-column migrations (2, 3, 4) run first, before any back-fill that reads those columns: for
-    # any prefix applied in order to a fresh migration-1 database, every column a later migration reads already
-    # exists. Migration 6's checks back-fill reads titles through store.titles.TITLE_SELECT, which selects
-    # titles.wikipedia_link; that column is added by migration 4, which now runs first.
     Migration(2, "match method: sibling", _sibling_method),
     Migration(3, "media files: language and language_mismatch", _language_columns),
     Migration(4, "enrichment columns: episodes.summary, titles.wikipedia_link", _enrichment_columns),
-    # 5 and 6 change stored data from stored data alone (no network); their apply/plan live in the library
-    # (library.steps.backfill), supplied as hooks by services.migrate_schema (the store can't import the library).
-    Migration(5, "back-fill file language from stored metadata", changes_data=True),
-    Migration(6, "back-fill copy checks from stored data", changes_data=True),
-    Migration(7, "seed wikipedia_link from programmes.json (where NULL)", _seed_links, changes_data=True,
-              plan=_seed_links_plan),
-    # 8 collapses the imported backlog to one live copy per episode and per film (title-matching R3.5, R4), the
-    # one-copy-per-spot rule `plan_copies` enforces going forward. The keeper is the schedule/site pick, which the
-    # store can't compute (it needs library.copies.pick), so its apply/plan live in the library
-    # (library.steps.consolidate), supplied as a hook by services.migrate_schema.
-    Migration(8, "consolidate the backlog to one copy per episode and per film", changes_data=True),
+    Migration(5, "back-fill file language from stored metadata", changes_data=True, retired=True),
+    Migration(6, "back-fill copy checks from stored data", changes_data=True, retired=True),
+    Migration(7, "seed wikipedia_link from programmes.json (where NULL)", changes_data=True, retired=True),
+    Migration(8, "consolidate the backlog to one copy per episode and per film", changes_data=True, retired=True),
     # 9 adds copies.wrong_reason (a copy marked wrong for its title, wrong-copy-fallback R2): additive, NULL on every
     # row, like 3/4. It must land before migration 8 is applied to the live catalogue (R6.1): consolidation is safe
     # only when a keeper later found wrong can revive its displaced siblings.
     Migration(9, "copies: wrong_reason (a copy marked wrong for its title)", _wrong_column),
-    # 10 and 11 move Wikipedia's popular-programme list (catalogue/programmes.json) into the database
-    # (retire-programmes-json R1, R2). 10 is the table, additive and empty. 11 fills it, one entry per show, choosing
-    # between same-name shows by years and network: that needs library.text.name_key and the network folding in
-    # library.steps.tag, so its apply/plan live in the library (library.steps.wikipedia_seed), supplied as a hook.
+    # 10 is Wikipedia's popular-programme list's table (retire-programmes-json R1); 11 filled it.
     Migration(10, "wikipedia_entries: Wikipedia's popular-programme list, a row per show", _wikipedia_table),
-    Migration(11, "seed wikipedia_entries from programmes.json, one entry per show", changes_data=True),
-    Migration(12, "the fitting list entry for Trust, Finders Keepers and Space Cadets", _fit_entries,
-              changes_data=True, plan=_fit_entries_plan),
-    # 13 runs the sibling check over the imported copies, which came across with no family: a copy naming another
-    # series sharing its title's name (TVmaze's) is marked wrong and its spot revived. The family is rebuilt with
-    # library.steps.resolve and judged by screen, so its apply/plan live in the library
-    # (library.steps.sibling_correction), supplied as a hook.
-    Migration(13, "mark imported copies of another series sharing the name wrong", changes_data=True),
-    # 14 rebuilds the views from store.views.VIEWS. A database built before migration 9 kept a `usable_copies`
-    # without `c.wrong_reason IS NULL` (9 only added the column), so copies marked wrong still counted as usable in
-    # every view over it. No stored row changes, but what availability and completeness report does: it waits for
-    # --yes after its plan, like a correction.
-    Migration(14, "views rebuilt from the schema (usable_copies leaves out copies marked wrong)", _rebuild_views,
-              changes_data=True, plan=_rebuild_views_plan),
+    Migration(11, "seed wikipedia_entries from programmes.json, one entry per show", changes_data=True, retired=True),
+    Migration(12, "the fitting list entry for Trust, Finders Keepers and Space Cadets", changes_data=True,
+              retired=True),
+    Migration(13, "mark imported copies of another series sharing the name wrong", changes_data=True, retired=True),
+    Migration(14, "views rebuilt from the schema (usable_copies leaves out copies marked wrong)", changes_data=True,
+              retired=True),
     # 15 is link-request's and the back office's schema (link-request design 2): additive only. Lookup rows (the
     # event kind, the hand-link method and value source), a new lookup (request_sources), titles.requested_via, the
     # events extension, owner_requests, and the episodes_kind trigger recreated to allow episodes on an event.
@@ -853,19 +642,13 @@ MIGRATIONS = [
     Migration(16, "run guards: run_locks, a row per running command, in place of the one write_lock", _run_locks),
     Migration(17, "title_values and name_pins: the owner's own values on a title, and which listing a name means",
               _title_values),
-    # 18 moves catalogue/corrections/titles.json and the owner's request values into 17's tables (title-values design
-    # 6). Finding each entry's titles needs library.text.name_key and the value checks the library's, so its apply/plan
-    # live in the library (library.steps.title_values_import), supplied as a hook.
-    Migration(18, "move titles.json and the requests' values into title_values and name_pins", changes_data=True),
+    Migration(18, "move titles.json and the requests' values into title_values and name_pins", changes_data=True, retired=True),
     Migration(19, "title_values takes wikipedia_link: the owner's Wikipedia link, kept from enrich",
               _wikipedia_value),
     Migration(20, "request_sources gains item: a whole archive.org item added from the Titles page", _item_source),
     Migration(21, "upload_excludes: the owner's \"never use this upload\", a row per archive.org identifier",
               _upload_excludes),
-    # 22 moves catalogue/corrections/uploads.json's excludes into 21's table (upload-excludes design 3). Reading and
-    # checking the file is the library's, so its apply/plan live there (library.steps.upload_excludes_import),
-    # supplied as a hook.
-    Migration(22, "move uploads.json's excludes into upload_excludes", changes_data=True),
+    Migration(22, "move uploads.json's excludes into upload_excludes", changes_data=True, retired=True),
     Migration(23, "title_values takes after_watershed: made for after the watershed, night only", _after_watershed),
     # 24 moves the after-watershed, soaps and news hand lists into title_values (retire-hand-lists R4.2). Working out
     # which values keep today's labels needs library.steps.tag, so its apply/plan live in the library
@@ -925,9 +708,23 @@ def pending(conn):
     return [m for m in MIGRATIONS if m.number not in done]
 
 
+RETIRED_MESSAGE = ("This database still needs migration {number} ({name}), a correction whose code was retired on "
+                   "17 Nov 2026. Restore a backup taken at migration 22 or later (`backup` keeps them in OneDrive), "
+                   "then run migrate-schema.")
+
+
+def _refuse_retired(waiting):
+    """A database that still needs a retired correction can't be brought up to date here: say so, before anything."""
+    old = next((m for m in waiting if m.retired), None)
+    if old:
+        raise CannotMigrate(RETIRED_MESSAGE.format(number=old.number, name=old.name))
+
+
 def _apply_of(m, hooks):
     """The function that applies a migration: its own `apply`, or (for a data-changing one with none) the apply half
     of its hook. A data-changing migration with neither can't be run."""
+    if m.retired:
+        raise CannotMigrate(RETIRED_MESSAGE.format(number=m.number, name=m.name))
     if m.apply is not None:
         return m.apply
     hook = (hooks or {}).get(m.number)
@@ -1036,16 +833,17 @@ def migrate_schema(path, show_plan=False, yes=False, out=sys.stderr, hooks=None)
     lives in the library (title-matching R6.8)."""
     path = Path(path)
     if not path.exists():
-        raise CannotMigrate(f"No database at {path} (build one with `import-legacy`)")
+        raise CannotMigrate(f"No database at {path} (restore one from a backup: CLAUDE.md, Backups)")
     conn = sqlite3.connect(path, timeout=60, isolation_level=None)
     try:
         if not is_this_schema(conn):
-            raise CannotMigrate(f"{path} isn't this schema's database (it's built by `import-legacy`, not migrated)")
+            raise CannotMigrate(f"{path} isn't this schema's database")
         conn.execute("PRAGMA foreign_keys=ON")
         waiting = pending(conn)
         if not waiting:
             print(f"Schema up to date (migration {LATEST}): {path}", file=out)
             return []
+        _refuse_retired(waiting)
         running = [r for r in _running(conn) if not (r["pid"] == os.getpid() and r["host"] == socket.gethostname())]
         if running:   # (it runs alone: write-lock R1.3)
             raise CannotMigrate("`migrate-schema` must run alone: " + ", ".join(

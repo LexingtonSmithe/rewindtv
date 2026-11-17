@@ -13,5 +13,4 @@ here, and every insert, update and delete goes through it; nothing outside this 
     availability    the views: what each title has to play
     caches          answers from TVmaze, TMDB and Wikipedia
     viewer_reports  viewers' reports pulled from the site
-    import_legacy   building a new database from the pre-overhaul one (read-only on it)
 """

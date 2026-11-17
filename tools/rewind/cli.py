@@ -1,5 +1,5 @@
 """The command line: request, tag, enrich, link-check, loudness, viewer-reports, site, data-reports, schedule,
-import-legacy, migrate-schema, backoffice, backup, vhs-schedule, trailers, publish. See the package docstring."""
+migrate-schema, backoffice, backup, vhs-schedule, trailers, publish. See the package docstring."""
 import argparse
 import sys
 from pathlib import Path
@@ -71,9 +71,6 @@ def main(argv=None):
     ms = sub.add_parser("migrate-schema", help="bring the database's schema up to date (backs it up first)")
     ms.add_argument("--plan", action="store_true", help="show what the data-changing migrations would do, and stop")
     ms.add_argument("--yes", action="store_true", help="run data-changing migrations (after seeing their --plan)")
-    il = sub.add_parser("import-legacy", help="build a new-schema database from today's (read-only on today's)")
-    il.add_argument("--target", type=Path, help="the new database file, which must not exist or be empty "
-                                                "(default: rewind-f2.db beside the current one)")
     mw = sub.add_parser("mark-wrong", help="mark one copy wrong for its title (the wrong episode, mislabelled, "
                                            "wrong language) and re-open its spot for a better copy or a recheck")
     mw.add_argument("copy_id", type=int, help="the copy id (from data-reports low-confidence, or the catalogue)")
@@ -94,15 +91,10 @@ def main(argv=None):
         from .services import migrate_schema
         migrate_schema.run(show_plan=args.plan, yes=args.yes)
         return
-    if args.cmd == "import-legacy":
-        from .services import import_legacy
-        import_legacy.run(args.target)
-        return
-    from .library.corrections import BadCorrections
     from .library.lists import BadList
     try:
         run_command(args)
-    except (SchemaBehind, Busy, BadCorrections, BadList) as e:   # migrate-schema first; busy; or fix the hand file
+    except (SchemaBehind, Busy, BadList) as e:   # migrate-schema first; busy; or fix the hand file
         sys.exit(str(e))
 
 

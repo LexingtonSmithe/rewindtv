@@ -259,8 +259,8 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   their own viewing.
 - **Run guards, not a database lock** (write-lock spec): each writing command holds a guard for its own name, so a
   second run of the same command is refused, naming the holder, while different commands run together; each save
-  is one short transaction, SQLite queueing the rest (`connect.Busy` after 60s). `migrate-schema` and
-  `import-legacy` run alone. Never ask a source or run ffmpeg inside `connect.transaction()`: the test suite
+  is one short transaction, SQLite queueing the rest (`connect.Busy` after 60s). `migrate-schema` runs
+  alone. Never ask a source or run ffmpeg inside `connect.transaction()`: the test suite
   fails it (`connect.no_transaction`). A save that reads a title, waits, then writes it reads it again inside the
   save (as `tag_stored` and `save_one` do).
 - `.gitattributes` forces LF line endings. Prettier formats TS and CSS but ignores HTML.
@@ -335,12 +335,11 @@ out.
   memory with none, for what clearing a value puts back).
 - **Name pins** (`name_pins`): which TVmaze or TMDB listing a **name** means (or that it's on neither), read by
   `request`'s resolve before any title exists (`title_values.pins(name_key)`).
-- **titles.json is retired.** Migration 18 (`library/steps/title_values_import.py`, the only code that reads it) moves
-  its entries and the earlier requests' values into these tables (a request's value wins, as it did; `tvmaze`/`tmdb`
-  become pins; `wanted` is dropped), then the owner deletes the file. A test keeps anything else from naming it.
+- **titles.json is retired.** Migration 18 moved its entries and the earlier requests' values into these tables
+  (`tvmaze`/`tmdb` became pins), and the file is gone.
 - **Reports** (gitignored `reports/`): `data-reports NAME` writes `reports/user_reports/NAME.md` and a re-feedable
   `.txt`: `matches`, `tags` (genre counts, the "To check" lists, ✋ for hand values, ↕ for "as rated today"),
-  `missing`, `low-confidence`, `language`, `enrichment-gaps`, `compare`. Services write what they did to
+  `missing`, `low-confidence`, `language`, `enrichment-gaps`. Services write what they did to
   `reports/function_reports/`.
 - **The catalogue page's data** (gitignored, like the schedules): `web/public/catalogue.json` (one line per title)
   and `web/public/titles/<slug>.json` (one title's page), written by `site` (`library/site_catalogue.py`). Completeness there:
@@ -456,8 +455,8 @@ copies searched for, or by link. (`catalogue/requests.txt` and `request` still w
 - **Safe on this machine only:** it binds to the loopback address; every request's `Host`, and every POST's `Origin`,
   must be its own address, and POSTs must be JSON. No login.
 - **Nothing it does blocks a command:** a save takes no guard (one at a time in the server, one transaction each),
-  and a copy search holds only `back office search` (one search at a time). Only `migrate-schema` or
-  `import-legacy` running refuses them (409 naming it), and the form keeps what was typed.
+  and a copy search holds only `back office search` (one search at a time). Only `migrate-schema` running
+  refuses them (409 naming it), and the form keeps what was typed.
 - **Every choice comes from the database** (`/api/lookups`); the server checks every value again (the page's
   `rules.ts` and the server's `forms.py` share `web/backoffice/rules-cases.json`, so they can't drift).
 - **The page's steps (back-office R7):** **find the title** first (one box over TVmaze and TMDB, `/api/find`; each
@@ -550,9 +549,8 @@ refuse an excluded upload ("excluded by you: … (lift it on the Excluded page f
 - **Delete on the Titles page** has "Never use this upload for any title" with a reason: it excludes the upload and
   marks **every** live copy of it wrong, each spot revived, in one transaction (`services/upload_excludes.exclude`,
   `POST /api/exclude`; never reviving another copy of the same upload).
-- uploads.json's field fixes, `include`, `nsfw` and `broken` retired with it (none was in use). After migration 22 the
-  owner deletes the file; only `library/steps/upload_excludes_import.py` reads it (`test_only_the_move_reads_uploads_json`),
-  and `library/corrections.py` is just the reader the two legacy import steps share.
+- uploads.json's field fixes, `include`, `nsfw` and `broken` retired with it (none was in use); migration 22 moved
+  its excludes in, and the file is gone.
 
 ### Backups (`services/backup.py`)
 
@@ -564,6 +562,11 @@ The owner's requests are rows in `owner_requests`, not files in git, so the whol
 - SQLite's online backup (`store/connect.copy_to`), so it takes no guard and other commands carry on; the copy
   is checked (`PRAGMA integrity_check`) as a `.partial` and only renamed once sound. The newest N (7) are kept.
 - The back office shows when the last backup was made and how many saves have been made since.
+- **Migrations** (`store/migrations.py`): a schema change runs on `migrate-schema`; a data correction shows its
+  plan (`--plan`) and runs with `--yes`, after an automatic backup beside the database (the newest 3 kept). Corrections
+  5–22 are **retired** (17 Nov 2026): their numbers and names stay, their code (and `import-legacy`, and the
+  `compare` report) is gone. A database older than 22 is refused with what to do: restore a backup at 22 or later.
+  A new database records every correction without running it.
 - **To restore:** stop everything that uses the database (the back office, any command), copy a backup over
   `%LOCALAPPDATA%\rewind-tv\rewind.db` (delete any `rewind.db-wal` and `rewind.db-shm` beside it first), or point
   `REWIND_DATABASE` at the backup. Then `migrate-schema` if the code has moved on since.

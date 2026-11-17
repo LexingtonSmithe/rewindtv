@@ -204,8 +204,8 @@ are kept in one SQLite file, outside the project because it changes constantly a
 was asked for in the back office, so back it up: `python -I tools/catalogue.py backup` copies it (SQLite's online
 backup, so other commands can carry on), checks the copy, and keeps the newest seven in `REWIND_BACKUP_DIR` (else a
 "Rewind TV backups" folder in OneDrive). To restore one, stop everything that uses the database, delete any
-`rewind.db-wal` and `rewind.db-shm`, and copy the backup over `rewind.db` (or point `REWIND_DATABASE` at it). The database from before the overhaul is kept beside it as
-`rewind.legacy.<date>.db`; only pre-overhaul code can open it (`import-legacy` builds a new database from one).
+`rewind.db-wal` and `rewind.db-shm`, and copy the backup over `rewind.db` (or point `REWIND_DATABASE` at it). `migrate-schema` also backs the database up beside it
+before changing anything, keeping the newest three.
 
 It can be queried with any SQLite tool. Each catalogue entry is a JSON document in `items.data`, with its
 kind, status and channel as columns:
@@ -387,7 +387,6 @@ marked *re-feedable* are request lists: edit them, then pass them to a command a
 | `missing` | Shows with nothing found, and the episodes missing from those with some |
 | `low-confidence` | Copies whose checks are weak or disagree, and episodes held by only one copy |
 | `language` | Files whose text points to a different language than archive.org's field says |
-| `compare` | What the checks and the single pick changed, against an older copy of the database (`--before`) |
 | `enrichment-gaps` | Titles shown on the site with no summary or Wikipedia link (`--field` lists them, re-feedable) |
 
 ### `reports/function_reports/`: written as a command runs
@@ -407,8 +406,6 @@ marked *re-feedable* are request lists: edit them, then pass them to a command a
 | `enrich_timings.tsv` | How long each title took | `enrich` |
 | `loudness.md` | A summary of the last loudness run | `loudness` |
 | `copy_revives.tsv` | Copies brought back when a copy was marked wrong, so each revive can be undone by id | `mark-wrong`, and the Reports page's "Mark the copy wrong" |
-| `consolidate_displaced.tsv` | Copies displaced when a spot's extra copies were consolidated, so the change can be undone by id | `migrate-schema` (the consolidation migration) |
-| `import_legacy.md` | What the import from the old database brought across | `import-legacy` |
 
 ## Checks
 

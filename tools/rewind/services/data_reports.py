@@ -32,7 +32,6 @@ import sys
 from ..config import USER_REPORTS
 from ..library import (
     catalogue,
-    change_report,
     enrichment_report,
     low_confidence_report,
     matches_report,
@@ -40,7 +39,7 @@ from ..library import (
     tag_report,
 )
 from ..library.steps.tag import completeness
-from ..store import archive, connect, copies, gaps, titles
+from ..store import archive, copies, gaps, titles
 
 LIST_HEADER = "# Re-feedable list (one name per line, the request-list format). Written with {md}.\n"
 
@@ -90,19 +89,6 @@ def _language(out, **options):
     return [by_key.get(k, k) for k in keys]
 
 
-def _compare(out, before=None, **options):
-    """title-matching R7.3: compare this database with the one at `before` (opened read-only, as it is older and must
-    not be touched). `before` is a Path given with --before."""
-    if before is None:
-        sys.exit("data-reports compare needs --before PATH (a copy of the database before the change)")
-    before_conn = connect.read_only(before)
-    try:
-        _, changed = change_report.write_report(before_conn, connect.connection(), out)
-    finally:
-        before_conn.close()
-    return changed
-
-
 def _enrichment_gaps(out, field=None, **options):
     if field is not None and field not in gaps.FIELDS:
         sys.exit(f"No field called {field!r}. It can report: {', '.join(gaps.FIELDS)}")
@@ -115,7 +101,6 @@ QUESTIONS = {
     "missing": (_missing, "the shows with nothing found, and the episodes missing from those with some"),
     "low-confidence": (_low_confidence, "the copies whose checks are weak or disagree, and the episodes held only by one"),
     "language": (_language, "the files whose text pointed to a different language than archive.org's field"),
-    "compare": (_compare, "what the checks back-fill and the single pick change, vs the database at --before (R7.3)"),
     "enrichment-gaps": (_enrichment_gaps, "the titles we would display that lack a summary or a Wikipedia link "
                                           "(--field says which)"),
 }

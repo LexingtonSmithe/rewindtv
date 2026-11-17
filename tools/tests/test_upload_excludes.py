@@ -1,26 +1,14 @@
 """Upload excludes (upload-excludes spec): the owner's "never use this upload" in `upload_excludes` (design 1), read by
-every copy search (design 2), and migration 22's move of catalogue/corrections/uploads.json into it (design 3)."""
-import json
+every copy search (design 2), and the back office's exclude and lift (R4)."""
 import socket
 import time
 
 import pytest
 
 from rewind.backoffice import api
-from rewind.config import ROOT
-from rewind.library.corrections import BadCorrections
-from rewind.library.steps import upload_excludes_import as move
-from rewind.library.steps.screen import screen
 from rewind.services import upload_excludes as excludes
 from rewind.store import copies, upload_excludes
-from rewind.store.connect import connection, transaction
-
-FILE = {
-    "_help": ["a note for whoever edits the file"],
-    "fan-edit": {"exclude": "a fan edit", "_why": "found twice"},
-    "us-version": {"exclude": "the American version"},
-    "born-innocent": {"nudity": "light", "channels": ["BBC One"]},
-}
+from rewind.store.connect import transaction
 
 
 def put(identifier, reason, **kw):
@@ -56,73 +44,6 @@ def test_a_blank_identifier_or_reason_or_an_unknown_source_is_refused(f2, identi
 
 
 # ---------- the move (R3) ----------
-
-@pytest.fixture
-def uploads_json(f2, tmp_path, monkeypatch):
-    path = tmp_path / "uploads.json"
-    path.write_text(json.dumps(FILE), encoding="utf-8")
-    monkeypatch.setattr(move, "UPLOADS_JSON", path)
-    return path
-
-
-def test_the_plan_counts_and_lists_what_is_not_moved_without_writing(uploads_json):
-    text = move.plan_move(connection())
-    assert text.startswith("2 excludes to move into upload_excludes (source: file).\n  fan-edit: a fan edit\n")
-    assert "Not moved (2):\n  born-innocent: channels: read by nothing" in text
-    assert "  born-innocent: nudity: a file's nudity is stored on the file" in text
-    assert upload_excludes.reasons() == {}
-
-
-def test_the_move_writes_each_exclude_with_its_note_and_a_second_run_changes_nothing(uploads_json):
-    with transaction() as conn:
-        assert move.apply_move(conn) == 2
-    assert upload_excludes.reasons() == {"fan-edit": "a fan edit", "us-version": "the American version"}
-    row = upload_excludes.of("fan-edit")
-    assert (row["source"], row["note"]) == ("file", "found twice")
-    put("us-version", "changed by hand")
-    with transaction() as conn:
-        assert move.apply_move(conn) == 0
-    assert upload_excludes.of("us-version")["reason"] == "changed by hand"
-    assert "2 already in the table, left as they are." in move.plan_move(connection())
-
-
-def test_the_plan_is_shown_before_the_table_is_made(uploads_json):
-    """migrate-schema --plan runs 22's plan before 21 has run: no table yet is nothing held."""
-    import sqlite3
-    bare = sqlite3.connect(":memory:")
-    assert move.plan_move(bare).startswith("2 excludes to move")
-
-
-def test_with_the_file_gone_the_move_does_nothing(f2, tmp_path, monkeypatch):
-    monkeypatch.setattr(move, "UPLOADS_JSON", tmp_path / "gone.json")
-    assert move.plan_move(connection()).startswith("No uploads.json")
-    with transaction() as conn:
-        assert move.apply_move(conn) == 0
-
-
-def test_a_bad_file_stops_the_move_naming_the_entry(f2, tmp_path, monkeypatch):
-    path = tmp_path / "uploads.json"
-    path.write_text(json.dumps({"abc": {"exclued": "typo"}}), encoding="utf-8")
-    monkeypatch.setattr(move, "UPLOADS_JSON", path)
-    with pytest.raises(BadCorrections, match=r"uploads.json, 'abc': unknown key 'exclued'"), transaction() as conn:
-        move.apply_move(conn)
-
-
-def test_the_table_turns_away_the_same_uploads_as_the_file_did(f2, monkeypatch):
-    """R3.3, over the real file while it's still in git: screen gives the same verdicts from the moved table."""
-    real = ROOT / "catalogue" / "corrections" / "uploads.json"
-    if not real.exists():
-        pytest.skip("uploads.json has been deleted: the move is done")
-    monkeypatch.setattr(move, "UPLOADS_JSON", real)
-    entries = move.load_entries()
-    with transaction() as conn:
-        move.apply_move(conn)
-    from rewind.services.request import excluded_overrides
-    hits = list(entries) + ["not-excluded-at-all"]
-    assert screen(hits, entries) == screen(hits, excluded_overrides())
-    kept, away = screen(hits, excluded_overrides())
-    assert kept == ["born-innocent", "not-excluded-at-all"] and len(away) == len(entries) - 1
-
 
 # ---------- excluding from the back office (R4) ----------
 

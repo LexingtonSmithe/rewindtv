@@ -43,11 +43,9 @@ HAND = {"_help": ["..."], "other": {"exclude": "why"}}
 
 @pytest.fixture
 def overrides(tmp_path, monkeypatch):
-    """The hand corrections file, which viewers' reports never write (R5.1, R5.4): marks go to the database."""
-    from rewind.library.steps import upload_excludes_import
+    """A hand file, which viewers' reports never write (R5.1, R5.4): marks go to the database."""
     path = tmp_path / "uploads.json"
     path.write_text(json.dumps(HAND))
-    monkeypatch.setattr(upload_excludes_import, "UPLOADS_JSON", path)
     return path
 
 

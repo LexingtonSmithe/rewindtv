@@ -340,7 +340,7 @@ def _checked(form):
 
 
 def _schema_command_running():
-    """A 409 answer if `migrate-schema` or `import-legacy` is running (they run alone: write-lock R1.3), else None."""
+    """A 409 answer if `migrate-schema` is running (it runs alone: write-lock R1.3), else None."""
     busy = next((h for h in lock.holders() if h["command"] in lock.EXCLUSIVE), None)
     if busy is None:
         return None

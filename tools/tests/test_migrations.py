@@ -8,11 +8,30 @@ import sqlite3
 import pytest
 
 from rewind.config import DATABASE
-from rewind.store import connect, migrations, schema, views
+from rewind.store import connect, migrations, schema
 
-# (migrations 18, 22 and 24, the titles.json, uploads.json and hand-lists moves: their own tests)
-MOVE = {18: (lambda conn: None, lambda conn: "nothing"), 22: (lambda conn: None, lambda conn: "nothing"),
-             24: (lambda conn: None, lambda conn: "nothing")}
+# Migration 24 (the hand lists' move) is the one data-changing hook left; on an empty database it has nothing to do.
+MOVE = {24: (lambda conn: None, lambda conn: "nothing")}
+RETIRED = sorted(m.number for m in migrations.MIGRATIONS if m.retired)   # corrections 5-22: every real database is past them
+
+
+def at_migration_1(path, recorded=(), rows=()):
+    """A database built to migration 1, with the retired corrections recorded as every real database has them (and
+    any more `recorded`), and `rows` (SQL) run in it."""
+    raw = sqlite3.connect(path, isolation_level=None)
+    raw.execute(migrations.RECORD + " STRICT")
+    raw.execute("BEGIN")
+    schema.create(raw)
+    for n in sorted({1, *RETIRED, *recorded}):
+        raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
+    for sql in rows:
+        raw.execute(sql)
+    raw.execute("COMMIT")
+    raw.close()
+
+
+def still_to_run(after=1, recorded=()):
+    return [m.number for m in migrations.MIGRATIONS if m.number > after and not m.retired and m.number not in recorded]
 
 
 @pytest.fixture
@@ -130,23 +149,11 @@ def test_a_new_database_has_the_sibling_match_method(built):
 
 
 def test_a_database_at_migration_1_migrates_to_what_a_new_one_is(built, tmp_path):
+    """Every schema migration, walked up from migration 1, gives a database shaped as a new one (the retired
+    corrections recorded, as every real database has them)."""
     old = tmp_path / "old.db"
-    raw = sqlite3.connect(old, isolation_level=None)
-    raw.execute(migrations.RECORD + " STRICT")
-    raw.execute("BEGIN")
-    schema.create(raw)
-    raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (1, 'the schema', 'then')")
-    raw.execute("COMMIT")
-    raw.close()
-    # 5 and 6 change stored data, so they wait for --yes (and their hooks); on this empty database the hooks have
-    # nothing to fill. The schema shape (tables, views, lookups) is the same as a fresh database all the same, as
-    # 5 and 6 add none.
-    hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing"),
-             8: (lambda conn: None, lambda conn: "nothing"), 11: (lambda conn: None, lambda conn: "nothing"),
-             13: (lambda conn: None, lambda conn: "nothing"),
-             18: (lambda conn: None, lambda conn: "nothing"), 22: (lambda conn: None, lambda conn: "nothing"),
-             24: (lambda conn: None, lambda conn: "nothing")}
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
+    at_migration_1(old)
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == still_to_run()
 
     def shape(path):
         with sqlite3.connect(path) as conn:
@@ -155,30 +162,53 @@ def test_a_database_at_migration_1_migrates_to_what_a_new_one_is(built, tmp_path
     assert shape(old) == shape(built)
 
 
-def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path, monkeypatch):
+def test_a_database_at_migration_1_gains_the_enrichment_columns_empty(tmp_path):
     old = tmp_path / "old.db"
-    raw = sqlite3.connect(old, isolation_level=None)
-    raw.execute(migrations.RECORD + " STRICT")
-    raw.execute("BEGIN")
-    schema.create(raw)
-    raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (1, 'the schema', 'then')")
-    raw.execute("INSERT INTO titles (key, name, kind_id, resolve_version) VALUES ('a-show', 'A Show', 1, '1')")
-    raw.execute("COMMIT")
-    assert "summary" not in columns(raw, "episodes") and "wikipedia_link" not in columns(raw, "titles")
-    raw.close()
-    # 5 and 6 change stored data from stored data alone; on this empty database their hooks have nothing to fill.
-    # 7 seeds wikipedia_link from programmes.json: mock the file empty, so A Show matches nothing.
-    hooks = {5: (lambda conn: None, lambda conn: "nothing"), 6: (lambda conn: None, lambda conn: "nothing"),
-             8: (lambda conn: None, lambda conn: "nothing"), 11: (lambda conn: None, lambda conn: "nothing"),
-             13: (lambda conn: None, lambda conn: "nothing"),
-             18: (lambda conn: None, lambda conn: "nothing"), 22: (lambda conn: None, lambda conn: "nothing"),
-             24: (lambda conn: None, lambda conn: "nothing")}
-    monkeypatch.setattr(migrations, "_programme_links", lambda: {})
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=hooks) == list(range(2, migrations.LATEST + 1))
+    at_migration_1(old, rows=["INSERT INTO titles (key, name, kind_id, resolve_version) VALUES ('a-show', 'A Show', 1, '1')"])
+    with sqlite3.connect(old) as raw:
+        assert "summary" not in columns(raw, "episodes") and "wikipedia_link" not in columns(raw, "titles")
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == still_to_run()
     with sqlite3.connect(old) as conn:
         assert "summary" in columns(conn, "episodes") and "wikipedia_link" in columns(conn, "titles")
         assert conn.execute("SELECT wikipedia_link FROM titles").fetchall() == [(None,)]
-        assert 4 in migrations.applied(conn)   # the enrichment columns are migration 4 now
+        assert 4 in migrations.applied(conn)   # the enrichment columns are migration 4
+
+
+def test_a_database_needing_a_retired_correction_is_refused_before_anything(tmp_path):
+    """Corrections 5-22 were retired (17 Nov 2026): a database older than them is refused with what to do, before a
+    backup is made or anything changes."""
+    old = tmp_path / "old.db"
+    raw = sqlite3.connect(old, isolation_level=None)
+    raw.execute(migrations.RECORD + " STRICT")
+    schema.create(raw)
+    raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (1, 'the schema', 'then')")
+    raw.close()
+    with pytest.raises(migrations.CannotMigrate, match="needs migration 5 .*Restore a backup taken at migration 22"):
+        migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE)
+    assert not list(tmp_path.glob("*.backup.db"))
+    with sqlite3.connect(old) as conn:
+        assert migrations.applied(conn) == {1}
+
+
+def test_a_data_changing_migration_with_no_hook_cannot_run(built, monkeypatch):
+    n = migrations.LATEST + 1
+    with_migration(monkeypatch, migrations.Migration(n, "a correction from the library", changes_data=True))
+    with pytest.raises(migrations.CannotMigrate, match="needs a hook"):
+        migrations.migrate_schema(built, yes=True, out=io.StringIO(), hooks={})
+
+
+def test_a_failing_hook_rolls_the_whole_migration_back(built, monkeypatch):
+    n = migrations.LATEST + 1
+    with_migration(monkeypatch, migrations.Migration(n, "a correction from the library", changes_data=True))
+
+    def boom(conn):
+        conn.execute("INSERT INTO genres (name, sort) VALUES ('Botched', 999)")
+        raise RuntimeError("hook broke")
+    with pytest.raises(RuntimeError, match="hook broke"):
+        migrations.migrate_schema(built, yes=True, out=io.StringIO(), hooks={n: (boom, lambda conn: "1 row")})
+    with sqlite3.connect(built) as raw:
+        assert n not in migrations.applied(raw)
+        assert raw.execute("SELECT COUNT(*) FROM genres WHERE name = 'Botched'").fetchone() == (0,)
 
 
 def test_a_new_database_has_the_enrichment_columns(built):
@@ -198,76 +228,15 @@ def test_a_new_database_has_the_wrong_reason_column_and_reaches_the_latest(built
 
 def test_a_database_at_migration_8_gains_the_wrong_reason_column(tmp_path):
     """A DB recorded up to migration 8 but not 9 gains copies.wrong_reason when migrated (an additive ADD COLUMN,
-    like migrations 3/4): migrate-schema reaches it, and it is NULL on every existing copy."""
+    like migrations 3/4), NULL on every existing copy."""
     old = tmp_path / "old.db"
-    raw = sqlite3.connect(old, isolation_level=None)
-    raw.execute(migrations.RECORD + " STRICT")
-    raw.execute("BEGIN")
-    schema.create(raw)
-    for n in [*range(1, 9), 11, 12, 13]:   # (11-13 change data: recorded so they don't wait for --yes)
-        raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
-    raw.execute("COMMIT")
-    assert "wrong_reason" not in columns(raw, "copies")
-    raw.close()
-    # 9, 10 and 15 change no data; 14 (the views rebuilt) waits for --yes after its plan
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [9, 10, *range(14, migrations.LATEST + 1)]
+    at_migration_1(old, recorded=range(1, 9))
+    with sqlite3.connect(old) as raw:
+        assert "wrong_reason" not in columns(raw, "copies")
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == still_to_run(8)
     with sqlite3.connect(old) as conn:
         assert "wrong_reason" in columns(conn, "copies")
         assert 9 in migrations.applied(conn)
-
-
-def old_views(conn):
-    """The views as a database built before migration 9 had them: usable_copies without `wrong_reason IS NULL`."""
-    for name, _sql in reversed(views.statements()):
-        conn.execute(f"DROP VIEW {name}")
-    for _name, sql in views.statements():
-        conn.execute(sql.replace(" AND c.wrong_reason IS NULL", ""))
-
-
-def test_a_database_built_before_migration_9_stops_counting_copies_marked_wrong(tmp_path):
-    """Migration 14: on a database whose views predate migration 9, a copy marked wrong still counted as usable;
-    the plan shows the change without making it, and after --yes it drops out of usable_copies and season_figures."""
-    old = tmp_path / "old.db"
-    raw = sqlite3.connect(old, isolation_level=None)
-    raw.execute(migrations.RECORD + " STRICT")
-    raw.execute("BEGIN")
-    schema.create(raw)
-    old_views(raw)
-    for n in [*range(1, 9), 11, 12, 13]:
-        raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
-    raw.execute("COMMIT")
-    migrations.run(raw, [m for m in migrations.MIGRATIONS if m.number in (9, 10)])   # 9 adds the column, not the view
-    raw.close()
-    with sqlite3.connect(old) as conn:   # a show with one episode, its only copy marked wrong
-        show = conn.execute("INSERT INTO titles (key, name, kind_id, resolve_version) VALUES "
-                            "('a-show', 'A Show', (SELECT id FROM title_kinds WHERE name = 'show'), '1')").lastrowid
-        conn.execute("INSERT INTO shows (title_id) VALUES (?)", (show,))
-        episode = conn.execute("INSERT INTO episodes (show_id, season_number, episode_number, title) "
-                               "VALUES (?, 1, 1, 'One')", (show,)).lastrowid
-        item = conn.execute("INSERT INTO archive_items (identifier, status) VALUES ('an-upload', 'ok')").lastrowid
-        media = conn.execute("INSERT INTO media_files (item_id, file_name, key, kind_id) VALUES "
-                             "(?, 'one.mp4', 'an-upload/one.mp4', (SELECT MIN(id) FROM media_kinds))",
-                             (item,)).lastrowid
-        copy = conn.execute("INSERT INTO copies (media_file_id, title_id, episode_id, method_id, placed_at, "
-                            "place_version, wrong_reason) VALUES (?, ?, ?, (SELECT MIN(id) FROM match_methods), "
-                            "'then', '1', 'another series')", (media, show, episode)).lastrowid
-    with sqlite3.connect(old) as conn:   # before: the wrong copy counts
-        assert conn.execute("SELECT id FROM usable_copies").fetchall() == [(copy,)]
-        assert conn.execute("SELECT episodes_available FROM season_figures").fetchall() == [(1,)]
-
-    out = io.StringIO()
-    assert migrations.migrate_schema(old, out=out) == []   # waits for --yes, showing the plan
-    assert "1 live copies are marked wrong" in out.getvalue()
-    assert "usable copies: 1 -> 0" in out.getvalue() and "A Show: 1 -> 0 episodes" in out.getvalue()
-    with sqlite3.connect(old) as conn:   # the plan changed nothing
-        assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (1,)
-
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [*range(14, migrations.LATEST + 1)]
-    with sqlite3.connect(old) as conn:
-        assert conn.execute("SELECT COUNT(*) FROM usable_copies").fetchone() == (0,)
-        assert conn.execute("SELECT episodes_available FROM season_figures").fetchall() == [(0,)]
-        assert conn.execute("SELECT available FROM title_availability").fetchall() == [(0,)]
-        assert conn.execute("SELECT COUNT(*) FROM copies").fetchone() == (1,)   # the copy itself is kept
 
 
 def test_migration_25_names_event_files_by_the_event_and_who_played(built):
@@ -514,7 +483,7 @@ def at_migration_14(tmp_path):
     for m in migrations.MIGRATIONS[1:14]:
         if not m.changes_data:
             m.apply(raw)
-    for n in range(1, 15):
+    for n in sorted({*range(1, 15), *RETIRED}):   # (the retired corrections, as every real database has)
         raw.execute("INSERT INTO schema_migrations (number, name, applied_at) VALUES (?, ?, 'then')", (n, f"m{n}"))
     kinds = dict(raw.execute("SELECT name, id FROM title_kinds"))
     raw.execute("INSERT INTO titles (key, name, kind_id, origin, resolve_version) "
@@ -528,10 +497,9 @@ def at_migration_14(tmp_path):
 
 def test_migration_15_adds_the_link_request_schema_and_changes_nothing_stored(tmp_path):
     """link-request design 2: lookup rows, request_sources, titles.requested_via (NULL on every existing row), the
-    events table, owner_requests, and episodes allowed on an event. Additive (only 18, the move after it, waits for
-    --yes)."""
+    events table, owner_requests, and episodes allowed on an event. Additive."""
     old = at_migration_14(tmp_path)
-    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == [*range(15, migrations.LATEST + 1)]
+    assert migrations.migrate_schema(old, yes=True, out=io.StringIO(), hooks=MOVE) == still_to_run(14)
     with sqlite3.connect(old) as conn:
         assert 15 in migrations.applied(conn)
         assert conn.execute("SELECT 1 FROM title_kinds WHERE name = 'event'").fetchone()

@@ -3,7 +3,7 @@ so it travels with it. A command that writes takes its own guard for its run (`a
 also at exit), and a second run of the same command is refused with the holder named; different commands run at the
 same time. The guard is not a hold on the database: each save is its own short transaction, and SQLite queues them.
 
-`migrate-schema` and `import-legacy` change the database's shape, so they run alone (EXCLUSIVE): refused while any
+`migrate-schema` changes the database's shape, so it runs alone (EXCLUSIVE): refused while any
 guard is held, and every other command refused while they hold theirs.
 
 A holder whose process has died is taken over, saying so. A holder on another machine can't be tested, so it is never
@@ -18,7 +18,7 @@ import sys
 from .connect import connection, now, transaction
 from .processes import alive as _alive
 
-EXCLUSIVE = ("migrate-schema", "import-legacy")   # they change the database's shape: they run alone (R1.3)
+EXCLUSIVE = ("migrate-schema",)   # it changes the database's shape: it runs alone (R1.3)
 _HELD = set()   # the guards this process holds: given back at exit only while there are any
 
 

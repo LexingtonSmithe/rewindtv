@@ -25,7 +25,6 @@
                                                  (enrichment-gaps takes --field)
     python -I tools/catalogue.py schedule        tagged catalogue -> web/public/schedules/<id>/<id>_schedule_N.json,
                                                  a folder per profile (--profile for just one)
-    python -I tools/catalogue.py import-legacy   build a new-schema database from today's (read-only on today's)
     python -I tools/catalogue.py migrate-schema  bring the database's schema up to date, after a backup
                                                  (--plan to see what data-changing ones would do; --yes to run them)
 `crawl`, `match` and `programmes` are retired; what they gathered stays in the database.
@@ -50,8 +49,9 @@ store; only cli imports services.
                     (find a title's episode summaries, summary and Wikipedia link)
         text, progress, timings, channels, listings, summaries, films, adverts, copies, tags, layout,
         programme_match (popular programmes and which uploads are their episodes), request_list, profiles,
-        profile_v2, select, plan, the reports' writers, corrections and lists (the hand data's checking loaders)
+        profile_v2, select, plan, catalogue (the whole catalogue as its readers take it), the reports' writers,
+        and lists (the hand lists' checking loader)
     services/   one module per command: request, tag, enrich, link_check, loudness, viewer_reports, site,
-                data_reports, schedule, import_legacy, migrate_schema; _run holds the write lock around a writer's run
+                data_reports, schedule, migrate_schema; _run holds the write lock around a writer's run
     cli         the command line
 """

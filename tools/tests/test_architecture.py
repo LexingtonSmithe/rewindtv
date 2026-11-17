@@ -41,11 +41,10 @@ def test_only_the_move_reads_titles_json():
     assert offenders == [], "Nothing reads titles.json any more (title-values R5.4):\n" + "\n".join(offenders)
 
 
-def test_only_the_move_reads_uploads_json():
-    """Upload-excludes R2.3: the owner's excludes live in the database; uploads.json is read only by migration 22's
-    step (named in the migration list and the table's owner, which say where its rows came from)."""
-    allowed = {PACKAGE / "library" / "steps" / "upload_excludes_import.py", STORE / "migrations.py",
-               STORE / "upload_excludes.py"}
+def test_nothing_reads_uploads_json():
+    """Upload-excludes R2.3: the owner's excludes live in the database; uploads.json, retired, is only named where
+    the migration list and the table's owner say where its rows came from."""
+    allowed = {STORE / "migrations.py", STORE / "upload_excludes.py"}
     offenders = [str(p.relative_to(PACKAGE)) for p in PACKAGE.rglob("*.py")
                  if p not in allowed and "uploads.json" in p.read_text(encoding="utf-8")]
     assert offenders == [], "Nothing reads uploads.json any more (upload-excludes R2.3):\n" + "\n".join(offenders)
@@ -79,8 +78,8 @@ F2_OWNERS = {
     "trailers.py": {"trailers"},
     "vhs_shelves.py": {"vhs_shelves"},
 }
-# schema.py builds (and seeds) a new file; import_legacy.py fills a new file once, until the legacy store is retired.
-F2_BUILDERS = {"schema.py", "import_legacy.py", "migrations.py"}
+# schema.py builds (and seeds) a new file; migrations.py changes its shape.
+F2_BUILDERS = {"schema.py", "migrations.py"}
 TABLE_WRITES = (re.compile(r"\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+(\w+)"), re.compile(r"\bUPDATE\s+(\w+)\s+SET\b"),
                 re.compile(r"\bDELETE\s+FROM\s+(\w+)"))
 
@@ -136,13 +135,12 @@ def test_f2_owners_import_only_the_shared_config_and_each_other():
     assert offenders == [], "\n".join(offenders)
 
 
-def test_nothing_but_the_migrations_reads_the_retired_programme_list():
-    """retire-programmes-json R5.3: catalogue/programmes.json is gone; only store/migrations.py still names its path
-    (for migrations 7 and 11, which find nothing and do nothing without it). Everything else reads the list from
-    the database (store.wikipedia, through library.listed)."""
+def test_nothing_reads_the_retired_programme_list():
+    """retire-programmes-json R5.3: catalogue/programmes.json is gone, and so (17 Nov 2026) are migrations 7 and 11,
+    the last code naming it. The list is read from the database (store.wikipedia, through library.listed)."""
     import pathlib
     root = pathlib.Path(__file__).resolve().parent.parent / "rewind"
     naming = sorted(str(p.relative_to(root)) for p in root.rglob("*.py")
                     if '"programmes.json"' in p.read_text(encoding="utf-8"))
-    assert naming == [str(pathlib.Path("store/migrations.py"))]
+    assert naming == []
     assert not (root.parent.parent / "catalogue" / "programmes.json").exists()

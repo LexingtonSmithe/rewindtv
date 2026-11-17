@@ -1,7 +1,7 @@
 """Opening an F2 database (plan decision 2): one connection per thread and path, foreign keys on, WAL, and a check that
 the file is an F2 database at the schema the code expects. Only the store's owners use this; the path is
-`config.DATABASE.path`. Nothing is created here: an F2 file is only ever built new, by `schema.open_new`
-(`import-legacy`), and brought up to date by `migrate-schema`.
+`config.DATABASE.path`. Nothing is created here: an F2 file is only ever built new, by `schema.open_new`, and
+brought up to date by `migrate-schema`.
 """
 import sqlite3
 import threading
@@ -89,7 +89,7 @@ def check(conn, path):
     tables = {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     if "schema_migrations" not in tables or "media_files" not in tables or not (
             "run_locks" in tables or "write_lock" in tables):   # (write_lock before migration 16)
-        raise CannotMigrate(f"{path} is not an F2 database (the new schema is made by `import-legacy`)")
+        raise CannotMigrate(f"{path} is not the catalogue's database (this schema's)")
     latest = conn.execute("SELECT MAX(number) FROM schema_migrations").fetchone()[0] or 0
     if latest < LATEST:
         raise SchemaBehind(f"The database at {path} is at migration {latest}, the code needs {LATEST}. "
@@ -103,7 +103,7 @@ def connection():
     if conn is None or getattr(_local, "path", None) != path:
         close()
         if not path.exists():
-            raise FileNotFoundError(f"No F2 database at {path} (build one with `import-legacy`)")
+            raise FileNotFoundError(f"No database at {path} (restore one from a backup: CLAUDE.md, Backups)")
         conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT, isolation_level=None)   # autocommit unless in transaction()
         try:
             conn.execute("PRAGMA foreign_keys=ON")

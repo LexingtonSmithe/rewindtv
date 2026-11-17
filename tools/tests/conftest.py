@@ -45,11 +45,11 @@ def nothing_written_in_the_catalogue(monkeypatch):
 @pytest.fixture(autouse=True)
 def nothing_written_outside(tmp_path, monkeypatch):
     """Every test's reports and catalogue page data go to its own folder, never reports/ or web/public/."""
-    from rewind.library import change_report, low_confidence_report, matches_report, missing_report, site_catalogue, tag_report
+    from rewind.library import low_confidence_report, matches_report, missing_report, site_catalogue, tag_report
     from rewind.services import data_reports, enrich, link_check, loudness, request, viewer_reports
 
     monkeypatch.setattr(viewer_reports, "REPORTS_DIR", tmp_path / "reports")
-    for module in (change_report, low_confidence_report, matches_report, missing_report, tag_report):
+    for module in (low_confidence_report, matches_report, missing_report, tag_report):
         monkeypatch.setattr(module, "REPORTS", tmp_path / "reports")
     monkeypatch.setattr(data_reports, "USER_REPORTS", tmp_path / "user_reports")
     monkeypatch.setattr(site_catalogue, "OUT", tmp_path / "public")
@@ -76,18 +76,6 @@ def nothing_written_outside(tmp_path, monkeypatch):
     from rewind.services import trailers
     monkeypatch.setattr(trailers, "REPORT", tmp_path / "function_reports" / "trailers.txt")
     monkeypatch.setattr(trailers, "RECHECK_REPORT", tmp_path / "function_reports" / "trailers_recheck.txt")
-    # uploads.json, read only by migration 22's move: each test's own (absent unless the test writes it), not the real one
-    from rewind.library.steps import upload_excludes_import
-    monkeypatch.setattr(upload_excludes_import, "UPLOADS_JSON", tmp_path / "uploads.json")
-    # import-legacy's report (reports/function_reports/import_legacy.md) goes to the test's own folder too
-    from rewind.store import import_legacy
-    monkeypatch.setattr(import_legacy, "REPORT_DIR", tmp_path / "function_reports")
-    # migration 8's displaced-copies log (reports/function_reports/consolidate_displaced.tsv) goes to the test's own folder
-    from rewind.library.steps import consolidate
-    monkeypatch.setattr(consolidate, "DISPLACED_LOG", tmp_path / "function_reports" / "consolidate_displaced.tsv")
-    # migration 13's log of copies marked wrong (reports/function_reports/sibling_marked_wrong.tsv) likewise
-    from rewind.library.steps import sibling_correction
-    monkeypatch.setattr(sibling_correction, "MARKED_LOG", tmp_path / "function_reports" / "sibling_marked_wrong.tsv")
 
 
 @pytest.fixture

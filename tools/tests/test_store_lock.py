@@ -82,12 +82,12 @@ def test_different_commands_run_at_the_same_time(f2, monkeypatch):
 
 
 def test_a_schema_command_runs_alone(f2, monkeypatch):
-    """migrate-schema and import-legacy change the database's shape: refused while anything runs, and holding everything
-    else off while they run (R1.3)."""
+    """migrate-schema changes the database's shape: refused while anything runs, and holding everything else off while
+    it runs (R1.3)."""
     monkeypatch.setattr(lock, "_alive", lambda pid: True)
     plant("loudness", pid=424242)
-    with pytest.raises(lock.Locked, match="`import-legacy` must run alone: `loudness`"):
-        lock.acquire("import-legacy")
+    with pytest.raises(lock.Locked, match="`migrate-schema` must run alone: `loudness`"):
+        lock.acquire("migrate-schema")
     with connect.transaction() as conn:
         conn.execute("DELETE FROM run_locks")
     plant("migrate-schema", pid=424242)
@@ -147,7 +147,7 @@ def test_a_file_that_is_not_an_f2_database_is_refused(tmp_path, monkeypatch):
     old = tmp_path / "old.db"
     sqlite3.connect(old).execute("CREATE TABLE items (key TEXT)").connection.close()
     monkeypatch.setattr(DATABASE, "path", old)
-    with pytest.raises(CannotMigrate, match="not an F2 database"):
+    with pytest.raises(CannotMigrate, match="not the catalogue's database"):
         connect.connection()
     connect.close()
 
