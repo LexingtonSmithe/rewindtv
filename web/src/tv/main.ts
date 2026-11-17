@@ -6,6 +6,7 @@ import { byId, headerMenu, settings, startClock } from '../lib/dom';
 import { currentProfile, fetchBuildStamp } from '../lib/profile';
 import { CHANNELS, type ChannelNumber, type Schedule, isChannel, loadSchedule, nowSec } from '../lib/schedule';
 import { chapterEpKey, ensureFreshFavs, isFav, titleKeyOf } from '../lib/stars';
+import { pageNumbersAfterText, typingPage } from '../lib/teletext';
 import { bindMediaKeys, keepScreenAwake, showOnDevice } from './device';
 import { type Airing, favouriteOnAir, followWhileWatching } from './follow';
 import { MiniGuide } from './miniGuide';
@@ -31,6 +32,8 @@ const asked = Number(new URLSearchParams(location.search).get('ch'));
 const remembered = settings.load('channel', 3);
 let channel: ChannelNumber = isChannel(asked) ? asked : isChannel(remembered) ? remembered : 3;
 let switching = 0;
+/** The channel watched before this one: 0 or Backspace goes back to it, as a remote's recall button. */
+let previous: ChannelNumber | null = null;
 
 const guide = new MiniGuide(schedules, () => channel);
 
@@ -76,6 +79,7 @@ function tuneIn(): void {
 
 function setChannel(n: ChannelNumber): void {
   const seq = ++switching;
+  if (n !== channel) previous = channel;
   channel = n;
   settings.save('channel', n);
   if (player.tunedIn) {
@@ -164,10 +168,20 @@ byId('volDown').addEventListener('click', () => (player.tunedIn ? volume.step(-1
 byId('chUp').addEventListener('click', () => (tuneIn(), stepChannel(1)));
 byId('chDown').addEventListener('click', () => (tuneIn(), stepChannel(-1)));
 
+/** The key list over the set (?), closed by ? or Escape. */
+function showKeys(on: boolean): void {
+  byId('keysHelp').hidden = !on;
+}
+
+pageNumbersAfterText(); // (here the digits change channel: a page number follows T)
+
 document.addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement;
+  if (typingPage()) return; // (a teletext page number is being typed: lib/teletext has the keys)
   if (target.matches?.('input, button') && [' ', 'Enter'].includes(e.key)) return;
+  if (e.key === 'Escape' && !byId('keysHelp').hidden) return showKeys(false);
   if (e.key === 'Escape' && size.escape()) return;
+  if (e.key === '?') return showKeys(byId('keysHelp').hidden === true);
   if (!player.tunedIn) return tuneIn();
   const k = e.key.toLowerCase();
   size.wake();
@@ -179,7 +193,11 @@ document.addEventListener('keydown', (e) => {
   else if (k === 'f') size.set('fullscreen');
   else if (k === 's') size.toggleLarge();
   else if (k === 'r') player.tune();
-  else if (isChannel(Number(k))) setChannel(Number(k) as ChannelNumber);
+  else if (k === 'g') location.href = `guide.html?ch=${channel}`;
+  else if (k === '0' || k === 'backspace') {
+    e.preventDefault();
+    if (previous !== null) setChannel(previous);
+  } else if (isChannel(Number(k))) setChannel(Number(k) as ChannelNumber);
   else if (k === 'pageup' || k === '+' || k === '=') {
     e.preventDefault();
     stepChannel(1);

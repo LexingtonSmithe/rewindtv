@@ -456,6 +456,39 @@ body[data-size='large'] {
 .slow-tuning[hidden] {
   display: none;
 }
+/* The TV's keys (?), over the set as a teletext page */
+.keys-help {
+  position: absolute;
+  z-index: 7;
+  inset: 8% 10%;
+  overflow: auto;
+  padding: 0.6em 1em;
+  background: rgba(0, 0, 0, 0.92);
+  font-family: var(--font-display);
+  font-size: clamp(14px, 2.2vw, 24px);
+  color: var(--text);
+}
+.keys-help[hidden] {
+  display: none;
+}
+.keys-help h2 {
+  margin: 0 0 0.3em;
+  font-weight: normal;
+  font-size: 1.3em;
+  color: var(--tt-yellow);
+}
+.keys-help dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15em 1em;
+  margin: 0;
+}
+.keys-help dt {
+  color: var(--tt-cyan);
+}
+.keys-help dd {
+  margin: 0;
+}
 
 .tunein {
   position: absolute;

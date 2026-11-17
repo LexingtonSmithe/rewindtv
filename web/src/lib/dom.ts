@@ -1,3 +1,4 @@
+import { installPageKeys } from './teletext';
 import { PROFILES, chooseProfile, currentProfile } from './profile';
 import type { Chapter } from './schedule';
 import { type FavTarget, isFav, toggleEpisodeFav, toggleTitleFav } from './stars';
@@ -138,6 +139,7 @@ export function starButton(target: FavTarget): HTMLButtonElement {
  * whose button is the profile on now and whose list is every profile, the one on now ticked.
  */
 export function headerMenu(): void {
+  installPageKeys();
   const menu = document.getElementById('profileMenu');
   if (menu) {
     const now = currentProfile();

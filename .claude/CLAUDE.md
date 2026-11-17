@@ -221,6 +221,13 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   page at build time and by the dev server (`build/partials.ts`, wired in `vite.config.ts`; the `<!-- rewind:head -->` / `header` / `footer` markers;
   pages are listed in `build/pages.ts`). The header is sticky everywhere and marks the current page
   (`aria-current="page"`, from the file name, no script). A new page needs its markers and a line in `pages.ts`.
+- **Teletext page numbers** (`lib/teletext.ts`, installed by `headerMenu` on every page): type a page's three digits
+  to go there (`PAGES`: 100 and 301 the TV, 303 guide, 304 catalogue, 200 Stats, 400 Customise, 500 Games, 196–199
+  About's sections, `about.html#p197`…); on the TV, where digits change channel, press **T** first. A box top right
+  shows "P30-" as it's typed, "NOT FOUND" for a number with no page; Escape cancels. The TV's own keys stand aside while
+  a number is typed (`typingPage`).
+- **The TV's keys** (`tv/main.ts`): as before, plus **0**/Backspace back to the last channel (a remote's recall),
+  **G** the full guide on this channel, and **?** the key list over the set (`#keysHelp`; ? or Escape closes it).
 - **Teletext bars** all run: page number (`.pg`), service name, spacer, the page's extras, then date and clock.
 - **Type sizes and colours are tokens** in base.css: `--fs-tiny` 15, `--fs-small` 18, `--fs-body` 20, `--fs-lead` 22,
   `--fs-head` 26, `--fs-title` 34 (one step down below 600px, the one narrow breakpoint), and role colours (`--bg`,
