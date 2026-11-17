@@ -30,6 +30,7 @@ web/public/catalogue.json
 web/public/titles/
 # Rewind Video's shelves, boxes and pre-roll pool (vhs-schedule)
 web/public/vhs/
+web/public/games/
 
 
 # Workflow scratch: per-task plans and review reports written by the agent workflows. Build process, not shipped.
