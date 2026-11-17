@@ -251,8 +251,9 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 - **Less motion** (`prefers-reduced-motion`): one rule in base.css stops every page's loops (the CRT's flicker, hum bar
   and grain, the VCR's scan lines, Games' flashing) after one play and makes switching a cut; the static is one still
   frame and nothing glides (`lib/dom.prefersLessMotion`).
-- **Slow tuning** (`tv/screen.ts` `slowNote`): static lasting `SLOW_TUNING` (8) seconds once tuned in shows "STILL
-  TUNING · archive.org is slow to answer today", gone as soon as the picture comes.
+- **Slow tuning** (`tv/screen.ts` `slowNote`): static lasting `SLOW_TUNING` (8) seconds once tuned in shows the set's
+  own green display where the channel number sits, "3  SEARCHING" with its dots stepping on (still with less motion),
+  gone as soon as the picture comes. The owner wanted it in keeping with the set, not an explanation.
 - **Stats** (`stats.html`, P200, Teletext menu): the current preset's numbers from `<id>_stats.json` (tiles, a table
   per channel, the biggest shows), reloaded with the preset. About keeps prose only, and its "How the schedule works"
   names no preset or channel number.

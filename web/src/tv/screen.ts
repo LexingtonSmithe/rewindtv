@@ -11,8 +11,13 @@ const EFFECTS_VOLUME = 0.5 * soundLevel(loadCustomise());
  * Everything drawn over the picture: analogue snow (with its hiss), the test card, the power-on line, the roll
  * as a picture locks on, the channel number, captions and the "NEXT" strip.
  */
-/** Seconds of static once tuned in before the screen says archive.org is being slow. */
+/** Seconds of static once tuned in before the set shows it's still searching (archive.org being slow). */
 export const SLOW_TUNING = 8;
+
+/** The set's own words while it searches, its dots stepping on: "3  SEARCHING", "3  SEARCHING.", … */
+export function searchingText(channel: string, step: number): string {
+  return `${channel}  SEARCHING${'.'.repeat(step % 4)}`;
+}
 
 export class Screen {
   readonly tv = byId('tv');
@@ -27,7 +32,10 @@ export class Screen {
   private captionTimer?: number;
   private zapTimer?: number;
   private slowTimer?: number;
+  private dotsTimer?: number;
   private on = false;
+  /** The channel the set is on, for its "SEARCHING" display (set by the TV page). */
+  channelLabel: () => string = () => '';
 
   /** Called when the snow starts or stops: tuning, as opposed to a cut between programmes. */
   onTuning: () => void = () => {};
@@ -59,13 +67,23 @@ export class Screen {
 
   /**
    * Static that lasts once tuned in (archive.org can take 20 seconds or more for a first byte): after SLOW_TUNING
-   * seconds a teletext line says so, and it goes as soon as the picture comes (owner, 17 Nov 2026).
+   * seconds the set's own green display says it's still searching, and it goes as soon as the picture comes.
    */
   private slowNote(snowing: boolean): void {
     clearTimeout(this.slowTimer);
+    clearInterval(this.dotsTimer);
     const note = byId('slowTuning');
     note.hidden = true;
-    if (snowing && this.on) this.slowTimer = window.setTimeout(() => (note.hidden = !this.snowing), SLOW_TUNING * 1000);
+    if (!snowing || !this.on) return;
+    this.slowTimer = window.setTimeout(() => {
+      if (!this.snowing) return;
+      let step = 3;
+      note.textContent = searchingText(this.channelLabel(), step);
+      note.hidden = false;
+      // the dots step on, as a set's display does while it searches (still, if less motion is asked for)
+      if (!prefersLessMotion())
+        this.dotsTimer = window.setInterval(() => (note.textContent = searchingText(this.channelLabel(), ++step)), 500);
+    }, SLOW_TUNING * 1000);
   }
 
   testCard(message: string | null): void {

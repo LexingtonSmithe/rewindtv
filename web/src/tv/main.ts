@@ -42,6 +42,7 @@ const guide = new MiniGuide(schedules, () => channel);
 
 const osdText = () => (volume.muted ? `${channel}  MUTE` : String(channel));
 screen.onTuning = () => screen.flashOsd(osdText());
+screen.channelLabel = () => String(channel);
 
 player.volumeFor = (slot) => volume.volumeFor(slot.lufs, player.schedule?.loudnessTarget ?? null);
 player.muted = volume.muted;
