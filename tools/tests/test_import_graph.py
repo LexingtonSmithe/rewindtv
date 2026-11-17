@@ -11,7 +11,7 @@ PACKAGE = Path(__file__).resolve().parent.parent / "rewind"
 # No exceptions left: store.bridge, the last (a store module counting copies with the library's helpers), was
 # retired on 17 Nov 2026; its reads moved to their owners and the counting to library.catalogue.
 LEGACY = set()
-SHARED = {"config", "db"}   # top-level modules any layer may use (db goes with the cut-over)
+SHARED = {"config"}   # the top-level module any layer may use
 
 
 def module_name(path, root):

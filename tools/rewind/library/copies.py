@@ -38,12 +38,15 @@ def usable(copy):
 def coin(copy):
     """A stable coin flip for a copy: a hash of its file key, the same on every run (not Python's salted `hash`)."""
     return (zlib.crc32(copy["item"].encode()), copy["item"])
+
+
 def ranked(copy_list):
     """The usable copies of one spot, best first (R4.1): checked-and-playable over never-checked, then higher copy
     confidence (`store.copies.rank_copy`), then the coin flip. Unplayable copies are left out."""
     by_coin = sorted((c for c in copy_list if usable(c)), key=coin)
     return sorted(by_coin, key=lambda c: rank_copy(c["playable"], c.get("score")), reverse=True)
-# TODO - Proper tie breaker
+
+
 def pick(copy_list):
     """The one copy of an episode or film that plays and is linked: the first of `ranked`, or None. The schedule
     (`plan._media_for`) and the catalogue page (`site_catalogue.best_copy`) both choose through this, so they agree.
