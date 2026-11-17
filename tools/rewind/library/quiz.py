@@ -11,6 +11,7 @@ import re
 from datetime import timedelta
 
 from .site_catalogue import playable, slug
+from .tags import PARENT
 from .text import name_key, strip_html
 
 # ---------- the era filter (R9.2) ----------
@@ -58,9 +59,11 @@ UK_CHANNELS = ("BBC One", "BBC Two", "ITV", "Channel 4", "Channel 5", "CBBC")
 BEGAN_FROM, BEGAN_TO = 1984, 2005
 NEAREST = 12               # alike titles shuffled before three are taken (design 4.3)
 SHORTEST_SUMMARY = 40
+LONGEST_SUMMARY = 220   # a question to read at a glance
+LONGEST_EPISODE_WORDS = 8
 DULL_EPISODE = re.compile(r"^(episode|part|programme|show|edition|week|day|chapter)\s*[\d ]+$|^\d[\d\s./-]*$", re.I)
 DATE_WORDS = re.compile(r"\b(19|20)\d\d\b|\b(january|february|march|april|may|june|july|august|september|october|"
-                        r"november|december)\b", re.I)
+                        r"november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
 GAP = "…"
 
 
@@ -91,23 +94,39 @@ def _hint(t):
     return what or (f"From {decade}" if decade else None)
 
 
+def _families(t):
+    """A title's genres as their top-level genres ("Sitcom" is Comedy), for telling alike titles."""
+    return {PARENT.get(g, g) for g in t.get("genres") or []}
+
+
 def alike(t, pool, rng, n=3):
-    """`n` names of titles like `t` for wrong answers (design 4.3): the same kind, never the same name, nearest in
-    year then the same first channel, the nearest NEAREST shuffled. None if there aren't `n`."""
+    """`n` names of titles like `t` for wrong answers (design 4.3): the same kind, never the same name; within ten
+    years first, then sharing a genre, then the same first channel, then nearest in year. The nearest NEAREST are
+    shuffled. None if there aren't `n`."""
     own = name_key(t["name"])
     year = t.get("year") if isinstance(t.get("year"), int) else None
+    families = _families(t)
+
+    def gap(o):
+        return abs(o["year"] - year) if year and isinstance(o.get("year"), int) else 99
+
+    def tier(o):   # (how alike: within ten years, then a genre shared)
+        return gap(o) > 10, not (families & _families(o))
+
     seen, near = {own}, []
     for o in sorted((o for o in pool if o["kind"] == t["kind"]),
-                    key=lambda o: (abs(o["year"] - year) if year and isinstance(o.get("year"), int) else 99,
-                                   o.get("first_shown_on") != t.get("first_shown_on"), name_key(o["name"]))):
+                    key=lambda o: (*tier(o), o.get("first_shown_on") != t.get("first_shown_on"), gap(o),
+                                   name_key(o["name"]))):
         k = name_key(o["name"])
         if k not in seen:
             seen.add(k)
-            near.append(o["name"])
+            near.append(o)
         if len(near) == NEAREST:
             break
     if len(near) < n:
         return None
+    # Only as far down as the nth best: three of a shared genre aren't watered down by the rest
+    near = [o["name"] for o in near if tier(o) <= tier(near[n - 1])]
     rng.shuffle(near)
     return near[:n]
 
@@ -118,9 +137,20 @@ def _years_near(year, rng):
     return [str(y) for y in near[:3]]
 
 
+ABBREVIATIONS = {"mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "no", "prof", "rev", "lt", "sgt", "capt"}
+# A sentence's end: . ! or ? then a space or an opening quote, then a capital (a quote may close the sentence first)
+SENTENCE_END = re.compile(r"(?<=[.!?])[\"”’']?(?=\s+[\"“‘']?[A-Z0-9]|[\"“‘][A-Z])")
+
+
 def first_sentence(text):
+    """The summary's opening sentence (not ended by "Mr." and the like). Empty if there's no text."""
     text = re.sub(r"\s+", " ", strip_html(text or "")).strip()
-    return re.split(r"(?<=[.!?])\s+(?=[A-Z])", text, maxsplit=1)[0] if text else ""
+    for m in SENTENCE_END.finditer(text):
+        word = re.search(r"(\w+)\W*$", text[:m.start() - 1] if m.start() else "")
+        if word and word.group(1).lower() in ABBREVIATIONS:
+            continue
+        return text[:m.end()].strip()
+    return text
 
 
 SMALL_WORDS = {"the", "and", "for", "with", "from"}
@@ -153,6 +183,8 @@ def _distinctive(title, show_name):
     words = name_key(title).split()
     if not words or DULL_EPISODE.match(title) or DATE_WORDS.search(title):
         return False
+    if "," in title or len(words) > LONGEST_EPISODE_WORDS:
+        return False   # (a list of guests or contestants, not a title: "Michael McIntyre, Jan Ravens")
     if name_key(show_name) and name_key(show_name) in name_key(title):
         return False   # (the show's own name in it gives the answer away)
     return len(words) >= 2 or len(words[0]) >= 5
@@ -222,7 +254,8 @@ def catalogue_questions(titles, found, summaries):
         # Which programme (or film) a summary describes
         qid = f"cat:summary:{key}"
         sentence = masked(first_sentence(summaries.get(key)), name) if summaries.get(key) else None
-        wrong = alike(t, pool, random.Random(qid)) if sentence and len(sentence) >= SHORTEST_SUMMARY else None
+        wrong = (alike(t, pool, random.Random(qid))
+                 if sentence and SHORTEST_SUMMARY <= len(sentence) <= LONGEST_SUMMARY else None)
         if wrong:
             what = "film" if t["kind"] == "film" else "programme"
             out.append(shown(qid, "catalogue", f"Which {what} is this? “{sentence}”", name, wrong, hint, link=link))

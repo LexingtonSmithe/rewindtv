@@ -311,3 +311,35 @@ def test_a_schema_command_running_refuses_a_strike(f2):
     assert api.post_quiz_strike({"id": "tta:a", "why": "why"})[0] == 409
     assert api.post_quiz_lift({"id": "tta:a"})[0] == 409
     assert store.strikes() == {}
+
+
+@pytest.mark.parametrize("text, first", [
+    ("Stephen Fry and Hugh Laurie were a hit. Then more.", "Stephen Fry and Hugh Laurie were a hit."),
+    ('A series came in 1989."My father wouldn\'t have a television," he said.', "A series came in 1989."),
+    ("Mr. Bean is a man. He is odd.", "Mr. Bean is a man."),
+    ('He said "Stop." Then left.', 'He said "Stop."'),
+    ("<p>No end here</p>", "No end here"),
+])
+def test_the_first_sentence(text, first):
+    assert quiz.first_sentence(text) == first
+
+
+def test_a_summary_too_long_to_read_at_a_glance_is_refused():
+    long = "Red Dwarf is " + "a very long description of space, " * 8 + "and more."
+    qs, refused = made(summaries={"tvmaze:1": long})
+    assert "cat:summary:tvmaze:1" not in qs and refused["summary"] >= 1
+
+
+def test_alike_titles_share_a_genre_before_a_channel():
+    t = show("a", "Sketch Show", 1990, "BBC Two", ("Sitcom",))
+    pool = [t, show("b", "Cartoon", 1990, "BBC Two", ("Animation",)),
+            *(show(f"c{i}", f"Comedy {i}", 1992, "ITV", ("Sitcom",)) for i in range(3)),
+            *(show(f"d{i}", f"Kids {i}", 1990, "BBC Two", ("Children's",)) for i in range(12))]
+    picked = quiz.alike(t, pool, random.Random(1))
+    assert sorted(picked) == ["Comedy 0", "Comedy 1", "Comedy 2"]
+
+
+@pytest.mark.parametrize("title", ["Michael McIntyre, Jan Ravens", "Wendy Brown (25), Hilary Carr (26)",
+                                   "One two three four five six seven eight nine", "monday 6"])
+def test_a_list_of_guests_is_not_an_episode_title(title):
+    assert not quiz._distinctive(title, "Mock the Week")
