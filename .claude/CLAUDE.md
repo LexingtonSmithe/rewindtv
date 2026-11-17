@@ -730,7 +730,8 @@ show, a film or an actor. All three built 17 Nov 2026.
   belong), cached for good, saved title by title; report `cast.txt`. `data-reports cast-missing` writes the list of the
   games' titles (held, something to watch, not 18) with a TMDB id and no cast looked up: feed it to `cast`. `request`
   doesn't fetch cast (no steps added to it): run `cast-missing` then `cast` after new requests. An actor is a puzzle if
-  billed top 5 in two of the games' titles, or top 3 in one of the better-known half; the clue names their two
+  billed top 5 in two of the games' titles in the better-known half, or top 3 in one of the best-known quarter (owner,
+  17 Nov 2026: the looser rule let in too many unknowns; 1,221 actors now); the clue names their two
   best-known titles.
 - e2e: `e2e/games.spec.ts` against `e2e/fixtures/public/games/` (written by `make.ts`); all three games are in the a11y
   and theme checks (`support/axe.ts`). The games' days come from `src/games/days.ts` (`dayAt`, `ukDate`).

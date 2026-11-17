@@ -41,7 +41,7 @@ def answer_ok(name):
 # ---------- the puzzles (R13) ----------
 
 TOP_BILLED = 5     # an actor is billed this high in a title, at least
-STAR_BILLED = 3    # or this high in one of the better-known half
+STAR_BILLED = 3    # or this high in one of the best-known quarter
 CLUE_TITLES = 2
 
 
@@ -87,8 +87,11 @@ def puzzles(titles, found, cast):
         seen.add((t["kind"], name_key(t["name"])))
         out.append(_puzzle(f"hm:{t['kind']}:{t['key']}", t["kind"], t["name"], _clue(t), f"title.html?t={slug(t['key'])}"))
 
-    # Actors (R13.2): billed in the top five of a usable title; in two of them, or a star of a better-known one
-    median = statistics.median([_renown(t) for t in usable]) if usable else 0
+    # Actors (R13.2, tightened 17 Nov 2026 by the owner: too many were unknowns): billed in the top five of usable
+    # titles, two of them in the better-known half; or a star (top three) of one in the best-known quarter
+    scores = sorted(_renown(t) for t in usable)
+    median = statistics.median(scores) if scores else 0
+    top_quarter = scores[(len(scores) * 3) // 4] if scores else 0
     roles = {}
     for t in usable:
         for billing, person in enumerate(cast.get(t["key"], [])[:TOP_BILLED], 1):
@@ -96,7 +99,8 @@ def puzzles(titles, found, cast):
     for key in sorted(roles):
         person = roles[key]
         titles_in = {t["key"]: (t, b) for t, b in person["in"]}.values()
-        known = len(titles_in) >= 2 or any(b <= STAR_BILLED and _renown(t) >= median for t, b in titles_in)
+        known = (sum(1 for t, _ in titles_in if _renown(t) >= median) >= 2
+                 or any(b <= STAR_BILLED and _renown(t) >= top_quarter for t, b in titles_in))
         if not known:
             refuse("actor not well known")
             continue

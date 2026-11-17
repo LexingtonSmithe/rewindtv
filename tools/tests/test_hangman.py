@@ -61,7 +61,7 @@ def test_two_titles_of_one_name_make_one_puzzle_the_better_known():
     assert [p["id"] for p in made] == ["hm:show:tvmaze:2"] and refused == {"show same name": 1}
 
 
-def test_actors_are_in_two_titles_or_a_star_of_a_better_known_one():
+def test_actors_are_in_two_better_known_titles_or_a_star_of_a_best_known_one():
     titles = [show("tvmaze:1", "Red Dwarf", renown=90), show("tvmaze:2", "Blackadder", renown=80),
               show("tvmaze:3", "Byker Grove", renown=5), show("tvmaze:4", "Grange Hill", renown=1),
               film("tmdb-film:1", "Nasty", rating="18", renown=99)]
@@ -73,15 +73,14 @@ def test_actors_are_in_two_titles_or_a_star_of_a_better_known_one():
             "tmdb-film:1": ["Someone Grim", "Craig Charles"]}
     made, refused = hangman.puzzles(titles, watchable(*titles), cast)
     actors = {p["answer"]: p for p in made if p["kind"] == "actor"}
-    # Chris Barrie and Ant McPartlin are in two; the Red Dwarf and Blackadder stars top 3 in a well-known one; Norman
-    # Lovett is billed sixth; Declan and Todd Carty are in one little-known title; the 18-rated film's cast left out
-    assert set(actors) == {"Chris Barrie", "Ant McPartlin", "Craig Charles", "Robert Llewellyn", "Rowan Atkinson",
-                           "Tony Robinson"}
+    # Chris Barrie is in two of the better-known half; Red Dwarf's stars are top 3 in the best-known quarter; Ant
+    # McPartlin's two are both little known, Blackadder's stars top 3 of a title below the top quarter; Norman Lovett
+    # is billed sixth; the 18-rated film's cast is left out
+    assert set(actors) == {"Chris Barrie", "Craig Charles", "Robert Llewellyn"}
     assert actors["Chris Barrie"] == {"id": "hm:actor:chris-barrie", "kind": "actor", "answer": "Chris Barrie",
                                       "clue": "In Red Dwarf and Blackadder"}
-    assert actors["Ant McPartlin"]["clue"] == "In Byker Grove and Grange Hill"
     assert actors["Craig Charles"]["clue"] == "In Red Dwarf"
-    assert "Someone Grim" not in actors and refused["actor not well known"] == 4
+    assert "Someone Grim" not in actors and refused["actor not well known"] == 7
 
 
 def puzzle(kind, n, answer=None):
