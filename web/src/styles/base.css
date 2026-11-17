@@ -538,3 +538,17 @@ footer a {
     font-size: 32px;
   }
 }
+
+/* Less motion, for viewers who've asked their system for it (owner, 17 Nov 2026): the CRT's flicker, hum bar and grain,
+   the VCR's scan lines and Games' flashing play once and stop, switching channel and switching on are a cut, and
+   nothing glides when it scrolls. The static is drawn once, still (tv/screen.ts, lib/dom prefersLessMotion). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

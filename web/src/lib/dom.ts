@@ -24,6 +24,11 @@ export function isNarrow(): boolean {
   return typeof matchMedia === 'function' && matchMedia(NARROW).matches;
 }
 
+/** Whether the viewer has asked their system for less motion: the static is drawn still, nothing glides. */
+export function prefersLessMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 /** Calls `then` whenever the page crosses into or out of phone width. */
 export function onNarrowChange(then: () => void): void {
   if (typeof matchMedia === 'function') matchMedia(NARROW).addEventListener('change', then);

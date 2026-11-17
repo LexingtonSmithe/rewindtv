@@ -2,7 +2,7 @@
 // out its back; Rent puts the tape in the VCR (vhs.html). One tape out at a time.
 import '../styles/base.css';
 import '../styles/video.css';
-import { byId, el, headerMenu, startClock } from '../lib/dom';
+import { byId, el, headerMenu, prefersLessMotion, startClock } from '../lib/dom';
 import { collectOverdue, forgetLate, lateFee, load, rent, save } from '../lib/rental';
 import { type Rating, type VhsFilm, type Week, currentWeek, daysInto, makeTape } from '../lib/tape';
 import { loadFilms, loadPreroll, loadWeeks } from '../lib/vhsData';
@@ -107,7 +107,7 @@ function toggle(film: VhsFilm, outOfStock: boolean, box: HTMLButtonElement, back
   box.setAttribute('aria-expanded', 'true');
   box.classList.add('picked');
   open = { key: film.key, back, box };
-  back.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  back.scrollIntoView({ block: 'nearest', behavior: prefersLessMotion() ? 'auto' : 'smooth' });
 }
 
 /** A box that isn't a film: an empty case, or a reminder of what's at the counter. Not a control. */

@@ -6,8 +6,9 @@ import { byId, channelTabs, el, headerMenu, isNarrow, onNarrowChange, starButton
 import { fmtDay, fmtDur, fmtTime } from '../lib/format';
 import { type Details, boxLine, descriptionNode, programmeDetails } from '../lib/programmeDetails';
 import { currentProfile, fetchBuildStamp } from '../lib/profile';
-import { CHANNELS, EPOCH, type Schedule, isChannel, loadSchedule, nowSec } from '../lib/schedule';
+import { CHANNELS, EPOCH, type Schedule, loadSchedule, nowSec } from '../lib/schedule';
 import { type FavTarget, chapterEpKey, ensureFreshFavs, isFav, onFavChange, titleKeyOf } from '../lib/stars';
+import { dayKey, fromGuideQuery, toGuideQuery } from './address';
 
 const presetId = currentProfile().id;
 
@@ -27,9 +28,22 @@ let picked: string | null = null;
 let shown: [number, Block] | null = null; // the programme in the details box
 let showEarlier = false; // today's programmes that have finished are folded away unless asked for
 let viewTop: number | null = null; // the time of day at the top of the listings (seconds after midnight)
+/** What the address asks for: a day, a channel (listed at phone width), a programme picked (owner, 17 Nov 2026). */
+const wanted = fromGuideQuery(location.search, CHANNELS);
 /** At phone width, the one channel listed: ?ch=N if given, else channel 1. */
-const asked = Number(new URLSearchParams(location.search).get('ch'));
-let listed: number = isChannel(asked) ? asked : 1;
+let listed: number = wanted.ch ?? 1;
+let todayStart = 0; // today's local midnight (ms), once the tabs are built
+
+/** The day on show and the programme picked, in the address (replaced, not pushed: Back leaves the guide). */
+function keepInAddress(): void {
+  const query = toGuideQuery({
+    ch: shown ? shown[0] : isNarrow() ? listed : null,
+    day: dayStart && dayStart !== todayStart ? dayKey(dayStart) : null,
+    at: shown ? shown[1].start : null,
+  });
+  if ((query ? `?${query}` : '') !== location.search)
+    history.replaceState(null, '', query ? `?${query}` : location.pathname);
+}
 
 onFavChange(() => {
   render();
@@ -65,6 +79,7 @@ function showDay(start: number, scrollToNow = false): void {
     .querySelectorAll<HTMLElement>('.tabs button')
     .forEach((b) => b.setAttribute('aria-selected', String(Number(b.dataset.start) === start)));
   render();
+  keepInAddress();
   // Open on now; when changing day the page stays where it is, at the same time of day.
   if (scrollToNow && isNarrow()) {
     scrollToLive();
@@ -274,6 +289,7 @@ function renderList(grid: HTMLElement, blocks: Block[][], top: number, now: numb
     channelTabs(CHANNELS, listed, null, (n) => {
       listed = n;
       render();
+      keepInAddress();
     }),
   );
   const n = CHANNELS.find((c) => c === listed) ?? CHANNELS[0];
@@ -344,6 +360,7 @@ function showDetail(n: number, b: Block): void {
   watch.textContent = live ? `Watch now on ${n}` : `Go to channel ${n}`;
   byId('dStar').replaceChildren(...(past ? [] : [starButton(favTarget(b))]));
   shown = [n, b];
+  keepInAddress();
 }
 
 /** "About this tape: Archive.org · About this show: Wikipedia", as P301 words them. */
@@ -416,6 +433,7 @@ byId('dClose').addEventListener('click', (e) => {
   picked = null;
   shown = null;
   render();
+  keepInAddress();
 });
 
 byId('earlier').addEventListener('click', () => {
@@ -433,6 +451,7 @@ if (header)
 startClock();
 void ensureFreshFavs(presetId, fetchBuildStamp);
 const today = buildTabs();
+todayStart = today;
 buildChannels();
 /** Unhide the grid so the page is never left blank; the ruler and tabs still show even with no listings. */
 function revealGrid(): void {
@@ -444,7 +463,21 @@ function revealGrid(): void {
 void Promise.all(CHANNELS.map((n) => loadSchedule(n).then((s) => schedules.set(n, s))))
   .then(() => {
     revealGrid();
-    showDay(today, true);
+    // The day the address asks for, if it's one of the tabs; then the programme it names, if it's on that channel
+    const asked = [...document.querySelectorAll<HTMLElement>('.tabs button')]
+      .map((b) => Number(b.dataset.start))
+      .find((start) => wanted.day !== null && dayKey(start) === wanted.day);
+    showDay(asked ?? today, true);
+    const schedule = wanted.ch !== null && wanted.at !== null ? schedules.get(wanted.ch) : undefined;
+    const b =
+      schedule &&
+      programmeBlocks(schedule, wanted.at!, wanted.at! + 1).find((x) => !x.off && Math.round(x.start) === wanted.at);
+    if (b && wanted.ch !== null) {
+      picked = airingKey(wanted.ch, b);
+      listed = wanted.ch;
+      showDetail(wanted.ch, b);
+      render();
+    }
     setInterval(render, 60_000); // keep the now line and the greyed-out past moving
     addEventListener('resize', () => {
       if (!isNarrow()) markCut(byId('grid')); // wider or narrower columns fit more or less

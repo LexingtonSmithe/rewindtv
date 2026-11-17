@@ -1,5 +1,5 @@
 import { loadCustomise, soundLevel } from '../lib/customise';
-import { byId } from '../lib/dom';
+import { byId, prefersLessMotion } from '../lib/dom';
 
 /**
  * How loud the set's own sounds (hiss, clunk) are, over the levels below: half, so they sit under the programmes,
@@ -11,6 +11,9 @@ const EFFECTS_VOLUME = 0.5 * soundLevel(loadCustomise());
  * Everything drawn over the picture: analogue snow (with its hiss), the test card, the power-on line, the roll
  * as a picture locks on, the channel number, captions and the "NEXT" strip.
  */
+/** Seconds of static once tuned in before the screen says archive.org is being slow. */
+export const SLOW_TUNING = 8;
+
 export class Screen {
   readonly tv = byId('tv');
   private readonly canvas = byId<HTMLCanvasElement>('snow');
@@ -23,6 +26,8 @@ export class Screen {
   private osdTimer?: number;
   private captionTimer?: number;
   private zapTimer?: number;
+  private slowTimer?: number;
+  private on = false;
 
   /** Called when the snow starts or stops: tuning, as opposed to a cut between programmes. */
   onTuning: () => void = () => {};
@@ -41,6 +46,7 @@ export class Screen {
     this.updateHiss();
     if (on) this.startDrawing();
     else this.drawing = false;
+    this.slowNote(on);
     if (on !== was) this.onTuning(); // the channel number shows when tuning, not on every cut
     if (!on && was) {
       // the picture rolls and settles as it locks on
@@ -51,6 +57,17 @@ export class Screen {
     }
   }
 
+  /**
+   * Static that lasts once tuned in (archive.org can take 20 seconds or more for a first byte): after SLOW_TUNING
+   * seconds a teletext line says so, and it goes as soon as the picture comes (owner, 17 Nov 2026).
+   */
+  private slowNote(snowing: boolean): void {
+    clearTimeout(this.slowTimer);
+    const note = byId('slowTuning');
+    note.hidden = true;
+    if (snowing && this.on) this.slowTimer = window.setTimeout(() => (note.hidden = !this.snowing), SLOW_TUNING * 1000);
+  }
+
   testCard(message: string | null): void {
     this.tv.classList.toggle('testcard-on', message !== null);
     if (message !== null) byId('cardMsg').textContent = message;
@@ -58,6 +75,7 @@ export class Screen {
 
   /** Switching on: the picture opens out from a bright line, and the hiss of the snow can start. */
   powerOn(): void {
+    this.on = true;
     this.tv.classList.add('powering');
     setTimeout(() => this.tv.classList.remove('powering'), 800);
     this.startHiss();
@@ -127,6 +145,11 @@ export class Screen {
         }
       }
       this.ctx.putImageData(this.image, 0, 0);
+      // Less motion asked for: one still frame of static (drawn again on the next tuning), not a moving one
+      if (prefersLessMotion()) {
+        this.drawing = false;
+        return;
+      }
       requestAnimationFrame(draw);
     };
     draw();

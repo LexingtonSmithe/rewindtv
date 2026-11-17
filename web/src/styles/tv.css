@@ -431,6 +431,31 @@ body[data-size='large'] {
 .osd.hide {
   opacity: 0;
 }
+/* Static that lasts once tuned in: a teletext line saying archive.org is slow (tv/screen.ts slowNote) */
+.slow-tuning {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.3em 0.8em;
+  background: #000;
+  font-family: var(--font-display);
+  font-size: clamp(18px, 3vw, 32px);
+  line-height: 1.1;
+  text-align: center;
+  color: var(--tt-yellow);
+  pointer-events: none;
+}
+.slow-tuning span {
+  display: block;
+  font-size: 0.7em;
+  color: var(--tt-cyan);
+}
+.slow-tuning[hidden] {
+  display: none;
+}
 
 .tunein {
   position: absolute;
