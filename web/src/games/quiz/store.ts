@@ -18,7 +18,7 @@ export interface TodayGo {
   picks: number[];
 }
 
-function read(store: Store | null, key: string): unknown {
+export function read(store: Store | null, key: string): unknown {
   try {
     return JSON.parse(store?.getItem(key) ?? 'null');
   } catch {
@@ -26,7 +26,7 @@ function read(store: Store | null, key: string): unknown {
   }
 }
 
-function write(store: Store | null, key: string, value: unknown): void {
+export function write(store: Store | null, key: string, value: unknown): void {
   try {
     store?.setItem(key, JSON.stringify(value));
   } catch {

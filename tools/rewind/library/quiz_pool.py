@@ -2,10 +2,11 @@
 makes, read from the store. Shared by the `quiz` service (which writes the site's data) and the back office's Quiz
 page (which strikes and lifts), so they can't disagree about what a question is.
 """
+from ..store import cast as cast_store
 from ..store import copies as copy_store
 from ..store import quiz as store
 from ..store import wikipedia
-from . import catalogue, listed
+from . import catalogue, hangman, listed
 from . import quiz as rules
 from .copies import copies as build_copies
 from .steps.tag import completeness
@@ -24,12 +25,20 @@ def summaries(titles):
     return out
 
 
-def gather():
-    """{"trivia": [question], "catalogue": [question], "refused": {kind: n}, "titles": [...], "found": {...}}, every
-    question as shown, struck or not."""
+def titles_and_copies():
+    """{"titles": every title, measured; "found": its copies by title key}: what the games are made from."""
     items = catalogue.files_by_key()
     found = build_copies(copy_store.placements(), items)
-    titles = catalogue.titles(completeness=completeness)
+    return {"titles": catalogue.titles(completeness=completeness, files=items), "found": found}
+
+
+def gather():
+    """{"trivia": [question], "catalogue": [question], "refused": {kind: n}, "puzzles": [No Signal's puzzle],
+    "puzzles_refused": {why: n}, "titles": [...], "found": {...}}, every question and puzzle as shown, struck or
+    not."""
+    both = titles_and_copies()
+    titles, found = both["titles"], both["found"]
     made, refused = rules.catalogue_questions(titles, found, summaries(titles))
+    puzzles, puzzles_refused = hangman.puzzles(titles, found, cast_store.cast())
     return {"trivia": [rules.from_trivia(r) for r in store.trivia()], "catalogue": made, "refused": refused,
-            "titles": titles, "found": found}
+            "puzzles": puzzles, "puzzles_refused": puzzles_refused, "titles": titles, "found": found}

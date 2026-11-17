@@ -77,7 +77,8 @@ F2_OWNERS = {
     "wikipedia.py": {"wikipedia_entries"},
     "trailers.py": {"trailers"},
     "vhs_shelves.py": {"vhs_shelves"},
-    "quiz.py": {"trivia_questions", "quiz_days", "quiz_strikes"},
+    "quiz.py": {"trivia_questions", "quiz_days", "quiz_strikes", "hangman_days"},
+    "cast.py": {"title_cast", "cast_lookups"},
 }
 # schema.py builds (and seeds) a new file; migrations.py changes its shape.
 F2_BUILDERS = {"schema.py", "migrations.py"}

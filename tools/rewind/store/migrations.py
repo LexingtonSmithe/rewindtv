@@ -264,6 +264,28 @@ def _quiz(conn):
         struck_at   TEXT NOT NULL) STRICT""")
 
 
+def _cast_and_hangman(conn):
+    """teletext-games design 10.2: additive, all empty. `title_cast` a title's top-billed cast from TMDB (owner
+    store/cast.py), going with its title; `cast_lookups` each title the `cast` service has asked about; `hangman_days`
+    each UK day's No Signal puzzles, kept whole like quiz_days (owner store/quiz.py)."""
+    conn.execute("""CREATE TABLE title_cast (
+        title_id      INTEGER NOT NULL REFERENCES titles (id) ON DELETE CASCADE,
+        billing       INTEGER NOT NULL CHECK (billing >= 1),
+        person_name   TEXT NOT NULL CHECK (length(trim(person_name)) > 0),
+        episode_count INTEGER,
+        PRIMARY KEY (title_id, billing)) STRICT""")
+    conn.execute("""CREATE TABLE cast_lookups (
+        title_id   INTEGER PRIMARY KEY REFERENCES titles (id) ON DELETE CASCADE,
+        looked_at  TEXT NOT NULL,
+        cast_found INTEGER NOT NULL CHECK (cast_found >= 0)) STRICT""")
+    conn.execute("""CREATE TABLE hangman_days (
+        day       TEXT NOT NULL,
+        position  INTEGER NOT NULL CHECK (position >= 0),
+        puzzle_id TEXT NOT NULL CHECK (length(trim(puzzle_id)) > 0),
+        puzzle    TEXT NOT NULL,
+        PRIMARY KEY (day, position)) STRICT""")
+
+
 def _after_watershed(conn):
     """retire-hand-lists R1, R4.1: the owner's "made for after the watershed" as one of a title's values. SQLite can't
     change a CHECK, so the table is rebuilt with the wider list and its rows copied across unchanged (as 19 did)."""
@@ -697,7 +719,9 @@ MIGRATIONS = [
     Migration(32, "the files loudness couldn't read are queued to be measured again (finding short ones)",
               _remeasure_unread, changes_data=True, plan=_remeasure_unread_plan),
     Migration(33, "the quiz: trivia_questions, quiz_days (today's quizzes planned) and quiz_strikes", _quiz),
-    # Migration(34, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(34, "No Signal and the cast: title_cast, cast_lookups (TMDB's cast per title) and hangman_days",
+              _cast_and_hangman),
+    # Migration(35, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

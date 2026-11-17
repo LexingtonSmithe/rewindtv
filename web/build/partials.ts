@@ -12,6 +12,8 @@ export const PAGE_OF: Readonly<Record<string, string>> = {
   'title.html': 'catalogue.html',
   'vhs.html': 'video.html',
   'quiz.html': 'games.html',
+  'first.html': 'games.html',
+  'hangman.html': 'games.html',
 };
 
 /** The video shop's pages, whose logo reads REWIND VIDEO and goes to the shop; every other page is REWIND TV. */

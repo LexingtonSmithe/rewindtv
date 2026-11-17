@@ -288,7 +288,7 @@ def test_the_guard(catalogue, tmp_path):
 
 def test_the_quiz_routes_list_strike_and_lift(catalogue):
     rows = api.get_quiz({})[1]["rows"]
-    assert {r["source"] for r in rows} == {"trivia", "catalogue"} and all(r["struck"] is None for r in rows)
+    assert {r["source"] for r in rows} == {"trivia", "catalogue", "hangman"} and all(r["struck"] is None for r in rows)
     red_dwarf = next(r for r in rows if r["id"] == "cat:channel:tvmaze:1")
     assert (red_dwarf["text"], red_dwarf["answer"]) == ("Which channel first showed Red Dwarf?", "BBC Two")
     assert api.post_quiz_strike({"id": "cat:channel:tvmaze:1", "why": " "})[0] == 422

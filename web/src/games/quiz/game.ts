@@ -1,5 +1,6 @@
 // Quickfire's rules (teletext-games R2-R4, design 6.2): a game as plain data, moved on by pure functions, so the page
 // only draws it. No DOM, no storage, no clock.
+import { ukDate } from '../days';
 
 /** A question as `quiz` writes it (R7.3). */
 export interface Question {
@@ -105,13 +106,7 @@ export function next(g: Game, more: Question[] = []): Game {
   return { ...g, questions, at: over ? g.at : g.at + 1, picked: null, revealed: false, over };
 }
 
-/** The day whose [starts, ends) holds `now` (milliseconds). */
-export function dayAt(days: readonly Day[], now: number): Day | null {
-  return days.find((d) => Date.parse(d.starts) <= now && now < Date.parse(d.ends)) ?? null;
-}
-
-/** "17/11/2026" from "2026-11-17". */
-export const ukDate = (day: string): string => day.split('-').reverse().join('/');
+export { dayAt, ukDate } from '../days';
 
 /** The result to copy (R3.6): "Rewind TV quiz 17/11/2026: 7/10, 3 lives left". */
 export function resultLine(day: string, right: number, of: number, lives: number): string {

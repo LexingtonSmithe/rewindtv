@@ -225,7 +225,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   header itself): elsewhere (the video shop, the VCR, any tab added later) it shows the preset dimmed and won't open
   (`aria-disabled`, `.menu.off`). Putting a page in the Teletext menu is what gives it presets (owner, 17 Nov 2026).
 - **Teletext page numbers** (`lib/teletext.ts`, installed by `headerMenu` on every page): type a page's three digits
-  to go there (`PAGES`: 100 and 301 the TV, 303 guide, 304 catalogue, 200 Stats, 400 Customise, 500 Games, 501 Quickfire, 600 the PC, 196–199
+  to go there (`PAGES`: 100 and 301 the TV, 303 guide, 304 catalogue, 200 Stats, 400 Customise, 500 Games, 501 Quickfire, 502 Which came first?, 503 No Signal, 600 the PC, 196–199
   About's sections, `about.html#p197`…); on the TV, where digits change channel, press **T** first. A box top right
   shows "P30-" as it's typed, "NOT FOUND" for a number with no page; Escape cancels. The TV's own keys stand aside while
   a number is typed (`typingPage`).
@@ -679,11 +679,11 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
 - Report Issue on the VCR sends **profile `vhs`, channel 0** (no D1 change); `parseReport` only allows the two
   together, and `viewer-reports` names them "VHS".
 
-## Games and Quickfire (`games.html` P500, `quiz.html` P501; spec `.kiro/specs/teletext-games/`)
+## Games: Quickfire, Which came first? and No Signal (`games.html` P500, `quiz.html` P501, `first.html` P502, `hangman.html` P503; spec `.kiro/specs/teletext-games/`)
 
 P500 lists the teletext games; P501 is **Quickfire**, an original teletext quiz in the spirit of the 90s teletext
-quizzes (not Bamboozle's name, look or characters). Phase 1 is built (17 Nov 2026); "Which came first?" (P502) is
-phase 2, and P500 shows it as coming soon.
+quizzes (not Bamboozle's name, look or characters). P502 is **Which came first?** and P503 **No Signal**, hangman for a
+show, a film or an actor. All three built 17 Nov 2026.
 
 - **Two commands, one job each.** `python -I tools/catalogue.py trivia --tags era:1990s,topic:british-tv`
   (`services/trivia.py`, `library/sources/trivia_api.py`) asks The Trivia API (no key; **CC BY-NC 4.0**, credited at the
@@ -712,8 +712,28 @@ phase 2, and P500 shows it as coming soon.
   answer (`quiz:today`, so a game left halfway counts), with a result line to copy; practice runs until the lives are
   gone, not repeating the last 200 asked (`quiz:seen`), best score `quiz:best`. Its main button uses the theme's button
   colours (a colour of its own failed contrast on some themes).
-- e2e: `e2e/games.spec.ts` against `e2e/fixtures/public/games/` (written by `make.ts`); Quickfire is in the a11y and
-  theme checks (`support/axe.ts`).
+- **Which came first?** (`src/games/first/`): two titles from `first_pool.json` (written by `quiz`), never of one year;
+  pick the earlier (A/← red, B/→ green, or a tap); a right pick keeps it against a new challenger, a wrong one ends the
+  run; a title isn't drawn again until 50 others have been; best run `first:best`. Both years show 1.5s after a pick
+  (with less motion, NEXT moves on).
+- **No Signal** (`src/games/hangman/`, `library/hangman.py`): guess a show, film or actor a letter at a time (A–Z keys or
+  the on-screen keyboard; accents fold, so É is E; spaces, digits and punctuation show). Each wrong letter snows over a
+  band of our own test card (`picture.ts`; not any broadcaster's), the seventh is NO SIGNAL. **?** shows the clue for
+  half (R is a letter here). Scores 10 per wrong letter left. Today's five (two shows, two films, an actor; `quiz` plans
+  them into `hangman_days`, migration 34, owner `store/quiz.py`, none whose answer is in that day's Quickfire), one go a
+  day (`hangman:today`, saved from the start); practice until three are lost. `quiz` writes `hangman_days.json` and
+  `hangman_pool_N.json` in 500s. Puzzle ids `hm:<kind>:<key or folded name>`, struck on the back office's Quiz page
+  (source "No Signal") like questions. Answers: 4–30 letters, at most 5 words, A–Z once accents are off.
+- **The cast, for No Signal's actors** (`cast LIST | --keys K…`, `services/cast.py`, owner `store/cast.py`:
+  `title_cast`, `cast_lookups`, migration 34): a strict list in, each show's or film's top 10 cast from TMDB (a film's
+  credits, a show's `aggregate_credits` across its whole run, so a revival's cast can appear: strike one that doesn't
+  belong), cached for good, saved title by title; report `cast.txt`. `data-reports cast-missing` writes the list of the
+  games' titles (held, something to watch, not 18) with a TMDB id and no cast looked up: feed it to `cast`. `request`
+  doesn't fetch cast (no steps added to it): run `cast-missing` then `cast` after new requests. An actor is a puzzle if
+  billed top 5 in two of the games' titles, or top 3 in one of the better-known half; the clue names their two
+  best-known titles.
+- e2e: `e2e/games.spec.ts` against `e2e/fixtures/public/games/` (written by `make.ts`); all three games are in the a11y
+  and theme checks (`support/axe.ts`). The games' days come from `src/games/days.ts` (`dayAt`, `ukDate`).
 
 ## Rewind PC (`pc.html`, P600; the pc-tab spec, finished and deleted 17 Nov 2026: this section is the record)
 

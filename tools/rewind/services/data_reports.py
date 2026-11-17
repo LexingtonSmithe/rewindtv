@@ -23,6 +23,8 @@ beside it (reports/user_reports/<name>.txt, the request-list format) so the answ
                                   summary or a Wikipedia link (F is episode-summary, title-summary or wikipedia-link);
                                   the list is the titles missing F (feed it to `enrich`). With no field, the counts
                                   for every field and an empty list.
+    data-reports cast-missing     the shows and films the games may use (teletext-games R5.2) with a TMDB id whose
+                                  cast hasn't been looked up; the list is them (feed it to `cast`)
 
 A new question is added as its own entry here, not as an option on another. Every question takes the command's options
 (`ask(md, **options)`) and reads the ones it needs.
@@ -95,6 +97,24 @@ def _enrichment_gaps(out, field=None, **options):
     return enrichment_report.write_report(out, gaps.counts(), field, gaps.missing(field) if field else ())
 
 
+def _cast_missing(out, **options):
+    """teletext-games R14.1: the titles the games may use (held, something to watch, not rated 18) with a TMDB id and
+    no cast looked up yet, tagged by kind so `cast` takes exactly them."""
+    from ..library import quiz_pool
+    from ..library.quiz import askable
+    from ..store import cast
+    everything = quiz_pool.titles_and_copies()
+    asked = cast.looked_up()
+    wanted = sorted((t for t in everything["titles"] if askable(t, everything["found"]) and t.get("tmdb")
+                     and t["key"] not in asked), key=lambda t: (t["name"].casefold(), t["key"]))
+    lines = ["# Cast not yet looked up", "",
+             f"{len(wanted)} shows and films the games may use have a TMDB id and no cast looked up "
+             f"({len(asked)} looked up already). Feed the list to `cast`.", ""]
+    lines += [f"- {t['name']} ({t['kind']}, {t.get('year') or 'no year'})" for t in wanted]
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return [f"{t['name']} [{'FILM' if t['kind'] == 'film' else 'TV'}]" for t in wanted]
+
+
 QUESTIONS = {
     "matches": (_matches, "how each title was matched to TVmaze and TMDB, and its copies placed"),
     "tags": (_tags, "each title's labels, and the ones the rules are least sure of"),
@@ -103,6 +123,8 @@ QUESTIONS = {
     "language": (_language, "the files whose text pointed to a different language than archive.org's field"),
     "enrichment-gaps": (_enrichment_gaps, "the titles we would display that lack a summary or a Wikipedia link "
                                           "(--field says which)"),
+    "cast-missing": (_cast_missing, "the shows and films the games may use whose cast hasn't been looked up "
+                                    "(feed it to `cast`)"),
 }
 
 

@@ -4,7 +4,10 @@
   changes nothing.
 - `quiz_days`: each UK day's ten questions, planned ahead by `quiz`, each kept whole (the question as shown, JSON).
   A day that has begun never changes (R3.4): `replace_from` only replaces days from a given one on.
-- `quiz_strikes`: the owner's struck questions (R8), by question id, set on the back office's Quiz page.
+- `quiz_strikes`: the owner's struck questions (R8), by question id, set on the back office's Quiz page. No Signal's
+  puzzles are struck the same way, by their `hm:` ids.
+- `hangman_days`: each UK day's No Signal puzzles (design 10.2, migration 34), kept whole as `quiz_days` is, a begun
+  day never changed.
 """
 import json
 from datetime import datetime, timezone
@@ -50,26 +53,51 @@ def trivia_count(conn=None):
 
 # ---------- quiz_days ----------
 
+# (the two day tables, the one shape: day, position, the item's id, the item whole as JSON)
+_DAYS = {"quiz_days": ("question_id", "question"), "hangman_days": ("puzzle_id", "puzzle")}
+
+
+def _days(table, from_day, conn):
+    _id, item = _DAYS[table]
+    out = {}
+    for day, thing in (conn or connection()).execute(
+            f"SELECT day, {item} FROM {table} WHERE day >= ? ORDER BY day, position", (from_day or "",)):
+        out.setdefault(day, []).append(json.loads(thing))
+    return out
+
+
+def _replace_from(table, conn, first_day, rows):
+    id_col, item = _DAYS[table]
+    early = [r for r in rows if r["day"] < first_day]
+    if early:
+        raise ValueError(f"a day that has begun can't change: {early[0]['day']} is before {first_day}")
+    conn.execute(f"DELETE FROM {table} WHERE day >= ?", (first_day,))
+    conn.executemany(f"INSERT INTO {table} (day, position, {id_col}, {item}) VALUES (?, ?, ?, ?)",
+                     [(r["day"], r["position"], r[item]["id"], json.dumps(r[item])) for r in rows])
+
+
 def days(from_day=None, conn=None):
     """The planned days from `from_day` (an ISO date, inclusive) on, or all: {day: [question, …]} in position order,
     each question as stored (a dict)."""
-    out = {}
-    for day, _pos, question in (conn or connection()).execute(
-            "SELECT day, position, question FROM quiz_days WHERE day >= ? ORDER BY day, position",
-            (from_day or "",)):
-        out.setdefault(day, []).append(json.loads(question))
-    return out
+    return _days("quiz_days", from_day, conn)
 
 
 def replace_from(conn, first_day, rows):
     """Replace every day from `first_day` (an ISO date) on with `rows` ({day, position, question}, the question a
     dict with its `id`), on the caller's connection. A row for a day before `first_day` is refused: it has begun."""
-    early = [r for r in rows if r["day"] < first_day]
-    if early:
-        raise ValueError(f"a day that has begun can't change: {early[0]['day']} is before {first_day}")
-    conn.execute("DELETE FROM quiz_days WHERE day >= ?", (first_day,))
-    conn.executemany("INSERT INTO quiz_days (day, position, question_id, question) VALUES (?, ?, ?, ?)",
-                     [(r["day"], r["position"], r["question"]["id"], json.dumps(r["question"])) for r in rows])
+    _replace_from("quiz_days", conn, first_day, rows)
+
+
+# ---------- hangman_days (No Signal) ----------
+
+def hangman_days(from_day=None, conn=None):
+    """No Signal's planned days from `from_day` on: {day: [puzzle, …]} in position order."""
+    return _days("hangman_days", from_day, conn)
+
+
+def replace_hangman_from(conn, first_day, rows):
+    """As `replace_from`, for No Signal: rows {day, position, puzzle}. A begun day is refused."""
+    _replace_from("hangman_days", conn, first_day, rows)
 
 
 # ---------- quiz_strikes ----------

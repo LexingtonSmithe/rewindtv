@@ -38,3 +38,7 @@ trailers. A rented tape of Hook runs warning, cartoon, advert, feature card, fil
 **Quickfire** (`public/games/`): three days of ten questions (31 December 2025, 1 and 2 January 2026, GMT). Today's
 question n has its right answer at A, B, C, D in turn (n % 4); the first ("Which channel first showed Red Dwarf?") has
 an explanation and a catalogue link, the third no hint. One practice pool file of 30 questions.
+
+**No Signal** (`public/games/hangman_*`): three days; today's five are Red Dwarf (a show with a clue and a link), Heat,
+Zulu, Jaws and the actor Craig Charles. A practice pool of 20 puzzles, all "Heat". **Which came first?**
+(`first_pool.json`): Red Dwarf 1988, Bergerac 1981, Zulu 1964, Heat 1995.

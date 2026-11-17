@@ -92,6 +92,17 @@ def tmdb_credits(movie_id):
     return get("tmdb", f"/movie/{movie_id}/credits", None, _trim_credits)
 
 
+def _trim_tv_cast(r):
+    people = sorted((c for c in (r or {}).get("cast", []) if c.get("name")), key=lambda c: c.get("order", 999))
+    return r and {"cast": [{"name": c["name"], "episodes": c.get("total_episode_count")} for c in people][:CAST]}
+
+
+def tmdb_tv_cast(show_id):
+    """A TMDB show's cast across its whole run (aggregate credits), top-billed first: [{name, episodes}], cached for
+    good. A revival's cast is in it too (teletext-games R14.5)."""
+    return get("tmdb", f"/tv/{show_id}/aggregate_credits", None, _trim_tv_cast)
+
+
 def details(title):
     """A matched show's or film's TMDB details (genres, keywords, vote count, ratings…), cached; None if not on
     TMDB. Raises Unavailable if TMDB can't be asked now."""

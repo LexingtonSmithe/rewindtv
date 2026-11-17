@@ -1,0 +1,72 @@
+{
+ "version": 1,
+ "days": [
+  {
+   "day": "2025-12-31",
+   "starts": "2025-12-31T00:00:00Z",
+   "ends": "2026-01-01T00:00:00Z",
+   "puzzles": [
+    {
+     "id": "hm:show:tvmaze:9",
+     "kind": "show",
+     "answer": "Bergerac",
+     "link": "title.html?t=tvmaze-9"
+    }
+   ]
+  },
+  {
+   "day": "2026-01-01",
+   "starts": "2026-01-01T00:00:00Z",
+   "ends": "2026-01-02T00:00:00Z",
+   "puzzles": [
+    {
+     "id": "hm:show:tvmaze:1",
+     "kind": "show",
+     "answer": "Red Dwarf",
+     "clue": "BBC Two · Sitcom · 1988",
+     "link": "title.html?t=tvmaze-1"
+    },
+    {
+     "id": "hm:film:tmdb-film:4",
+     "kind": "film",
+     "answer": "Heat",
+     "clue": "Crime · 1995",
+     "link": "title.html?t=tmdb-film-4"
+    },
+    {
+     "id": "hm:film:tmdb-film:1",
+     "kind": "film",
+     "answer": "Zulu",
+     "clue": "War · 1964",
+     "link": "title.html?t=tmdb-film-1"
+    },
+    {
+     "id": "hm:film:tmdb-film:3",
+     "kind": "film",
+     "answer": "Jaws",
+     "clue": "Thriller · 1975",
+     "link": "title.html?t=tmdb-film-3"
+    },
+    {
+     "id": "hm:actor:craig-charles",
+     "kind": "actor",
+     "answer": "Craig Charles",
+     "clue": "In Red Dwarf"
+    }
+   ]
+  },
+  {
+   "day": "2026-01-02",
+   "starts": "2026-01-02T00:00:00Z",
+   "ends": "2026-01-03T00:00:00Z",
+   "puzzles": [
+    {
+     "id": "hm:show:tvmaze:8",
+     "kind": "show",
+     "answer": "Brookside",
+     "link": "title.html?t=tvmaze-8"
+    }
+   ]
+  }
+ ]
+}

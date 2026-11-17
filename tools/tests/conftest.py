@@ -76,6 +76,11 @@ def nothing_written_outside(tmp_path, monkeypatch):
     from rewind.services import trailers
     monkeypatch.setattr(trailers, "REPORT", tmp_path / "function_reports" / "trailers.txt")
     monkeypatch.setattr(trailers, "RECHECK_REPORT", tmp_path / "function_reports" / "trailers_recheck.txt")
+    # the games' reports and data (teletext-games): the quiz's tests once wrote the real reports
+    from rewind.services import cast, quiz, trivia
+    for module in (cast, quiz, trivia):
+        monkeypatch.setattr(module, "REPORT", tmp_path / "function_reports" / f"{module.__name__.rsplit('.', 1)[1]}.txt")
+    monkeypatch.setattr(quiz, "OUT", tmp_path / "public" / "games")
 
 
 @pytest.fixture

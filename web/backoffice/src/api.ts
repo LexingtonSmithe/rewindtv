@@ -170,12 +170,12 @@ export const postExcludeLift = (identifier: string): Promise<{ identifier: strin
 /** A question Quickfire may ask, and its strike if the owner struck it (teletext-games R8). */
 export interface QuizRow {
   id: string;
-  source: 'trivia' | 'catalogue';
+  source: 'trivia' | 'catalogue' | 'hangman';
   text: string;
   answer: string;
   struck: { why: string; struck_at: string } | null;
 }
-/** Every question there is now, struck or not. */
+/** Every question there is now (No Signal's puzzles too: source `hangman`), struck or not. */
 export const getQuiz = (): Promise<{ rows: QuizRow[] }> => call('/api/quiz');
 /** Strike a question, with why: the next `quiz` leaves it out. */
 export const postQuizStrike = (id: string, why: string): Promise<{ id: string; struck: boolean }> =>

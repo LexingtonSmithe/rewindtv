@@ -11,6 +11,8 @@ export const SITE_PAGES = {
   title: 'title.html',
   games: 'games.html',
   quiz: 'quiz.html',
+  first: 'first.html',
+  hangman: 'hangman.html',
   stats: 'stats.html',
   customise: 'customise.html',
   video: 'video.html',

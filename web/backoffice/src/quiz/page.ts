@@ -1,5 +1,5 @@
-// The Quiz page (teletext-games R8.2, design 7): every question Quickfire may ask, trivia and the catalogue's, with a
-// search, the source and whether it's struck; Strike (why, then asked) and Lift (asked, Y/N). A strike takes effect at
+// The Quiz page (teletext-games R8.2, design 7, 11.2): every question Quickfire may ask, trivia and the catalogue's,
+// and No Signal's puzzles, with a search, the source and whether it's struck; Strike (why, then asked) and Lift (asked, Y/N). A strike takes effect at
 // the next `quiz`: a day already begun keeps its questions.
 import type { QuizRow } from '../api';
 import { ApiError } from '../api';
@@ -11,7 +11,8 @@ export interface QuizApi {
   postQuizLift(id: string): Promise<{ id: string; lifted: boolean }>;
 }
 
-export type Source = 'all' | 'trivia' | 'catalogue';
+export type Source = 'all' | 'trivia' | 'catalogue' | 'hangman';
+const SOURCE_NAMES = { trivia: 'Trivia API', catalogue: 'catalogue', hangman: 'No Signal' } as const;
 export type Struck = 'all' | 'struck' | 'live';
 
 /** Shown at once, at most: a search narrows the rest. */
@@ -62,6 +63,7 @@ export class QuizPage {
       el('option', { value: 'all' }, 'Every source'),
       el('option', { value: 'trivia' }, 'The Trivia API'),
       el('option', { value: 'catalogue' }, 'The catalogue'),
+      el('option', { value: 'hangman' }, 'No Signal'),
     );
     this.struck = el(
       'select',
@@ -179,7 +181,7 @@ export class QuizPage {
           { 'data-id': r.id },
           el('td', { class: 'name' }, r.text, el('span', { class: 'note' }, ` · ${r.id}`)),
           el('td', {}, r.answer),
-          el('td', {}, r.source === 'trivia' ? 'Trivia API' : 'catalogue'),
+          el('td', {}, SOURCE_NAMES[r.source]),
           el('td', {}, r.struck ? `${r.struck.why} (${r.struck.struck_at.slice(0, 10)})` : ''),
           el(
             'td',

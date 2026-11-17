@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>No Signal · Rewind TV</title>
+    <meta name="description" content="No Signal: guess a show, a film or an actor a letter at a time on Rewind TV. Five puzzles a day." />
+    <!-- rewind:head -->
+    <meta property="og:title" content="No Signal · Rewind TV" />
+    <meta property="og:description" content="Guess a show, a film or an actor a letter at a time. Five puzzles a day." />
+    <meta property="og:type" content="website" />
+    <script type="module" src="/src/games/hangman/main.ts"></script>
+  </head>
+  <body>
+    <div class="page">
+      <!-- rewind:header -->
+
+      <section class="panel games quiz hangman">
+        <div class="ttbar">
+          <span class="pg">P503</span>
+          <span class="svc">No Signal</span>
+          <span class="spacer"></span>
+          <span class="tt-date"></span>
+          <span class="tt-clock"></span>
+        </div>
+        <div id="hangman" class="quiz-body" aria-live="polite">
+          <p class="quiz-loading">LOADING...</p>
+        </div>
+      </section>
+    </div>
+    <!-- rewind:footer -->
+  </body>
+</html>

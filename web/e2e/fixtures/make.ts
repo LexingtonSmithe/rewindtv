@@ -11,6 +11,8 @@ import type { PanelInfo } from '../../src/lib/panel.ts';
 import type { Chapter, Media, ScheduleFile } from '../../src/lib/schedule.ts';
 import type { Preroll, Rating, VhsFilm, Week } from '../../src/lib/tape.ts';
 import type { Day, Question } from '../../src/games/quiz/game.ts';
+import type { Puzzle, PuzzleDay } from '../../src/games/hangman/game.ts';
+import type { Entry } from '../../src/games/first/game.ts';
 import { type Episode, type Title, type TitleSummary, nameKey } from '../../src/lib/titles.ts';
 
 const DAY = 86400;
@@ -940,6 +942,58 @@ function quiz(): void {
   write(join(PUBLIC, 'games', 'quiz_pool.json'), { version: 1, files: ['quiz_pool_0.json'], questions: pool.length });
 }
 
+// ---------- No Signal: games/hangman_days.json and its pool; Which came first?: games/first_pool.json ----------
+// Today's five (Thursday 1 January 2026): Red Dwarf (a show with a clue and a link), Heat, Zulu, Jaws and an actor.
+
+function noSignal(): void {
+  const puzzle = (id: string, kind: Puzzle['kind'], answer: string, clue?: string): Puzzle => ({
+    id,
+    kind,
+    answer,
+    ...(clue ? { clue } : {}),
+    ...(kind === 'actor' ? {} : { link: `title.html?t=${id.split(':').slice(2).join('-')}` }),
+  });
+  const day = (iso: string, puzzles: Puzzle[]): PuzzleDay => {
+    const starts = new Date(`${iso}T00:00:00Z`);
+    return {
+      day: iso,
+      starts: starts.toISOString().replace('.000', ''),
+      ends: new Date(starts.getTime() + DAY * 1000).toISOString().replace('.000', ''),
+      puzzles,
+    };
+  };
+  const today = [
+    puzzle('hm:show:tvmaze:1', 'show', 'Red Dwarf', 'BBC Two · Sitcom · 1988'),
+    puzzle('hm:film:tmdb-film:4', 'film', 'Heat', 'Crime · 1995'),
+    puzzle('hm:film:tmdb-film:1', 'film', 'Zulu', 'War · 1964'),
+    puzzle('hm:film:tmdb-film:3', 'film', 'Jaws', 'Thriller · 1975'),
+    puzzle('hm:actor:craig-charles', 'actor', 'Craig Charles', 'In Red Dwarf'),
+  ];
+  write(join(PUBLIC, 'games', 'hangman_days.json'), {
+    version: 1,
+    days: [
+      day('2025-12-31', [puzzle('hm:show:tvmaze:9', 'show', 'Bergerac')]),
+      day('2026-01-01', today),
+      day('2026-01-02', [puzzle('hm:show:tvmaze:8', 'show', 'Brookside')]),
+    ],
+  });
+  const pool = Array.from({ length: 20 }, (_, n) => puzzle(`hm:show:tvmaze:${100 + n}`, 'show', 'Heat', 'Practice'));
+  write(join(PUBLIC, 'games', 'hangman_pool_0.json'), pool);
+  write(join(PUBLIC, 'games', 'hangman_pool.json'), {
+    version: 1,
+    files: ['hangman_pool_0.json'],
+    puzzles: pool.length,
+  });
+
+  const first: Entry[] = [
+    { name: 'Red Dwarf', kind: 'show', year: 1988, first_shown_on: 'BBC Two', link: 'title.html?t=tvmaze-1' },
+    { name: 'Bergerac', kind: 'show', year: 1981, first_shown_on: 'BBC One', link: 'title.html?t=tvmaze-2' },
+    { name: 'Zulu', kind: 'film', year: 1964, first_shown_on: null, link: 'title.html?t=tmdb-film-1' },
+    { name: 'Heat', kind: 'film', year: 1995, first_shown_on: null, link: 'title.html?t=tmdb-film-4' },
+  ];
+  write(join(PUBLIC, 'games', 'first_pool.json'), first);
+}
+
 rmSync(OUT, { recursive: true, force: true });
 rmSync(join(PUBLIC, 'titles'), { recursive: true, force: true });
 rmSync(join(PUBLIC, 'vhs'), { recursive: true, force: true });
@@ -952,4 +1006,5 @@ lateNight();
 catalogue();
 videoShop();
 quiz();
+noSignal();
 console.log(`Fixtures written to ${PUBLIC}`);

@@ -1,5 +1,5 @@
 """The command line: request, tag, enrich, link-check, loudness, viewer-reports, site, data-reports, schedule,
-migrate-schema, backoffice, backup, vhs-schedule, trailers, trivia, quiz, publish. See the package docstring."""
+migrate-schema, backoffice, backup, vhs-schedule, trailers, trivia, cast, quiz, publish. See the package docstring."""
 import argparse
 import sys
 from pathlib import Path
@@ -44,7 +44,8 @@ def main(argv=None):
     dr = sub.add_parser("data-reports", help="answer a named question about the catalogue from the database "
                                              "(reports/user_reports/<name>.md and .txt); no name lists them")
     dr.add_argument("name", nargs="?",
-                    help="matches, tags, missing, low-confidence, language, compare or enrichment-gaps")
+                    help="matches, tags, missing, low-confidence, language, compare, enrichment-gaps or "
+                         "cast-missing")
     dr.add_argument("--before", type=Path, help="for `compare`: a copy of the database before the change (R7.3)")
     dr.add_argument("--field", choices=["episode-summary", "title-summary", "wikipedia-link"],
                     help="for enrichment-gaps: the field to list the missing titles of (none: only the counts)")
@@ -63,6 +64,10 @@ def main(argv=None):
     tv = sub.add_parser("trivia", help="gather quiz questions of the era from The Trivia API for the tags given")
     tv.add_argument("--tags", required=True, help="The Trivia API's tags, comma separated (era:1990s,topic:british-tv)")
     tv.add_argument("--draws", type=int, default=20, help="stop a tag after this many answers in a row bring nothing new")
+    ca = sub.add_parser("cast", help="look up who was in exactly the shows and films you give it, from TMDB (No "
+                                     "Signal's actors; see data-reports cast-missing)")
+    ca.add_argument("list", type=Path, nargs="?", help="a flat list of names (the request-list format)")
+    ca.add_argument("--keys", nargs="+", metavar="KEY", help="title keys instead of a list")
     qz = sub.add_parser("quiz", help="write the games' data (web/public/games/): the questions, today's quizzes "
                                      "planned ahead, the practice pool")
     qz.add_argument("--days", type=int, default=28, help="days to plan ahead (default 28)")
@@ -188,6 +193,9 @@ def run_command(args):
         except ValueError as e:
             sys.exit(str(e))
         trivia.run(tags, draws=args.draws)
+    elif args.cmd == "cast":
+        from .services import cast
+        cast.run(path_arg(args.list) if args.list else None, args.keys)
     elif args.cmd == "quiz":
         from .services import quiz
         quiz.run(days=args.days)
