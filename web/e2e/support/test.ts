@@ -1,7 +1,7 @@
 // The `test` every spec uses: Playwright's, with the network fenced off and the clock fixed before the page loads.
 //
-// - Only the local e2e server is reached. archive.org is answered with a 404 (so a tuned-in TV shows the apology
-//   card), Google Fonts with nothing, and Turnstile's script with a fake (fakeTurnstile below). Any other request
+// - Only the local e2e server is reached. archive.org (and its subdomains: the PC's emulator loader and files) is
+//   answered with a 404 (so a tuned-in TV shows the apology card, and a PC game says its emulator didn't load), Google Fonts with nothing, and Turnstile's script with a fake (fakeTurnstile below). Any other request
 //   outside fails the test, naming it.
 // - The clock starts at `now` (default: 20:10 on the loop's first day), so every viewer-facing time is known.
 // - An uncaught error in the page fails the test.
@@ -34,6 +34,10 @@ async function fence(page: Page, origin: string, turnstile: TurnstileMode, net: 
   await page.context().route('**/*', (route: Route) => {
     const url = new URL(route.request().url());
     if (url.origin === origin) return route.continue();
+    if (url.hostname.endsWith('.archive.org')) {
+      net.archive.push(url.href);
+      return route.fulfill({ status: 404, body: '' });
+    }
     switch (url.hostname) {
       case 'archive.org':
         net.archive.push(url.href);

@@ -1,9 +1,10 @@
-// Rewind PC (pc-tab, stage 1): a beige monitor showing a Windows 95 desktop of MS-DOS games. Opening one runs
-// archive.org's emulator in a window of ours (emulator.ts), behind a DOS screen until the game is going (cover.ts).
-// One game at a time.
+// Rewind PC (pc-tab): a beige monitor on a desktop case, booting (boot.ts) into a Windows 95 desktop of MS-DOS games.
+// Opening one runs archive.org's emulator in a window of ours (emulator.ts), behind a DOS screen until the game is
+// going (cover.ts). One game at a time.
 import '../styles/base.css';
 import '../styles/pc.css';
 import { byId, el, headerMenu, prefersLessMotion } from '../lib/dom';
+import { BOOT_END, bootScreen, bootsOnLoad } from './boot';
 import { SLOW_NOTE, bootLines, dosProgress, keyLines, startLine } from './cover';
 import { type Running, frameDoc, runIn } from './emulator';
 import { GAMES, type Game, detailsUrl, iconUrl } from './games';
@@ -416,6 +417,7 @@ function setPower(on: boolean): void {
   poweredOn = on;
   powerButton.setAttribute('aria-pressed', String(on));
   if (!on) {
+    endBoot(false);
     closeCurrent();
     closeStart();
     pc.classList.add('off', 'going');
@@ -425,8 +427,67 @@ function setPower(on: boolean): void {
     pc.classList.remove('off', 'going');
   }
   glass.inert = !on;
+  if (on && !prefersLessMotion()) boot();
 }
 
 powerButton.addEventListener('click', () => setPower(!poweredOn));
+
+// ----- the boot: BIOS, "Starting Windows 95...", the splash, about three seconds; a key or a click skips it -----
+
+const bootLayer = byId('boot');
+const BOOTED = 'rewind.pc.booted';
+let bootTimer = 0;
+
+function bootedThisTab(): boolean {
+  try {
+    return sessionStorage.getItem(BOOTED) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function boot(): void {
+  endBoot(false);
+  const began = Date.now();
+  const bios = byId('biosText');
+  const foot = byId('biosFoot');
+  const starting = byId('startingText');
+  const splash = byId('splash');
+  bootLayer.hidden = false;
+  const draw = () => {
+    const now = bootScreen(Date.now() - began);
+    bios.hidden = foot.hidden = now.part !== 'bios';
+    starting.hidden = now.part !== 'starting';
+    splash.hidden = now.part !== 'splash';
+    if (now.part === 'bios') {
+      bios.textContent = now.lines.join('\n');
+      foot.textContent = now.foot;
+    } else if (now.part === 'starting') starting.textContent = now.text;
+    else if (now.part === 'done') endBoot(true);
+  };
+  draw();
+  bootTimer = window.setInterval(draw, 50);
+  // a safety net, should the timer be held back (a tab in the background)
+  window.setTimeout(() => endBoot(true), BOOT_END + 2000);
+}
+
+/** Ends the boot: to the desktop (`done`), or cut short by the power going off. */
+function endBoot(done: boolean): void {
+  clearInterval(bootTimer);
+  if (bootLayer.hidden) return;
+  bootLayer.hidden = true;
+  if (!done) return;
+  try {
+    sessionStorage.setItem(BOOTED, '1');
+  } catch {
+    // no storage: it boots again next time, which is harmless
+  }
+}
+
+// any key or click skips the boot
+document.addEventListener('keydown', () => endBoot(true));
+bootLayer.addEventListener('pointerdown', () => endBoot(true));
+
+if (bootsOnLoad(bootedThisTab(), prefersLessMotion())) boot();
 
 headerMenu();

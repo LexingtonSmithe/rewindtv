@@ -687,8 +687,7 @@ file it needs has CORS: `loader.js` from `emularity-config.ux-b.archive.org`, th
 `emularity-engine.ux-b.archive.org`, each game's metadata and zip from `cors.archive.org/cors/<id>/…`. The embed was
 dropped (17 Nov 2026) because it's always silent (the loader mutes on archive.org's host unless an `unmute` cookie is
 set, and the embed's path can't read the one archive.org sets) and fixes its canvas at 640×480 (a black bar in a wider
-frame). Built (17 Nov 2026): stages 1 and 2, with a desktop case under the monitor. Still to do (stage 3): a quick
-MicroStar BIOS screen booting into Windows 95 (from the power button), and the end-to-end test.
+frame). All three stages are built (17 Nov 2026), with a desktop case under the monitor.
 
 - **The list** is `web/src/pc/games.json` (`{id, name, year, size, run, keys, keysFrom}`), kept by hand: the owner asks Claude to add
   or remove a game. Only items with `emulator: dosbox` (MS-DOS only, owner's rule, so they load in a reasonable time)
@@ -717,6 +716,12 @@ MicroStar BIOS screen booting into Windows 95 (from the power button), and the e
   the next game. **Full screen** (the monitor chin's button, or F with no game open) puts the screen itself in the
   Fullscreen API, or `.fill` where a browser refuses it, as the TV does; Escape leaves. On a touch screen a game's
   window says "Best with a keyboard" (`.phone-note`, a `hover: none` media query).
+- **The boot** (`pc/boot.ts`, owner: "a very quick microstar bios screen that quickly loads win95"): about 3s, a BIOS
+  screen (our own board and BIOS names, in that style; memory counting to 16384K, the drives found, "Press DEL to enter
+  SETUP"), "Starting Windows 95...", a Rewind 95 splash, then the desktop. It runs on the first visit in a tab
+  (`sessionStorage` `rewind.pc.booted`) and at every power on, never with less motion; a key or a click skips it.
+- **End-to-end:** `e2e/pc.spec.ts` (the boot, a game's window, its Keys box, maximise, Start, Shut Down, the power).
+  The e2e fence answers archive.org's subdomains with 404s too, so a game there says its emulator didn't load.
 - Presets are off here (it's not in the Teletext menu); the logo reads REWIND PC (`build/partials.BRANDS`).
 - No Report Issue on the PC.
 

@@ -927,3 +927,73 @@
     display: block;
   }
 }
+
+/* ----- the boot (pc/boot.ts): BIOS, "Starting Windows 95...", the splash ----- */
+
+.boot {
+  position: absolute;
+  inset: 0;
+  z-index: 43;
+  background: #000;
+  color: #c0c0c0;
+  font-family: var(--font-display);
+  font-size: clamp(14px, 3.2cqh, 24px);
+  line-height: 1.15;
+  cursor: default;
+}
+.boot[hidden] {
+  display: none;
+}
+.bios {
+  margin: 0;
+  padding: 4cqh 4cqw;
+  font: inherit;
+  white-space: pre;
+}
+.bios-foot {
+  position: absolute;
+  left: 4cqw;
+  bottom: 4cqh;
+  margin: 0;
+}
+.starting {
+  margin: 0;
+  padding: 4cqh 4cqw;
+}
+.starting[hidden],
+.splash[hidden] {
+  display: none;
+}
+.splash {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqh;
+  background:
+    radial-gradient(ellipse at 30% 30%, rgba(255, 255, 255, 0.55), transparent 40%),
+    radial-gradient(ellipse at 70% 60%, rgba(255, 255, 255, 0.45), transparent 45%),
+    linear-gradient(to bottom, #3a6fd8, #8fb4f0);
+  font-family: var(--w95-font);
+}
+.splash .flag {
+  grid-template-columns: 6cqh 6cqh;
+  gap: 0.6cqh;
+}
+.splash .flag i {
+  width: 6cqh;
+  height: 5cqh;
+}
+.splash p {
+  margin: 0;
+  color: #fff;
+  font-size: 7cqh;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+}
+.splash b {
+  color: #ffd84a;
+}
