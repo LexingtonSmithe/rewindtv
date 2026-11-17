@@ -679,7 +679,7 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
 - Report Issue on the VCR sends **profile `vhs`, channel 0** (no D1 change); `parseReport` only allows the two
   together, and `viewer-reports` names them "VHS".
 
-## Rewind PC (`pc.html`, P600; spec `.kiro/specs/pc-tab/`)
+## Rewind PC (`pc.html`, P600; the pc-tab spec, finished and deleted 17 Nov 2026: this section is the record)
 
 A beige CRT monitor showing a Windows 95 desktop of MS-DOS games, each run by **archive.org's own emulator loader**
 (the Emularity, GPL) in a same-origin `srcdoc` frame of ours (`pc/emulator.ts`), not archive.org's embed page. Every
