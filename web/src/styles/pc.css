@@ -421,3 +421,85 @@
     padding: 8px;
   }
 }
+
+/* ----- the Keys box (the ? on a game's title bar) ----- */
+
+.dialog {
+  position: absolute;
+  z-index: 30;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(340px, 86cqw);
+  max-height: calc(100cqh - 48px);
+  display: flex;
+  flex-direction: column;
+  padding: 3px;
+  background: var(--w95-face);
+  box-shadow:
+    inset -1px -1px var(--w95-dark),
+    inset 1px 1px #dfdfdf,
+    inset -2px -2px var(--w95-shade),
+    inset 2px 2px var(--w95-light),
+    3px 3px 0 rgba(0, 0, 0, 0.35);
+}
+.dialog[hidden] {
+  display: none;
+}
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px 8px;
+  overflow: auto;
+}
+.keys {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  font-size: 12px;
+  box-shadow:
+    inset -1px -1px var(--w95-light),
+    inset 1px 1px var(--w95-shade);
+}
+.keys th,
+.keys td {
+  padding: 3px 6px;
+  text-align: left;
+  vertical-align: top;
+  border: 0;
+}
+.keys th {
+  white-space: nowrap;
+  font-weight: 700;
+}
+.keys-from {
+  margin: 0;
+  font-size: 11px;
+  color: #404040;
+}
+.w95-btn {
+  align-self: flex-end;
+  min-width: 72px;
+  height: 23px;
+  background: var(--w95-face);
+  border: none;
+  font: inherit;
+  color: var(--w95-dark);
+  box-shadow:
+    inset -1px -1px var(--w95-dark),
+    inset 1px 1px var(--w95-light),
+    inset -2px -2px var(--w95-shade),
+    inset 2px 2px #dfdfdf;
+}
+.w95-btn:active {
+  box-shadow:
+    inset -1px -1px var(--w95-light),
+    inset 1px 1px var(--w95-dark),
+    inset -2px -2px #dfdfdf,
+    inset 2px 2px var(--w95-shade);
+}
+.w95-btn:focus-visible {
+  outline: 1px dotted var(--w95-dark);
+  outline-offset: -5px;
+}

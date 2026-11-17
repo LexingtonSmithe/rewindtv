@@ -29,6 +29,12 @@ export function startLine(game: Game): string {
   return `C:\\GAMES\\${folder(game)}>${game.run}`;
 }
 
+/** The game's keys as DOS would list them: the key padded into a column, both in capitals. */
+export function keyLines(game: Game): string[] {
+  const width = Math.max(...game.keys.map(([key = '']) => key.length)) + 2;
+  return game.keys.map(([key = '', what = '']) => `  ${key.toUpperCase().padEnd(width)}${what.toUpperCase()}`);
+}
+
 /** The loader's progress lines, as DOS would print them. */
 export function dosProgress(lines: readonly string[]): string[] {
   return lines.map((l) => l.toUpperCase());

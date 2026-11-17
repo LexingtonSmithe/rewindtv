@@ -24,10 +24,23 @@
               <div class="window" id="gameWindow" role="dialog" aria-labelledby="gameTitle" hidden>
                 <div class="titlebar">
                   <span class="title" id="gameTitle"></span>
+                  <button type="button" class="win-btn" id="gameKeys" aria-label="Keys" title="Keys">?</button>
                   <button type="button" class="win-btn" id="gameClose" aria-label="Close">×</button>
                 </div>
                 <div class="game" id="gameArea"></div>
                 <p class="win-foot" id="gameFoot"></p>
+              </div>
+
+              <div class="dialog" id="keysBox" role="dialog" aria-labelledby="keysTitle" hidden>
+                <div class="titlebar">
+                  <span class="title" id="keysTitle"></span>
+                  <button type="button" class="win-btn" id="keysClose" aria-label="Close">×</button>
+                </div>
+                <div class="dialog-body">
+                  <table class="keys" id="keysTable"></table>
+                  <p class="keys-from" id="keysFrom"></p>
+                  <button type="button" class="w95-btn" id="keysOk">OK</button>
+                </div>
               </div>
 
               <div class="taskbar">

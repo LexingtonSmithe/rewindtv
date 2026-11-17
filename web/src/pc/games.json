@@ -4,111 +4,266 @@
     "name": "Doom",
     "year": 1995,
     "size": 5670189,
-    "run": "DOOM.EXE"
+    "run": "DOOM.EXE",
+    "keys": [
+      ["Arrows", "Move and turn"],
+      ["Ctrl", "Fire"],
+      ["Space", "Open doors, use switches"],
+      ["Shift", "Run"],
+      ["Alt + arrows", "Step sideways"],
+      ["1-7", "Weapons"],
+      ["Tab", "Map"],
+      ["Esc", "Menu"],
+      ["F1", "Help"]
+    ],
+    "keysFrom": "its standard keys"
   },
   {
     "id": "invicinity_prince",
     "name": "Prince of Persia",
     "year": 1990,
     "size": 1863414,
-    "run": "PRINCE.EXE"
+    "run": "PRINCE.EXE",
+    "keys": [
+      ["Arrows", "Run, jump (Up), crouch (Down)"],
+      ["Enter", "Grab a ledge, pick up, step carefully, sword"],
+      ["Space", "Time left"],
+      ["Esc", "Pause"],
+      ["Ctrl+A", "Restart the level"],
+      ["Ctrl+G / Ctrl+L", "Save / load"]
+    ],
+    "keysFrom": "its readme, and the upload's note (Enter in place of Shift)"
   },
   {
     "id": "WOLF3D-MS-DOS",
     "name": "Wolfenstein 3D",
     "year": 1992,
     "size": 1120128,
-    "run": "WOLF3D.EXE"
+    "run": "WOLF3D.EXE",
+    "keys": [
+      ["Arrows", "Move and turn"],
+      ["Ctrl", "Fire"],
+      ["Space", "Open doors, push walls"],
+      ["Shift", "Run"],
+      ["Alt + arrows", "Step sideways"],
+      ["1-4", "Weapons"],
+      ["Esc", "Menu"],
+      ["F1", "Help"]
+    ],
+    "keysFrom": "its standard keys"
   },
   {
     "id": "battle_chess_1988",
     "name": "Battle Chess",
     "year": 1988,
     "size": 503418,
-    "run": "CHESS.EXE"
+    "run": "CHESS.EXE",
+    "keys": [["Mouse", "Click a piece, then the square to move it to"]],
+    "keysFrom": "its standard keys"
   },
   {
     "id": "msdos_Master_of_Orion_1993",
     "name": "Master of Orion",
     "year": 1993,
     "size": 5590339,
-    "run": "ORION.EXE"
+    "run": "ORION.EXE",
+    "keys": [
+      ["Mouse", "Plays the whole game"],
+      ["F1", "Help"],
+      ["F2", "Next colony"],
+      ["Alt+C", "Centre on the planet"]
+    ],
+    "keysFrom": "its readme"
   },
   {
     "id": "heretic-dos",
     "name": "Heretic",
     "year": 1994,
     "size": 2906300,
-    "run": "HERETIC.EXE"
+    "run": "HERETIC.EXE",
+    "keys": [
+      ["Arrows", "Move and turn"],
+      ["Ctrl", "Fire"],
+      ["Space", "Open doors, use switches"],
+      ["Shift", "Run"],
+      ["Alt + arrows", "Step sideways"],
+      ["[ ]", "Choose an item"],
+      ["Enter", "Use the item"],
+      ["PgUp / PgDn", "Look up / down"],
+      ["Tab", "Map"],
+      ["Esc", "Menu"]
+    ],
+    "keysFrom": "its standard keys"
   },
   {
     "id": "HexenBeyondHeretic",
     "name": "Hexen",
     "year": 1995,
     "size": 5700483,
-    "run": "HEXEN.EXE"
+    "run": "HEXEN.EXE",
+    "keys": [
+      ["Arrows", "Move and turn"],
+      ["Ctrl", "Fire"],
+      ["Space", "Open doors, use switches"],
+      ["/", "Jump"],
+      ["Shift", "Run"],
+      ["Alt + arrows", "Step sideways"],
+      ["[ ]", "Choose an item"],
+      ["Enter", "Use the item"],
+      ["Tab", "Map"],
+      ["Esc", "Menu"]
+    ],
+    "keysFrom": "its standard keys"
   },
   {
     "id": "DukeNukem",
     "name": "Duke Nukem",
     "year": 1991,
     "size": 218021,
-    "run": "DN1.EXE"
+    "run": "DN1.EXE",
+    "keys": [
+      ["Arrows", "Move"],
+      ["Ctrl", "Jump"],
+      ["Alt", "Fire"],
+      ["F1", "Help"],
+      ["Esc", "Menu"]
+    ],
+    "keysFrom": "its standard keys"
   },
   {
     "id": "duke-nukem2-sw",
     "name": "Duke Nukem II",
     "year": 1993,
     "size": 1099114,
-    "run": "NUKEM2.EXE"
+    "run": "NUKEM2.EXE",
+    "keys": [
+      ["Arrows", "Move, Up to use doors"],
+      ["Ctrl", "Jump"],
+      ["Alt", "Fire"],
+      ["F1", "Help"],
+      ["Esc", "Menu"]
+    ],
+    "keysFrom": "its standard keys"
   },
   {
     "id": "3dduke13SW",
     "name": "Duke Nukem 3D",
     "year": 1996,
     "size": 5924374,
-    "run": "DUKE3D.EXE"
+    "run": "DUKE3D.EXE",
+    "keys": [
+      ["Arrows", "Move and turn"],
+      ["Ctrl", "Fire"],
+      ["Space", "Open doors, use switches"],
+      ["A", "Jump"],
+      ["Z", "Crouch"],
+      ["Shift", "Run"],
+      ["Alt + arrows", "Step sideways"],
+      ["1-0", "Weapons"],
+      ["[ ] Enter", "Choose and use items"],
+      ["Tab", "Map"],
+      ["F1", "Help"]
+    ],
+    "keysFrom": "its standard keys"
   },
   {
     "id": "lemmings_20230825",
     "name": "Lemmings",
     "year": 1991,
     "size": 685138,
-    "run": "VGALEMMI.EXE"
+    "run": "VGALEMMI.EXE",
+    "keys": [
+      ["Mouse", "Pick a skill, then click a lemming"],
+      ["Z / X", "Pick a skill"],
+      ["F1 / F2", "Release lemmings faster / slower"],
+      ["F11", "Pause"],
+      ["F12", "Nuke them all (twice)"],
+      ["Esc", "Give up the level"]
+    ],
+    "keysFrom": "its readme"
   },
   {
     "id": "msdos_Bio_Menace_1993",
     "name": "Bio Menace",
     "year": 1993,
     "size": 1650382,
-    "run": "BMENACE1.EXE"
+    "run": "BMENACE1.EXE",
+    "keys": [
+      ["Arrows", "Move, Up to use doors"],
+      ["Ctrl", "Jump"],
+      ["Alt", "Fire"],
+      ["Hold Up, then fire", "Plasma beam"],
+      ["F1", "Help"],
+      ["Esc", "Menu"]
+    ],
+    "keysFrom": "its standard keys, and its hint file"
   },
   {
     "id": "dos_Mahj",
     "name": "Mahjongg",
     "year": 1990,
     "size": 98275,
-    "run": "MAHJ.EXE"
+    "run": "MAHJ.EXE",
+    "keys": [["Mouse", "Click two matching free tiles"]],
+    "keysFrom": "its standard keys"
   },
   {
     "id": "msdos_Lost_Vikings_The_1993",
     "name": "The Lost Vikings",
     "year": 1993,
     "size": 4923483,
-    "run": "VIKINGS.EXE"
+    "run": "VIKINGS.EXE",
+    "keys": [
+      ["Arrows", "Move"],
+      ["Ctrl or Ins", "Switch Viking"],
+      ["D / F", "This Viking's two abilities"],
+      ["S", "Push buttons, flip switches, talk"],
+      ["Tab", "Items (then F to pick)"],
+      ["E", "Use the item"]
+    ],
+    "keysFrom": "the game's own hints"
   },
   {
     "id": "Epic-pinball-sw1",
     "name": "Epic Pinball",
     "year": 1993,
     "size": 698825,
-    "run": "PINBALL.EXE"
+    "run": "PINBALL.EXE",
+    "keys": [
+      ["Shift (left / right)", "Flippers"],
+      ["Space", "Hold for the plunger; tap to nudge"],
+      ["Z  /  /", "Nudge right / left"],
+      ["P", "Pause"],
+      ["M", "Music on or off"]
+    ],
+    "keysFrom": "the game's own help"
   },
   {
     "id": "ROCKFORD",
     "name": "Rockford",
     "year": 1988,
     "size": 174039,
-    "run": "R.EXE"
+    "run": "R.EXE",
+    "keys": [
+      ["Number pad", "Move (Num Lock on)"],
+      ["Space", "Fire"],
+      ["Esc", "Pause"],
+      ["R", "Restart"],
+      ["S", "Sound on or off"],
+      ["Q", "Quit"]
+    ],
+    "keysFrom": "the game's own help"
+  },
+  {
+    "id": "msdos_Fire_King_1990",
+    "name": "Fire King",
+    "year": 1990,
+    "size": 481905,
+    "run": "FK.BAT",
+    "keys": [
+      ["Its menu", "Change Keys shows and sets them"],
+      ["Esc", "Back"]
+    ],
+    "keysFrom": "the game's own menu"
   }
 ]

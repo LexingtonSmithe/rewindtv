@@ -13,6 +13,10 @@ export interface Game {
   size: number;
   /** The program the DOS cover "runs" (only for show). */
   run: string;
+  /** Its controls, a key and what it does each ("Ctrl", "Fire"), shown before it starts and in its Keys box. */
+  keys: string[][];
+  /** Where the keys came from: its readme, the game's own help, or its standard keys. */
+  keysFrom: string;
 }
 
 export const GAMES: readonly Game[] = list;

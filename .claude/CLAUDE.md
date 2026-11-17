@@ -690,10 +690,15 @@ set, and the embed's path can't read the one archive.org sets) and fixes its can
 frame). Stage 1 is built (17 Nov 2026); stage 2 (Start menu, Shut Down, maximise, full screen, phone note) and stage 3
 (a quick MicroStar BIOS screen booting into Windows 95) are still to do.
 
-- **The list** is `web/src/pc/games.json` (`{id, name, year, size, run}`), kept by hand: the owner asks Claude to add
+- **The list** is `web/src/pc/games.json` (`{id, name, year, size, run, keys, keysFrom}`), kept by hand: the owner asks Claude to add
   or remove a game. Only items with `emulator: dosbox` (MS-DOS only, owner's rule, so they load in a reasonable time)
   and a small download (Fallout's 566 MB was turned away); `size` is the emulator zip's bytes from the item's
   metadata, `run` the program the cover shows. `games.test.ts` checks it. No rule for violent games.
+- **Keys** (owner, 17 Nov 2026: hard to know WASD, arrows or the number pad, or what fires or opens): each game's
+  `keys` (`[key, what it does]` pairs) show on the DOS cover's start screen and in a Win95 **Keys** box from the **?**
+  on the game's title bar. They come from the game itself where it says (its readme, help text in its files, read from
+  the zip; `keysFrom` says which), else its standard default keys. Check archive.org's description too: the Prince of
+  Persia upload is modded to Enter in place of Shift. A new game needs its keys found the same way.
 - **Desktop** (`pc/main.ts`): icons are `archive.org/services/img/<id>`; a click selects, a double-click, Enter or a
   touch tap opens. One game window at a time; closing removes the frame, which ends the game. The foot says "Runs on
   archive.org", linked. The window is sized for a 4:3 picture from the screen's height (container units); the canvas

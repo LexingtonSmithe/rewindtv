@@ -4,7 +4,7 @@
 import '../styles/base.css';
 import '../styles/pc.css';
 import { byId, el, headerMenu, prefersLessMotion } from '../lib/dom';
-import { SLOW_NOTE, bootLines, dosProgress, startLine } from './cover';
+import { SLOW_NOTE, bootLines, dosProgress, keyLines, startLine } from './cover';
 import { type Running, frameDoc, runIn } from './emulator';
 import { GAMES, type Game, detailsUrl, iconUrl } from './games';
 
@@ -15,6 +15,8 @@ const tasks = byId('tasks');
 
 /** Ends the open game; replaced on each open. */
 let closeCurrent: () => void = () => {};
+/** The open game, for its Keys box. */
+let current: { game: Game; focus: () => void } | undefined;
 
 // ----- the desktop -----
 
@@ -84,6 +86,7 @@ function open(game: Game): void {
     });
   });
   cover.onStart = () => running?.wake();
+  current = { game, focus: () => running?.focus() };
   area.replaceChildren(frame, cover.node);
 
   const task = el('button', 'task', game.name);
@@ -95,6 +98,8 @@ function open(game: Game): void {
   closeCurrent = () => {
     cover.stop();
     running?.stop();
+    closeKeys(false);
+    current = undefined;
     area.replaceChildren(); // the frame goes, and the game with it
     tasks.replaceChildren();
     win.hidden = true;
@@ -103,6 +108,40 @@ function open(game: Game): void {
 }
 
 byId('gameClose').addEventListener('click', () => closeCurrent());
+
+// ----- the Keys box: the open game's controls, from its title bar's ? -----
+
+const keysBox = byId('keysBox');
+
+function openKeys(): void {
+  if (!current) return;
+  const { game } = current;
+  byId('keysTitle').textContent = `Keys - ${game.name}`;
+  byId('keysTable').replaceChildren(
+    ...game.keys.map(([key = '', what = '']) => {
+      const tr = el('tr');
+      tr.append(el('th', '', key), el('td', '', what));
+      return tr;
+    }),
+  );
+  byId('keysFrom').textContent = `From ${game.keysFrom}.`;
+  keysBox.hidden = false;
+  byId('keysOk').focus();
+}
+
+/** Closes the Keys box, giving the game its keyboard back unless the game is closing too. */
+function closeKeys(back = true): void {
+  if (keysBox.hidden) return;
+  keysBox.hidden = true;
+  if (back) current?.focus();
+}
+
+byId('gameKeys').addEventListener('click', () => (keysBox.hidden ? openKeys() : closeKeys()));
+byId('keysOk').addEventListener('click', () => closeKeys());
+byId('keysClose').addEventListener('click', () => closeKeys());
+keysBox.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeKeys();
+});
 
 // ----- the DOS cover (R4a) -----
 
@@ -164,7 +203,10 @@ function coverOver(game: Game): Cover {
       shown = lines.length;
       progress = [];
       draw();
-      text.append(`${startLine(game)}\n\n`, el('span', 'dos-prompt', 'PRESS ANY KEY TO START'));
+      text.append(
+        `${startLine(game)}\n\nKEYS:\n${keyLines(game).join('\n')}\n\n`,
+        el('span', 'dos-prompt', 'PRESS ANY KEY TO START'),
+      );
       node.focus();
     },
     failed: (why) => {
@@ -193,6 +235,7 @@ function coverOver(game: Game): Cover {
   };
   const onKey = (e: KeyboardEvent) => {
     if (phase !== 'ready' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target instanceof Element && e.target.closest('.dialog')) return; // a key in the Keys box
     e.preventDefault();
     start();
   };

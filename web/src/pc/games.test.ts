@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bootLines, dosProgress, folder, startLine } from './cover';
+import { bootLines, dosProgress, folder, keyLines, startLine } from './cover';
 import { BROWSERFS_URL, LOADER_URL, frameDoc, loadFailed, progressLines } from './emulator';
 import { GAMES, detailsUrl, iconUrl, sizeText } from './games';
 
@@ -12,6 +12,17 @@ describe('the games list (pc-tab R5)', () => {
       expect(Number.isInteger(g.year) && g.year >= 1980 && g.year <= 2005).toBe(true);
       expect(g.size).toBeGreaterThan(0);
       expect(g.run).toMatch(/^[A-Z0-9_~-]{1,8}\.(EXE|COM|BAT)$/);
+    }
+  });
+
+  it("says every game's keys, a key and what it does each, and where they came from", () => {
+    for (const g of GAMES) {
+      expect(g.keys.length).toBeGreaterThan(0);
+      for (const pair of g.keys) {
+        expect(pair).toHaveLength(2);
+        for (const part of pair) expect(part.trim()).not.toBe('');
+      }
+      expect(g.keysFrom.trim()).not.toBe('');
     }
   });
 
@@ -66,10 +77,21 @@ describe("the emulator's frame (pc-tab R4)", () => {
 
 describe('the DOS cover (pc-tab R4a)', () => {
   it("runs the game's program from a folder of eight capitals", () => {
-    const g = { id: 'x', name: 'The Lost Vikings', year: 1993, size: 4_900_000, run: 'VIKINGS.EXE' };
+    const g = { ...GAMES[0]!, name: 'The Lost Vikings', size: 4_900_000, run: 'VIKINGS.EXE' };
     expect(folder(g)).toBe('THELOSTV');
     expect(startLine(g)).toBe('C:\\GAMES\\THELOSTV>VIKINGS.EXE');
     expect(bootLines(g).join('\n')).toContain('VIKINGS.EXE    4.9 MB');
+  });
+
+  it('lists the keys in a column, in capitals', () => {
+    const g = {
+      ...GAMES[0]!,
+      keys: [
+        ['Ctrl', 'Fire'],
+        ['Alt + arrows', 'Step sideways'],
+      ],
+    };
+    expect(keyLines(g)).toEqual(['  CTRL          FIRE', '  ALT + ARROWS  STEP SIDEWAYS']);
   });
 
   it('prints the progress in capitals', () => {

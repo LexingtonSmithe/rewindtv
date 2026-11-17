@@ -49,9 +49,11 @@ export interface Hooks {
   failed: (why: string) => void;
 }
 
-/** A game started in the frame: `wake` lets its sound out and gives it the keyboard; `stop` ends the watching. */
+/** A game started in the frame: `wake` lets its sound out and gives it the keyboard; `focus` gives the keyboard back
+ * (after the Keys box); `stop` ends the watching. */
 export interface Running {
   wake: () => void;
+  focus: () => void;
   stop: () => void;
 }
 
@@ -88,7 +90,7 @@ export function runIn(frame: HTMLIFrameElement, id: string, hooks: Hooks): Runni
 
   if (!w?.IALoader || !doc || !canvas) {
     hooks.failed("archive.org's emulator didn't load");
-    return { wake: () => {}, stop: () => {} };
+    return { wake: () => {}, focus: () => {}, stop: () => {} };
   }
 
   const emu: Emulator = new w.IALoader(canvas, id, {
@@ -127,6 +129,7 @@ export function runIn(frame: HTMLIFrameElement, id: string, hooks: Hooks): Runni
       w.addEventListener('pointerdown', resume);
       canvas.focus();
     },
+    focus: () => canvas.focus(),
     stop: () => clearInterval(watch),
   };
 }
