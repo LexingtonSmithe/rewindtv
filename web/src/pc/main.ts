@@ -1,17 +1,19 @@
-// Rewind PC (pc-tab, stage 1): a beige monitor showing a Windows 95 desktop of MS-DOS games. Opening one puts
-// archive.org's emulator in a window, behind a DOS screen until the game is going (cover.ts). One game at a time.
+// Rewind PC (pc-tab, stage 1): a beige monitor showing a Windows 95 desktop of MS-DOS games. Opening one runs
+// archive.org's emulator in a window of ours (emulator.ts), behind a DOS screen until the game is going (cover.ts).
+// One game at a time.
 import '../styles/base.css';
 import '../styles/pc.css';
 import { byId, el, headerMenu, prefersLessMotion } from '../lib/dom';
-import { LOAD_FALLBACK, bootLines, coverSeconds, startLine } from './cover';
-import { GAMES, type Game, detailsUrl, embedUrl, iconUrl } from './games';
+import { SLOW_NOTE, bootLines, dosProgress, startLine } from './cover';
+import { type Running, frameDoc, runIn } from './emulator';
+import { GAMES, type Game, detailsUrl, iconUrl } from './games';
 
 const desktop = byId('desktop');
 const win = byId('gameWindow');
 const area = byId('gameArea');
 const tasks = byId('tasks');
 
-/** Ends the open game's timers and listeners; replaced on each open. */
+/** Ends the open game; replaced on each open. */
 let closeCurrent: () => void = () => {};
 
 // ----- the desktop -----
@@ -54,35 +56,46 @@ desktop.addEventListener('click', (e) => {
 
 // ----- the game window -----
 
+function archiveLink(game: Game, text: string): HTMLAnchorElement {
+  const a = el('a', '', text);
+  a.href = detailsUrl(game);
+  a.target = '_blank';
+  a.rel = 'noopener';
+  return a;
+}
+
 function open(game: Game): void {
   closeCurrent();
   byId('gameTitle').textContent = `${game.name} - MS-DOS Prompt`;
+  byId('gameFoot').replaceChildren(`${game.name} · ${game.year} · `, archiveLink(game, 'Runs on archive.org'));
 
-  const foot = byId('gameFoot');
-  foot.replaceChildren(`${game.name} · ${game.year} · `);
-  const link = el('a', '', 'Runs on archive.org');
-  link.href = detailsUrl(game);
-  link.target = '_blank';
-  link.rel = 'noopener';
-  foot.append(link);
-
+  // A frame of our own (same origin), so the emulator is ours to drive and closing it ends the game
   const frame = el('iframe');
-  frame.src = embedUrl(game);
   frame.title = `${game.name}, on archive.org's emulator`;
-  frame.allow = 'fullscreen';
-  frame.allowFullscreen = true;
-  const cover = coverOver(game, frame);
+  frame.allow = 'autoplay; fullscreen';
+  frame.srcdoc = frameDoc();
+  const cover = coverOver(game);
+  let running: Running | undefined;
+  frame.addEventListener('load', () => {
+    running = runIn(frame, game.id, {
+      progress: cover.progress,
+      running: cover.ready,
+      failed: cover.failed,
+    });
+  });
+  cover.onStart = () => running?.wake();
   area.replaceChildren(frame, cover.node);
 
   const task = el('button', 'task', game.name);
   task.type = 'button';
-  task.addEventListener('click', () => frame.focus());
+  task.addEventListener('click', () => frame.contentWindow?.focus());
   tasks.replaceChildren(task);
 
   win.hidden = false;
   closeCurrent = () => {
     cover.stop();
-    area.replaceChildren(); // the iframe goes, and the game with it
+    running?.stop();
+    area.replaceChildren(); // the frame goes, and the game with it
     tasks.replaceChildren();
     win.hidden = true;
     closeCurrent = () => {};
@@ -93,104 +106,101 @@ byId('gameClose').addEventListener('click', () => closeCurrent());
 
 // ----- the DOS cover (R4a) -----
 
-function coverOver(game: Game, frame: HTMLIFrameElement): { node: HTMLElement; stop: () => void } {
+interface Cover {
+  node: HTMLElement;
+  progress: (lines: string[]) => void;
+  ready: () => void;
+  failed: (why: string) => void;
+  onStart: () => void;
+  stop: () => void;
+}
+
+function coverOver(game: Game): Cover {
   const node = el('div', 'dos');
   const text = el('pre', 'dos-text');
   node.append(text);
   const still = prefersLessMotion();
   const timers: number[] = [];
-  const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
-  let loaded = false;
-  let booted = false;
-  let phase: 'boot' | 'ready' | 'run' | 'gone' = 'boot';
+  let phase: 'boot' | 'ready' | 'gone' | 'failed' = 'boot';
 
-  const show = (s: string) => {
-    text.textContent = s;
+  const lines = bootLines(game);
+  let shown = still ? lines.length : 0;
+  let progress: string[] = [];
+  const draw = () => {
+    text.textContent = [...lines.slice(0, shown), ...(shown >= lines.length ? progress : [])].join('\n');
     text.scrollTop = text.scrollHeight;
   };
 
-  // 1. booting: the lines scroll up while the embed loads
-  const lines = bootLines(game);
-  let shown = 0;
+  // 1. booting: the lines scroll up, then the loader's progress below them
   const step = () => {
     shown += 1;
-    show(lines.slice(0, shown).join('\n'));
-    if (shown < lines.length) later(step, 90 + Math.random() * 140);
-    else {
-      booted = true;
-      ready();
-    }
+    draw();
+    if (shown < lines.length) timers.push(window.setTimeout(step, 90 + Math.random() * 140));
   };
-  if (still) {
-    show(lines.join('\n'));
-    booted = true;
-  } else step();
+  if (still) draw();
+  else step();
 
-  frame.addEventListener('load', () => {
-    loaded = true;
-    ready();
-  });
-
-  // archive.org slow to answer: offer its own page
-  later(() => {
-    if (loaded || phase !== 'boot') return;
-    const slow = el('p', 'dos-slow', 'archive.org is slow to answer. ');
-    const a = el('a', '', 'Open it there');
-    a.href = detailsUrl(game);
-    a.target = '_blank';
-    a.rel = 'noopener';
-    slow.append(a);
-    node.append(slow);
-  }, LOAD_FALLBACK * 1000);
-
-  // 2. ready: clicks pass through the cover to archive.org's own start button
-  function ready(): void {
-    if (!loaded || !booted || phase !== 'boot') return;
-    phase = 'ready';
-    node.querySelector('.dos-slow')?.remove();
-    node.classList.add('through');
-    show(`${lines.join('\n')}\n${startLine(game)}\n\n`);
-    text.append(el('span', 'dos-prompt', 'CLICK TO START'));
-  }
-
-  // 3. started: the click went into the frame (the page loses focus to it), so the game is on its way
-  const onBlur = () => {
+  // archive.org slow to send the game: offer its own page as well
+  timers.push(
     window.setTimeout(() => {
-      if (phase !== 'ready' || document.activeElement !== frame) return;
-      phase = 'run';
-      node.classList.remove('through');
-      const base = `${lines.join('\n')}\n${startLine(game)}\n\nLoading`;
-      let dots = 0;
-      show(base);
-      if (!still) timers.push(window.setInterval(() => show(base + '.'.repeat((dots = (dots + 1) % 4))), 400));
-      later(reveal, coverSeconds(game.size) * 1000);
-    }, 0);
+      if (phase !== 'boot') return;
+      const slow = el('p', 'dos-slow', 'archive.org is slow today. Still loading, or ');
+      slow.append(archiveLink(game, 'play it there'));
+      node.append(slow);
+    }, SLOW_NOTE * 1000),
+  );
+
+  const cover: Cover = {
+    node,
+    progress: (now) => {
+      progress = dosProgress(now);
+      if (phase === 'boot') draw();
+    },
+    // 2. running, held: the prompt
+    ready: () => {
+      if (phase !== 'boot') return;
+      phase = 'ready';
+      node.querySelector('.dos-slow')?.remove();
+      shown = lines.length;
+      progress = [];
+      draw();
+      text.append(`${startLine(game)}\n\n`, el('span', 'dos-prompt', 'PRESS ANY KEY TO START'));
+      node.focus();
+    },
+    failed: (why) => {
+      if (phase !== 'boot') return;
+      phase = 'failed';
+      node.querySelector('.dos-slow')?.remove();
+      const p = el('p', 'dos-slow', `${why.toUpperCase()} `);
+      p.append(archiveLink(game, 'Play it on archive.org'));
+      node.append(p);
+    },
+    onStart: () => {},
+    stop: () => {
+      timers.forEach((t) => clearTimeout(t));
+      document.removeEventListener('keydown', onKey);
+    },
   };
-  window.addEventListener('blur', onBlur);
 
-  // a click ends the wait sooner
-  node.addEventListener('click', () => {
-    if (phase === 'run') reveal();
-  });
-
-  function reveal(): void {
-    if (phase === 'gone') return;
+  // 3. a key or a click starts it: the cover lifts, the sound comes on, the game takes the keyboard
+  const start = () => {
+    if (phase !== 'ready') return;
     phase = 'gone';
-    stop();
+    cover.stop();
     node.classList.add('gone');
     window.setTimeout(() => node.remove(), still ? 0 : 400);
-    frame.focus();
-  }
+    cover.onStart();
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (phase !== 'ready' || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
+    start();
+  };
+  node.tabIndex = -1;
+  node.addEventListener('click', start);
+  document.addEventListener('keydown', onKey);
 
-  function stop(): void {
-    timers.forEach((t) => {
-      clearTimeout(t);
-      clearInterval(t);
-    });
-    window.removeEventListener('blur', onBlur);
-  }
-
-  return { node, stop };
+  return cover;
 }
 
 // ----- the taskbar -----

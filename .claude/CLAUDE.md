@@ -681,9 +681,13 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
 
 ## Rewind PC (`pc.html`, P600; spec `.kiro/specs/pc-tab/`)
 
-A beige CRT monitor showing a Windows 95 desktop of MS-DOS games, each run by **archive.org's own emulator** in an
-iframe (`https://archive.org/embed/<id>`; a self-hosted emulator isn't possible: archive.org's zips have no CORS
-header). Stage 1 is built (17 Nov 2026); stage 2 (Start menu, Shut Down, maximise, full screen, phone note) and stage 3
+A beige CRT monitor showing a Windows 95 desktop of MS-DOS games, each run by **archive.org's own emulator loader**
+(the Emularity, GPL) in a same-origin `srcdoc` frame of ours (`pc/emulator.ts`), not archive.org's embed page. Every
+file it needs has CORS: `loader.js` from `emularity-config.ux-b.archive.org`, the engine from
+`emularity-engine.ux-b.archive.org`, each game's metadata and zip from `cors.archive.org/cors/<id>/…`. The embed was
+dropped (17 Nov 2026) because it's always silent (the loader mutes on archive.org's host unless an `unmute` cookie is
+set, and the embed's path can't read the one archive.org sets) and fixes its canvas at 640×480 (a black bar in a wider
+frame). Stage 1 is built (17 Nov 2026); stage 2 (Start menu, Shut Down, maximise, full screen, phone note) and stage 3
 (a quick MicroStar BIOS screen booting into Windows 95) are still to do.
 
 - **The list** is `web/src/pc/games.json` (`{id, name, year, size, run}`), kept by hand: the owner asks Claude to add
@@ -691,12 +695,14 @@ header). Stage 1 is built (17 Nov 2026); stage 2 (Start menu, Shut Down, maximis
   and a small download (Fallout's 566 MB was turned away); `size` is the emulator zip's bytes from the item's
   metadata, `run` the program the cover shows. `games.test.ts` checks it. No rule for violent games.
 - **Desktop** (`pc/main.ts`): icons are `archive.org/services/img/<id>`; a click selects, a double-click, Enter or a
-  touch tap opens. One game window at a time; closing removes the iframe. The foot says "Runs on archive.org", linked.
-- **The DOS cover** (`pc/cover.ts`) hides archive.org's loading pages. The embed needs a click on its own "Click to
-  Begin" and never says when the game is ready, so: boot lines scroll while it loads; on the frame's `load`,
-  "CLICK TO START" with the cover letting clicks through; the page's `blur` with the frame focused means it started,
-  and the cover waits `coverSeconds(size)` (4–20s) or a click, then fades. A frame not loaded in 20s offers the
-  archive.org page. Keys can't end it: once the frame has focus the page sees none.
+  touch tap opens. One game window at a time; closing removes the frame, which ends the game. The foot says "Runs on
+  archive.org", linked. The window is sized for a 4:3 picture from the screen's height (container units); the canvas
+  is scaled to fit with `object-fit: contain` over the loader's fixed size.
+- **The DOS cover** (`pc/cover.ts`) hides the loader's splash: boot lines scroll, then the loader's own progress (read
+  from its hidden splash screen) in capitals. The loader's `before_run` says the game is running: it's muted and the
+  cover shows "PRESS ANY KEY TO START"; a key or a click lifts it, unmutes (resuming the audio context within the
+  viewer's gesture, and again at the frame's first key or click), and focuses the game. A failed load shows the
+  loader's reason and a link to play it on archive.org; after 45s still loading, a note offers that link too.
 - Presets are off here (it's not in the Teletext menu); the logo reads REWIND PC (`build/partials.BRANDS`).
 - No Report Issue on the PC.
 

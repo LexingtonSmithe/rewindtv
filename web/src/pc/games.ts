@@ -1,26 +1,21 @@
-// The PC's games (pc-tab R5): MS-DOS games on archive.org, each run by archive.org's own emulator in an iframe. The list
+// The PC's games (pc-tab R5): MS-DOS games on archive.org, each run by archive.org's own emulator (emulator.ts). The list
 // is kept by hand in games.json (the owner asks for a change; there's no back-office page). Only `dosbox` items, and
 // small ones, so they load in a reasonable time.
 import list from './games.json';
 
 export interface Game {
-  /** The archive.org identifier: the embed, the details page and the icon all hang off it. */
+  /** The archive.org identifier: the emulator's files, the details page and the icon all hang off it. */
   id: string;
   /** The name under its icon and on its window. */
   name: string;
   year: number;
-  /** The game's zip in bytes, for how long the cover expects it to take. */
+  /** The game's zip in bytes, for the cover's directory line. */
   size: number;
   /** The program the DOS cover "runs" (only for show). */
   run: string;
 }
 
 export const GAMES: readonly Game[] = list;
-
-/** archive.org's emulator page for a game, made to sit in a frame. */
-export function embedUrl(game: Game): string {
-  return `https://archive.org/embed/${encodeURIComponent(game.id)}`;
-}
 
 /** The game's own page on archive.org. */
 export function detailsUrl(game: Game): string {

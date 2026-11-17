@@ -42,6 +42,7 @@
   position: relative;
   aspect-ratio: 4 / 3;
   overflow: hidden;
+  container-type: size; /* the game window sizes itself from the screen's height (cqh) */
   border-radius: 12px / 16px;
   background: var(--w95-teal);
   font-family: var(--w95-font);
@@ -270,10 +271,17 @@
 
 /* ----- the game window ----- */
 
+/* The window is sized so its picture is 4:3, as the games are: its height is the screen's less the taskbar and a
+   margin, its width the picture's (height less the window's 56px of title bar, foot and edges, times 4/3) plus edges */
 .window {
+  --win-h: calc(100cqh - 32px - 6cqh);
   position: absolute;
   z-index: 10;
-  inset: 4% 5% calc(32px + 3%);
+  top: 3cqh;
+  left: 50%;
+  height: var(--win-h);
+  width: min(96cqw, calc((var(--win-h) - 56px) * 4 / 3 + 10px));
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   padding: 3px;
@@ -329,9 +337,13 @@
   background: #000;
 }
 .win-foot {
+  height: 18px;
   margin: 3px 0 0;
   padding: 1px 6px;
   font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
   box-shadow:
     inset -1px -1px var(--w95-light),
     inset 1px 1px var(--w95-shade);
@@ -356,8 +368,8 @@
   transition: opacity 0.4s;
 }
 /* "CLICK TO START": clicks go through to archive.org's own start button beneath */
-.dos.through {
-  pointer-events: none;
+.dos:focus {
+  outline: none;
 }
 .dos.gone {
   opacity: 0;
@@ -407,8 +419,5 @@
   }
   .bezel {
     padding: 8px;
-  }
-  .window {
-    inset: 2% 2% calc(32px + 2%);
   }
 }
