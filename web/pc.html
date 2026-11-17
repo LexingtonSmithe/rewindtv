@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rewind PC</title>
+    <meta name="description" content="Rewind PC: a beige box, Windows 95 and MS-DOS games from archive.org." />
+    <!-- rewind:head -->
+    <meta property="og:title" content="Rewind PC" />
+    <meta property="og:description" content="Rewind PC: a beige box, Windows 95 and MS-DOS games from archive.org." />
+    <meta property="og:type" content="website" />
+    <script type="module" src="/src/pc/main.ts"></script>
+  </head>
+  <body>
+    <div class="page">
+      <!-- rewind:header -->
+
+      <section class="pc" aria-label="Rewind PC">
+        <div class="monitor">
+          <div class="bezel">
+            <div class="screen" id="screen">
+              <ul class="desktop" id="desktop" aria-label="Games"></ul>
+
+              <div class="window" id="gameWindow" role="dialog" aria-labelledby="gameTitle" hidden>
+                <div class="titlebar">
+                  <span class="title" id="gameTitle"></span>
+                  <button type="button" class="win-btn" id="gameClose" aria-label="Close">×</button>
+                </div>
+                <div class="game" id="gameArea"></div>
+                <p class="win-foot" id="gameFoot"></p>
+              </div>
+
+              <div class="taskbar">
+                <button type="button" class="start" id="startButton" aria-disabled="true">
+                  <span class="flag" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Start
+                </button>
+                <div class="tasks" id="tasks"></div>
+                <div class="tray"><span id="pcClock"></span></div>
+              </div>
+
+              <div class="pc-crt" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="chin">
+            <span class="badge">REWIND</span>
+            <span class="led" aria-hidden="true"></span>
+          </div>
+        </div>
+      </section>
+    </div>
+    <!-- rewind:footer -->
+  </body>
+</html>

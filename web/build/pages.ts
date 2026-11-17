@@ -14,6 +14,7 @@ export const SITE_PAGES = {
   customise: 'customise.html',
   video: 'video.html',
   vhs: 'vhs.html',
+  pc: 'pc.html',
 } as const;
 
 /** The back office: its own root and its own output, outside dist/ and public/ (back-office R1.4). */

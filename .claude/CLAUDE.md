@@ -225,7 +225,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   header itself): elsewhere (the video shop, the VCR, any tab added later) it shows the preset dimmed and won't open
   (`aria-disabled`, `.menu.off`). Putting a page in the Teletext menu is what gives it presets (owner, 17 Nov 2026).
 - **Teletext page numbers** (`lib/teletext.ts`, installed by `headerMenu` on every page): type a page's three digits
-  to go there (`PAGES`: 100 and 301 the TV, 303 guide, 304 catalogue, 200 Stats, 400 Customise, 500 Games, 196–199
+  to go there (`PAGES`: 100 and 301 the TV, 303 guide, 304 catalogue, 200 Stats, 400 Customise, 500 Games, 600 the PC, 196–199
   About's sections, `about.html#p197`…); on the TV, where digits change channel, press **T** first. A box top right
   shows "P30-" as it's typed, "NOT FOUND" for a number with no page; Escape cancels. The TV's own keys stand aside while
   a number is typed (`typingPage`).
@@ -678,6 +678,27 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
   the counter, and the TV's Standard / Large / Full screen through `tv/size.ts`; S and F keys).
 - Report Issue on the VCR sends **profile `vhs`, channel 0** (no D1 change); `parseReport` only allows the two
   together, and `viewer-reports` names them "VHS".
+
+## Rewind PC (`pc.html`, P600; spec `.kiro/specs/pc-tab/`)
+
+A beige CRT monitor showing a Windows 95 desktop of MS-DOS games, each run by **archive.org's own emulator** in an
+iframe (`https://archive.org/embed/<id>`; a self-hosted emulator isn't possible: archive.org's zips have no CORS
+header). Stage 1 is built (17 Nov 2026); stage 2 (Start menu, Shut Down, maximise, full screen, phone note) and stage 3
+(a quick MicroStar BIOS screen booting into Windows 95) are still to do.
+
+- **The list** is `web/src/pc/games.json` (`{id, name, year, size, run}`), kept by hand: the owner asks Claude to add
+  or remove a game. Only items with `emulator: dosbox` (MS-DOS only, owner's rule, so they load in a reasonable time)
+  and a small download (Fallout's 566 MB was turned away); `size` is the emulator zip's bytes from the item's
+  metadata, `run` the program the cover shows. `games.test.ts` checks it. No rule for violent games.
+- **Desktop** (`pc/main.ts`): icons are `archive.org/services/img/<id>`; a click selects, a double-click, Enter or a
+  touch tap opens. One game window at a time; closing removes the iframe. The foot says "Runs on archive.org", linked.
+- **The DOS cover** (`pc/cover.ts`) hides archive.org's loading pages. The embed needs a click on its own "Click to
+  Begin" and never says when the game is ready, so: boot lines scroll while it loads; on the frame's `load`,
+  "CLICK TO START" with the cover letting clicks through; the page's `blur` with the frame focused means it started,
+  and the cover waits `coverSeconds(size)` (4–20s) or a click, then fades. A frame not loaded in 20s offers the
+  archive.org page. Keys can't end it: once the frame has focus the page sees none.
+- Presets are off here (it's not in the Teletext menu); the logo reads REWIND PC (`build/partials.BRANDS`).
+- No Report Issue on the PC.
 
 ## Open issues and ideas
 

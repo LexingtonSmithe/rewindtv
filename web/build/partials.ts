@@ -12,6 +12,12 @@ export const PAGE_OF: Readonly<Record<string, string>> = { 'title.html': 'catalo
 /** The video shop's pages, whose logo reads REWIND VIDEO and goes to the shop; every other page is REWIND TV. */
 export const VIDEO_PAGES: readonly string[] = ['video.html', 'vhs.html'];
 
+/** Tabs with a logo of their own: each page's word after REWIND and where the logo goes. Every other page is REWIND TV. */
+export const BRANDS: Readonly<Record<string, { word: string; href: string }>> = {
+  ...Object.fromEntries(VIDEO_PAGES.map((p) => [p, { word: 'VIDEO', href: 'video.html' }])),
+  'pc.html': { word: 'PC', href: 'pc.html' },
+};
+
 const MARKER = /^([ \t]*)<!-- rewind:([a-z]+) -->[ \t]*$/gm;
 
 /** Indents every non-blank line of a partial to the marker's depth. */
@@ -29,10 +35,14 @@ export function markCurrent(header: string, page: string): string {
   return header.replace(`<a href="${href}">`, `<a href="${href}" aria-current="page">`);
 }
 
-/** The logo for this page: REWIND VIDEO (to the shop) on the video shop's pages, else as written (REWIND TV). */
+/** The logo for this page: REWIND VIDEO (to the shop) on the video shop's pages, REWIND PC on the PC, else REWIND TV. */
 export function brand(header: string, page: string): string {
-  if (!VIDEO_PAGES.includes(page)) return header;
-  return header.replace(/(<a class="logo" href=")index\.html(">.*?)REWIND TV(<\/a>)/, '$1video.html$2REWIND VIDEO$3');
+  const own = BRANDS[page];
+  if (!own) return header;
+  return header.replace(
+    /(<a class="logo" href=")index\.html(">.*?)REWIND TV(<\/a>)/,
+    `$1${own.href}$2REWIND ${own.word}$3`,
+  );
 }
 
 /**

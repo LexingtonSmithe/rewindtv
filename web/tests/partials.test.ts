@@ -82,6 +82,12 @@ describe('brand', () => {
     }
   });
 
+  it('reads REWIND PC, and goes to the PC, on the PC tab', () => {
+    const out = brand(header, 'pc.html');
+    expect(out).toContain('<a class="logo" href="pc.html">');
+    expect(out).toContain('</span>REWIND PC</a>');
+  });
+
   it('is REWIND TV everywhere else', () => {
     for (const page of ['index.html', 'guide.html', 'catalogue.html']) expect(brand(header, page)).toBe(header);
   });
@@ -101,7 +107,8 @@ describe('presetsOff', () => {
   });
 
   it("turns them off on the video shop's pages and on any tab added later", () => {
-    for (const page of ['video.html', 'vhs.html', 'radio.html']) expect(presetsOff(header, page)).toContain(off);
+    for (const page of ['video.html', 'vhs.html', 'pc.html', 'radio.html'])
+      expect(presetsOff(header, page)).toContain(off);
   });
 
   it('gives a page put in the Teletext menu its presets', () => {
