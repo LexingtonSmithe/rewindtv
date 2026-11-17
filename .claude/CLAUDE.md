@@ -687,9 +687,8 @@ file it needs has CORS: `loader.js` from `emularity-config.ux-b.archive.org`, th
 `emularity-engine.ux-b.archive.org`, each game's metadata and zip from `cors.archive.org/cors/<id>/…`. The embed was
 dropped (17 Nov 2026) because it's always silent (the loader mutes on archive.org's host unless an `unmute` cookie is
 set, and the embed's path can't read the one archive.org sets) and fixes its canvas at 640×480 (a black bar in a wider
-frame). Built (17 Nov 2026): stage 1, and from stage 2 the Start menu and Shut Down, with a desktop case under the
-monitor. Still to do: maximise, full screen and the phone note (stage 2); a quick MicroStar BIOS screen booting into
-Windows 95, and the end-to-end test (stage 3).
+frame). Built (17 Nov 2026): stages 1 and 2, with a desktop case under the monitor. Still to do (stage 3): a quick
+MicroStar BIOS screen booting into Windows 95 (from the power button), and the end-to-end test.
 
 - **The list** is `web/src/pc/games.json` (`{id, name, year, size, run, keys, keysFrom}`), kept by hand: the owner asks Claude to add
   or remove a game. Only items with `emulator: dosbox` (MS-DOS only, owner's rule, so they load in a reasonable time)
@@ -714,6 +713,10 @@ Windows 95, and the end-to-end test (stage 3).
   a line (`.pc.off`, `.tube`) and the screen is made `inert`; on brings the desktop back.
 - **Start menu:** the games, then **Shut Down...**, which closes any game and shows "It's now safe to turn off your
   computer" until the power button is pressed.
+- **Maximise** (the window's □, or a double-click on its title bar) fills the screen above the taskbar and stays for
+  the next game. **Full screen** (the monitor chin's button, or F with no game open) puts the screen itself in the
+  Fullscreen API, or `.fill` where a browser refuses it, as the TV does; Escape leaves. On a touch screen a game's
+  window says "Best with a keyboard" (`.phone-note`, a `hover: none` media query).
 - Presets are off here (it's not in the Teletext menu); the logo reads REWIND PC (`build/partials.BRANDS`).
 - No Report Issue on the PC.
 

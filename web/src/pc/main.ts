@@ -123,6 +123,68 @@ function open(game: Game): void {
 
 byId('gameClose').addEventListener('click', () => closeCurrent());
 
+// ----- maximise: the game window fills the screen above the taskbar (kept for the next game, as Windows does) -----
+
+const maxButton = byId('gameMax');
+
+function toggleMax(): void {
+  const max = win.classList.toggle('max');
+  maxButton.setAttribute('aria-pressed', String(max));
+  maxButton.textContent = max ? '❐' : '□';
+  maxButton.title = max ? 'Restore' : 'Maximise';
+  maxButton.setAttribute('aria-label', maxButton.title);
+}
+
+maxButton.addEventListener('click', toggleMax);
+win.querySelector('.titlebar')?.addEventListener('dblclick', (e) => {
+  if (!(e.target instanceof Element && e.target.closest('button'))) toggleMax();
+});
+
+// ----- full screen: the monitor's glass fills the display (the Fullscreen API, else .fill, as the TV does) -----
+
+const glass = byId('screen');
+const fullButton = byId('fullButton');
+const isFull = (): boolean => !!document.fullscreenElement || glass.classList.contains('fill');
+
+function markFull(): void {
+  fullButton.setAttribute('aria-pressed', String(isFull()));
+}
+
+function fill(on: boolean): void {
+  glass.classList.toggle('fill', on);
+  markFull();
+}
+
+function toggleFull(): void {
+  if (isFull()) {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    fill(false);
+    return;
+  }
+  if (!glass.requestFullscreen) return fill(true);
+  // some embedded browsers leave the request hanging rather than refusing it
+  const fallback = window.setTimeout(() => !document.fullscreenElement && fill(true), 1000);
+  glass.requestFullscreen().catch(() => {
+    clearTimeout(fallback);
+    fill(true);
+  });
+}
+
+fullButton.addEventListener('click', toggleFull);
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) glass.classList.remove('fill');
+  markFull();
+  // a running game keeps the keyboard
+  current?.focus();
+});
+// F for full screen on the desktop (in a game the keys are the game's); Escape leaves the window-filling kind
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof Element && e.target.closest('input, textarea, .dialog, .start-menu')) return;
+  if (e.key === 'Escape' && glass.classList.contains('fill')) fill(false);
+  else if ((e.key === 'f' || e.key === 'F') && win.hidden) toggleFull();
+});
+
 // ----- the Keys box: the open game's controls, from its title bar's ? -----
 
 const keysBox = byId('keysBox');
@@ -342,7 +404,6 @@ document.addEventListener('click', (e) => {
 
 const powerButton = byId('powerButton');
 const safe = byId('safeScreen');
-const screen = byId('screen');
 let poweredOn = true;
 
 /** Windows shuts down: the game closes, and the screen says it's safe to turn off. */
@@ -363,7 +424,7 @@ function setPower(on: boolean): void {
     safe.hidden = true;
     pc.classList.remove('off', 'going');
   }
-  screen.inert = !on;
+  glass.inert = !on;
 }
 
 powerButton.addEventListener('click', () => setPower(!poweredOn));

@@ -859,3 +859,71 @@
   text-align: center;
   line-height: 1.3;
 }
+
+/* ----- maximise, full screen, the phone note (pc-tab stage 2) ----- */
+
+/* A maximised game window fills the screen above the taskbar; its picture keeps its shape (object-fit) */
+.window.max {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 32px);
+  transform: none;
+}
+
+/* Full screen: the monitor's glass fills the display (the Fullscreen API, or .fill where a browser refuses it) */
+.screen:fullscreen,
+.screen.fill {
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+.screen.fill {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.chin-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.chin-btn {
+  padding: 2px 10px;
+  border: none;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, #ddd6c3, #c4bba4);
+  font-family: var(--font-display);
+  font-size: var(--fs-tiny);
+  letter-spacing: 1px;
+  color: #6c6553;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 2px 0 #9d957f;
+}
+.chin-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #9d957f;
+}
+.chin-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* DOS games want a keyboard: said plainly on a touch screen (R6) */
+.phone-note {
+  display: none;
+  margin: 3px 0 0;
+  padding: 2px 6px;
+  background: #ffffe1;
+  font-size: 12px;
+  box-shadow:
+    inset -1px -1px var(--w95-light),
+    inset 1px 1px var(--w95-shade);
+}
+@media (hover: none) and (pointer: coarse) {
+  .phone-note {
+    display: block;
+  }
+}
