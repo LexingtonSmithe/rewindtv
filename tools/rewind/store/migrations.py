@@ -767,6 +767,41 @@ def _file_seconds(conn):
     conn.execute("ALTER TABLE loudness ADD COLUMN file_seconds REAL")
 
 
+# The files `loudness` couldn't read before it kept a file's length (migration 31): a level of None, measured (not
+# estimated), on a live copy. A file far shorter than its listing fails that way (the sample starts past its end), so
+# measuring these again is how the short ones measured before are found.
+def _unread(conn):
+    """The query for those files. A plan can be shown on a database older than the columns it reads (`file_seconds`
+    comes with migration 31, `copies.wrong_reason` with 9); before them no file has a length and no copy is marked
+    wrong, so each condition is simply left out."""
+    def has(table, column):
+        return any(r[1] == column for r in conn.execute(f"PRAGMA table_info({table})"))
+    return ("SELECT f.id FROM media_files f JOIN loudness l ON l.media_file_id = f.id "
+            "WHERE l.lufs IS NULL AND l.estimated = 0 AND f.loudness_check = 1 "
+            + ("AND l.file_seconds IS NULL " if has("loudness", "file_seconds") else "")
+            + "AND EXISTS (SELECT 1 FROM copies c WHERE c.media_file_id = f.id AND c.replaced_by IS NULL"
+            + (" AND c.wrong_reason IS NULL" if has("copies", "wrong_reason") else "") + ")")
+
+
+def _remeasure_unread(conn):
+    conn.execute(f"UPDATE media_files SET loudness_check = 0 WHERE id IN ({_unread(conn)})")
+
+
+def _remeasure_unread_plan(conn):
+    unread = _unread(conn)
+    n = conn.execute(f"SELECT COUNT(*) FROM ({unread})").fetchone()[0]
+    sample = conn.execute(
+        f"SELECT a.identifier, f.file_name, f.duration FROM media_files f JOIN archive_items a ON a.id = f.item_id "
+        f"WHERE f.id IN ({unread}) ORDER BY a.identifier LIMIT 5").fetchall()
+    lines = [f"{n} files on live copies couldn't be read when `loudness` measured them, before it kept a file's "
+             "length: each is queued to be measured again (`loudness_check` false). Nothing else changes now. The "
+             "next `loudness` run measures them (an hour or two on your connection): a level where one can be read, "
+             "the length, and a file far shorter than its listing marked broken (`short:`). Undone by restoring the "
+             "backup.", "", "A sample:"]
+    lines += [f"  {i}/{f} (listed {d or 0:.0f}s)" for i, f, d in sample]
+    return "\n".join(lines)
+
+
 MIGRATIONS = [
     Migration(1, "the schema: items and files, copies, the catalogue normalised, lookups, views", _built_new),
     # The additive schema-column migrations (2, 3, 4) run first, before any back-fill that reads those columns: for
@@ -849,7 +884,9 @@ MIGRATIONS = [
                   "The Spanish Prisoner)", _leaked_names, changes_data=True, plan=_leaked_names_plan),
     Migration(31, "loudness keeps each file's measured length (file_seconds), so a file far shorter than its listing "
                   "is skipped", _file_seconds),
-    # Migration(32, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(32, "the files loudness couldn't read are queued to be measured again (finding short ones)",
+              _remeasure_unread, changes_data=True, plan=_remeasure_unread_plan),
+    # Migration(33, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"
@@ -952,9 +989,28 @@ def _unguard(conn, guarded):
         conn.execute("DELETE FROM run_locks WHERE command = 'migrate-schema' AND pid = ?", (os.getpid(),))
 
 
-def backup(path):
+KEEP_BACKUPS = 3   # migrate-schema's own backups kept beside the database; `backup` keeps the longer history
+
+
+def prune_backups(path, keep=KEEP_BACKUPS):
+    """Remove all but the newest `keep` of migrate-schema's backups beside the database (`<stem>.<date>.backup<ext>`,
+    with any `-wal`/`-shm` left beside them), oldest first. Returns what was removed."""
+    path = Path(path)
+    found = sorted(path.parent.glob(f"{path.stem}.*.backup{path.suffix}"), key=lambda p: p.stat().st_mtime,
+                   reverse=True)
+    gone = []
+    for old in found[keep:]:
+        for f in (old, old.with_name(old.name + "-wal"), old.with_name(old.name + "-shm")):
+            if f.exists():
+                f.unlink()
+                gone.append(f)
+    return gone
+
+
+def backup(path, keep=KEEP_BACKUPS):
     """A consistent copy of the database beside it, dated (SQLite's backup, so the WAL is taken in too). Returns
-    where it went. Never overwrites an earlier backup."""
+    where it went. Never overwrites an earlier backup; once it's made, only the newest `keep` are kept (each is the
+    whole database, about 600 MB, and they had piled up past 10 GB)."""
     path = Path(path)
     stamp = datetime.now().strftime("%Y-%m-%d")
     target = path.with_name(f"{path.stem}.{stamp}.backup{path.suffix}")
@@ -969,6 +1025,7 @@ def backup(path):
     finally:
         dst.close()
         src.close()
+    prune_backups(path, keep)
     return target
 
 

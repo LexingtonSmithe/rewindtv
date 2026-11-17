@@ -101,6 +101,25 @@ def test_a_second_backup_the_same_day_does_not_overwrite_the_first(built):
     assert first != second and first.exists() and second.exists()
 
 
+def test_only_the_newest_backups_are_kept_and_nothing_else_beside_the_database(built):
+    """They had piled up past 10 GB: after each backup only the newest KEEP_BACKUPS stay (a leftover -wal with them),
+    and nothing else beside the database is touched."""
+    import os
+    other = built.with_name("rewind.consolidate-before.db")
+    other.write_bytes(b"not a migrate-schema backup")
+    made = [migrations.backup(built, keep=99) for _ in range(5)]
+    for n, p in enumerate(made):
+        os.utime(p, (n * 100, n * 100))   # (oldest first, whatever the clock)
+    stray = made[0].with_name(made[0].name + "-wal")
+    stray.write_bytes(b"")
+    gone = migrations.prune_backups(built, keep=3)
+    assert sorted(p.name for p in built.parent.glob("rewind.*.backup.db")) == sorted(p.name for p in made[2:])
+    assert set(gone) == {made[0], made[1], stray}
+    assert built.exists() and other.exists()
+    migrations.backup(built)   # (and a new backup prunes by itself, to KEEP_BACKUPS)
+    assert len(list(built.parent.glob("rewind.*.backup.db"))) == migrations.KEEP_BACKUPS
+
+
 def columns(conn, table):
     return [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
 
@@ -449,6 +468,40 @@ def test_migration_30_gives_the_leaked_films_tmdbs_titles_and_leaves_the_rest(bu
         names = dict(conn.execute("SELECT key, name FROM titles"))
     assert names == {"tmdb-film:1270315": "Freezer Burn", "tmdb-film:29193": "The Spanish Prisoner",
                      "tmdb-film:42786": "Kitten With A Whip", "tmdb-film:18995": "D.O.A."}
+
+
+def test_migration_32_queues_the_unread_files_on_live_copies_and_nothing_else(built):
+    """Only a file measured (not estimated) as unreadable, with no length yet, on a live copy is queued again: one
+    with a level, an estimated one, one on no copy, and one whose only copy is wrong are left alone."""
+    conn = sqlite3.connect(built, isolation_level=None)
+    conn.execute("DELETE FROM schema_migrations WHERE number = 32")
+    tid = conn.execute("INSERT INTO titles (key, name, kind_id, resolve_version) VALUES ('tvmaze:1', 'Robot Wars', "
+                       "(SELECT id FROM title_kinds WHERE name = 'show'), '1')").lastrowid
+
+    def file(name, lufs, estimated=0, copy="live"):
+        item = conn.execute("INSERT INTO archive_items (identifier, status) VALUES (?, 'ok')", (name,)).lastrowid
+        fid = conn.execute("INSERT INTO media_files (item_id, file_name, key, kind_id, duration, loudness_check) "
+                           "VALUES (?, 'f.mp4', ?, (SELECT MIN(id) FROM media_kinds), 1740, 1)", (item, name)).lastrowid
+        conn.execute("INSERT INTO loudness (media_file_id, lufs, estimated, measured_at, method_version) "
+                     "VALUES (?, ?, ?, 'then', '1')", (fid, lufs, estimated))
+        if copy:
+            conn.execute("INSERT INTO copies (media_file_id, title_id, method_id, placed_at, place_version, "
+                         "wrong_reason) VALUES (?, ?, (SELECT MIN(id) FROM match_methods), 'then', '1', ?)",
+                         (fid, tid, "wrong upload" if copy == "wrong" else None))
+        return fid
+
+    unread = file("rw-s01e06", None)
+    left = [file("measured", -23.0), file("estimated", None, estimated=1), file("no-copy", None, copy=None),
+            file("wrong", None, copy="wrong")]
+    conn.close()
+
+    out = io.StringIO()
+    assert migrations.migrate_schema(built, show_plan=True, out=out) == []
+    assert "1 files on live copies couldn't be read" in out.getvalue() and "rw-s01e06/f.mp4" in out.getvalue()
+    assert migrations.migrate_schema(built, yes=True, out=io.StringIO()) == [32]
+    with sqlite3.connect(built) as conn:
+        checks = dict(conn.execute("SELECT id, loudness_check FROM media_files"))
+    assert checks[unread] == 0 and all(checks[f] == 1 for f in left)
 
 
 def at_migration_14(tmp_path):

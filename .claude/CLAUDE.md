@@ -3,8 +3,9 @@
 > [!CAUTION]
 > ## ⚠️ OVERRIDDEN BY KIRO — READ THESE FIRST ⚠️
 >
-> **Much of this file describes the old MVP batch pipeline (`programmes` → `crawl` → `match` → `tag` → `schedule`),
-> which is being replaced.** Where anything below conflicts with the documents listed here, **they win**.
+> **The old MVP batch pipeline (`programmes` → `crawl` → `match` → `tag` → `schedule`) is retired**: titles come in
+> by request, one at a time, through small services (below). Where anything here conflicts with these documents,
+> **they win**.
 >
 > - **`.kiro/steering/architecture-principles.md`**: the rules every change must follow. These are the principles,
 >   the decisions already made, the questions to answer before implementing, and the red flags.
@@ -16,14 +17,13 @@
 >   Finished specs are deleted once this file and the architecture doc describe them (owner, 16 Nov 2026), so a
 >   citation such as "back-office R7" in the code may name a spec that's gone: this file is the record.
 >
-> In particular: `crawl`, `match` and `programmes` are being retired. Don't extend them. Don't add jobs onto
-> existing commands. Tools never write into `catalogue/`.
->
-> Treat the rest of this file as background on how things worked, and on the user's content rules and preferences.
-> Those still hold unless a document above says otherwise.
+> In particular: `crawl`, `match` and `programmes` are gone; don't bring them back. Don't add jobs onto existing
+> commands. Tools never write into `catalogue/`. The user's content rules and preferences below always hold.
 
 Claude Code loads this file automatically. Read the [README](../README.md) first: it covers what the project is,
-the layout, how it works and the commands. This file adds what isn't obvious from the code.
+the layout, how it works and the commands. This file adds what isn't obvious from the code. Python paths here are
+under `tools/rewind/` (`store/` the database owners, `library/` the shared rules and `steps/`, `services/` one per
+command, `backoffice/`); `web/`, `catalogue/` and `reports/` are from the project root.
 
 ## The project in brief
 
@@ -41,8 +41,11 @@ to the user's work accounts.
    once by the retired `programmes` command into `catalogue/programmes.json`. It now lives in the database:
    `wikipedia_entries`, one row per show, owned by `store/wikipedia.py` and read through `library/listed.entry_of`
    (retire-programmes-json, Nov 2026). The file is gone.
-2. `crawl` searches archive.org (advancedsearch and metadata APIs), classifies each upload
-   (`tools/rewind/classify.py`) as a tape, episode, film or reject, and link-checks it. Results go into SQLite.
+2. `request` (a list, or the back office's add page) resolves each name to a TVmaze show or TMDB film
+   (`library/steps/resolve.py`), searches archive.org for it (`find`), screens and classifies each upload
+   (`screen`, `classify`), places it on an episode (`place`), link-checks it, then tags and scores the title, saved
+   title by title. The back office also adds by link (`services/link_request.save_one`) and by whole item. Data
+   corrections are migrations (`store/migrations.py`, `migrate-schema --plan`, then `--yes`).
 3. `loudness` runs ffmpeg `ebur128` over each video in airing order (two passes: one file per upload first,
    then everything) and stores the LUFS, and the file's real length from the same run (`file_seconds`, migration
    31). A file running under half its listed length (`library/steps/loudness.short_by`; Robot Wars S01E06, 28.8s
@@ -52,9 +55,10 @@ to the user's work accounts.
 4. `schedule` writes a folder per profile under `web/public/schedules/<id>/`: `<id>_schedule_N.json` (format v2:
    `{channel, number, loudness_target, version:2, media:[...], slots:[[m, duration, start?]]}`) plus `<id>_stats.json`
    and `<id>_listings.json`. None are committed. Every profile — preset_0 (Classic) included — is built from the
-   tagged catalogue (titles + copies) through `select.py`/`plan.py` (see "Profiles" and "Selection").
-5. `match` (and the `tag` it runs) builds the catalogue's own titles and writes `web/public/catalogue.json` and
-   `web/public/titles/` for the catalogue and title pages. Not committed either.
+   tagged catalogue (titles + copies) through `library/select.py`/`plan.py` (see "Profiles").
+5. `site` writes `web/public/catalogue.json` and `web/public/titles/` for the catalogue and title pages
+   (`library/site_catalogue.py`). Not committed either. `publish` runs `site`, `schedule` and `vhs-schedule`, then
+   deploys.
 6. The site (`web/`, Vite + strict TypeScript) loads the schedules. `Schedule.locate` binary-searches the slot
    for "now"; the player plays it.
 
@@ -64,15 +68,17 @@ and `titles(completeness=…)` (`store.titles.catalogue_titles`, measured from t
 replaced `store/bridge.py` (retired 17 Nov 2026), proved byte-identical on a copy of the database.
 
 The database is `%LOCALAPPDATA%\rewind-tv\rewind.db` (or set `REWIND_DATABASE`). It runs in WAL mode with one
-connection per thread. Tables: items, state, loudness, archive_meta (zlib), web_cache, reports, and the catalogue's
-own: titles, seasons, episodes, matches (see "The catalogue" below). It's not in git and takes hours to rebuild.
-The `titles` table carries provenance columns `origin` (`discovered` from the crawl/metadata, or `requested` by the
-`request` command), `links_checked_at` and `requested_at` — added via db.py's `UPGRADES`. `save_title` read-merges
-them (a rewrite keeps the stored values; `origin` is one-directional, never reverting `requested`→`discovered`), and
-`delete_title(key, force=False)` won't drop a `requested` title that loses its copies. So a `match`/`tag` rebuild
-never loses provenance; don't break these guards.
+connection per thread. It's not in git and can't be rebuilt quickly: `backup` copies it to OneDrive. One module in
+`store/` owns each table and is the only writer (the architecture doc's "who writes what"): uploads and files
+(`archive.py`: `archive_items` with the raw metadata, `media_files`, `adverts`), `copies.py` (each file placed on a
+title or episode, with its checks), `titles.py` (titles, shows, films, segments, events, episodes and the label
+tables), `loudness.py`, `title_values.py`, `upload_excludes.py`, `viewer_reports.py`, `caches.py` (`web_cache`) and
+the rest. The schema's history is `store/migrations.py`; `connect` refuses a database behind the code.
+`titles.save` carries provenance forward: `origin` never reverts from `requested`, and `requested_at`, `requested_as`
+and `links_checked_at`, like what `enrich` found, keep their stored values when a save leaves them out. Don't break
+these guards.
 
-## Scheduling rules (`tools/rewind/select.py`, `plan.py`, `schedule.py`)
+## Scheduling rules (`library/select.py`, `library/plan.py`, `library/layout.py`, `services/schedule.py`)
 
 Each channel is a version 2 profile channel (`profile_v2`). `select.select` picks the titles it takes from the
 tagged catalogue and `select.episodes_for` which of their episodes (playable copies only); `plan.build_plan`
@@ -113,7 +119,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   evening. Only `favourites.json` and `hand_programmes.json` are left in `catalogue/lists/`.
 - Breaks: a channel with `breaks` cuts era adverts (ITV, Channel 4); a non-commercial channel with `junctions`
   cuts continuity reels (`segment` titles tagged `junctions`) into the gaps (the BBC channels, CBBC).
-- Adverts (`tools/rewind/adverts.py`) form one catalogue for every profile: items of kind `advert` from 1990–2008,
+- Adverts (`library/adverts.py`) form one catalogue for every profile: items of kind `advert` from 1990–2008,
   British and American, searched a year at a time (the search won't page past about 10k results). Each has a
   `category` (what it's for, from brand and word lists, `general` if unknown), an `audience` (`children` from a
   kids' block or channel) and a `country`. Uploads with a timed listing get a category per chapter.
@@ -144,11 +150,11 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   are excluded for now (the user was offered a hand-picked list).
 - News is wanted, occasionally and at random ("what was news one day in 1997, for a laugh").
 
-## Profiles (`tools/rewind/profile_v2.py`, `select.py`, `plan.py`, `web/src/lib/profile.ts`)
+## Profiles (`library/profile_v2.py`, `select.py`, `plan.py`, `web/src/lib/profile.ts`)
 
 - Every scheduled profile is a **version 2** file in `catalogue/profiles/`, read by `profile_v2.read` (which
   checks every value and fails the build on a bad one) and built from the tagged catalogue by `select.py`. There
-  is no version 1 / hand-list path any more (task 34): **Alex has been removed entirely** (its file, the crawl's
+  is no version 1 / hand-list path any more (task 34): **Alex has been removed entirely** (its file, the old
   second-look "picked" scheduling, `profile --import`/`--report`, the `to_v2` converter, and the themed layout),
   and Classic's old hard-coded `window()`/programmes route is gone with it.
 - A channel is a set of settings over the tags (`profile_v2.SETTINGS`): `first_shown_on`, `genres`,
@@ -161,7 +167,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 - `select.select(channel, titles)` returns the titles a channel takes (candidates → label filters → excludes →
   includes); `select.episodes_for` which of their episodes, by `years_mode`, dropping anything over `max_rating`
   and specials unless `specials`, **playable copies only**. `plan.build_plan` resolves each chosen copy to its
-  crawl media item (by the copy's `item` key) and emits one plan; `schedule.schedule` lays it out.
+  file (by the copy's `item` key) and emits one plan; `schedule.schedule` lays it out.
 - **Profiles are numbered neutrally**: `catalogue/profiles/preset_0_profile.json` … `preset_5_profile.json`. The id
   is the file stem without the `_profile` suffix (so `preset_0`); `profiles.all_profile_ids`/`profile_path` derive
   it, there is no `CLASSIC` constant any more. `preset_0` is **Classic**; `preset_1`–`preset_5` are persona profiles
@@ -171,11 +177,10 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   network and `exclude_genres` Children's; children's content routes to channel 5 (CBBC) by `genres: ["Children's"]`
   with an empty `first_shown_on`. Years 1990–2005 inclusive-pre (CBBC 1984–2005), `min_renown: 0` floor; BBC channels
   carry continuity junctions, ITV and Channel 4 carry era adverts; CBBC is `nsfw: false`. The counts are playable
-  copies only. There is no `wanted` setting: the wanted list is only the crawl/match seed.
-- The crawl/match seed in `profiles.py` (`load_profile_programmes`, `channel_programmes`, `search_key`,
-  `is_profile_item`) still exists for any future profile that carries hand-picked programme lists to look for; with
-  no such profile present it yields nothing. `schedule.episode_order` is kept as a shared helper the match pipeline
-  (`match.segment_role`, season inference, copy ordering) uses — not a scheduling parser any more.
+  copies only. There is no `wanted` setting: a title is in the catalogue because it was requested.
+- `library/profiles.py` still reads any hand-picked programme lists a future profile might carry
+  (`load_profile_programmes`, `channel_programmes`); with none present it yields nothing. `library/copies.episode_order`
+  orders an upload's copies and numbers; it isn't a scheduling parser.
 - Every profile's schedules go in a folder of its own, `web/public/schedules/<id>/` (`<id>_schedule_N.json`,
   `<id>_listings.json`, `<id>_stats.json`) — no more Classic-at-root special case. The site's profile menu sits
   next to Teletext, is stored in `localStorage`; switching reloads (each preset keeps its own favourites). A new profile needs adding to
@@ -262,38 +267,34 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 - TypeScript is set to `noUncheckedIndexedAccess`; ESLint is strict, with `no-non-null-assertion` off.
 - Header CSS: `.nav > a` and `.menu summary` share one rule so the buttons match. The tape-info `details` styles
   are scoped to `#tapeInfo`; a generic `details` rule once restyled the header menu.
-- When a wrong upload slips through, prefer a general rule in `classify.py` or `programmes.py` (e.g.
-  `title_problem`, `US_GAME_SHOW`, `PUBLIC_ACCESS`) with a test. Fall back to excluding the upload in the back
+- When a wrong upload slips through, prefer a general rule in `library/steps/classify.py` or
+  `library/programme_match.py` (e.g. `PUBLIC_ACCESS`, `title_problem`, `US_GAME_SHOW`) with a test. Fall back to excluding the upload in the back
   office (the Excluded page, or Delete's "Never use this upload"): a row in `upload_excludes`, not a file.
 
-## The catalogue: titles, copies, tags (`match.py`, `copies.py`, `tag.py`, `tags.py`)
+## The catalogue: titles, copies, tags (`store/titles.py`, `store/copies.py`, `library/steps/tag.py`, `library/tags.py`)
 
-Phases 1, 2 and 2b of the tagged-profiles change (its spec is finished and gone). **The schedules are built from this now** (phase 3,
-task 34): every channel, Classic's included, is chosen from these tagged titles and their playable copies.
+Every channel, Classic's included, is chosen from these tagged titles and their playable copies.
 
 The user's principle: the catalogue is *our* data (titles, their episodes, tags, ratings, what's missing), and the
 uploads are **copies** found of it, one source among others. Don't go back to building the catalogue from uploads.
 
-- **Titles** (`titles` table, `kind` show | film | segment; event comes in phase 5): one row each, with `seasons`
-  and `episodes` for shows, and `matches` linking each upload (item) to a title and episode (`title_key`, since
-  `episodes` has its own `title`). A title's labels live in its JSON `data`.
-- **Wanted** (`match.wanted_programmes`, retired with `match`): Classic's list (the popular-programme list, now
-  `wikipedia_entries`, with the hand lists) and every profile's lists. Every wanted programme gets a title, uploads or not; a programme
-  with uploads on no list keeps one too. A title is deleted only
-  when neither wanted nor uploaded: losing its uploads never deletes it.
-- **Copies** (`copies.py`): a title's uploads by episode, from `matches` and the items (source, link, playable,
-  checked, fails, nsfw). An episode is **available** when a copy isn't known to be unplayable. Completeness counts
-  available regular episodes over those listed.
-- **Films** are titles of kind film, matched to TMDB by title and year (`choose_tmdb_film`): the upload's title,
-  then cleaned of junk ("★★½ CC:", cast lists, "WIDESCREEN") and its alternatives; "loose" for a TMDB title the
-  upload's starts with, "far" for the one film of that title up to 5 years out. Uploads of one TMDB film share a row.
+- **Titles** (`titles`, `kind` show | film | segment | event): one row each, with episodes for shows and events,
+  and labels in their own tables (`title_genres`, `title_countries`, `title_dayparts`, `title_seasonal`). A title
+  is created by a request (or the back office) and kept even with no copy; `requested_via` says how (name, link,
+  item).
+- **Copies** (`copies`): each upload's file placed on a title and episode, with its checks and confidence; a copy
+  marked wrong or displaced (`replaced_by`) doesn't play. `library/copies.pick` chooses a spot's one copy for the
+  schedule and the site alike. An episode is **available** when a copy may play; completeness counts available
+  regular episodes over those listed.
+- **Films** are matched to TMDB by name and year (`resolve.choose_tmdb_film`, and the request's resolve): exact, then
+  "loose" (a TMDB title the name starts with), then "far" (the one film of that title up to 5 years out); a name
+  pin overrides. One TMDB film is one title.
 - **Segments** are off-air tapes, one title each, with a `role`: programme (shown whole), breaks or junctions.
-- `match` then fetches TMDB's details for every title on it (keywords, votes, networks, overview), cached for good,
-  and runs `tag` at the end.
+- A request fetches TMDB's details for the title (keywords, votes, networks, overview), cached for good, and tags it.
 
-`python -I tools/catalogue.py tag` (about 4 seconds; no requests beyond details not yet fetched) works everything
-out again each time and saves it on the titles, seasons and episodes, with the owner's values (below) laid over what
-the rules work out.
+`python -I tools/catalogue.py tag LIST` (or `--keys K…`; `--all` only for a confirmed correction) works the labels
+out again for exactly those titles and saves them, with the owner's values (below) laid over what the rules work
+out.
 
 - **Genres** (`tags.py`): one two-level table, `GENRES` (17 genres, each with its sub-genres and the summary words
   for each) and `TAKES_SUBJECT` (Quiz, Panel Show). **To add a genre or sub-genre**, add one line to `GENRES`;
@@ -310,7 +311,7 @@ the rules work out.
   Broad kinds (Reality, Entertainment & Variety, Documentary & Factual) give way to anything more exact: TVmaze
   types magazines as Talk Show. TMDB's Soap and News aren't used (too loose). A panel game is neither quiz nor
   game show, and a quiz's or panel game's News, Sport or Music is its **subject**, not its genre.
-- **Labels:** countries; **first shown on**, a closed list of 13 (`tag.FIRST_SHOWN_ON`: BBC One, BBC Two, ITV,
+- **Labels:** countries; **first shown on**, a closed list of 13 (`tags.FIRST_SHOWN_ON`: BBC One, BBC Two, ITV,
   Channel 4, Channel 5, CBBC, Sky One, Nickelodeon, Cartoon Network, Disney Channel, Fox Kids, US Networks, Other),
   networks folding in through `NETWORK_NAMES` (ITV2 and Granada are ITV; Dave is BBC Two; FX is Sky One). The user
   wants it kept tight, so add to the table rather than the list. Classic's channel first, then TVmaze's network
@@ -337,51 +338,48 @@ the rules work out.
 - **titles.json is retired.** Migration 18 (`library/steps/title_values_import.py`, the only code that reads it) moves
   its entries and the earlier requests' values into these tables (a request's value wins, as it did; `tvmaze`/`tmdb`
   become pins; `wanted` is dropped), then the owner deletes the file. A test keeps anything else from naming it.
-- **Reports** (gitignored `reports/`): `matches.md` (from match), `tags.md` (genre counts, the "To check" lists,
-  every show and film, ✋ for hand values, ↕ for "as rated today"), and `missing.md` (wanted and not found, missing
-  episodes by series, only broken copies).
+- **Reports** (gitignored `reports/`): `data-reports NAME` writes `reports/user_reports/NAME.md` and a re-feedable
+  `.txt`: `matches`, `tags` (genre counts, the "To check" lists, ✋ for hand values, ↕ for "as rated today"),
+  `missing`, `low-confidence`, `language`, `enrichment-gaps`, `compare`. Services write what they did to
+  `reports/function_reports/`.
 - **The catalogue page's data** (gitignored, like the schedules): `web/public/catalogue.json` (one line per title)
-  and `web/public/titles/<slug>.json` (one title's page), written by `tag` (`site_catalogue.py`). Completeness there:
+  and `web/public/titles/<slug>.json` (one title's page), written by `site` (`library/site_catalogue.py`). Completeness there:
   0% (greyed) is nothing to watch; measured percentages round normally; with nothing to measure against (no episode
   list, or copies that couldn't be put to episodes) it's a point per copy to watch, 100 from 100 up, marked `*`.
 - Tests write their reports and page data to their own folders (an autouse fixture in `tools/tests/conftest.py`);
   keep it that way, as a test once overwrote the real reports.
 
-## Matching to TV listings (`tools/rewind/listings_tv.py`, `match.py`, `match_report.py`)
+## Resolving and placing (`library/steps/resolve.py`, `library/steps/place.py`)
 
-- `python -I tools/catalogue.py match` matches each programme (wanted or with uploads) to a TVmaze show and a TMDB
-  one, reads its seasons and episodes, and matches each upload to its episode; then films, segments, TMDB details
-  and `tag`. `save_items` leaves these tables alone. `--show NAME` does one show, `--refresh` asks the listings
-  again, and `--report-only` just rewrites `reports/user_reports/matches.md`. A full run with new programmes takes a couple of
-  hours, one request at a time; afterwards it's minutes, from the cache.
-- It only re-matches a show when its uploads, its hand entry or `RULES_VERSION` change. Bump
-  `RULES_VERSION` after changing the matching rules.
+- A rule change reaches only what's retrieved after it; stored copies keep their placing (steering:
+  historic-data-changes). `RESOLVE_VERSION` and `PLACE_VERSION` stamp what made each title and copy.
 - Names compare folded, without apostrophes ("The Queens Nose" is The Queen's Nose), with "The" optional, and
   without what uploaders add and the listings leave off (": The Animated Series").
-- Choosing a version:
+- Choosing a version (`resolve.match_one`, `choose_tvmaze`):
   - same name, or the name plus a subtitle (":", " - ", "and the", "by", "with");
   - a year in brackets is ignored;
   - the version whose run covers most upload years wins, then a British one for Classic programmes, then the one
     that began nearest the earliest upload;
   - no version covering any upload year means no match.
   - Hand fixes are name pins (`name_pins`: a TVmaze or TMDB id, or none).
-- Matching uploads, the first rule that gives one answer: numbers, then date, then title, then order (an absolute
-  number or a "101"-style production code, checked against the upload's own title), then none.
+- Placing uploads (`place.match_uploads`), the first rule that gives one answer: numbers, then date, then title,
+  then order (an absolute number or a "101"-style production code, checked against the upload's own title), then
+  none. The show's name is taken off an upload's title wherever it appears (`place.words`).
   - Dates aren't title words: TVmaze titles soap episodes by date.
   - Years aren't absolute numbers.
   - "(Episode 2)" picks the second episode on a day with two.
   - A numbered upload whose title names another episode goes by the title.
 - Specials: TVmaze gives them a type, not a season 0, and has no Smeg Ups for Red Dwarf. Here they're stored in
   season 0 in air-date order.
-- Uploads kept as specials (`special: true`, matched as `special`):
+- Uploads kept as specials (`special: true`, placed as `special`; `programme_match.kept_as_special`):
   - a making-of of any programme;
-  - anything about a favourite (`FAVOURITES` in `programmes.py`: Red Dwarf, the user's favourite). That covers Smeg
+  - anything about a favourite (`catalogue/lists/favourites.json`: Red Dwarf, the user's favourite). That covers Smeg
     Ups and Outs, behind the scenes, the BBC Video tapes and its whole 1988–2020 run, but never reactions, reviews,
     games or fan films (`NOT_THE_PROGRAMME`).
   - Bloopers, outtakes and behind the scenes of anything else are still turned away as extras: the user asked for
     caution there.
   - A channel shows specials only with its `specials` setting on (a v2 channel setting now); off by default.
-- Red Dwarf is in `HAND_PROGRAMMES` (BBC Two), as it isn't in Wikipedia's lists. Classic now takes a show by its
+- Red Dwarf is in `catalogue/lists/hand_programmes.json` (BBC Two), as it isn't in Wikipedia's lists. Classic now takes a show by its
   tagged network and years (1990–2005 inclusive-pre), so BBC Two keeps Red Dwarf's in-era and earlier series.
 - "Red Dwarf IV: Byte One - Camille": a series number after the show's name narrows the title rule to that series, so
   a short title will do. "Byte", "volume" and "tape" aren't title words.
@@ -392,9 +390,9 @@ the rules work out.
 - Test data: real TVmaze and TMDB answers in `tools/tests/data/` (Red Dwarf, TNG, The Simpsons, Gargoyles, both
   DuckTales).
 - TVmaze has gaps: Coronation Street has only about 10 episodes a year listed for 1990–2002, and Top Gear has no
-  1977–2001 run. Unmatched uploads keep today's order.
+  1977–2001 run. An upload that fits no episode stays unplaced (not scheduled), counted as a guess in completeness.
 
-## Requesting programmes (`tools/rewind/request.py`)
+## Requesting programmes (`services/request.py`)
 
 `python -I tools/catalogue.py request <list> --source human|recheck` acquires named titles from a flat list — only
 the lines in that list (a strict allow-list; it never queries the DB for "what to do"). `requests.txt` is the
@@ -415,10 +413,10 @@ honour the tag too. A resolved name is created/tagged/searched and marked `origi
 even with no copy. `--source human` tags only the titles it touched (not the whole catalogue). `--source recheck`
 takes a list of already-known titles and does the archive search only, stamping `links_checked_at`, leaving origin.
 `catalogue/request_recurring.txt` (channels, recurring competitions) is out of scope — its own process later. Both
-output files and `.agents/` are gitignored. Reuses `match`/`listings_tv`/`programme_search`/`classify` primitives,
-never triggers a crawl.
+output files and `.agents/` are gitignored. Built from the library's retrieval steps (resolve, find, screen,
+classify, place, link-check, tag, renown), one title at a time.
 
-## Requesting by link (`tools/rewind/services/link_request.py`; spec `.kiro/specs/link-request/`)
+## Requesting by link (`services/link_request.py`; spec `.kiro/specs/link-request/`)
 
 The owner can add a title by pasting an archive.org link, **from the back office only**: there's no list file and no
 command (owner, 8 Nov 2026). `save_one(request, hand_map)` saves one request, or refuses it with a reason and writes
@@ -447,7 +445,7 @@ nothing.
   them.
 - It never runs `retire`, `request`, `schedule` or `site`; the next `schedule` picks the title up.
 
-## The back office (`tools/rewind/backoffice/`, `web/backoffice/`)
+## The back office (`backoffice/`, `web/backoffice/`)
 
 A small website on the owner's machine for managing the catalogue. Its first page adds a title: by name, with its
 copies searched for, or by link. (`catalogue/requests.txt` and `request` still work for any request, single or bulk.)
@@ -556,7 +554,7 @@ refuse an excluded upload ("excluded by you: … (lift it on the Excluded page f
   owner deletes the file; only `library/steps/upload_excludes_import.py` reads it (`test_only_the_move_reads_uploads_json`),
   and `library/corrections.py` is just the reader the two legacy import steps share.
 
-### Backups (`tools/rewind/services/backup.py`)
+### Backups (`services/backup.py`)
 
 The owner's requests are rows in `owner_requests`, not files in git, so the whole database is backed up:
 `python -I tools/catalogue.py backup [--keep N]`.
@@ -570,10 +568,10 @@ The owner's requests are rows in `owner_requests`, not files in git, so the whol
   `%LOCALAPPDATA%\rewind-tv\rewind.db` (delete any `rewind.db-wal` and `rewind.db-shm` beside it first), or point
   `REWIND_DATABASE` at the backup. Then `migrate-schema` if the code has moved on since.
 
-## Viewer reports (`web/src/tv/report.ts`, `web/functions/api/report.ts`, `tools/rewind/reports.py`)
+## Viewer reports (`web/src/tv/report.ts`, `web/functions/api/report.ts`, `services/viewer_reports.py`)
 
 - "Report Issue" sits at the foot of P301 with a fixed list (`REASONS` in `web/src/lib/reports.ts`, mirrored in
-  `tools/rewind/reports.py`), sent as `"reason:detail"`. The type buttons stay visible; picking one shows its
+  `services/viewer_reports.py`), sent as `"reason:detail"`. The type buttons stay visible; picking one shows its
   detail options beneath (the active type highlighted), picking another swaps them — no back button, no prompt text.
   - Broken: no video, no sound, freezes, never loads, errors
   - Incorrect data: title, description, tags, rating
