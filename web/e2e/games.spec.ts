@@ -216,10 +216,14 @@ test.describe('No Signal', () => {
   test('practice runs until three are lost', async ({ page }) => {
     await page.goto('/hangman.html');
     await page.getByRole('button', { name: 'PRACTISE' }).click();
+    await expect(page.locator('.hm-kind')).toHaveText('TV SHOW'); // (the pool is loaded: the first puzzle is up)
     for (const l of 'heat') await page.keyboard.press(l);
+    await expect(page.locator('.verdict-line')).toHaveText('FOUND IT! 70 POINTS');
     await page.keyboard.press('Enter');
     for (let i = 0; i < 3; i++) {
+      await expect(page.locator('.hm-key[disabled]')).toHaveCount(0);
       for (const l of 'qwyuiop') await page.keyboard.press(l);
+      await expect(page.locator('.verdict-line')).toHaveText(/^NO SIGNAL/);
       await page.keyboard.press('Enter');
     }
     await expect(page.locator('.quiz-score')).toHaveText('You scored 70: 1 found.');

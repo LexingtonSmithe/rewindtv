@@ -262,6 +262,22 @@
 }
 
 /* ---------- P503: No Signal ---------- */
+/* The game centred in a column of its own (owner, 18 Nov 2026) */
+.hangman .quiz-body {
+  max-width: 820px;
+  margin-inline: auto;
+  text-align: center;
+}
+.hangman .quiz-foot {
+  justify-content: center;
+}
+.hangman .verdict .quiz-button {
+  margin-inline: auto;
+}
+.hangman .quiz-answers {
+  display: inline-block;
+  text-align: left;
+}
 .hm-left {
   color: var(--tt-yellow);
 }
@@ -276,9 +292,9 @@
   position: relative;
   display: grid;
   grid-template-rows: repeat(7, 1fr);
-  width: min(100%, 360px);
+  width: min(100%, 440px);
   aspect-ratio: 4 / 3;
-  margin: 0 0 12px;
+  margin: 0 auto 14px;
   background: #000;
   border: 4px solid var(--panel-rule);
   overflow: hidden;
@@ -387,8 +403,9 @@
 .hm-answer {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 6px 4px;
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-size: var(--fs-title);
   color: var(--tt-yellow);
 }
@@ -407,21 +424,22 @@
 }
 .hm-keys {
   display: grid;
-  gap: 6px;
-  margin: 0 0 8px;
+  gap: 8px;
+  margin: 0 0 10px;
 }
 .hm-row {
   display: flex;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
 }
+/* Keys big enough to hit at a glance (owner, 18 Nov 2026) */
 .hm-key {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 64px;
+  min-height: 64px;
   padding: 0;
   border: 2px solid transparent;
   font: inherit;
-  font-size: var(--fs-lead);
+  font-size: var(--fs-title);
   color: var(--button-text);
   background: var(--button-bg);
   cursor: pointer;
@@ -510,12 +528,13 @@
     flex-wrap: wrap;
   }
   .hm-row {
-    gap: 3px;
+    gap: 4px;
   }
   .hm-key {
     min-width: 0;
+    min-height: 52px;
     flex: 1;
-    max-width: 44px;
+    max-width: 64px;
   }
   .fc-pair {
     grid-template-columns: 1fr;
