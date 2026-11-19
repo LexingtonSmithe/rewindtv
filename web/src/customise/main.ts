@@ -1,15 +1,17 @@
-// Customise (P400): the set's sounds, the CRT effects' strength and the theme, saved as they change
-// (lib/customise.ts). The theme shows at once; the sounds and CRT take effect on the TV.
+// Customise (P400): the set's sounds, the CRT effects' strength, the seasonal touches and the theme, saved as they
+// change (lib/customise.ts). The theme and the season show at once; the sounds and CRT take effect on the TV.
 import '../styles/base.css';
 import '../styles/customise.css';
 import { type Customise, DEFAULTS, THEMES, applyCustomise, loadCustomise, saveCustomise } from '../lib/customise';
-import { byId, el, headerMenu, startClock } from '../lib/dom';
+import { byId, el, headerMenu, prefersLessMotion, startClock } from '../lib/dom';
+import { dressForSeason } from '../lib/season';
 
 let now: Customise = loadCustomise();
 
 const sounds = byId<HTMLInputElement>('sounds');
 const soundVolume = byId<HTMLInputElement>('soundVolume');
 const crt = byId<HTMLInputElement>('crt');
+const seasonal = byId<HTMLInputElement>('seasonal');
 const themes = byId('themes');
 
 const radios = THEMES.map((t, i) => {
@@ -40,6 +42,7 @@ function show(): void {
   crt.value = String(now.crt);
   byId('crtPct').textContent = `${now.crt}%`;
   for (const input of [soundVolume, crt]) input.style.setProperty('--fill', `${input.value}%`);
+  seasonal.checked = now.seasonal;
   for (const r of radios) r.checked = r.value === now.theme;
 }
 
@@ -47,12 +50,14 @@ function update(change: Partial<Customise>): void {
   now = { ...now, ...change };
   saveCustomise(now);
   applyCustomise(now);
+  dressForSeason(prefersLessMotion());
   show();
 }
 
 sounds.addEventListener('change', () => update({ sounds: sounds.checked }));
 soundVolume.addEventListener('input', () => update({ soundVolume: Number(soundVolume.value) }));
 crt.addEventListener('input', () => update({ crt: Number(crt.value) }));
+seasonal.addEventListener('change', () => update({ seasonal: seasonal.checked }));
 byId('reset').addEventListener('click', () => update({ ...DEFAULTS }));
 
 show();

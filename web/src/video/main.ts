@@ -7,7 +7,7 @@ import { byId, el, headerMenu, prefersLessMotion, startClock } from '../lib/dom'
 import { collectOverdue, forgetLate, lateFee, load, rent, save } from '../lib/rental';
 import { type Rating, type VhsFilm, type Week, currentWeek, daysInto, makeTape } from '../lib/tape';
 import { loadFilms, loadPreroll, loadWeeks } from '../lib/vhsData';
-import { fall } from './falling';
+import { fall } from '../lib/falling';
 import {
   type Filler,
   NEXT_SHELF,

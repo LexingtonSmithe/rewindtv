@@ -571,6 +571,103 @@ footer a {
 /* Less motion, for viewers who've asked their system for it (owner, 17 Nov 2026): the CRT's flicker, hum bar and grain,
    the VCR's scan lines and Games' flashing play once and stop, switching channel and switching on are a cut, and
    nothing glides when it scrolls. The static is drawn once, still (tv/screen.ts, lib/dom prefersLessMotion). */
+/* ---------- the season (lib/season.ts): `<html data-season>`, the falling shapes and the props ---------- */
+:root {
+  --season-love: #ff7fb6;
+  --season-spooky: #ff9a1f;
+  /* the props' colours: our own drawings, not anyone's artwork */
+  --prop-red: #d81e1e;
+  --prop-white: #f4f4f4;
+  --prop-orange: var(--season-spooky);
+  --prop-orange-deep: #f08410;
+  --prop-stalk: #3f8a2a;
+  --prop-yellow: var(--tt-yellow);
+  --prop-dark: #241200;
+}
+/* Each season's colour, for the shop's sign and the falling shapes */
+[data-season='valentines'] {
+  --season: var(--season-love);
+}
+[data-season='easter'] {
+  --season: var(--tt-yellow);
+}
+[data-season='summer'] {
+  --season: var(--tt-cyan);
+}
+[data-season='spooktober'] {
+  --season: var(--season-spooky);
+}
+[data-season='christmas'] {
+  --season: var(--tt-green);
+}
+.falling {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.flake {
+  position: absolute;
+  top: -40px;
+  color: var(--season, var(--text));
+  opacity: 0;
+  animation-name: fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+/* From the top, gone by two-thirds of the way down */
+@keyframes fall {
+  0% {
+    top: -40px;
+    opacity: 0;
+    transform: translateX(0) rotate(0);
+  }
+  10% {
+    opacity: 0.45;
+  }
+  100% {
+    top: 67%;
+    opacity: 0;
+    transform: translateX(var(--drift, 0)) rotate(var(--spin, 0));
+  }
+}
+/* Behind a whole page (every page but the TV, the VCR, the PC and the shop): fixed to the window, under the panels */
+body {
+  isolation: isolate;
+}
+.falling.site-falling {
+  position: fixed;
+  z-index: -1;
+}
+.season-prop {
+  position: absolute;
+  pointer-events: none;
+  line-height: 0;
+}
+.season-prop svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+/* On the logo's mosaic: a hat at a tilt, a pumpkin or a chick sat on top */
+.mosaic {
+  position: relative;
+}
+.season-prop.on-logo {
+  width: 26px;
+  left: -6px;
+  top: -16px;
+  transform: rotate(-14deg);
+}
+[data-season='spooktober'] .season-prop.on-logo,
+[data-season='easter'] .season-prop.on-logo {
+  width: 22px;
+  left: 1px;
+  top: -14px;
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

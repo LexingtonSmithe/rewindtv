@@ -1,5 +1,5 @@
 // The viewer's own settings for the site (P400, customise.html): the set's sounds, how strong the CRT effects are,
-// and the theme. Kept in localStorage under `customise`; the shared head (partials/head.html) applies the theme and
+// the theme, and whether the site dresses for the season (lib/season.ts). Kept in localStorage under `customise`; the shared head (partials/head.html) applies the theme and
 // the CRT strength before first paint, and this applies them again whenever they change.
 
 export const THEMES = [
@@ -27,9 +27,17 @@ export interface Customise {
   /** How strong the CRT effects are (scanlines, flicker, grain, the tube's glow), 0 to 100. */
   crt: number;
   theme: ThemeId;
+  /** The season's touches (lib/season.ts): a hat on the set at Christmas, bats on the teletext pages in October. */
+  seasonal: boolean;
 }
 
-export const DEFAULTS: Readonly<Customise> = { sounds: true, soundVolume: 50, crt: 100, theme: DEFAULT_THEME };
+export const DEFAULTS: Readonly<Customise> = {
+  sounds: true,
+  soundVolume: 50,
+  crt: 100,
+  theme: DEFAULT_THEME,
+  seasonal: true,
+};
 
 const KEY = 'customise';
 
@@ -46,6 +54,7 @@ export function parseCustomise(raw: unknown): Customise {
     soundVolume: percent(o.soundVolume, DEFAULTS.soundVolume),
     crt: percent(o.crt, DEFAULTS.crt),
     theme: isTheme(o.theme) ? o.theme : DEFAULTS.theme,
+    seasonal: typeof o.seasonal === 'boolean' ? o.seasonal : DEFAULTS.seasonal,
   };
 }
 

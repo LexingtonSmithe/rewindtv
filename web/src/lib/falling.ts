@@ -1,7 +1,8 @@
-// The season's shapes falling behind the shelves (owner, 19 Nov 2026): snowflakes at Christmas, bats in Spooktober,
-// hearts for Valentine's, eggs at Easter, suns in the summer. Simple shapes of our own, drawn in the season's colour,
-// each falling from the top and faded out by two-thirds of the way down (video.css's `fall`). Not with less motion.
-import { seeded } from './shop';
+// The season's shapes falling behind the video shop's shelves and the teletext pages (owner, 19 Nov 2026): snowflakes
+// at Christmas, bats in Spooktober, hearts for Valentine's, eggs at Easter, suns in the summer (the shop only). Simple
+// shapes of our own, drawn in the season's colour, each falling from the top and faded out by two-thirds of the way
+// down (base.css's `fall`). Not with less motion.
+import { seeded } from './seeded';
 
 /** Each season's shape, a 24×24 SVG drawn in `currentColor`. */
 export const SHAPES: Readonly<Record<string, string>> = {
@@ -57,15 +58,15 @@ export function flakes(season: string, count = FLAKES): Flake[] {
   });
 }
 
-/** Fill `layer` with the season's falling shapes (empty it out of season, for a season with no shape, or with less
- * motion). */
-export function fall(layer: HTMLElement, season: string | null, lessMotion: boolean): void {
+/** Fill `layer` with `count` of the season's falling shapes (empty it out of season, for a season with no shape, or
+ * with less motion). */
+export function fall(layer: HTMLElement, season: string | null, lessMotion: boolean, count = FLAKES): void {
   layer.replaceChildren();
   const shape = season ? SHAPES[season] : undefined;
   layer.hidden = !shape || lessMotion;
   if (!shape || lessMotion || !season) return;
   layer.dataset.season = season;
-  for (const f of flakes(season)) {
+  for (const f of flakes(season, count)) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('class', 'flake');

@@ -997,3 +997,40 @@
 .splash b {
   color: #ffd84a;
 }
+
+/* ---------- the season (lib/season.ts): a motif on the desktop, behind the icons and windows, and a Santa hat on the
+   monitor at Christmas ---------- */
+.screen:has(> .season-prop) {
+  isolation: isolate;
+}
+.season-prop.wallpaper {
+  z-index: -1;
+  right: 6%;
+  bottom: 14%;
+  width: 34%;
+  color: var(--season);
+  opacity: 0.35;
+}
+[data-season='spooktober'] .season-prop.wallpaper {
+  opacity: 0.5;
+}
+.pc.off .season-prop.wallpaper {
+  display: none;
+}
+.monitor:has(> .season-prop) {
+  position: relative;
+}
+.season-prop.on-monitor {
+  z-index: 2;
+  width: 110px;
+  left: -36px;
+  top: -58px;
+  transform: rotate(-20deg);
+}
+@media (max-width: 600px) {
+  .season-prop.on-monitor {
+    width: 64px;
+    left: -16px;
+    top: -34px;
+  }
+}

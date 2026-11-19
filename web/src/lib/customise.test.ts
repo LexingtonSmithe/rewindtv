@@ -16,22 +16,25 @@ describe('parseCustomise', () => {
   it('gives the defaults for nothing stored or junk', () => {
     expect(parseCustomise(null)).toEqual(DEFAULTS);
     expect(parseCustomise('x')).toEqual(DEFAULTS);
-    expect(parseCustomise({ sounds: 'yes', soundVolume: 'loud', crt: NaN, theme: 'theme_10' })).toEqual(DEFAULTS);
+    expect(parseCustomise({ sounds: 'yes', soundVolume: 'loud', crt: NaN, theme: 'theme_10', seasonal: 1 })).toEqual(
+      DEFAULTS,
+    );
   });
 
   it('keeps sound values and clamps percentages', () => {
-    expect(parseCustomise({ sounds: false, soundVolume: 140, crt: -5, theme: 'theme_4' })).toEqual({
+    expect(parseCustomise({ sounds: false, soundVolume: 140, crt: -5, theme: 'theme_4', seasonal: false })).toEqual({
       sounds: false,
       soundVolume: 100,
       crt: 0,
       theme: 'theme_4',
+      seasonal: false,
     });
   });
 });
 
 describe('storage', () => {
   it('round-trips', () => {
-    const c = { sounds: false, soundVolume: 20, crt: 35, theme: 'theme_9' as const };
+    const c = { sounds: false, soundVolume: 20, crt: 35, theme: 'theme_9' as const, seasonal: false };
     saveCustomise(c);
     expect(loadCustomise()).toEqual(c);
   });

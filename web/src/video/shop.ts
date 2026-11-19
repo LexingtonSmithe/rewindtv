@@ -1,6 +1,7 @@
 // The shop's wording and the Rent button's state (rewind-video R2), kept apart from the page so they can be tested.
 import { ESTIMATE_NOTE } from '../lib/panel';
 import type { Rentals } from '../lib/rental';
+import { seeded } from '../lib/seeded';
 import type { Rating, Season, VhsFilm, Week } from '../lib/tape';
 
 /** The shelves and their signs (owner, 12 Nov 2026, kept 19 Nov): U and PG together, 12 and 15 together, 18 on its
@@ -65,18 +66,6 @@ export const SNACKS: readonly { name: string; line: string }[] = [
 
 /** A box that isn't a film: an empty case (rented, or out of stock) or a snack reminder. */
 export type Filler = { kind: 'rented' } | { kind: 'empty' } | { kind: 'snack'; name: string; line: string };
-
-/** A small seeded random, so a week's shelves look the same on every visit. */
-export function seeded(seed: string): () => number {
-  let h = 2166136261;
-  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return () => {
-    h = Math.imul(h ^ (h >>> 15), 2246822507);
-    h = Math.imul(h ^ (h >>> 13), 3266489909);
-    h ^= h >>> 16;
-    return (h >>> 0) / 4294967296;
-  };
-}
 
 /**
  * A shelf's boxes in order: its films, with fillers scattered between them to make SHELF_SIZE. At most one snack

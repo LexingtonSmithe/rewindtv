@@ -1166,3 +1166,50 @@ body:has(.player.fill) {
     display: none;
   }
 }
+
+/* ---------- the season's prop on the set (lib/season.ts): a Santa hat on its corner, a pumpkin, heart or chick on
+   top. Out of the way of the picture, and gone in full screen. ---------- */
+.season-prop.on-set {
+  z-index: 2;
+  width: 96px;
+  left: -34px;
+  top: -52px;
+  transform: rotate(-20deg);
+}
+[data-season='spooktober'] .season-prop.on-set,
+[data-season='easter'] .season-prop.on-set {
+  width: 70px;
+  left: auto;
+  right: 40px;
+  top: -66px;
+  transform: none;
+}
+[data-season='valentines'] .season-prop.on-set {
+  width: 54px;
+  left: auto;
+  right: -22px;
+  top: -30px;
+  transform: rotate(14deg);
+}
+.player:fullscreen > .season-prop,
+.player.fill > .season-prop {
+  display: none;
+}
+@media (max-width: 600px) {
+  .season-prop.on-set {
+    width: 60px;
+    left: -14px;
+    top: -34px;
+  }
+  [data-season='spooktober'] .season-prop.on-set,
+  [data-season='easter'] .season-prop.on-set {
+    width: 46px;
+    right: 24px;
+    top: -42px;
+  }
+  [data-season='valentines'] .season-prop.on-set {
+    width: 38px;
+    right: -8px;
+    top: -18px;
+  }
+}
