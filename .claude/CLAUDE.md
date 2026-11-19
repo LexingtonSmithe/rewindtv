@@ -786,7 +786,8 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
   cover shows "PRESS ANY KEY TO START"; a key or a click lifts it, unmutes (resuming the audio context within the
   viewer's gesture, and again at the frame's first key or click), and focuses the game. A failed load shows the
   loader's reason and a link to play it on archive.org; after 45s still loading, a note offers that link too.
-- **The case and power:** the monitor sits on a beige 486 case (floppy drive, power and HDD lights, power button).
+- **The case and power:** the monitor and both speakers sit on a beige 486 case, wider than them all (floppy drive,
+  power and HDD lights, power button; 164px tall, 124px on a phone).
   The drive and disk lights flicker while a game loads (`.pc.busy`). Power off closes any game, the picture shrinks to
   a line (`.pc.off`, `.tube`) and the screen is made `inert`; on brings the desktop back.
 - **The speakers** (owner, 19 Nov 2026; `pc/sound.ts`, `pc/speakers.ts`): a beige speaker either side of the monitor
