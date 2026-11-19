@@ -55,6 +55,14 @@
 .credit a {
   color: var(--link);
 }
+/* Back to the list from any game (owner, 19 Nov 2026) */
+.games-back {
+  margin: 14px 0 6px;
+  font-size: var(--fs-lead);
+}
+.games-back a {
+  color: var(--tt-cyan);
+}
 
 /* ---------- P501: Quickfire ---------- */
 .quiz-body {
@@ -266,6 +274,9 @@
 .hangman .quiz-body {
   max-width: 820px;
   margin-inline: auto;
+  text-align: center;
+}
+.hangman .games-back {
   text-align: center;
 }
 .hangman .quiz-foot {

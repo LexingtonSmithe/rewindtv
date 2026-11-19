@@ -36,6 +36,14 @@ test.describe('P500', () => {
     await expect(page.locator('.ttbar .pg')).toHaveText('P501');
   });
 
+  for (const page of ['quiz.html', 'first.html', 'hangman.html']) {
+    test(`${page} links back to Games`, async ({ page: tab }) => {
+      await tab.goto(`/${page}`);
+      await tab.getByRole('link', { name: '◀ GAMES · P500' }).click();
+      await expect(tab).toHaveURL(/games\.html$/);
+    });
+  }
+
   test('typing 501 goes to Quickfire, and the header counts it as Games', async ({ page }) => {
     await page.goto('/games.html');
     await page.keyboard.type('501');
