@@ -331,8 +331,9 @@ uploads are **copies** found of it, one source among others. Don't go back to bu
 out again for exactly those titles and saves them, with the owner's values (below) laid over what the rules work
 out.
 
-- **Genres** (`tags.py`): one two-level table, `GENRES` (17 genres, each with its sub-genres and the summary words
-  for each) and `TAKES_SUBJECT` (Quiz, Panel Show). **To add a genre or sub-genre**, add one line to `GENRES`;
+- **Genres** (`tags.py`): one two-level table, `GENRES` (18 genres; Romance added 19 Nov 2026 with migration 35, from
+  TMDB's film genre and keywords and the summary, not TVmaze's, which tags soaps; each with its sub-genres and the summary words
+  for each) and `TAKES_SUBJECT` (Quiz, Panel Show). **To add a genre or sub-genre**, add one line to `GENRES` and a migration putting it in the `genres` table (as 35 did; `test_romance_joins_the_genre_table_after_drama` checks the two agree);
   nothing else names them, and a check at import refuses a sub-genre under two genres, two names that fold alike,
   or words that don't compile. A title stores its most specific entries (`["Antiques"]`, not Lifestyle too);
   `expand` adds parents when read. Channels, excludes and requests name an entry as a genre, a sub-genre, or
@@ -639,15 +640,29 @@ The owner's requests are rows in `owner_requests`, not files in git, so the whol
 
 ## Rewind Video, the video shop (spec `.kiro/specs/rewind-video/`)
 
-A video shop beside the TV: a shelf of 15 films a week (3 each of U, PG, 12, 15, 18), new every Friday at 00:00 UK
-time, the same for everyone; a viewer rents one and watches it on a VCR at their own pace. Separate from the profiles.
+A video shop beside the TV: shelves of films new every Friday at 00:00 UK time, the same for everyone; a viewer rents
+one and watches it on a VCR at their own pace. Separate from the profiles.
 
 - `python -I tools/catalogue.py vhs-schedule` (`services/vhs_schedule.py`, `library/vhs.py`) plans the weeks into
   `vhs_shelves` (migration 28; owner `store/vhs_shelves.py`) and writes `web/public/vhs/` (`shelves.json`,
-  `films.json`, `preroll.json`; not committed). Each rating's films are a shuffled queue worked through 3 a week, so
-  every film is shown once a cycle (18s come round about every 27 weeks, 15s every 106); **a week that has begun is
-  never changed**, later weeks are planned again each run (new films join the end of their queue, a film with no
-  playable copy leaves; one on a week begun shows "Out of stock"). Weeks are kept by title key, not id.
+  `films.json`, `preroll.json`; not committed). Each rating's films are a shuffled queue, and **each rating gets a
+  share of the week in proportion to its stock** (`vhs.per_week`: enough to show them all in a year, at least 2;
+  owner, 19 Nov 2026: U 2, PG 3, 12 4, 15 7, 18 2 = 18 a week), so every film is shown about once a year. **The site
+  carries a year** (`YEAR`, 52 weeks with the current one; it was every cycle's end, 113 weeks). **A week that has
+  begun is never changed**, later weeks are planned again each run (new films join the end of their queue, a film with
+  no playable copy leaves; one on a week begun shows "Out of stock"). Weeks are kept by title key, not id.
+- **Seasons** (`vhs.SEASONS`, owner 19 Nov 2026): Valentine's (the week of 14 Feb, Romance), Easter (Good Friday to
+  Easter Monday, Family and Fantasy, U/PG/12 only), Summer Blockbusters (20 Jul to 31 Aug, half of each shelf: Action
+  & Adventure, Science Fiction, Superhero), **Spooktober** (all of October, Halloween-tagged then Horror and
+  Supernatural) and Christmas (all of December, Christmas-tagged then Family). A week is in season when its Monday
+  falls in the window or it holds the key day (14 Feb, Easter Sunday, 31 Oct, 25 Dec). A film tagged Christmas or
+  Halloween is **held for its season** (never shown otherwise); a genre film is taken from the queue first, else the
+  longest unseen, never one shown in the last 26 weeks (`SEASON_GAP`). shelves.json gives a season week its `season`
+  and `picks`; the shop puts up the season's sign and stickers the picks (`video/shop.ts` `SEASON_SIGNS`), and the
+  season's shapes fall behind the shelves (`video/falling.ts`: snowflakes, bats, hearts, eggs, suns, our own SVGs in
+  the season's colour, faded out two-thirds of the way down; none with less motion). **Preview a season** with
+  `video.html?season=christmas` (valentines, easter, summer, spooktober): the sign and the shapes over this week's
+  films, so no stickers. Adding a season is one `Season(...)` line, a sign, a shape and a preview name.
 - UK time is worked out in `library/vhs` (`friday_start`), not `zoneinfo`: there's no `tzdata` on this machine.
 - **Every tape opens with "You Wouldn't Steal a Car"** (archive.org `piac_psa`; `library/vhs.OPENER`, `opener` in
   preroll.json), before the warning card.
@@ -668,7 +683,7 @@ time, the same for everyone; a viewer rents one and watches it on a VCR at their
   one file are turned away: task 14 closed, none found had a timed listing). The page chooses a
   tape's pre-roll at rent time: trailers for films from the film's year to 5 years on, rated no higher than the film,
   up to 3; a cartoon when none suit; adverts suitable for children before a U or PG film.
-- The pages: **`video.html`** (the shop, no teletext bar: three shelves, U+PG, 12+15 and 18, each made up to one row of nine boxes with empty
+- The pages: **`video.html`** (the shop, no teletext bar: three groups, U+PG, 12+15 and 18, each made up to whole shelves of nine boxes (a group with more films takes another shelf beneath: 12+15, at 11 a week, takes two, so four shelves) with empty
   "Rented"/"Out of stock" cases and a snack reminder; a box's back opens beneath its shelf, Rent) and
   **`vhs.html`** (the VCR: `src/vhs/deck.ts` plays the tape piece by piece with one `<video>`; ◀◀ 5m, ◀ 30s, 30s ▶,
   5m ▶▶ behind scan lines; Rewind; Eject, as big square buttons on a row of their own; Eject asks "Be kind, rewind!" and only

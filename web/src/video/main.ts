@@ -1,4 +1,5 @@
-// Rewind Video, the shop (rewind-video R2): this week's tapes on three shelves (U and PG, 12 and 15, 18). Selecting a box opens
+// Rewind Video, the shop (rewind-video R2): this week's tapes on the shelves (U and PG, 12 and 15, 18), a group that
+// outgrows a shelf taking another beneath. Selecting a box opens
 // out its back; Rent puts the tape in the VCR (vhs.html). One tape out at a time.
 import '../styles/base.css';
 import '../styles/video.css';
@@ -6,7 +7,21 @@ import { byId, el, headerMenu, prefersLessMotion, startClock } from '../lib/dom'
 import { collectOverdue, forgetLate, lateFee, load, rent, save } from '../lib/rental';
 import { type Rating, type VhsFilm, type Week, currentWeek, daysInto, makeTape } from '../lib/tape';
 import { loadFilms, loadPreroll, loadWeeks } from '../lib/vhsData';
-import { type Filler, NEXT_SHELF, SHELVES, estimateNote, factLine, rentState, ratingText, stockShelf } from './shop';
+import { fall } from './falling';
+import {
+  type Filler,
+  NEXT_SHELF,
+  SHELF_SIZE,
+  SHELVES,
+  estimateNote,
+  factLine,
+  rentState,
+  previewSeason,
+  ratingText,
+  seasonSign,
+  sticker,
+  stockShelf,
+} from './shop';
 
 const shelves = byId('shelves');
 /** The week on the shelves, for how far into it a film is rented. */
@@ -28,7 +43,7 @@ function showOut(films: Map<string, VhsFilm>): void {
 }
 
 /** A box's front (R2.2): the title, the year and the rating, no pictures. */
-function boxFront(film: VhsFilm, rating: Rating, outOfStock: boolean): HTMLButtonElement {
+function boxFront(film: VhsFilm, rating: Rating, outOfStock: boolean, season: string | null): HTMLButtonElement {
   const box = el('button', `box r${rating}`);
   box.type = 'button';
   box.setAttribute('aria-expanded', 'false');
@@ -38,6 +53,7 @@ function boxFront(film: VhsFilm, rating: Rating, outOfStock: boolean): HTMLButto
     el('span', 'box-year', film.year ? String(film.year) : ''),
     el('span', 'box-vhs', outOfStock ? 'OUT OF STOCK' : 'VHS'),
   );
+  if (season) box.append(el('span', 'box-sticker', season));
   if (outOfStock) box.classList.add('gone');
   return box;
 }
@@ -141,23 +157,25 @@ function drawShelves(week: Week, films: Map<string, VhsFilm>): void {
       shelf.setAttribute('aria-label', `Rated ${ratings.join(' and ')}: ${name}`);
       const sign = el('div', 'shelf-sign');
       sign.append(...ratings.map((r) => el('span', `cert r${r}`, r)), el('span', '', name));
-      const row = el('div', 'boxes');
+      const rows: HTMLElement[] = [];
       const back = el('div', 'back');
       back.hidden = true;
       back.id = `back-${i}`;
-      for (const item of stockShelf(onShelf, `${week.start}:${i}`)) {
+      for (const [n, item] of stockShelf(onShelf, `${week.start}:${i}`).entries()) {
+        if (n % SHELF_SIZE === 0) rows.push(el('div', 'boxes'));
+        const row = rows[rows.length - 1]!;
         if ('filler' in item) {
           row.append(fillerBox(item.filler));
           continue;
         }
         const { key, rating } = item.film;
         const film = films.get(key)!;
-        const box = boxFront(film, rating, gone.has(key));
+        const box = boxFront(film, rating, gone.has(key), sticker(week, key));
         box.setAttribute('aria-controls', back.id);
         box.addEventListener('click', () => toggle(film, gone.has(key), box, back));
         row.append(box);
       }
-      shelf.append(sign, row, back);
+      shelf.append(sign, ...rows, back);
       return [shelf];
     }),
   );
@@ -185,6 +203,12 @@ async function openShop(weeks: Week[] | null): Promise<void> {
   if (!week) return shut('The shop opens soon.');
   thisWeek = week;
   byId('shopWeek').textContent = `This week's tapes · ${NEXT_SHELF}`;
+  const season = previewSeason(location.search) ?? week.season;
+  const sign = byId('shopSeason');
+  sign.textContent = seasonSign(season) ?? '';
+  sign.hidden = !season;
+  if (season) sign.dataset.season = season.id;
+  fall(byId('falling'), season?.id ?? null, prefersLessMotion());
   showOut(films);
   drawShelves(week, films);
 }

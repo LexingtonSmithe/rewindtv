@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rentals } from '../lib/rental';
-import type { Tape, VhsFilm } from '../lib/tape';
-import { SHELF_SIZE, SHELVES, estimateNote, factLine, rentState, stockShelf } from './shop';
+import type { Tape, VhsFilm, Week } from '../lib/tape';
+import { SHELF_SIZE, SHELVES, estimateNote, factLine, rentState, seasonSign, sticker, stockShelf } from './shop';
 
 const film = (over: Partial<VhsFilm> = {}): VhsFilm => ({
   key: 'film:hook',
@@ -72,7 +72,9 @@ describe('the shelves', () => {
         (b) => 'filler' in b && b.filler.kind === 'snack',
       ),
     ).toBe(false);
-    expect(stockShelf(Array.from({ length: SHELF_SIZE + 2 }, String), 'week')).toHaveLength(SHELF_SIZE + 2);
+    // More films than a shelf holds: made up to two whole shelves
+    expect(stockShelf(Array.from({ length: SHELF_SIZE + 2 }, String), 'week')).toHaveLength(SHELF_SIZE * 2);
+    expect(stockShelf(Array.from({ length: SHELF_SIZE }, String), 'week')).toHaveLength(SHELF_SIZE);
   });
 
   it('looks the same all week, and different another week', () => {
@@ -81,5 +83,27 @@ describe('the shelves', () => {
     expect(shape('2026-11-13T00:00:00Z:0')).toEqual(shape('2026-11-13T00:00:00Z:0'));
     const weeks = ['2026-11-13', '2026-11-20', '2026-11-27', '2026-12-04'].map((w) => shape(`${w}:0`).join());
     expect(new Set(weeks).size).toBeGreaterThan(1);
+  });
+});
+
+describe('the seasons', () => {
+  const week = (over: Partial<Week> = {}): Week => ({
+    start: '2027-10-01T00:00:00Z',
+    films: {},
+    out_of_stock: [],
+    ...over,
+  });
+
+  it('puts up the season’s sign, and none out of season', () => {
+    expect(seasonSign({ id: 'spooktober', name: 'Spooktober' })).toBe('Spooktober: a month of frights');
+    expect(seasonSign({ id: 'new-one', name: 'Something New' })).toBe('Something New');
+    expect(seasonSign(undefined)).toBeNull();
+  });
+
+  it('stickers only the films that suit the season', () => {
+    const october = week({ season: { id: 'spooktober', name: 'Spooktober' }, picks: ['film:it'] });
+    expect(sticker(october, 'film:it')).toBe('SPOOKY');
+    expect(sticker(october, 'film:babe')).toBeNull();
+    expect(sticker(week({ picks: ['film:it'] }), 'film:it')).toBeNull();
   });
 });

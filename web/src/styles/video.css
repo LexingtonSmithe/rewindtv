@@ -8,6 +8,8 @@
   --shelf-wood: #5a3519;
   --shelf-edge: #8a5a2e;
   --box-bg: #111018;
+  --season-love: #ff7fb6;
+  --season-spooky: #ff9a1f;
 }
 
 .shop-head {
@@ -28,6 +30,73 @@
   margin: 6px 0 0;
   font-size: var(--fs-lead);
   color: var(--tt-cyan);
+}
+/* The season's sign (vhs.SEASONS): a banner in the season's colour */
+.shop-season {
+  display: inline-block;
+  margin: 10px 0 0;
+  padding: 2px 14px;
+  font-size: var(--fs-lead);
+  color: #000;
+  background: var(--season, var(--tt-yellow));
+}
+/* Each season's colour, for its sign and its falling shapes */
+[data-season='valentines'] {
+  --season: var(--season-love);
+}
+[data-season='easter'] {
+  --season: var(--tt-yellow);
+}
+[data-season='summer'] {
+  --season: var(--tt-cyan);
+}
+[data-season='spooktober'] {
+  --season: var(--season-spooky);
+}
+[data-season='christmas'] {
+  --season: var(--tt-green);
+}
+
+/* ---------- the season's shapes, falling behind the shelves (video/falling.ts) ---------- */
+.shop {
+  position: relative;
+  isolation: isolate;
+}
+.shop > :not(.falling) {
+  position: relative;
+  z-index: 1;
+}
+.falling {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.flake {
+  position: absolute;
+  top: -40px;
+  color: var(--season, var(--text));
+  opacity: 0;
+  animation-name: fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+/* From the top, gone by two-thirds of the way down */
+@keyframes fall {
+  0% {
+    top: -40px;
+    opacity: 0;
+    transform: translateX(0) rotate(0);
+  }
+  10% {
+    opacity: 0.45;
+  }
+  100% {
+    top: 67%;
+    opacity: 0;
+    transform: translateX(var(--drift, 0)) rotate(var(--spin, 0));
+  }
 }
 .shop-out {
   margin: 6px 0 0;
@@ -56,6 +125,10 @@
   /* the shelf the boxes stand on */
   border-bottom: 12px solid var(--shelf-wood);
   box-shadow: 0 6px 0 0 var(--shelf-edge);
+}
+/* A second shelf for the same group, beneath the first */
+.boxes + .boxes {
+  margin-top: 26px;
 }
 
 /* A rating's badge: our own round sign, not a certificate's artwork */
@@ -145,6 +218,19 @@
   letter-spacing: 2px;
   color: #000;
   background: var(--text);
+}
+/* A season's sticker, stuck askew on the box's corner */
+.box-sticker {
+  position: absolute;
+  top: 14px;
+  right: -6px;
+  padding: 1px 6px;
+  font-size: var(--fs-tiny);
+  letter-spacing: 1px;
+  color: #000;
+  background: var(--tt-yellow);
+  transform: rotate(8deg);
+  pointer-events: none;
 }
 /* Out of stock: greyed by colour, not opacity, so its words still read */
 .box.gone {

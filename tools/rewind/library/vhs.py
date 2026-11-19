@@ -3,27 +3,35 @@ pre-roll is chosen from. Plain data in and out, no database and no files: `servi
 
 - **Weeks** start every Friday at 00:00 UK time (R1.2), kept as the UTC instant. The UK's clock change is worked
   out in `library/uk_time`.
-- **The shelves** (R1.1, R1.3, R1.4): each rating has a queue of its films, shuffled; 3 a week go on its shelf until
-  every one has been shown once (a cycle), then the queue is shuffled again. A week that has begun is never
-  changed; weeks still to come are planned again on each run, keeping the order already planned and adding new films
-  at the end of their rating's queue.
+- **The shelves** (R1.1, R1.3, R1.4; owner, 19 Nov 2026): each rating has a queue of its films, shuffled, and a share of
+  the week's slots in proportion to its stock (`per_week`: enough to show them all in a year, at least 2), until
+  every one has been shown once (a cycle), then the queue is shuffled again. The site carries a year (`YEAR` weeks,
+  the current one included). A week that has begun is never changed; weeks still to come are planned again on each
+  run, keeping the order already planned and adding new films at the end of their rating's queue.
+- **Seasons** (`SEASONS`): a week in Valentine's, Easter, the summer holidays, October (Spooktober) or December gives
+  some or all of each shelf to films that suit it. A film tagged for a season (Christmas, Halloween) is held for it and
+  never shown the rest of the year; a film of the season's genres is just brought forward in its queue.
 - **The pre-roll pool** (R5): short British adverts, a sample per year; the Looney Tunes cartoons (R5.8); the
   trailers (phase 2). The page chooses a tape's pre-roll from it when a film is rented.
 """
+import hashlib
 import math
 import random
-from datetime import timedelta, timezone
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 
 from . import uk_time
 from .adverts import suits, tags
 from .copies import ranked
 from .plan import panel_info
 from .select import effective_rating
+from .tags import expand
 from .text import strip_html
 
 RATINGS = ("U", "PG", "12", "15", "18")
-PER_SHELF = 3            # films of each rating a week (R1.1)
-AHEAD = 8                # weeks planned ahead at least, so a site left undeployed still has shelves (design 4)
+YEAR = 52                # weeks on the site, the current one included (owner, 19 Nov 2026: was every cycle's end)
+LEAST_PER_SHELF = 2      # a rating's films a week at least, however few it has (if it has that many)
+SEASON_GAP = 26          # weeks since a film was last shown before a season may pick it (once a season, not weekly)
 FRIDAY = 4               # date.weekday()
 # The cartoons a tape with no trailers gets in their place (R5.8, owner 12 Nov 2026: Looney Tunes only), by title
 # key, so a renamed title still counts. A list, so another can be added without a change of shape.
@@ -59,24 +67,44 @@ def current_friday(now):
 
 # ---------- the shelves (R1) ----------
 
-def plan_weeks(films, stored, now, ahead=AHEAD):
+def per_week(count):
+    """A rating's films a week: enough that `count` films are each shown once in a year, at least LEAST_PER_SHELF
+    (but never more than it has)."""
+    return min(count, max(LEAST_PER_SHELF, math.ceil(count / YEAR)))
+
+
+def plan_weeks(films, stored, now, labels=None, weeks=None):
     """The weeks to write from the first one not yet begun: (that week's start as ISO text, rows).
 
     `films` is {title key: rating} for every film that can be shown (a playable copy and a rating); `stored` the rows
-    already planned (`store.vhs_shelves.weeks`). The weeks to come cover every film still waiting in its rating's
-    current cycle, and at least `ahead` weeks. The same arguments always give the same plan."""
+    already planned (`store.vhs_shelves.weeks`); `labels` {title key: {"genres": [...], "seasonal": [...]}}, for the
+    seasons. The weeks to come run to a year from the current one (`weeks` to plan, for tests). The same arguments
+    always give the same plan."""
+    labels = labels or {}
     now = now.astimezone(timezone.utc)
     this_friday = current_friday(now)
     begun = {r["week_start"] for r in stored if r["week_start"] <= iso(friday_start(this_friday))}
     first = this_friday if iso(friday_start(this_friday)) not in begun else this_friday + timedelta(days=7)
     first_iso = iso(friday_start(first))
-    queues = {r: _queue(r, films, stored, first_iso) for r in RATINGS}
-    weeks = max([ahead] + [math.ceil(len(q["queue"]) / PER_SHELF) for q in queues.values()])
+    held = {k for k in films if held_for(labels.get(k))}
+    regular = {k: r for k, r in films.items() if k not in held}
+    queues = {r: _queue(r, regular, stored, first_iso) for r in RATINGS}
+    slots = {r: per_week(len(q["eligible"])) for r, q in queues.items()}
+    last = {}   # each film's last week shown, as a week number (_week_no), kept up to date as weeks are planned
+    for r in stored:
+        if r["week_start"] < first_iso:
+            last[r["title_key"]] = max(last.get(r["title_key"], -1), _week_no(friday_of(r["week_start"])))
+    count = weeks if weeks is not None else YEAR - (first - this_friday).days // 7
     rows = []
-    for i in range(weeks):
-        start = iso(friday_start(first + timedelta(days=7 * i)))
+    for i in range(count):
+        friday = first + timedelta(days=7 * i)
+        start = iso(friday_start(friday))
+        season = season_of(friday)
         for rating in RATINGS:
-            for position, (key, cycle) in enumerate(_draw(queues[rating])):
+            picked = _seasonal(season, rating, slots[rating], films, held, labels, last, friday, queues[rating])
+            picked += _draw(queues[rating], slots[rating] - len(picked), [k for k, _ in picked])
+            for position, (key, cycle) in enumerate(picked):
+                last[key] = _week_no(friday)
                 rows.append({"week_start": start, "rating": rating, "position": position, "title_key": key,
                              "cycle": cycle})
     return first_iso, rows
@@ -84,7 +112,7 @@ def plan_weeks(films, stored, now, ahead=AHEAD):
 
 def _queue(rating, films, stored, first_iso):
     """A rating's queue as it stands at `first_iso`: the films planned already (in their order), then films new to
-    this cycle, shuffled. A film no longer showable is dropped (R1.4, R1.5)."""
+    this cycle, shuffled. A film no longer showable (or now held for a season) is dropped (R1.4, R1.5)."""
     eligible = sorted(k for k, r in films.items() if r == rating)
     mine = [r for r in stored if r["rating"] == rating]
     begun = [r for r in mine if r["week_start"] < first_iso]
@@ -101,15 +129,43 @@ def _queue(rating, films, stored, first_iso):
     return {"rating": rating, "eligible": eligible, "cycle": cycle, "queue": planned + new}
 
 
-def _draw(q):
-    """One week's films for a rating's shelf, as [(key, cycle)]: up to PER_SHELF, never one twice in a week. An empty
-    queue starts the next cycle, every film of the rating shuffled again."""
+def _seasonal(season, rating, slots, films, held, labels, last, friday, q):
+    """A season week's picks for one shelf, as [(key, cycle)], up to the season's share of it: first the films held for
+    the season, then films of its genres, any not shown for SEASON_GAP weeks. Of those, films still waiting in this
+    cycle's queue go first (taken out of it: this is their showing), then the longest unseen; so a season late in a
+    cycle still has its films, shown again a little early."""
+    if season is None or rating not in season.ratings:
+        return []
+    week = _week_no(friday)
+
+    def ready(k):
+        return films[k] == rating and week - last.get(k, -SEASON_GAP) >= SEASON_GAP
+
+    held_now = sorted((k for k in held if ready(k) and season.seasonal in held_for(labels.get(k))),
+                      key=lambda k: (last.get(k, -1), _stable(k)))
+    want = min(slots, max(1, round(slots * season.share))) if slots else min(LEAST_PER_SHELF, len(held_now))
+    picked = held_now[:want]
+    waiting = {k: i for i, k in enumerate(q["queue"])}
+    others = sorted((k for k in q["eligible"] if ready(k) and fits_genres(season, labels.get(k))),
+                    key=lambda k: (k not in waiting, waiting.get(k, 0), last.get(k, -1), _stable(k)))
+    for k in others[:want - len(picked)]:
+        if k in waiting:
+            q["queue"].remove(k)
+        picked.append(k)
+    return [(k, q["cycle"]) for k in picked]
+
+
+def _draw(q, want, taken=()):
+    """Up to `want` more films for a rating's shelf this week, as [(key, cycle)], never one already `taken` this week.
+    An empty queue starts the next cycle, every film of the rating shuffled again."""
     picked = []
-    want = min(PER_SHELF, len(q["eligible"]))
+    want = min(want, len(q["eligible"]))
     while len(picked) < want:
-        keys = [k for k, _ in picked]
+        keys = set(taken) | {k for k, _ in picked}
         at = next((i for i, k in enumerate(q["queue"]) if k not in keys), None)
         if at is None:
+            if not set(q["eligible"]) - keys:
+                break   # (every film of the rating is on the shelf already)
             q["cycle"] += 1
             q["queue"] = q["queue"] + _shuffled(q["eligible"], q["rating"], q["cycle"])
             continue
@@ -122,6 +178,91 @@ def _shuffled(keys, rating, cycle):
     random.Random(f"vhs:{rating}:{cycle}").shuffle(out)
     return out
 
+
+def _stable(key):
+    """A fixed order for films otherwise alike (one that doesn't change from run to run)."""
+    return hashlib.sha1(key.encode("utf-8")).hexdigest()
+
+
+def _week_no(friday):
+    return (friday - date(1970, 1, 2)).days // 7   # (1 January 1970 was a Thursday)
+
+
+def friday_of(week_start):
+    """The Friday (a date) of a week's start as stored (the UTC instant of 00:00 UK time)."""
+    return current_friday(datetime.fromisoformat(week_start.replace("Z", "+00:00")))
+
+
+# ---------- seasons (owner, 19 Nov 2026) ----------
+
+@dataclass(frozen=True)
+class Season:
+    """A time of year the shop dresses for. `window(year)` gives its first and last days; a week is in season when its
+    middle day (Monday) falls in that window, or it holds `key_day(year)`. `seasonal` names the season tag a film is
+    held for (shown only in season); `genres` the genres brought forward; `share` how much of each shelf of `ratings`
+    goes to the season."""
+    id: str
+    name: str
+    window: object
+    key_day: object
+    genres: tuple
+    share: float
+    seasonal: str = None
+    ratings: tuple = RATINGS
+
+
+def easter(year):
+    """Easter Sunday (Gregorian), by the anonymous algorithm (Meeus/Jones/Butcher)."""
+    a, b, c = year % 19, year // 100, year % 100
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    m = (32 + 2 * e + 2 * i - h - k) % 7
+    n = (a + 11 * h + 22 * m) // 451
+    month, day = divmod(h + m - 7 * n + 114, 31)
+    return date(year, month, day + 1)
+
+
+SEASONS = (
+    Season("valentines", "Valentine's", lambda y: (date(y, 2, 14), date(y, 2, 14)), lambda y: date(y, 2, 14),
+           ("Romance",), 1.0),
+    Season("easter", "Easter", lambda y: (easter(y) - timedelta(days=2), easter(y) + timedelta(days=1)), easter,
+           ("Family", "Fantasy"), 1.0, ratings=("U", "PG", "12")),
+    Season("summer", "Summer Blockbusters", lambda y: (date(y, 7, 20), date(y, 8, 31)), lambda y: None,
+           ("Action & Adventure", "Science Fiction", "Superhero"), 0.5),
+    Season("spooktober", "Spooktober", lambda y: (date(y, 10, 1), date(y, 10, 31)), lambda y: date(y, 10, 31),
+           ("Horror", "Supernatural"), 1.0, seasonal="Halloween"),
+    Season("christmas", "Christmas", lambda y: (date(y, 12, 1), date(y, 12, 31)), lambda y: date(y, 12, 25),
+           ("Family",), 1.0, seasonal="Christmas"),
+)
+HELD_TAGS = {s.seasonal for s in SEASONS if s.seasonal}
+
+
+def season_of(friday):
+    """The season the week from `friday` (a date) is in, or None."""
+    middle = friday + timedelta(days=3)
+    days = {friday + timedelta(days=i) for i in range(7)}
+    for s in SEASONS:
+        first, last = s.window(middle.year)
+        if first <= middle <= last or any(s.key_day(y) in days for y in {friday.year, middle.year + 1}):
+            return s
+    return None
+
+
+def held_for(label):
+    """The season tags a film is held for (shown only then): its Christmas or Halloween."""
+    return HELD_TAGS & set((label or {}).get("seasonal") or ())
+
+
+def fits_genres(season, label):
+    return bool(set(season.genres) & expand((label or {}).get("genres")))
+
+
+def fits(season, label):
+    """A film suits `season`: held for it, or of its genres."""
+    return season is not None and (season.seasonal in held_for(label) or fits_genres(season, label))
 
 # ---------- copies, boxes and the pre-roll pool ----------
 

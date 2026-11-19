@@ -28,7 +28,7 @@ def test_the_table_is_checked_at_import():
 
 
 def test_every_entry_of_the_requirements_is_there():
-    assert len(tags.GENRES) == 17
+    assert len(tags.GENRES) == 18   # (Romance, owner 19 Nov 2026)
     for sub, genre in {"Sitcom": "Comedy", "Antiques": "Lifestyle", "Pro Wrestling": "Entertainment & Variety",
                        "Wrestling": "Sport", "Music Videos": "Music", "Motoring": "Lifestyle"}.items():
         assert tags.PARENT[sub] == genre

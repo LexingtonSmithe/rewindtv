@@ -41,14 +41,15 @@ def run(out=None, now=None):
         showable = {k: t["rating"] for k, t in films.items() if media[k] is not None and t.get("rating")}
         unrated = sorted(t["name"] for k, t in films.items() if media[k] is not None and not t.get("rating"))
 
+        labels = {k: {"genres": t.get("genres") or [], "seasonal": t.get("seasonal") or []} for k, t in films.items()}
         stored = vhs_shelves.weeks()
-        first, rows = vhs.plan_weeks(showable, stored, now)
+        first, rows = vhs.plan_weeks(showable, stored, now, labels)
         with transaction() as conn:
             vhs_shelves.replace_from(conn, first, rows)
 
         current = vhs.iso(vhs.friday_start(vhs.current_friday(now)))
         planned = [r for r in stored if r["week_start"] < first] + rows
-        weeks = _weeks([r for r in planned if r["week_start"] >= current], showable)
+        weeks = _weeks([r for r in planned if r["week_start"] >= current], showable, labels)
         shown = {k for w in weeks for keys in w["films"].values() for k in keys}
         boxes = [vhs.film_box(films[k], media[k] if k in showable else None, loudness)
                  for k in sorted(shown) if k in films]
@@ -69,14 +70,22 @@ def run(out=None, now=None):
     return weeks
 
 
-def _weeks(rows, showable):
-    """The rows as the site's weeks: {start, films: {rating: [keys in shelf order]}, out_of_stock: [keys]}."""
+def _weeks(rows, showable, labels):
+    """The rows as the site's weeks: {start, films: {rating: [keys in shelf order]}, out_of_stock: [keys]}, and for a
+    week in season its `season` ({id, name}) and `picks`, the films on its shelves that suit it."""
     by_week = {}
     for r in sorted(rows, key=lambda r: (r["week_start"], vhs.RATINGS.index(r["rating"]), r["position"])):
-        w = by_week.setdefault(r["week_start"], {"start": r["week_start"], "films": {}, "out_of_stock": []})
+        w = by_week.get(r["week_start"])
+        if w is None:
+            w = by_week[r["week_start"]] = {"start": r["week_start"], "films": {}, "out_of_stock": []}
+            season = vhs.season_of(vhs.friday_of(r["week_start"]))
+            if season:
+                w["season"], w["picks"] = {"id": season.id, "name": season.name}, []
         w["films"].setdefault(r["rating"], []).append(r["title_key"])
         if r["title_key"] not in showable:
             w["out_of_stock"].append(r["title_key"])   # (a film that has lost its last playable copy, R1.5)
+        if "season" in w and vhs.fits(vhs.season_of(vhs.friday_of(r["week_start"])), labels.get(r["title_key"])):
+            w["picks"].append(r["title_key"])
     return list(by_week.values())
 
 
@@ -91,7 +100,16 @@ def _report(showable, unrated, weeks, rows, preroll, first):
              f"Weeks planned from {first}: {len({r['week_start'] for r in rows})} "
              f"(written to the site from the current week: {len(weeks)})", "",
              "Films that can be shown, by rating (cycle reached in the weeks planned):"]
-    lines += [f"  {r}: {counts.get(r, 0)} (cycle {cycles[r]})" for r in vhs.RATINGS]
+    lines += [f"  {r}: {counts.get(r, 0)} ({Counter(x['rating'] for x in rows if x['week_start'] == first)[r]} a week, "
+              f"cycle {cycles[r]})" for r in vhs.RATINGS]
+    lines += ["", "Seasons in the weeks on the site (weeks, films that suit it on the shelves):"]
+    seasons = {}
+    for w in weeks:
+        if "season" in w:
+            n = seasons.setdefault(w["season"]["name"], [0, 0])
+            n[0] += 1
+            n[1] += len(w["picks"])
+    lines += [f"  {name}: {n} weeks, {p} picks" for name, (n, p) in seasons.items()] or ["  (none)"]
     stock = sorted({k for w in weeks for k in w["out_of_stock"]})
     lines += ["", f"Out of stock on a week already begun ({len(stock)}):"] + [f"  {k}" for k in stock]
     lines += ["", f"Films with a playable copy but no rating, not planned ({len(unrated)}):"]

@@ -116,6 +116,12 @@ def test_film_genres_from_tmdb_and_todays_tags():
     assert tag.film_genres(tmdb_genres=["Action"], keywords=["martial arts"])[0] == ["Martial Arts"]
 
 
+def test_romance_is_a_genre_of_its_own():
+    assert tag.film_genres(tmdb_genres=["Romance", "Comedy"])[0] == ["Comedy", "Romance"]
+    assert "Romance" in tag.film_genres(keywords=["romantic comedy"])[0]
+    assert tag.show_genres("Coronation Street", tvmaze_genres=["Romance"])[0] != ["Romance"]   # TVmaze's: too loose
+
+
 SHOWS = {"gladiators": ["Game Show"], "only fools and horses": ["Sitcom"], "red dwarf": ["Sitcom", "Science Fiction"],
          "mastermind": ["Quiz"]}
 

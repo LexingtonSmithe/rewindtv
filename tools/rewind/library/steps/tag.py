@@ -62,9 +62,9 @@ TMDB_TV_GENRES = {
 TMDB_FILM_GENRES = {
     "Action": "Action & Adventure", "Adventure": "Action & Adventure", "Comedy": "Comedy", "Crime": "Crime",
     "Documentary": "Documentary & Factual", "Drama": "Drama", "Family": "Family", "Fantasy": "Fantasy",
-    "History": "Period", "Horror": "Horror", "Music": "Music",
+    "History": "Period", "Horror": "Horror", "Music": "Music", "Romance": "Romance",
     "Science Fiction": "Science Fiction", "Thriller": "Thriller", "War": "War", "Western": "Western",
-}   # (Animation is the flag; Romance and TV Movie say nothing)
+}   # (Animation is the flag; TV Movie says nothing)
 OLD_FILM_GENRES = {   # films.GENRES, from Wikipedia's lead and the archive's tags
     "action": "Action & Adventure", "adventure": "Action & Adventure", "war": "War", "western": "Western",
     "drama": "Drama", "comedy": "Comedy", "family": "Family", "thriller": "Thriller", "horror": "Horror",
@@ -83,6 +83,7 @@ TMDB_KEYWORDS = {   # keywords that name a kind of programme or film (not what i
     "professional wrestling": "Pro Wrestling", "music video": "Music Videos", "concert": "Live Music",
     "nature documentary": "Nature & Wildlife", "wildlife": "Nature & Wildlife", "cooking": "Cookery",
     "cooking show": "Cookery", "gardening": "Gardening", "antiques": "Antiques", "home improvement": "DIY & Home",
+    "romance": "Romance", "romantic comedy": "Romance",
     "travel": "Travel", "fashion": "Fashion & Beauty", "cars": "Motoring", "docusoap": "Docusoap",
     "docuseries": "Documentary & Factual", "reality competition": "Reality Competition",
 }

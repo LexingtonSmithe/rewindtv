@@ -31,6 +31,7 @@ GENRES = {
         "Legal": r"\blawyers?\b|\bbarristers?\b|\bsolicitors?\b|\bcourtroom|\blegal\b|\bjudge",
         "Teen": r"\bteen(age(rs?)?|s)?\b|\bhigh school|sixth form|adolescen",
     }),
+    "Romance": (r"\bromance\b|\bromantic\b|\blove stor(y|ies)\b", {}),   # (owner, 19 Nov 2026: the shop's Valentine's)
     "Soap": (r"\bsoap( opera)?s?\b", {}),
     "Crime": (r"\bcrimes?\b|\bcriminals?\b|\bmurders?\b", {
         "Detective": r"\bdetectives?\b|\bsleuth|private (eye|investigator)|\bwhodunn?it",

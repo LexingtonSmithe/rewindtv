@@ -28,11 +28,20 @@ export interface VhsFilm {
   info?: PanelInfo;
 }
 
-/** A week's shelves (shelves.json): when it starts (UTC), each rating's films in shelf order, and those out of stock. */
+/** A time of year the shop dresses for (vhs.SEASONS): Valentine's, Easter, summer, Spooktober, Christmas. */
+export interface Season {
+  id: string;
+  name: string;
+}
+
+/** A week's shelves (shelves.json): when it starts (UTC), each rating's films in shelf order, and those out of stock;
+ * in season, the season and the films on the shelves that suit it (`picks`). */
 export interface Week {
   start: string;
   films: Partial<Record<Rating, string[]>>;
   out_of_stock: string[];
+  season?: Season;
+  picks?: string[];
 }
 
 export interface AdvertPiece extends VhsCopy {

@@ -286,6 +286,20 @@ def _cast_and_hangman(conn):
         PRIMARY KEY (day, position)) STRICT""")
 
 
+ROMANCE_WORDS = r"\bromance\b|\bromantic\b|\blove stor(y|ies)\b"   # as tags.GENRES has it
+
+
+def _romance(conn):
+    """The Romance genre (owner, 19 Nov 2026, for the video shop's Valentine's week): additive, a top-level genre with
+    no sub-genres, sorted after Drama's sub-genres as tags.GENRES lists it. No title has it until it's tagged again."""
+    after = conn.execute("SELECT MAX(g.sort) FROM genres g LEFT JOIN genres p ON p.id = g.parent_id "
+                         "WHERE g.name = 'Drama' OR p.name = 'Drama'").fetchone()[0]
+    conn.execute("UPDATE genres SET sort = sort + 1 WHERE sort > ?", (after,))
+    gid = conn.execute("INSERT INTO genres (name, parent_id, sort, takes_subject) VALUES ('Romance', NULL, ?, 0)",
+                       (after + 1,)).lastrowid
+    conn.execute("INSERT INTO genre_words (genre_id, pattern) VALUES (?, ?)", (gid, ROMANCE_WORDS))
+
+
 def _after_watershed(conn):
     """retire-hand-lists R1, R4.1: the owner's "made for after the watershed" as one of a title's values. SQLite can't
     change a CHECK, so the table is rebuilt with the wider list and its rows copied across unchanged (as 19 did)."""
@@ -721,7 +735,8 @@ MIGRATIONS = [
     Migration(33, "the quiz: trivia_questions, quiz_days (today's quizzes planned) and quiz_strikes", _quiz),
     Migration(34, "No Signal and the cast: title_cast, cast_lookups (TMDB's cast per title) and hangman_days",
               _cast_and_hangman),
-    # Migration(35, "…", apply, changes_data=…, plan=…),   <- the next change goes here
+    Migration(35, "the Romance genre (a title has it once tagged again)", _romance),
+    # Migration(36, "…", apply, changes_data=…, plan=…),   <- the next change goes here
 ]
 LATEST = MIGRATIONS[-1].number
 assert [m.number for m in MIGRATIONS] == list(range(1, LATEST + 1)), "migrations must be numbered 1, 2, 3… in order"

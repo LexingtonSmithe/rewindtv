@@ -1,18 +1,58 @@
 // The shop's wording and the Rent button's state (rewind-video R2), kept apart from the page so they can be tested.
 import { ESTIMATE_NOTE } from '../lib/panel';
 import type { Rentals } from '../lib/rental';
-import type { Rating, VhsFilm } from '../lib/tape';
+import type { Rating, Season, VhsFilm, Week } from '../lib/tape';
 
-/** The shelves and their signs (owner, 12 Nov 2026): U and PG together, 12 and 15 together, 18 on its own. */
+/** The shelves and their signs (owner, 12 Nov 2026, kept 19 Nov): U and PG together, 12 and 15 together, 18 on its
+ * own. A group with more films than a row holds takes another shelf beneath (12 and 15, at 11 a week, take two). */
 export const SHELVES: readonly { ratings: readonly Rating[]; name: string }[] = [
   { ratings: ['U', 'PG'], name: 'All the family' },
   { ratings: ['12', '15'], name: 'Twelve and over' },
   { ratings: ['18'], name: 'Eighteen and over' },
 ];
 
-/** Boxes on a shelf, films and fillers together: one row (video.css's columns). A shelf with fewer films is made up
- * with fillers. */
+/** Boxes on a shelf, films and fillers together (video.css's columns). A group is made up with fillers to whole
+ * shelves: one, or more if it has more films than a shelf holds. */
 export const SHELF_SIZE = 9;
+
+/** Each season's sign over the shop, and the sticker on the boxes that suit it. */
+export const SEASON_SIGNS: Readonly<Record<string, { sign: string; sticker: string }>> = {
+  valentines: { sign: "Valentine's at Rewind Video: one for the two of you", sticker: 'LOVE' },
+  easter: { sign: 'Easter holidays: something for the family', sticker: 'EASTER' },
+  summer: { sign: 'Summer Blockbusters: the big ones are in', sticker: 'BLOCKBUSTER' },
+  spooktober: { sign: 'Spooktober: a month of frights', sticker: 'SPOOKY' },
+  christmas: { sign: 'Christmas at Rewind Video', sticker: 'XMAS' },
+};
+
+/** The season names a preview address may ask for (`video.html?season=spooktober`), with the name the planner uses. */
+const SEASON_NAMES: Readonly<Record<string, string>> = {
+  valentines: "Valentine's",
+  easter: 'Easter',
+  summer: 'Summer Blockbusters',
+  spooktober: 'Spooktober',
+  christmas: 'Christmas',
+};
+
+/**
+ * A season to preview from the page's address (owner, 19 Nov 2026): `?season=christmas` dresses this week's shop for
+ * it (the sign and the falling shapes; this week's films, so no stickers). Anything unknown is ignored.
+ */
+export function previewSeason(search: string): Season | null {
+  const id = new URLSearchParams(search).get('season')?.toLowerCase() ?? '';
+  const name = Object.hasOwn(SEASON_NAMES, id) ? SEASON_NAMES[id] : undefined;
+  return name ? { id, name } : null;
+}
+
+/** The season's sign for the week, or null out of season (or for a season with no sign). */
+export function seasonSign(season: Season | undefined): string | null {
+  return season ? (SEASON_SIGNS[season.id]?.sign ?? season.name) : null;
+}
+
+/** A box's season sticker: the week's, on a film that suits the season, else null. */
+export function sticker(week: Week, key: string): string | null {
+  if (!week.season || !week.picks?.includes(key)) return null;
+  return SEASON_SIGNS[week.season.id]?.sticker ?? week.season.name.toUpperCase();
+}
 
 /** The shop's own boxes between the tapes: reminders of what's at the counter. */
 export const SNACKS: readonly { name: string; line: string }[] = [
@@ -44,7 +84,7 @@ export function seeded(seed: string): () => number {
  */
 export function stockShelf<T>(films: readonly T[], seed: string): ({ film: T } | { filler: Filler })[] {
   const rng = seeded(seed);
-  const gaps = Math.max(0, SHELF_SIZE - films.length);
+  const gaps = Math.max(1, Math.ceil(films.length / SHELF_SIZE)) * SHELF_SIZE - films.length;
   const fillers: Filler[] = [];
   if (gaps >= 2) fillers.push({ kind: 'snack', ...SNACKS[Math.floor(rng() * SNACKS.length)]! });
   while (fillers.length < gaps) fillers.push(rng() < 0.6 ? { kind: 'rented' } : { kind: 'empty' });

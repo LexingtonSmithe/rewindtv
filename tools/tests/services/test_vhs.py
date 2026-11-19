@@ -28,6 +28,10 @@ def films(**counts):
     return out
 
 
+def friday(row):
+    return str(vhs.friday_of(row["week_start"]))
+
+
 def by_week(rows):
     out = {}
     for r in rows:
@@ -61,34 +65,85 @@ def test_the_current_week_is_the_latest_begun(now, friday):
 
 # ---------- the shelves (R1) ----------
 
-def test_each_week_has_three_films_of_each_rating_and_none_twice():
-    first, rows = vhs.plan_weeks(films(U=10, PG=10, R12=10, R15=10, R18=10), [], NOW)
+def test_each_rating_has_slots_for_its_stock_and_none_twice():
+    first, rows = vhs.plan_weeks(films(U=10, PG=155, R12=208, R15=340, R18=86), [], NOW)
     assert first == "2026-11-13T00:00:00Z"
     for week in by_week(rows).values():
-        assert Counter(r["rating"] for r in week) == {r: 3 for r in vhs.RATINGS}
-        assert len({r["title_key"] for r in week}) == 15
+        assert Counter(r["rating"] for r in week) == {"U": 2, "PG": 3, "12": 4, "15": 7, "18": 2}
+        assert len({r["title_key"] for r in week}) == 18
 
 
-def test_a_short_rating_has_fewer_on_its_shelf():
-    _, rows = vhs.plan_weeks(films(U=10, R18=2), [], NOW)
-    week = next(iter(by_week(rows).values()))
-    assert Counter(r["rating"] for r in week) == {"U": 3, "18": 2}
+@pytest.mark.parametrize("count, slots", [(0, 0), (1, 1), (2, 2), (10, 2), (104, 2), (105, 3), (340, 7)])
+def test_a_ratings_slots_show_its_films_in_a_year(count, slots):
+    assert vhs.per_week(count) == slots
 
 
-def test_the_weeks_cover_every_film_once_and_at_least_eight_weeks():
-    many = films(U=4, R15=40)
+def test_the_site_carries_a_year_and_a_cycle_covers_every_film_once():
+    many = films(U=4, R15=340)
     _, rows = vhs.plan_weeks(many, [], NOW)
-    assert len(by_week(rows)) == 14   # 40 films, 3 a week
+    assert len(by_week(rows)) == vhs.YEAR   # the current week not begun: it's planned too
     first_cycle = [r["title_key"] for r in rows if r["rating"] == "15" and r["cycle"] == 0]
     assert sorted(first_cycle) == sorted(k for k, r in many.items() if r == "15")
-    assert len(by_week(vhs.plan_weeks(films(U=4), [], NOW)[1])) == vhs.AHEAD
+    _, again = vhs.plan_weeks(many, rows, NOW + timedelta(days=1))
+    assert len(by_week(again)) == vhs.YEAR - 1   # the current week has begun: a year with it
 
 
 def test_a_new_cycle_never_puts_a_film_twice_in_a_week():
-    _, rows = vhs.plan_weeks(films(U=4), [], NOW)   # 4 films, 3 a week: every week crosses a cycle's end
+    _, rows = vhs.plan_weeks(films(U=3), [], NOW)   # 3 films, 2 a week: weeks cross a cycle's end
     for week in by_week(rows).values():
-        assert len({r["title_key"] for r in week}) == 3
+        assert len({r["title_key"] for r in week}) == 2
     assert {r["cycle"] for r in rows} >= {0, 1, 2}
+
+
+# ---------- seasons ----------
+
+@pytest.mark.parametrize("friday, season", [
+    (date(2027, 2, 12), "valentines"), (date(2027, 2, 19), None),
+    (date(2027, 3, 26), "easter"),                                   # Good Friday; Easter Sunday 28 March
+    (date(2028, 4, 14), "easter"),                                   # Easter Sunday 16 April 2028
+    (date(2027, 7, 16), None), (date(2027, 7, 23), "summer"), (date(2027, 8, 27), "summer"),
+    (date(2027, 9, 24), None), (date(2027, 10, 1), "spooktober"), (date(2027, 10, 29), "spooktober"),
+    (date(2026, 10, 30), "spooktober"),                              # Monday 2 November, but it holds the 31st
+    (date(2026, 11, 27), None), (date(2026, 12, 4), "christmas"), (date(2026, 12, 25), "christmas"),
+    (date(2027, 1, 1), None),
+])
+def test_the_weeks_in_season(friday, season):
+    got = vhs.season_of(friday)
+    assert (got.id if got else None) == season
+
+
+def test_easter():
+    assert [vhs.easter(y) for y in (2026, 2027, 2028, 2029)] == [
+        date(2026, 4, 5), date(2027, 3, 28), date(2028, 4, 16), date(2029, 4, 1)]
+
+
+def test_a_film_held_for_christmas_shows_only_in_december_once_a_season():
+    many = {**films(PG=40), "film:PG-xmas": "PG"}
+    labels = {"film:PG-xmas": {"genres": ["Comedy"], "seasonal": ["Christmas"]}}
+    _, rows = vhs.plan_weeks(many, [], NOW, labels, weeks=60)
+    shown = [r for r in rows if r["title_key"] == "film:PG-xmas"]
+    assert [friday(r) for r in shown] == ["2026-12-04", "2027-12-03"]
+    assert all(r["position"] == 0 for r in shown)   # first on the shelf
+
+
+def test_spooktober_fills_the_shelves_with_horror_brought_forward():
+    many = films(R15=200)
+    horror = {k for k in list(many)[:60]}
+    labels = {k: {"genres": ["Horror"] if k in horror else ["Comedy"], "seasonal": []} for k in many}
+    _, rows = vhs.plan_weeks(many, [], NOW, labels)
+    october = [r for r in rows if "2027-10-01" <= friday(r) <= "2027-10-29"]
+    assert len(october) == 5 * 4 and all(r["title_key"] in horror for r in october)
+    for k in horror:   # never twice within the season
+        assert len([r for r in october if r["title_key"] == k]) <= 1
+
+
+def test_summer_gives_half_the_shelf_to_blockbusters():
+    many = films(R12=208)
+    action = {k for k in list(many)[:100]}
+    labels = {k: {"genres": ["Action & Adventure"] if k in action else ["Drama"]} for k in many}
+    _, rows = vhs.plan_weeks(many, [], NOW, labels)
+    week = [r for r in rows if friday(r) == "2027-07-30"]
+    assert len(week) == 4 and sum(r["title_key"] in action for r in week[:2]) == 2
 
 
 def test_the_same_catalogue_plans_the_same_weeks():
@@ -234,8 +289,10 @@ def test_the_service_saves_the_weeks_and_writes_the_shop(catalogue, tmp_path):
     out = tmp_path / "vhs"
     weeks = vhs_schedule.run(out=out, now=NOW)
     shelves = json.loads((out / "shelves.json").read_text(encoding="utf-8"))
-    assert shelves["weeks"][0]["start"] == "2026-11-13T00:00:00Z" and len(shelves["weeks"]) == len(weeks) == 8
-    assert {r: len(keys) for r, keys in shelves["weeks"][0]["films"].items()} == {r: 3 for r in vhs.RATINGS}
+    assert shelves["weeks"][0]["start"] == "2026-11-13T00:00:00Z" and len(shelves["weeks"]) == len(weeks) == 52
+    assert {r: len(keys) for r, keys in shelves["weeks"][0]["films"].items()} == {r: 2 for r in vhs.RATINGS}
+    december = next(w for w in shelves["weeks"] if w["start"].startswith("2026-12-04"))
+    assert december["season"] == {"id": "christmas", "name": "Christmas"} and "season" not in shelves["weeks"][0]
     boxes = {b["key"]: b for b in json.loads((out / "films.json").read_text(encoding="utf-8"))["films"]}
     assert "unrated" not in boxes and "no-copy" not in boxes
     box = next(iter(boxes.values()))
@@ -245,7 +302,7 @@ def test_the_service_saves_the_weeks_and_writes_the_shop(catalogue, tmp_path):
     assert [a["id"] for a in preroll["adverts"]] == ["ad1"] and preroll["trailers"] == []
     assert preroll["opener"]["id"] == "piac_psa" and preroll["opener"]["file"] == "piracy.ia.mp4"
     assert preroll["loudness_target"] == -24.0
-    assert len(vhs_shelves.weeks()) == 8 * 15
+    assert len(vhs_shelves.weeks()) == 52 * 10
     report = vhs_schedule.REPORT.read_text(encoding="utf-8")
     assert "no rating, not planned (1):\n  Unrated" in report
 

@@ -53,8 +53,15 @@ def test_the_genre_table_has_parents_words_and_subjects(f2):
     sitcom = f2.execute("SELECT g.name, p.name FROM genres g JOIN genres p ON p.id = g.parent_id "
                         "WHERE g.name = 'Sitcom'").fetchone()
     assert sitcom == ("Sitcom", "Comedy")
-    assert one(f2, "SELECT COUNT(*) FROM genres WHERE parent_id IS NULL") == 17
+    assert one(f2, "SELECT COUNT(*) FROM genres WHERE parent_id IS NULL") == 18   # 17, and Romance (35)
     assert one(f2, "SELECT takes_subject FROM genres WHERE name = 'Quiz'") == 1
+    assert one(f2, "SELECT COUNT(*) FROM genre_words") == one(f2, "SELECT COUNT(*) FROM genres")
+
+
+def test_romance_joins_the_genre_table_after_drama(f2):
+    from rewind.library import tags
+    stored = [r[0] for r in f2.execute("SELECT name FROM genres ORDER BY sort")]
+    assert stored == tags.ENTRIES   # the database's order is the code's
     assert one(f2, "SELECT COUNT(*) FROM genre_words") == one(f2, "SELECT COUNT(*) FROM genres")
 
 
