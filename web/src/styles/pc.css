@@ -44,6 +44,8 @@
   aspect-ratio: 4 / 3;
   overflow: hidden;
   container-type: size; /* the game window sizes itself from the screen's height (cqh) */
+  /* its layers (the glass, the tube, the boot, the season's motif) stack inside it, under the sticky header */
+  isolation: isolate;
   border-radius: 12px / 16px;
   background: var(--w95-teal);
   font-family: var(--w95-font);
@@ -1489,9 +1491,6 @@
 
 /* ---------- the season (lib/season.ts): a motif on the desktop, behind the icons and windows, and a Santa hat on the
    monitor at Christmas ---------- */
-.screen:has(> .season-prop) {
-  isolation: isolate;
-}
 .season-prop.wallpaper {
   z-index: -1;
   right: 6%;
