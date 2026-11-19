@@ -775,7 +775,8 @@ show, a film or an actor. All three built 17 Nov 2026.
 
 ## Rewind PC (`pc.html`, P600; the pc-tab spec, finished and deleted 17 Nov 2026: this section is the record)
 
-A beige CRT monitor between two speakers, showing a Windows 95 desktop of our own programs and MS-DOS games. Each game
+A beige CRT monitor between two speakers, showing a Windows 95 desktop of our own programs, a Flash folder and MS-DOS
+games. Each game
 is run by **archive.org's own emulator loader** (the Emularity, GPL) in a same-origin `srcdoc` frame of ours (`pc/emulator.ts`), not archive.org's embed page. Every
 file it needs has CORS: `loader.js` from `emularity-config.ux-b.archive.org`, the engine from
 `emularity-engine.ux-b.archive.org`, each game's metadata and zip from `cors.archive.org/cors/<id>/…`. The embed was
@@ -801,7 +802,8 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
   cover shows "PRESS ANY KEY TO START"; a key or a click lifts it, unmutes (resuming the audio context within the
   viewer's gesture, and again at the frame's first key or click), and focuses the game. A failed load shows the
   loader's reason and a link to play it on archive.org; after 45s still loading, a note offers that link too.
-- **The case and power:** the monitor sits on a beige 486 case (floppy drive, power and HDD lights, power button).
+- **The case and power:** the monitor and both speakers sit on a beige 486 case, wider than them all (floppy drive,
+  power and HDD lights, power button; 164px tall, 124px on a phone).
   The drive and disk lights flicker while a game loads (`.pc.busy`). Power off closes any game, the picture shrinks to
   a line (`.pc.off`, `.tube`) and the screen is made `inert`; on brings the desktop back.
 - **The speakers** (owner, 19 Nov 2026; `pc/sound.ts`, `pc/speakers.ts`): a beige speaker either side of the monitor
@@ -827,8 +829,23 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
     colours, Undo (30 back, Ctrl+Z), New, and Save (a PNG download, `doodle.png`). Mouse, pen or finger; or the keys:
     arrows move a cursor (Shift ten), Space puts the pen down and lifts it (a shape's two corners), Escape drops a
     shape, P B E L X O F the tools, [ ] the size, , . the colour. Nothing is kept: closing loses the picture.
-- **Start menu:** our programs, the games, then **Shut Down...**, which closes any game and shows "It's now safe to turn off your
-  computer" until the power button is pressed.
+- **The Flash folder** (owner, 19 Nov 2026; `pc/flash.json`, `flash.ts`, `flashCover.ts`): a folder icon of ours on
+  the desktop (and in Start) opening a window of Flash cartoons, toys and games from archive.org's Flash collections
+  (`softwarelibrary_flash`, about 21,000 items). They run through the **same loader**: archive.org's Flash items say
+  `emulator: ruffle-swf`, and the loader's Ruffle path fetches the one `.swf` and plays it in Ruffle, which takes our
+  canvas's place (keeping `id="canvas"`, so `emulator.ts` finds it again for focus). The list is kept by hand like
+  `games.json` (`{id, name, year, kind: cartoon|toy|game, size, keys, keysFrom}`, 1990–2005), because the collections
+  hold adult items (`softwarelibrary_mature`, adult Newgrounds uploads): check each new one (one `.swf`, its year, what
+  it is). First nine: Badgers, Peanut Butter Jelly Time, Yatta, Joe Cartoon's 3 Drunk Flies, Frog in a Blender and
+  Micro-Gerbil, Alien Hominid (the Newgrounds original, `59593-alien-booya`, whose description gives its keys),
+  Xiao Xiao No. 4, Stick RPG (its description warns of drug use and swearing; the owner's call). Ruffle plays at once,
+  so `before_run` pauses the player and the cover's start plays it. The cover is a plug-in box of the time (the name,
+  a loading bar from the loader's real progress, `flash.loaded`, then CLICK TO PLAY and the keys), and the frame draws
+  Flash smooth, not pixelated (`frameDoc('smooth')`). The sound goes through the speakers' gain route like DOSBox's
+  (Ruffle's Web Audio is in the frame); the route also resumes any context a browser held back. Not yet seen running
+  in a browser: the e2e is fenced off from archive.org, so it checks the folder, the window and the failure message.
+- **Start menu:** our programs, the Flash folder, the games, then **Shut Down...**, which closes any game and shows
+  "It's now safe to turn off your computer" until the power button is pressed.
 - **Maximise** (the window's □, or a double-click on its title bar) fills the screen above the taskbar and stays for
   the next game. **Full screen** (the monitor chin's button, or F with no game open) puts the screen itself in the
   Fullscreen API, or `.fill` where a browser refuses it, as the TV does; Escape leaves. On a touch screen a game's
@@ -838,7 +855,7 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
   SETUP"), "Starting Windows 95...", a Rewind 95 splash, then the desktop. It runs on the first visit in a tab
   (`sessionStorage` `rewind.pc.booted`) and at every power on, never with less motion; a key or a click skips it.
 - **End-to-end:** `e2e/pc.spec.ts` (the boot, a game's window, its Keys box, maximise, the speakers, Minefield,
-  Doodle, Start, Shut Down, the power).
+  Doodle, the Flash folder, Start, Shut Down, the power).
   The e2e fence answers archive.org's subdomains with 404s too, so a game there says its emulator didn't load.
 - Presets are off here (it's not in the Teletext menu); the logo reads REWIND PC (`build/partials.BRANDS`).
 - No Report Issue on the PC.

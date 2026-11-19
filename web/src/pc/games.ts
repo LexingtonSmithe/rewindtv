@@ -21,13 +21,13 @@ export interface Game {
 
 export const GAMES: readonly Game[] = list;
 
-/** The game's own page on archive.org. */
-export function detailsUrl(game: Game): string {
+/** The item's own page on archive.org (a game's, or a Flash item's). */
+export function detailsUrl(game: { id: string }): string {
   return `https://archive.org/details/${encodeURIComponent(game.id)}`;
 }
 
 /** The item's picture on archive.org, for its icon. */
-export function iconUrl(game: Game): string {
+export function iconUrl(game: { id: string }): string {
   return `https://archive.org/services/img/${encodeURIComponent(game.id)}`;
 }
 

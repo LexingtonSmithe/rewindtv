@@ -213,8 +213,11 @@
   border-radius: 0 0 6px 6px;
   box-shadow: inset 0 4px 6px rgba(0, 0, 0, 0.25);
 }
+/* The case is the desk's base: a little wider than the monitor and both speakers, so they all sit on it, and twice
+   its old height */
 .case {
-  width: min(100%, 1040px);
+  width: min(100%, 1220px);
+  min-height: 164px;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -794,6 +797,7 @@
   .case {
     grid-template-columns: auto 1fr auto;
     gap: 12px;
+    min-height: 124px;
     padding: 12px 14px;
   }
   .case-badge,
@@ -1270,35 +1274,30 @@
   background: #d4d0c8;
   box-shadow: inset 1px 1px #9a968e;
 }
-.sq.flag::before {
-  content: '';
-  width: 45%;
-  height: 50%;
-  background:
-    linear-gradient(#e01010, #e01010) 0 0 / 70% 55% no-repeat,
-    linear-gradient(#202020, #202020) 60% 0 / 2px 100% no-repeat;
+/* The flag, the mine and a wrong flag's cross: our own pictures on a 16-pixel grid, drawn crisp on the square itself
+   (its bevel is a box-shadow, so they leave it alone) */
+.sq.flag,
+.sq.mine,
+.sq.wrong {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 70% 70%;
 }
-/* a mine: a dark ball with a glint */
-.sq.mine::before {
-  content: '';
-  width: 55%;
-  height: 55%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff 0 12%, #202020 14%);
+.sq.flag {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath d='M9 2h1v10H9z' fill='%23202020'/%3E%3Cpath d='M9 2v6L3 5z' fill='%23e01010'/%3E%3Cpath d='M6 12h7v1H6zM4 13h11v2H4z' fill='%23202020'/%3E%3C/svg%3E");
+}
+/* a mine: a dark ball with its spikes and a glint */
+.sq.mine {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath d='M7 1h2v14H7zM1 7h14v2H1zM3 3h2v2H3zM11 3h2v2h-2zM3 11h2v2H3zM11 11h2v2h-2z' fill='%23202020'/%3E%3Cpath d='M5 4h6v1h1v2h1v2h-1v2h-1v1H5v-1H4V9H3V7h1V5h1z' fill='%23202020'/%3E%3Cpath d='M6 6h2v2H6z' fill='%23fff'/%3E%3C/svg%3E");
 }
 .sq.boom {
-  background: #ff3a2a;
+  background-color: #ff3a2a;
 }
-.sq.wrong::after {
-  content: '';
-  position: absolute;
-  width: var(--sq);
-  height: 2px;
-  background: #b00000;
-  transform: rotate(45deg);
-}
+/* a flag on a square with no mine, once the field is lost: the mine crossed out in red */
 .sq.wrong {
-  position: relative;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 2l12 12M14 2L2 14' stroke='%23c00000' stroke-width='2'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath d='M7 1h2v14H7zM1 7h14v2H1z' fill='%23202020'/%3E%3Cpath d='M5 4h6v1h1v2h1v2h-1v2h-1v1H5v-1H4V9H3V7h1V5h1z' fill='%23202020'/%3E%3C/svg%3E");
 }
 .sq[data-n='1'] {
   color: #1f3fc4;
@@ -1522,5 +1521,131 @@
     width: 64px;
     left: -16px;
     top: -34px;
+  }
+}
+
+/* ----- the Flash folder (pc/flash.ts) and a Flash item's cover (pc/flashCover.ts) ----- */
+
+/* Most Flash is played with the mouse: no keyboard note */
+.window.flash .phone-note {
+  display: none;
+}
+/* The folder: a white pane of icons, as Windows showed a folder */
+.folder-app {
+  padding: 0;
+}
+.folder {
+  flex: 1;
+  min-height: 0;
+  list-style: none;
+  margin: 0;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 84px);
+  grid-auto-rows: 84px;
+  gap: 4px 6px;
+  align-content: start;
+  overflow-y: auto;
+  background: #fff;
+  box-shadow:
+    inset 1px 1px var(--w95-shade),
+    inset -1px -1px var(--w95-light);
+}
+.folder .icon {
+  color: var(--w95-dark);
+}
+.folder .icon .label {
+  text-shadow: none;
+}
+.folder .icon.selected .label {
+  color: #fff;
+}
+.folder .icon:focus-visible {
+  border-color: var(--w95-dark);
+}
+/* The plug-in box: grey, the name, a loading bar, then CLICK TO PLAY and the keys */
+.plug {
+  position: absolute;
+  inset: 2px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: #000;
+  transition: opacity 0.3s;
+}
+.plug:focus {
+  outline: none;
+}
+.plug.ready {
+  cursor: pointer;
+}
+.plug.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+.plug-box {
+  width: min(320px, 90%);
+  padding: 14px 16px;
+  background: var(--w95-face);
+  text-align: center;
+  box-shadow:
+    inset -1px -1px var(--w95-dark),
+    inset 1px 1px #dfdfdf,
+    inset -2px -2px var(--w95-shade),
+    inset 2px 2px var(--w95-light);
+}
+.plug-name {
+  margin: 0;
+  font-weight: 700;
+  font-size: 15px;
+}
+.plug-what {
+  margin: 2px 0 10px;
+  font-size: 12px;
+}
+.plug-bar {
+  height: 16px;
+  padding: 2px;
+  background: #fff;
+  box-shadow:
+    inset 1px 1px var(--w95-shade),
+    inset -1px -1px var(--w95-light);
+}
+.plug-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  /* Windows' blocks of navy */
+  background: repeating-linear-gradient(to right, var(--w95-navy) 0 9px, transparent 9px 11px);
+  transition: width 0.25s;
+}
+.plug-says {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.plug-says a {
+  color: var(--w95-navy);
+}
+.plug-play {
+  font-weight: 700;
+  font-size: 14px;
+  animation: dos-blink 1s steps(1) infinite;
+}
+.plug-keys {
+  margin: 10px auto 0;
+  font-size: 12px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.plug-keys th {
+  padding: 1px 10px 1px 0;
+  white-space: nowrap;
+}
+.plug-keys td {
+  padding: 1px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plug-play {
+    animation: none !important;
   }
 }

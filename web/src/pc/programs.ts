@@ -16,7 +16,8 @@ export interface Program {
   start: () => App;
 }
 
-function svg(body: string): string {
+/** An icon of ours, drawn on a 32 by 32 grid. */
+export function svg(body: string): string {
   return `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">${body}</svg>`,
   )}`;

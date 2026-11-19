@@ -1,5 +1,5 @@
 // Rewind PC (pc-tab): the boot, the desktop, a game's window and its Keys box, maximise, the speakers, our own
-// programs (Minefield and Doodle), the Start menu, Shut Down and the power. No game actually runs: archive.org (and its emulator's hosts) answer 404, so a game's window says its
+// programs (Minefield and Doodle), the Flash folder, the Start menu, Shut Down and the power. No game actually runs: archive.org (and its emulator's hosts) answer 404, so a game's window says its
 // emulator didn't load.
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/test';
@@ -31,7 +31,7 @@ test.describe('the boot', () => {
     await expect(page.locator('#startingText')).toHaveText('Starting Windows 95...');
     await page.clock.runFor(2000);
     await expect(page.locator('#boot')).toBeHidden();
-    await expect(page.locator('.icon')).toHaveCount(19);
+    await expect(page.locator('.icon')).toHaveCount(20);
     // a second visit in the same tab goes straight to the desktop
     await page.reload();
     await expect(page.locator('#boot')).toBeHidden();
@@ -177,13 +177,35 @@ test.describe('our own programs', () => {
   });
 });
 
+test.describe('the Flash folder', () => {
+  test('opens a window of its items, and one opens in the plug-in box, saying when the loader is missing', async ({
+    page,
+    net,
+  }) => {
+    await toDesktop(page);
+    await page.getByRole('button', { name: 'Flash', exact: true }).dblclick();
+    await expect(page.locator('#gameTitle')).toHaveText('Flash');
+    const folder = page.getByRole('list', { name: 'Flash' });
+    await expect(folder.locator('.icon')).toHaveCount(9);
+    await folder.getByRole('button', { name: 'Alien Hominid', exact: true }).dblclick();
+    await expect(page.locator('#gameTitle')).toHaveText('Alien Hominid - Flash');
+    await expect(page.locator('#gameArea iframe')).toHaveCount(1);
+    await expect(page.locator('.plug')).toContainText("archive.org's emulator didn't load");
+    await expect(page.locator('#gameFoot a')).toHaveAttribute('href', 'https://archive.org/details/59593-alien-booya');
+    expect(net.archive.some((u) => u.startsWith('https://emularity-config.ux-b.archive.org/loader.js'))).toBe(true);
+    await page.getByRole('button', { name: 'Keys' }).click();
+    await expect(page.getByRole('dialog', { name: 'Keys - Alien Hominid' })).toContainText('Freak attack');
+  });
+});
+
 test.describe('the Start menu and the power', () => {
   test('Start lists the games, and Shut Down leaves it safe to turn off', async ({ page }) => {
     await toDesktop(page);
     await page.getByRole('button', { name: 'Start' }).click();
     const menu = page.getByRole('menu', { name: 'Start' });
-    await expect(menu.getByRole('menuitem')).toHaveCount(20);
+    await expect(menu.getByRole('menuitem')).toHaveCount(21);
     await expect(menu.getByRole('menuitem', { name: 'Minefield' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Flash' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Fire King' })).toBeVisible();
     await menu.getByRole('menuitem', { name: 'Shut Down...' }).click();
     await expect(page.locator('#safeScreen')).toContainText("It's now safe to turn off");
