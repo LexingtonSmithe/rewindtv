@@ -10,7 +10,7 @@ import pytest
 from rewind.services._run import writing
 from rewind.store import connect, lock
 
-TOOLS = Path(__file__).resolve().parent.parent
+TOOLS = Path(__file__).resolve().parents[2]
 
 
 def test_a_writer_holds_the_lock_for_its_run_and_gives_it_back(f2):

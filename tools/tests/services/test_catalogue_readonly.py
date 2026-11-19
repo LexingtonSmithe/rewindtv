@@ -34,7 +34,7 @@ def test_the_services_write_to_reports_never_to_catalogue():
             "print(request.DIVERT_FILE, request.CONFIRM_FILE, request.TIMINGS_FILE, request.SCREENED_FILE,"
             " request.SEARCHES_FILE, link_check.LOST_FILE, link_check.TIMINGS_FILE, loudness.REPORT,"
             " reports.revived_file(), data_reports.USER_REPORTS, sep='\\n')")
-    out = subprocess.run([sys.executable, "-c", code, str(Path(__file__).resolve().parent.parent)],
+    out = subprocess.run([sys.executable, "-c", code, str(Path(__file__).resolve().parents[2])],
                          capture_output=True, text=True, check=True).stdout.split("\n")
     paths = [Path(line) for line in out if line.strip()]
     assert len(paths) == 10

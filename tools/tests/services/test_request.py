@@ -13,7 +13,7 @@ from rewind.library.steps import resolve as resolver
 from rewind.services import data_reports, request
 from rewind.store import archive, availability, connect, copies, lock, title_values, titles, upload_excludes
 
-DATA = Path(__file__).parent / "data"
+DATA = Path(__file__).parent.parent / "data"
 REAL_CHOOSE_TMDB_FILM = resolver.choose_tmdb_film   # (the world stands in for it; the Dark Star tests need the real one)
 SEARCHES = json.loads((DATA / "tvmaze_searches.json").read_text(encoding="utf-8"))
 SHOWS = json.loads((DATA / "tvmaze_shows.json").read_text(encoding="utf-8"))

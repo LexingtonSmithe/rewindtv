@@ -292,6 +292,12 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   alone. Never ask a source or run ffmpeg inside `connect.transaction()`: the test suite
   fails it (`connect.no_transaction`). A save that reads a title, waits, then writes it reads it again inside the
   save (as `tag_stored` and `save_one` do).
+- **Python tests mirror the package** (`tools/tests/store/`, `library/`, `services/`, `backoffice/`; conftest, the
+  shared fixtures, `data/` and the whole-package checks at the top). A test that imports another test module (`from
+  test_request import world`) must sit in the same folder: pytest puts only the test's own folder and `tools/tests/`
+  on the path. Data paths are `Path(__file__).parent.parent / "data"`.
+- `web/src/lib/` is for code more than one page uses; a page's own code lives in its folder. The localStorage guard
+  is `lib/storage.ts` (`browserStore`), not the rentals module.
 - `.gitattributes` forces LF line endings. Prettier formats TS and CSS but ignores HTML.
 - TypeScript is set to `noUncheckedIndexedAccess`; ESLint is strict, with `no-non-null-assertion` off.
 - Header CSS: `.nav > a` and `.menu summary` share one rule so the buttons match. The tape-info `details` styles

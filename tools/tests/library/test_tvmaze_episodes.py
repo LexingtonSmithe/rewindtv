@@ -7,7 +7,7 @@ from rewind.library.sources import tvmaze
 from rewind.library.steps import resolve
 from rewind.library.text import plain_text
 
-SAVED = json.loads((Path(__file__).parent / "data" / "tvmaze_episodes.json").read_text(encoding="utf-8"))["episodes"]
+SAVED = json.loads((Path(__file__).parent.parent / "data" / "tvmaze_episodes.json").read_text(encoding="utf-8"))["episodes"]
 
 
 def test_plain_text_strips_html_keeps_paragraphs_apart_and_is_none_when_empty():

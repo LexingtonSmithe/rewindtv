@@ -46,7 +46,7 @@ def test_the_tmdb_key_is_sent_but_never_kept(fake_web):
 def test_tmdb_details_keep_keywords_votes_and_networks(fake_web):
     """From TMDB's recorded answers for Red Dwarf and Zulu (tools/tests/data/tmdb_details.json)."""
     from pathlib import Path
-    recorded = json.loads((Path(__file__).parent / "data" / "tmdb_details.json").read_text(encoding="utf-8"))
+    recorded = json.loads((Path(__file__).parent.parent / "data" / "tmdb_details.json").read_text(encoding="utf-8"))
     asked, answers = fake_web
     answers["/tv/326"], answers["/movie/14433"] = recorded["tv_326"], recorded["movie_14433"]
     tv = tmdb.tmdb_tv(326)

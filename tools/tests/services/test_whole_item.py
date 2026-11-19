@@ -13,7 +13,7 @@ from rewind.library.steps import place, whole_item
 from rewind.services import request
 from rewind.store import archive, copies
 
-ITEMS = json.loads((Path(__file__).parent / "data" / "archive_link_items.json").read_text(encoding="utf-8"))
+ITEMS = json.loads((Path(__file__).parent.parent / "data" / "archive_link_items.json").read_text(encoding="utf-8"))
 BARNEY, BATMAN = "barney-the-dog-the-complete-series-1988-89", "batmanbeyond-themovie-ultimate"
 BARNEY_EPISODES = ["Barney's Christmas Surprise", "Barney Gets into Mischief", "Barney's Hungry Day",
                    "Barney's Treasure Hunt", "Barney's Forgotten Birthday", "Barney Nabs a Crook",

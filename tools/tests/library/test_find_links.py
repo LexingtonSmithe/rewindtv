@@ -9,7 +9,7 @@ import pytest
 from rewind.library.sources import archive
 from rewind.library.steps.find_links import Divert, Item, item, linked_file
 
-ITEMS = json.loads((Path(__file__).parent / "data" / "archive_link_events.json").read_text(encoding="utf-8"))
+ITEMS = json.loads((Path(__file__).parent.parent / "data" / "archive_link_events.json").read_text(encoding="utf-8"))
 F1 = "f1-1994-full-race-replys-grand-prix-highlights-and-reviews"
 
 

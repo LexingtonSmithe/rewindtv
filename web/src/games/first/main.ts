@@ -5,7 +5,7 @@ import '../../styles/games.css';
 import { el, headerMenu, prefersLessMotion, startClock } from '../../lib/dom';
 import { typingPage } from '../../lib/teletext';
 import { read, write } from '../quiz/store';
-import { browserStore } from '../../lib/rental';
+import { browserStore } from '../../lib/storage';
 import { type Entry, type Round, type Side, earlier, newRound, next, pick, pickedRight, what } from './game';
 
 const BEST_KEY = 'first:best';

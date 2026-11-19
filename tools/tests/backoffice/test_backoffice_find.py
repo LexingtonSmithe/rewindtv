@@ -9,7 +9,7 @@ import pytest
 from rewind.backoffice import api
 from rewind.store import titles
 
-DATA = Path(__file__).parent / "data"
+DATA = Path(__file__).parent.parent / "data"
 TV = json.loads((DATA / "tvmaze_searches.json").read_text(encoding="utf-8"))
 FILMS = {**json.loads((DATA / "tmdb_film_searches.json").read_text(encoding="utf-8")),
          "Red Dwarf": [{"id": 555, "title": "Red Dwarf", "original_title": "Red Dwarf", "release_date": "1999-05-01"}]}

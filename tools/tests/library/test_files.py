@@ -6,7 +6,7 @@ from pathlib import Path
 
 from rewind.library.steps.files import video_files
 
-ITEMS = json.loads((Path(__file__).parent / "data" / "archive_link_events.json").read_text(encoding="utf-8"))
+ITEMS = json.loads((Path(__file__).parent.parent / "data" / "archive_link_events.json").read_text(encoding="utf-8"))
 
 
 def names(files):

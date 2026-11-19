@@ -1,7 +1,7 @@
 // What Quickfire keeps in this browser (teletext-games R3.3, R4.2, R4.3): today's go, the practice questions asked
 // lately, and the best practice score. Nothing is sent anywhere; without storage the game still plays, just
 // unremembered.
-import { type Store, browserStore } from '../../lib/rental';
+import { type Store, browserStore } from '../../lib/storage';
 
 export const TODAY_KEY = 'quiz:today';
 export const SEEN_KEY = 'quiz:seen';

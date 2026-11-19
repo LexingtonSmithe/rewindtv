@@ -1,6 +1,7 @@
 // The viewer's rentals (rewind-video R4, design 7): the tape in the player, and the tapes returned without being
 // rewound, which keep their place for next time. Kept in this browser only (localStorage); nothing is sent anywhere.
 // Without storage it all still works for the visit: the tape just doesn't keep its place (R4.6).
+import { type Store, browserStore } from './storage';
 import { type Tape, type Week, clamp } from './tape';
 
 export const KEY = 'rewind.vhs';
@@ -22,21 +23,6 @@ export interface Rentals {
   shelf: Record<string, Tape>;
   /** A tape taken back because it was still out when the shelves changed, not yet told to the viewer. */
   late?: LateNotice;
-}
-
-/** Storage as the page has it; a test passes its own. */
-export interface Store {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
-/** The browser's storage, or null where it can't be used (private windows, blocked storage). */
-export function browserStore(): Store | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
 }
 
 const empty = (): Rentals => ({ out: null, shelf: {} });

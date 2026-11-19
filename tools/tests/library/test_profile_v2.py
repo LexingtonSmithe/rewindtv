@@ -176,7 +176,7 @@ def test_the_classic_preset_file_reads():
     import json
     from pathlib import Path
 
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3]
     data = json.loads((root / "catalogue" / "profiles" / "preset_0_profile.json").read_text(encoding="utf-8"))
     p = read("preset_0", data)
     channels = p["channels"]

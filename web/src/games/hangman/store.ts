@@ -1,6 +1,6 @@
 // What No Signal keeps in this browser (teletext-games R12.6, R12.7): today's go, the practice puzzles played lately,
 // and the best practice score. Nothing is sent anywhere; without storage the game still plays, just unremembered.
-import { type Store, browserStore } from '../../lib/rental';
+import { type Store, browserStore } from '../../lib/storage';
 import { read, write } from '../quiz/store';
 import type { Outcome } from './game';
 

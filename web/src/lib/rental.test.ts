@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { Store } from './storage';
 import {
   KEY,
   type Rentals,
-  type Store,
   collectOverdue,
   dueBack,
   forgetLate,

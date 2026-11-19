@@ -10,7 +10,7 @@ from rewind.library import title_values
 from rewind.library.steps import tag
 from rewind.store import owner_requests, titles
 
-MOVIES = json.loads((Path(__file__).parent / "data" / "tmdb_link_events.json").read_text(encoding="utf-8"))["movies"]
+MOVIES = json.loads((Path(__file__).parent.parent / "data" / "tmdb_link_events.json").read_text(encoding="utf-8"))["movies"]
 NOTHING = {"details": {}, "tvmaze": {}, "programme": {}}
 
 

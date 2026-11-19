@@ -14,7 +14,7 @@ from rewind.library.steps import find_links, link_check, resolve, tag
 from rewind.services import link_request
 from rewind.store import connect, copies, lock, owner_requests, titles
 
-DATA = Path(__file__).parent / "data"
+DATA = Path(__file__).parent.parent / "data"
 ITEMS = json.loads((DATA / "archive_link_events.json").read_text(encoding="utf-8"))
 SHOWS = json.loads((DATA / "tvmaze_shows.json").read_text(encoding="utf-8"))
 MOVIES = json.loads((DATA / "tmdb_link_events.json").read_text(encoding="utf-8"))["movies"]

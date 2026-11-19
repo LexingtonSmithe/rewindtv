@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Store } from '../../lib/rental';
+import type { Store } from '../../lib/storage';
 import {
   type Day,
   type Question,

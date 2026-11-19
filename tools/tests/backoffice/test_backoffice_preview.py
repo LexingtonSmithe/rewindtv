@@ -12,7 +12,7 @@ from rewind.library import link_titles
 from rewind.library.steps import resolve, tag
 from rewind.store import connect, titles
 
-DATA = Path(__file__).parent / "data"
+DATA = Path(__file__).parent.parent / "data"
 SHOWS = json.loads((DATA / "tvmaze_shows.json").read_text(encoding="utf-8"))
 MOVIES = json.loads((DATA / "tmdb_link_events.json").read_text(encoding="utf-8"))["movies"]
 FILM = {"id": 879, "title": "Hook", "release_date": "1991-12-11", "genres": ["Adventure", "Family"],

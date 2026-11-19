@@ -26,28 +26,35 @@ tools/          Python: builds the catalogue from archive.org and Wikipedia, and
   rewind/         the package: store/ (the table owners), library/ (sources/, steps/ and shared helpers), services/
                   (one module per command), backoffice/ (the back office's server and API), cli; services import the
                   library and the store, never each other; only the front doors (cli, backoffice) import services
-  tests/          pytest tests (no network)
+  tests/          pytest tests (no network), in store/, library/, services/ and backoffice/ after the package;
+                  conftest.py, the shared fixtures, data/ (recorded answers) and the whole-package checks at the top
+assets/originals/ the owner's source files (the VCR's WAVs, before trimming into web/src/assets/sounds/; popcorn.png)
 catalogue/      in git, hand-owned inputs only (tools never write here): lists/ (favourites and the
                 hand programmes), profiles/ (each profile's version 2 channels: preset_0_profile.json … preset_5_profile.json, preset_0
                 being Classic), requests.txt and request_recurring.txt (the request command's acquisition lists)
 reports/        (not committed) function_reports/ (what a service wrote after it acted: the request
                 timings, unresolved and resolved-check names, the import report) and user_reports/ (matches.md,
                 tags.md and missing.md)
-web/            the site: Vite + TypeScript, five pages
+web/            the site: Vite + TypeScript
   index.html      the TV: the set, controls, P301 (what's on now, and Report Issue) and P302 (the next three hours)
   guide.html      the full guide: every channel, a day per tab, today and the six days after
   catalogue.html  every show, film, event and segment wanted or found: type, tags, completeness, next airing
   title.html      one title: what it is, and its episodes a series (a soap's a year) at a time, ticked where found
-  about.html      where the programmes come from (and a donate link), the numbers, how it works
-  games.html      a "coming soon" placeholder: games are to link to ones hosted elsewhere
-  src/lib/        shared, tested code: schedule loading and lookup, programme blocks, formatting, DOM helpers
+  about.html, stats.html, customise.html   About (P196–199), Stats (P200), Customise (P400)
+  games.html, quiz.html, first.html, hangman.html   Games (P500) and its three games (P501–503)
+  video.html, vhs.html   Rewind Video: the shop and the VCR
+  pc.html         Rewind PC (P600)
+  partials/, build/   the header, head and footer written into every page, and the list of pages
+  src/lib/        code shared by more than one page: schedules, programme blocks, formatting, DOM helpers,
+                  storage, profiles, favourites, teletext page numbers, the tapes and rentals
   src/tv/         the player, screen effects (snow, test card, captions), volume, panels
-  src/guide/, src/catalogue/, src/title/, src/about/, src/games/
-  src/styles/     base.css shared by every page, one file per page
+  src/guide/, src/catalogue/, src/title/, src/about/, src/stats/, src/customise/, src/games/, src/video/,
+  src/vhs/, src/pc/   one folder per page (or game), each page's own code and tests beside it
+  src/styles/     base.css shared by every page, themes.css, one file per page
   public/         favicon, Cloudflare _headers, and (not committed) schedules/<id>/ (a folder per profile:
                   <id>_schedule_1…5.json, <id>_stats.json, <id>_listings.json), catalogue.json and titles/
   functions/      the one Pages Function: api/report.ts, POST /api/report, storing viewer reports in D1
-  tests/          tests for the function (not in functions/, where Pages would take them for routes)
+  tests/          tests for the function (not in functions/, where Pages would take them for routes) and the build
   e2e/            Playwright end-to-end tests (npm run e2e), with their own small fixtures in e2e/fixtures/
   backoffice/     the back office's page (its own Vite build into backoffice-dist/, not committed, never deployed)
   wrangler.toml   the Pages project and its D1 binding; reports-schema.sql makes the D1 table

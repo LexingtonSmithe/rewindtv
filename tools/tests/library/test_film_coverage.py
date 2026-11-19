@@ -11,7 +11,7 @@ from rewind.library.sources.tmdb import _trim_credits, _trim_movie
 from rewind.library.steps import classify, find
 from rewind.library.steps.find import request_prog
 
-DATA = Path(__file__).parent / "data"
+DATA = Path(__file__).parent.parent / "data"
 SAVED = json.loads((DATA / "archive_films.json").read_text(encoding="utf-8"))
 TMDB = json.loads((DATA / "tmdb_film_details.json").read_text(encoding="utf-8"))   # /movie and /movie/credits
 LITTLE_SHOP = "little-shop-of-horrors-1986-vhs-rip"

@@ -65,7 +65,7 @@ def test_the_coin_flip_is_the_same_in_another_process():
     for seed in (1, 2, 3):
         env = {**os.environ, "PYTHONHASHSEED": str(seed)}
         out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
-                             cwd=str(Path(__file__).parent.parent), env=env).stdout
+                             cwd=str(Path(__file__).parents[2]), env=env).stdout
         runs.add(out.strip())
     assert len(runs) == 1 and runs != {""}
 
