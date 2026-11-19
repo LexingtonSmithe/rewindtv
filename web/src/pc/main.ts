@@ -8,6 +8,8 @@ import { BOOT_END, bootScreen, bootsOnLoad } from './boot';
 import { SLOW_NOTE, bootLines, dosProgress, keyLines, startLine } from './cover';
 import { type Running, frameDoc, runIn } from './emulator';
 import { GAMES, type Game, detailsUrl, iconUrl } from './games';
+import { gainOf } from './sound';
+import { speakers } from './speakers';
 
 const desktop = byId('desktop');
 const win = byId('gameWindow');
@@ -22,8 +24,12 @@ function busy(on: boolean): void {
 
 /** Ends the open game; replaced on each open. */
 let closeCurrent: () => void = () => {};
-/** The open game, for its Keys box. */
-let current: { game: Game; focus: () => void } | undefined;
+/** The open game, for its Keys box and the speakers. */
+let current: { game: Game; focus: () => void; gain: (g: number) => void } | undefined;
+
+// ----- the speakers: the open game's sound follows the knob and the mute -----
+
+const sound = speakers((now) => current?.gain(gainOf(now)));
 
 // ----- the desktop -----
 
@@ -86,20 +92,25 @@ function open(game: Game): void {
   const cover = coverOver(game);
   let running: Running | undefined;
   frame.addEventListener('load', () => {
-    running = runIn(frame, game.id, {
-      progress: cover.progress,
-      running: () => {
-        busy(false);
-        cover.ready();
+    running = runIn(
+      frame,
+      game.id,
+      {
+        progress: cover.progress,
+        running: () => {
+          busy(false);
+          cover.ready();
+        },
+        failed: (why) => {
+          busy(false);
+          cover.failed(why);
+        },
       },
-      failed: (why) => {
-        busy(false);
-        cover.failed(why);
-      },
-    });
+      gainOf(sound()),
+    );
   });
   cover.onStart = () => running?.wake();
-  current = { game, focus: () => running?.focus() };
+  current = { game, focus: () => running?.focus(), gain: (g) => running?.gain(g) };
   area.replaceChildren(frame, cover.node);
 
   const task = el('button', 'task', game.name);
@@ -178,12 +189,14 @@ document.addEventListener('fullscreenchange', () => {
   // a running game keeps the keyboard
   current?.focus();
 });
-// F for full screen on the desktop (in a game the keys are the game's); Escape leaves the window-filling kind
+// F for full screen and M to mute on the desktop (in a game the keys are the game's); Escape leaves the window-filling
+// kind
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target instanceof Element && e.target.closest('input, textarea, .dialog, .start-menu')) return;
   if (e.key === 'Escape' && glass.classList.contains('fill')) fill(false);
   else if ((e.key === 'f' || e.key === 'F') && win.hidden) toggleFull();
+  else if ((e.key === 'm' || e.key === 'M') && win.hidden) byId('muteButton').click();
 });
 
 // ----- the Keys box: the open game's controls, from its title bar's ? -----

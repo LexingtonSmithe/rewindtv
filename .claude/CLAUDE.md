@@ -788,6 +788,15 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
 - **The case and power:** the monitor sits on a beige 486 case (floppy drive, power and HDD lights, power button).
   The drive and disk lights flicker while a game loads (`.pc.busy`). Power off closes any game, the picture shrinks to
   a line (`.pc.off`, `.tube`) and the screen is made `inert`; on brings the desktop back.
+- **The speakers** (owner, 19 Nov 2026; `pc/sound.ts`, `pc/speakers.ts`): a beige speaker either side of the monitor
+  (under it, on their sides, below 900px); the right one has a volume knob (`role="slider"`: drag it up or right,
+  scroll it, arrow keys, Page Up/Down, Home/End, 5 a step) and a Mute button with a light, M muting from the desktop.
+  Kept in `localStorage` `rewind.pc.sound` (`{volume, muted}`, default 60, not muted). **How the game is turned
+  down:** archive.org's loader gives DOSBox an `SDL2.audioContext` and SDL connects its sound to that context's
+  `destination`; before the game starts, `gainRoute` wraps the frame's `AudioNode.prototype.connect` so anything
+  connected straight to a context's speakers goes through a GainNode of ours (one per context), set to
+  `gainOf` (the knob's square, 0 muted). The loader's own mute (suspending the context) still holds the sound until
+  the cover's prompt. Separate from Customise's site sounds (those are the set's own noises).
 - **Start menu:** the games, then **Shut Down...**, which closes any game and shows "It's now safe to turn off your
   computer" until the power button is pressed.
 - **Maximise** (the window's □, or a double-click on its title bar) fills the screen above the taskbar and stays for
@@ -798,7 +807,8 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
   screen (our own board and BIOS names, in that style; memory counting to 16384K, the drives found, "Press DEL to enter
   SETUP"), "Starting Windows 95...", a Rewind 95 splash, then the desktop. It runs on the first visit in a tab
   (`sessionStorage` `rewind.pc.booted`) and at every power on, never with less motion; a key or a click skips it.
-- **End-to-end:** `e2e/pc.spec.ts` (the boot, a game's window, its Keys box, maximise, Start, Shut Down, the power).
+- **End-to-end:** `e2e/pc.spec.ts` (the boot, a game's window, its Keys box, maximise, the speakers, Start, Shut Down,
+  the power).
   The e2e fence answers archive.org's subdomains with 404s too, so a game there says its emulator didn't load.
 - Presets are off here (it's not in the Teletext menu); the logo reads REWIND PC (`build/partials.BRANDS`).
 - No Report Issue on the PC.

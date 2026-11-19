@@ -88,6 +88,32 @@ test.describe('a game', () => {
   });
 });
 
+test.describe('the speakers', () => {
+  test('the knob turns with the keys, mute toggles, and both are remembered', async ({ page }) => {
+    await toDesktop(page);
+    const knob = page.getByRole('slider', { name: 'Volume' });
+    const mute = page.getByRole('button', { name: 'Mute' });
+    await expect(knob).toHaveAttribute('aria-valuenow', '60');
+    await knob.focus();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await expect(knob).toHaveAttribute('aria-valuenow', '70');
+    await page.keyboard.press('Home');
+    await expect(knob).toHaveAttribute('aria-valuenow', '0');
+    await page.keyboard.press('PageUp');
+    await expect(knob).toHaveAttribute('aria-valuenow', '20');
+    await mute.click();
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
+    await expect(knob).toHaveAttribute('aria-valuetext', '20%, muted');
+    await page.reload();
+    await expect(knob).toHaveAttribute('aria-valuenow', '20');
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
+    // M on the desktop unmutes
+    await page.keyboard.press('m');
+    await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
 test.describe('the Start menu and the power', () => {
   test('Start lists the games, and Shut Down leaves it safe to turn off', async ({ page }) => {
     await toDesktop(page);

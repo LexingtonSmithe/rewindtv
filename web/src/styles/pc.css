@@ -77,6 +77,133 @@
   box-shadow: none;
 }
 
+/* ----- the desk: a speaker either side of the monitor (pc/speakers.ts) ----- */
+
+.desk {
+  width: min(100%, 1180px);
+  display: grid;
+  grid-template-columns: 84px minmax(0, 980px) 84px;
+  justify-content: center;
+  align-items: end;
+  gap: 18px;
+}
+.monitor-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.monitor-stack .monitor {
+  width: 100%;
+}
+.speaker {
+  height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 10px 12px;
+  background: linear-gradient(to right, #c9c0a8, var(--beige) 25%, #e3dcc9 60%, #cbc2ab);
+  border-radius: 10px 10px 6px 6px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.18),
+    0 10px 20px rgba(0, 0, 0, 0.5);
+}
+/* The grille: dark holes in the beige */
+.grille {
+  flex: 1;
+  width: 100%;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle, #3a362d 1.6px, transparent 2.2px) 0 0 / 7px 7px,
+    #b3aa93;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+.spk-badge,
+.spk-label {
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: #6c6553;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.spk-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+/* The knob: a ridged dial with a mark, turned by --turn (-135deg to 135deg) */
+.knob {
+  --turn: 0deg;
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(rgba(0, 0, 0, 0.12) 0 4deg, transparent 4deg 12deg),
+    radial-gradient(circle at 35% 30%, #4a463d, #23211c 70%);
+  box-shadow:
+    0 3px 0 #8f876f,
+    0 4px 6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  transform: rotate(var(--turn));
+  cursor: grab;
+  touch-action: none;
+}
+.knob:active {
+  cursor: grabbing;
+}
+.knob-mark {
+  position: absolute;
+  top: 5px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
+  background: #f2ecdc;
+}
+.knob:focus-visible,
+.spk-mute:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.spk-mute {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, #ddd6c3, #c4bba4);
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #6c6553;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 2px 0 #9d957f;
+}
+.spk-mute[aria-pressed='true'] {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #9d957f;
+}
+/* The speakers' light: green with sound, red muted */
+.spk-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4cff6a;
+  box-shadow: 0 0 5px #4cff6a;
+}
+.speaker.muted .spk-led {
+  background: #ff4a3a;
+  box-shadow: 0 0 5px #ff4a3a;
+}
+
 /* ----- the stand and the desktop case under it ----- */
 
 .stand {
@@ -623,6 +750,35 @@
   }
   .dos-prompt {
     animation: none !important;
+  }
+}
+
+/* Narrower: the monitor takes the width, the speakers sit low either side beneath it, on their sides */
+@media (max-width: 900px) {
+  .desk {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .monitor-stack {
+    grid-column: 1 / -1;
+  }
+  .speaker {
+    grid-row: 2;
+    height: auto;
+    flex-direction: row;
+    padding: 8px 10px;
+    border-radius: 6px;
+  }
+  .grille {
+    align-self: stretch;
+    min-height: 40px;
+  }
+  .spk-controls {
+    flex-direction: row;
+    gap: 10px;
+  }
+  .spk-label {
+    display: none;
   }
 }
 
