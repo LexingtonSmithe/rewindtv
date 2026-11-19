@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { Rentals } from '../lib/rental';
 import type { Tape, VhsFilm, Week } from '../lib/tape';
-import { SHELF_SIZE, SHELVES, estimateNote, factLine, rentState, seasonSign, sticker, stockShelf } from './shop';
+import { SHAPES } from '../lib/falling';
+import {
+  SEASON_SIGNS,
+  SHELF_SIZE,
+  SHELVES,
+  estimateNote,
+  factLine,
+  previewSeason,
+  rentState,
+  seasonSign,
+  sticker,
+  stockShelf,
+} from './shop';
 
 const film = (over: Partial<VhsFilm> = {}): VhsFilm => ({
   key: 'film:hook',
@@ -105,5 +117,21 @@ describe('the seasons', () => {
     expect(sticker(october, 'film:it')).toBe('SPOOKY');
     expect(sticker(october, 'film:babe')).toBeNull();
     expect(sticker(week({ picks: ['film:it'] }), 'film:it')).toBeNull();
+  });
+});
+
+describe('the falling shapes', () => {
+  it('has a shape for every season with a sign', () => {
+    expect(Object.keys(SHAPES).sort()).toEqual(Object.keys(SEASON_SIGNS).sort());
+  });
+});
+
+describe('previewing a season', () => {
+  it('takes a known season from the address, any case, and ignores anything else', () => {
+    expect(previewSeason('?season=spooktober')).toEqual({ id: 'spooktober', name: 'Spooktober' });
+    expect(previewSeason('?season=Christmas')).toEqual({ id: 'christmas', name: 'Christmas' });
+    expect(previewSeason('?season=toString')).toBeNull();
+    expect(previewSeason('?season=')).toBeNull();
+    expect(previewSeason('')).toBeNull();
   });
 });

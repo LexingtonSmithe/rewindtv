@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { FLAKES, SHAPES, fall, flakes } from './falling';
-import { SEASON_SIGNS, previewSeason } from './shop';
+import { FLAKES, fall, flakes } from './falling';
 
 describe('the falling shapes', () => {
-  it('has a shape for every season with a sign', () => {
-    expect(Object.keys(SHAPES).sort()).toEqual(Object.keys(SEASON_SIGNS).sort());
-  });
-
   it('scatters them the same way every visit, already falling, across the shop', () => {
     const a = flakes('spooktober');
     expect(a).toEqual(flakes('spooktober'));
@@ -30,17 +25,9 @@ describe('the falling shapes', () => {
     fall(layer, 'christmas', true);
     expect(layer.hidden).toBe(true);
     expect(layer.children).toHaveLength(0);
+    fall(layer, 'spooktober', false, 12);
+    expect(layer.querySelectorAll('svg.flake')).toHaveLength(12);
     fall(layer, null, false);
     expect(layer.hidden).toBe(true);
-  });
-});
-
-describe('previewing a season', () => {
-  it('takes a known season from the address, any case, and ignores anything else', () => {
-    expect(previewSeason('?season=spooktober')).toEqual({ id: 'spooktober', name: 'Spooktober' });
-    expect(previewSeason('?season=Christmas')).toEqual({ id: 'christmas', name: 'Christmas' });
-    expect(previewSeason('?season=toString')).toBeNull();
-    expect(previewSeason('?season=')).toBeNull();
-    expect(previewSeason('')).toBeNull();
   });
 });

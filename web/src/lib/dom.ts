@@ -1,3 +1,4 @@
+import { dressForSeason } from './season';
 import { installPageKeys } from './teletext';
 import { PROFILES, chooseProfile, currentProfile } from './profile';
 import type { Chapter } from './schedule';
@@ -136,10 +137,12 @@ export function starButton(target: FavTarget): HTMLButtonElement {
 
 /**
  * The header's menus (each a <details>), which close when you click anywhere else: Teletext, and the profile menu,
- * whose button is the profile on now and whose list is every profile, the one on now ticked.
+ * whose button is the profile on now and whose list is every profile, the one on now ticked. Every page calls it, so
+ * it also puts on the season (lib/season.ts).
  */
 export function headerMenu(): void {
   installPageKeys();
+  dressForSeason(prefersLessMotion());
   const menu = document.getElementById('profileMenu');
   if (menu) {
     const now = currentProfile();

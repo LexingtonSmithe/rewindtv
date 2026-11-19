@@ -257,6 +257,16 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
 - **The full guide's view is in its address too** (`guide/address.ts`): the day (`day=2026-11-20`, left out for today)
   and the programme picked (`ch=3&at=<start>`, the guide's own airing key), so a link opens Friday's line-up or one
   programme's details; the old `?ch=N` still lists that channel at phone width.
+- **The site dresses for the season** (`lib/season.ts`, owner 19 Nov 2026): `headerMenu` sets `<html data-season>` on
+  every page, worked out in the page from today's UK date (`Intl`, Europe/London) by the shop's windows a day at a time:
+  Valentine's (14 Feb), Easter (Good Friday to Easter Monday, `easterSunday` matching `vhs.easter`), Spooktober (October),
+  Christmas (December). The shop's summer has none (owner's choice). What a page gets follows what's on it (`dress`):
+  a prop on the logo's mosaic; a Santa hat, pumpkin, heart or chick on the TV set and the VCR (`#player`, hidden in full
+  screen); a faint motif on the PC's desktop and a hat on its monitor at Christmas; and on every other page but the shop
+  (which has its own) the season's shapes falling behind the panels (`.site-falling`, `PAGE_FLAKES`). All our own SVGs,
+  coloured by base.css's `--prop-*` and `--season` tokens; still, and nothing falls, with less motion. Customise's
+  **Seasonal touches** (`seasonal`, on by default) turns it off; `?season=christmas` (valentines, easter, spooktober,
+  `none`) previews one on any page, over the date and the switch.
 - **Less motion** (`prefers-reduced-motion`): one rule in base.css stops every page's loops (the CRT's flicker, hum bar
   and grain, the VCR's scan lines, Games' flashing) after one play and makes switching a cut; the static is one still
   frame and nothing glides (`lib/dom.prefersLessMotion`).
@@ -665,7 +675,7 @@ one and watches it on a VCR at their own pace. Separate from the profiles.
   Halloween is **held for its season** (never shown otherwise); a genre film is taken from the queue first, else the
   longest unseen, never one shown in the last 26 weeks (`SEASON_GAP`). shelves.json gives a season week its `season`
   and `picks`; the shop puts up the season's sign and stickers the picks (`video/shop.ts` `SEASON_SIGNS`), and the
-  season's shapes fall behind the shelves (`video/falling.ts`: snowflakes, bats, hearts, eggs, suns, our own SVGs in
+  season's shapes fall behind the shelves (`lib/falling.ts`, shared with the site's seasons: snowflakes, bats, hearts, eggs, suns, our own SVGs in
   the season's colour, faded out two-thirds of the way down; none with less motion). **Preview a season** with
   `video.html?season=christmas` (valentines, easter, summer, spooktober): the sign and the shapes over this week's
   films, so no stickers. Adding a season is one `Season(...)` line, a sign, a shape and a preview name.

@@ -8,8 +8,6 @@
   --shelf-wood: #5a3519;
   --shelf-edge: #8a5a2e;
   --box-bg: #111018;
-  --season-love: #ff7fb6;
-  --season-spooky: #ff9a1f;
 }
 
 .shop-head {
@@ -40,24 +38,7 @@
   color: #000;
   background: var(--season, var(--tt-yellow));
 }
-/* Each season's colour, for its sign and its falling shapes */
-[data-season='valentines'] {
-  --season: var(--season-love);
-}
-[data-season='easter'] {
-  --season: var(--tt-yellow);
-}
-[data-season='summer'] {
-  --season: var(--tt-cyan);
-}
-[data-season='spooktober'] {
-  --season: var(--season-spooky);
-}
-[data-season='christmas'] {
-  --season: var(--tt-green);
-}
-
-/* ---------- the season's shapes, falling behind the shelves (video/falling.ts) ---------- */
+/* ---------- the season's shapes, falling behind the shelves (lib/falling.ts; their look is base.css's) ---------- */
 .shop {
   position: relative;
   isolation: isolate;
@@ -65,38 +46,6 @@
 .shop > :not(.falling) {
   position: relative;
   z-index: 1;
-}
-.falling {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.flake {
-  position: absolute;
-  top: -40px;
-  color: var(--season, var(--text));
-  opacity: 0;
-  animation-name: fall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
-}
-/* From the top, gone by two-thirds of the way down */
-@keyframes fall {
-  0% {
-    top: -40px;
-    opacity: 0;
-    transform: translateX(0) rotate(0);
-  }
-  10% {
-    opacity: 0.45;
-  }
-  100% {
-    top: 67%;
-    opacity: 0;
-    transform: translateX(var(--drift, 0)) rotate(var(--spin, 0));
-  }
 }
 .shop-out {
   margin: 6px 0 0;
