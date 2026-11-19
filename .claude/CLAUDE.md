@@ -13,7 +13,7 @@
 >   warning first, then a targeted correction proposal, and waits for the owner's go-ahead.
 > - **`.kiro/specs/architecture/architecture.md`**: the architecture as it is: the layers, who writes what, how each
 >   piece works, a flow diagram for each scenario, the decisions, and what's still open.
-> - **`.kiro/specs/`**: the specs still open (link-request stage 2; teletext-games, phase 2 to come; rewind-video, finished, kept as the shop's record).
+> - **`.kiro/specs/`**: the specs still open (teletext-games, phase 2 to come; rewind-video, finished, kept as the shop's record).
 >   Finished specs are deleted once this file and the architecture doc describe them (owner, 16 Nov 2026), so a
 >   citation such as "back-office R7" in the code may name a spec that's gone: this file is the record.
 >
@@ -451,7 +451,7 @@ takes a list of already-known titles and does the archive search only, stamping 
 output files and `.agents/` are gitignored. Built from the library's retrieval steps (resolve, find, screen,
 classify, place, link-check, tag, renown), one title at a time.
 
-## Requesting by link (`services/link_request.py`; spec `.kiro/specs/link-request/`)
+## Requesting by link (`services/link_request.py`; the link-request spec, finished and deleted 19 Nov 2026: this section is the record)
 
 The owner can add a title by pasting an archive.org link, **from the back office only**: there's no list file and no
 command (owner, 8 Nov 2026). `save_one(request, hand_map)` saves one request, or refuses it with a reason and writes
