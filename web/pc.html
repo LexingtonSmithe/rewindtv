@@ -16,76 +16,105 @@
       <!-- rewind:header -->
 
       <section class="pc" id="pc" aria-label="Rewind PC">
-        <div class="monitor">
-          <div class="bezel">
-            <div class="screen" id="screen">
-              <ul class="desktop" id="desktop" aria-label="Games"></ul>
+        <div class="desk">
+          <div class="speaker speaker-left" aria-hidden="true">
+            <span class="grille"></span>
+            <span class="spk-badge">REWIND</span>
+          </div>
+          <div class="monitor-stack">
+            <div class="monitor">
+              <div class="bezel">
+                <div class="screen" id="screen">
+                  <ul class="desktop" id="desktop" aria-label="Games"></ul>
 
-              <div class="window" id="gameWindow" role="dialog" aria-labelledby="gameTitle" hidden>
-                <div class="titlebar">
-                  <span class="title" id="gameTitle"></span>
-                  <button type="button" class="win-btn" id="gameKeys" aria-label="Keys" title="Keys">?</button>
-                  <button type="button" class="win-btn" id="gameMax" aria-label="Maximise" title="Maximise" aria-pressed="false">□</button>
-                  <button type="button" class="win-btn" id="gameClose" aria-label="Close">×</button>
+                  <div class="window" id="gameWindow" role="dialog" aria-labelledby="gameTitle" hidden>
+                    <div class="titlebar">
+                      <span class="title" id="gameTitle"></span>
+                      <button type="button" class="win-btn" id="gameKeys" aria-label="Keys" title="Keys">?</button>
+                      <button type="button" class="win-btn" id="gameMax" aria-label="Maximise" title="Maximise" aria-pressed="false">□</button>
+                      <button type="button" class="win-btn" id="gameClose" aria-label="Close">×</button>
+                    </div>
+                    <p class="phone-note">Best with a keyboard: try it on a computer.</p>
+                    <div class="game" id="gameArea"></div>
+                    <p class="win-foot" id="gameFoot"></p>
+                  </div>
+
+                  <div class="dialog" id="keysBox" role="dialog" aria-labelledby="keysTitle" hidden>
+                    <div class="titlebar">
+                      <span class="title" id="keysTitle"></span>
+                      <button type="button" class="win-btn" id="keysClose" aria-label="Close">×</button>
+                    </div>
+                    <div class="dialog-body">
+                      <table class="keys" id="keysTable"></table>
+                      <p class="keys-from" id="keysFrom"></p>
+                      <button type="button" class="w95-btn" id="keysOk">OK</button>
+                    </div>
+                  </div>
+
+                  <div class="start-menu" id="startMenu" hidden>
+                    <div class="start-side" aria-hidden="true"><span>Rewind<b>95</b></span></div>
+                    <ul class="start-items" id="startItems" role="menu" aria-label="Start"></ul>
+                  </div>
+
+                  <div class="safe" id="safeScreen" hidden>
+                    <p>It's now safe to turn off<br />your computer.</p>
+                  </div>
+
+                  <div class="taskbar">
+                    <button type="button" class="start" id="startButton" aria-haspopup="menu" aria-expanded="false" aria-controls="startMenu">
+                      <span class="flag" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Start
+                    </button>
+                    <div class="tasks" id="tasks"></div>
+                    <div class="tray"><span id="pcClock"></span></div>
+                  </div>
+
+                  <div class="boot" id="boot" hidden>
+                    <pre class="bios" id="biosText"></pre>
+                    <p class="bios-foot" id="biosFoot"></p>
+                    <p class="starting" id="startingText" hidden></p>
+                    <div class="splash" id="splash" hidden>
+                      <span class="flag" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                      <p>Rewind<b>95</b></p>
+                    </div>
+                  </div>
+                  <div class="tube" id="tube" aria-hidden="true"></div>
+                  <div class="pc-crt" aria-hidden="true"></div>
                 </div>
-                <p class="phone-note">Best with a keyboard: try it on a computer.</p>
-                <div class="game" id="gameArea"></div>
-                <p class="win-foot" id="gameFoot"></p>
               </div>
-
-              <div class="dialog" id="keysBox" role="dialog" aria-labelledby="keysTitle" hidden>
-                <div class="titlebar">
-                  <span class="title" id="keysTitle"></span>
-                  <button type="button" class="win-btn" id="keysClose" aria-label="Close">×</button>
-                </div>
-                <div class="dialog-body">
-                  <table class="keys" id="keysTable"></table>
-                  <p class="keys-from" id="keysFrom"></p>
-                  <button type="button" class="w95-btn" id="keysOk">OK</button>
-                </div>
+              <div class="chin">
+                <span class="badge">REWIND</span>
+                <span class="chin-right">
+                  <button type="button" class="chin-btn" id="fullButton" aria-pressed="false" title="Full screen (F)">
+                    Full screen
+                  </button>
+                  <span class="led" aria-hidden="true"></span>
+                </span>
               </div>
-
-              <div class="start-menu" id="startMenu" hidden>
-                <div class="start-side" aria-hidden="true"><span>Rewind<b>95</b></span></div>
-                <ul class="start-items" id="startItems" role="menu" aria-label="Start"></ul>
+            </div>
+            <div class="stand" aria-hidden="true"></div>
+          </div>
+          <div class="speaker speaker-right" id="speakerRight" role="group" aria-label="Speakers">
+            <span class="grille" aria-hidden="true"></span>
+            <div class="spk-controls">
+              <div
+                class="knob"
+                id="volumeKnob"
+                role="slider"
+                tabindex="0"
+                aria-label="Volume"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="60"
+              >
+                <span class="knob-mark" aria-hidden="true"></span>
               </div>
-
-              <div class="safe" id="safeScreen" hidden>
-                <p>It's now safe to turn off<br />your computer.</p>
-              </div>
-
-              <div class="taskbar">
-                <button type="button" class="start" id="startButton" aria-haspopup="menu" aria-expanded="false" aria-controls="startMenu">
-                  <span class="flag" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Start
-                </button>
-                <div class="tasks" id="tasks"></div>
-                <div class="tray"><span id="pcClock"></span></div>
-              </div>
-
-              <div class="boot" id="boot" hidden>
-                <pre class="bios" id="biosText"></pre>
-                <p class="bios-foot" id="biosFoot"></p>
-                <p class="starting" id="startingText" hidden></p>
-                <div class="splash" id="splash" hidden>
-                  <span class="flag" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                  <p>Rewind<b>95</b></p>
-                </div>
-              </div>
-              <div class="tube" id="tube" aria-hidden="true"></div>
-              <div class="pc-crt" aria-hidden="true"></div>
+              <span class="spk-label" aria-hidden="true">VOLUME</span>
+              <button type="button" class="spk-mute" id="muteButton" aria-pressed="false" title="Mute (M)">
+                <span class="spk-led" aria-hidden="true"></span>Mute
+              </button>
             </div>
           </div>
-          <div class="chin">
-            <span class="badge">REWIND</span>
-            <span class="chin-right">
-              <button type="button" class="chin-btn" id="fullButton" aria-pressed="false" title="Full screen (F)">
-                Full screen
-              </button>
-              <span class="led" aria-hidden="true"></span>
-            </span>
-          </div>
         </div>
-        <div class="stand" aria-hidden="true"></div>
 
         <div class="case">
           <div class="case-left">

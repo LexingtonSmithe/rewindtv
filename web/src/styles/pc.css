@@ -77,6 +77,133 @@
   box-shadow: none;
 }
 
+/* ----- the desk: a speaker either side of the monitor (pc/speakers.ts) ----- */
+
+.desk {
+  width: min(100%, 1180px);
+  display: grid;
+  grid-template-columns: 84px minmax(0, 980px) 84px;
+  justify-content: center;
+  align-items: end;
+  gap: 18px;
+}
+.monitor-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.monitor-stack .monitor {
+  width: 100%;
+}
+.speaker {
+  height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 10px 12px;
+  background: linear-gradient(to right, #c9c0a8, var(--beige) 25%, #e3dcc9 60%, #cbc2ab);
+  border-radius: 10px 10px 6px 6px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.18),
+    0 10px 20px rgba(0, 0, 0, 0.5);
+}
+/* The grille: dark holes in the beige */
+.grille {
+  flex: 1;
+  width: 100%;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle, #3a362d 1.6px, transparent 2.2px) 0 0 / 7px 7px,
+    #b3aa93;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+.spk-badge,
+.spk-label {
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: #6c6553;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.spk-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+/* The knob: a ridged dial with a mark, turned by --turn (-135deg to 135deg) */
+.knob {
+  --turn: 0deg;
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(rgba(0, 0, 0, 0.12) 0 4deg, transparent 4deg 12deg),
+    radial-gradient(circle at 35% 30%, #4a463d, #23211c 70%);
+  box-shadow:
+    0 3px 0 #8f876f,
+    0 4px 6px rgba(0, 0, 0, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  transform: rotate(var(--turn));
+  cursor: grab;
+  touch-action: none;
+}
+.knob:active {
+  cursor: grabbing;
+}
+.knob-mark {
+  position: absolute;
+  top: 5px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
+  background: #f2ecdc;
+}
+.knob:focus-visible,
+.spk-mute:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.spk-mute {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, #ddd6c3, #c4bba4);
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #6c6553;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 2px 0 #9d957f;
+}
+.spk-mute[aria-pressed='true'] {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #9d957f;
+}
+/* The speakers' light: green with sound, red muted */
+.spk-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4cff6a;
+  box-shadow: 0 0 5px #4cff6a;
+}
+.speaker.muted .spk-led {
+  background: #ff4a3a;
+  box-shadow: 0 0 5px #ff4a3a;
+}
+
 /* ----- the stand and the desktop case under it ----- */
 
 .stand {
@@ -626,6 +753,35 @@
   }
 }
 
+/* Narrower: the monitor takes the width, the speakers sit low either side beneath it, on their sides */
+@media (max-width: 900px) {
+  .desk {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .monitor-stack {
+    grid-column: 1 / -1;
+  }
+  .speaker {
+    grid-row: 2;
+    height: auto;
+    flex-direction: row;
+    padding: 8px 10px;
+    border-radius: 6px;
+  }
+  .grille {
+    align-self: stretch;
+    min-height: 40px;
+  }
+  .spk-controls {
+    flex-direction: row;
+    gap: 10px;
+  }
+  .spk-label {
+    display: none;
+  }
+}
+
 /* A phone: the monitor fills the width, a slimmer case */
 @media (max-width: 600px) {
   .monitor {
@@ -996,4 +1152,338 @@
 }
 .splash b {
   color: #ffd84a;
+}
+
+/* ----- our own programs (pc/programs.ts): Minefield and Doodle, in the same window as a game ----- */
+
+/* A program's window: grey inside, not a black picture; it works by touch, so no keyboard note */
+.window.program .game {
+  background: var(--w95-face);
+  box-shadow: none;
+}
+.window.program .phone-note {
+  display: none;
+}
+.app {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.app .w95-btn {
+  align-self: auto;
+  min-width: 0;
+  padding: 0 8px;
+}
+.app .w95-btn[aria-pressed='true'] {
+  box-shadow:
+    inset -1px -1px var(--w95-light),
+    inset 1px 1px var(--w95-dark),
+    inset -2px -2px #dfdfdf,
+    inset 2px 2px var(--w95-shade);
+  background-image: repeating-conic-gradient(var(--w95-face) 0 25%, #fff 0 50%);
+  background-size: 2px 2px;
+}
+.app .w95-btn:disabled {
+  color: var(--w95-shade);
+  text-shadow: 1px 1px var(--w95-light);
+}
+.w95-select {
+  height: 23px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--w95-dark);
+  background: #fff;
+  border: none;
+  border-radius: 0;
+  box-shadow:
+    inset -1px -1px #dfdfdf,
+    inset 1px 1px var(--w95-shade),
+    inset -2px -2px var(--w95-light),
+    inset 2px 2px var(--w95-dark);
+}
+
+/* Minefield: the bar (mines left, New, the level, Flag mode, the time), then the field, sized to fit the window */
+.mines-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px;
+  box-shadow:
+    inset -1px -1px var(--w95-light),
+    inset 1px 1px var(--w95-shade);
+}
+.lcd {
+  min-width: 44px;
+  padding: 1px 4px;
+  background: #1a0505;
+  color: #ff3a2a;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+  letter-spacing: 1px;
+}
+.mines-wrap {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+.mines-grid {
+  /* each square as big as both the width and the height allow */
+  --sq: min(calc(100cqw / var(--cols)), calc(100cqh / var(--rows)), 30px);
+  display: grid;
+  border: 3px solid;
+  border-color: var(--w95-shade) var(--w95-light) var(--w95-light) var(--w95-shade);
+}
+.mines-row {
+  display: flex;
+}
+.sq {
+  width: var(--sq);
+  height: var(--sq);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: calc(var(--sq) * 0.8);
+  line-height: 1;
+  background: var(--w95-face);
+  box-shadow:
+    inset -2px -2px var(--w95-shade),
+    inset 2px 2px var(--w95-light);
+  cursor: default;
+  touch-action: manipulation;
+}
+.sq:focus-visible {
+  outline: 2px solid var(--w95-navy);
+  outline-offset: -2px;
+}
+.sq.open {
+  background: #d4d0c8;
+  box-shadow: inset 1px 1px #9a968e;
+}
+.sq.flag::before {
+  content: '';
+  width: 45%;
+  height: 50%;
+  background:
+    linear-gradient(#e01010, #e01010) 0 0 / 70% 55% no-repeat,
+    linear-gradient(#202020, #202020) 60% 0 / 2px 100% no-repeat;
+}
+/* a mine: a dark ball with a glint */
+.sq.mine::before {
+  content: '';
+  width: 55%;
+  height: 55%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff 0 12%, #202020 14%);
+}
+.sq.boom {
+  background: #ff3a2a;
+}
+.sq.wrong::after {
+  content: '';
+  position: absolute;
+  width: var(--sq);
+  height: 2px;
+  background: #b00000;
+  transform: rotate(45deg);
+}
+.sq.wrong {
+  position: relative;
+}
+.sq[data-n='1'] {
+  color: #1f3fc4;
+}
+.sq[data-n='2'] {
+  color: #18803a;
+}
+.sq[data-n='3'] {
+  color: #c8201a;
+}
+.sq[data-n='4'] {
+  color: #4a1a90;
+}
+.sq[data-n='5'] {
+  color: #8a3a10;
+}
+.sq[data-n='6'] {
+  color: #0f7f86;
+}
+.sq[data-n='7'] {
+  color: #202020;
+}
+.sq[data-n='8'] {
+  color: #6a6a6a;
+}
+.mines-says {
+  min-height: 16px;
+  margin: 0;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Doodle: the tools down the side, the picture, the colours beneath */
+.app.paint {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 1fr auto;
+}
+.paint-tools {
+  grid-row: 1 / 3;
+  display: grid;
+  grid-template-columns: 30px 30px;
+  grid-auto-rows: 30px;
+  gap: 2px;
+  align-content: start;
+}
+.app .paint-tool,
+.app .paint-size {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.app .paint-size {
+  grid-column: span 2;
+  width: 62px;
+  height: 22px;
+}
+.size-dot {
+  width: var(--dot);
+  height: var(--dot);
+  background: var(--w95-dark);
+}
+/* the tools' pictures, drawn here: our own */
+.tool-art {
+  width: 18px;
+  height: 18px;
+  display: block;
+  background: var(--w95-dark);
+}
+.tool-art.pencil {
+  clip-path: polygon(10% 90%, 20% 65%, 75% 10%, 90% 25%, 35% 80%);
+  background: linear-gradient(135deg, #f0b030 0 70%, #202020 70%);
+}
+.tool-art.brush {
+  clip-path: polygon(15% 95%, 10% 70%, 30% 55%, 45% 70%, 40% 85%, 50% 60%, 85% 10%, 95% 18%, 55% 66%);
+  background: #8a5a20;
+}
+.tool-art.eraser {
+  height: 10px;
+  background: linear-gradient(to right, #f07a90 0 45%, #f5f0e0 45%);
+  border: 1px solid var(--w95-dark);
+  transform: rotate(-30deg);
+}
+.tool-art.line {
+  height: 2px;
+  transform: rotate(-45deg);
+}
+.tool-art.box {
+  width: 16px;
+  height: 12px;
+  background: none;
+  border: 2px solid var(--w95-dark);
+}
+.tool-art.ring {
+  width: 16px;
+  height: 12px;
+  background: none;
+  border: 2px solid var(--w95-dark);
+  border-radius: 50%;
+}
+.tool-art.fill {
+  clip-path: polygon(20% 40%, 55% 10%, 90% 45%, 55% 80%);
+  background: linear-gradient(to top, #1040d0 0 45%, #808080 45%);
+}
+.paint-page {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  background: var(--w95-shade);
+  box-shadow:
+    inset 1px 1px var(--w95-dark),
+    inset -1px -1px var(--w95-light);
+  container-type: size;
+}
+.paint-sheet {
+  /* 320 by 200, as big as the window allows */
+  position: relative;
+  width: min(100cqw - 8px, (100cqh - 8px) * 1.6);
+  aspect-ratio: 16 / 10;
+}
+.paint-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  background: #fff;
+  cursor: crosshair;
+  touch-action: none;
+}
+.paint-canvas:focus-visible {
+  outline: 2px dotted #fff;
+  outline-offset: 2px;
+}
+.paint-cursor {
+  position: absolute;
+  pointer-events: none;
+  outline: 1px solid #ff00ff;
+  min-width: 3px;
+  min-height: 3px;
+}
+.paint-cursor.down {
+  outline-color: #00c000;
+}
+.paint-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.paint-well {
+  width: 28px;
+  height: 28px;
+  background: var(--swatch);
+  box-shadow:
+    inset 1px 1px var(--w95-shade),
+    inset -1px -1px var(--w95-light),
+    0 0 0 1px var(--w95-dark);
+}
+.paint-palette {
+  display: grid;
+  grid-template-columns: repeat(8, 16px);
+  grid-auto-rows: 14px;
+  gap: 1px;
+}
+.swatch {
+  padding: 0;
+  border: none;
+  background: var(--swatch);
+  box-shadow:
+    inset 1px 1px var(--w95-shade),
+    inset -1px -1px var(--w95-light);
+}
+.swatch[aria-pressed='true'] {
+  outline: 2px solid var(--w95-dark);
+  outline-offset: -1px;
+}
+.swatch:focus-visible {
+  outline: 2px dotted var(--w95-navy);
+}
+.paint-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
 }

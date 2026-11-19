@@ -4,7 +4,9 @@
 // only on archive.org's own host, unless a cookie the embed can't read is set), its canvas is ours to size, and it says
 // when the game is running (`before_run`), so the DOS cover needs no guessing.
 //
-// The frame is same-origin (srcdoc) so the page can drive it; removing the frame ends the game cleanly.
+// The frame is same-origin (srcdoc) so the page can drive it; removing the frame ends the game cleanly. Its sound goes
+// through a gain of ours (sound.ts `gainRoute`), so the speakers' knob turns it down.
+import { type AudioRealm, gainRoute } from './sound';
 
 /** archive.org's file system and loader, as its own embed page loads them. */
 export const BROWSERFS_URL = 'https://archive.org/services/emularity/engine/browserfs.min.js';
@@ -50,10 +52,11 @@ export interface Hooks {
 }
 
 /** A game started in the frame: `wake` lets its sound out and gives it the keyboard; `focus` gives the keyboard back
- * (after the Keys box); `stop` ends the watching. */
+ * (after the Keys box); `gain` sets its loudness (0 to 1); `stop` ends the watching. */
 export interface Running {
   wake: () => void;
   focus: () => void;
+  gain: (g: number) => void;
   stop: () => void;
 }
 
@@ -75,8 +78,8 @@ export function loadFailed(title: string): boolean {
   return /fail|error|bad or unusable/i.test(title);
 }
 
-/** Starts a game in its frame (once the frame's scripts have loaded). */
-export function runIn(frame: HTMLIFrameElement, id: string, hooks: Hooks): Running {
+/** Starts a game in its frame (once the frame's scripts have loaded), its sound at `gain`. */
+export function runIn(frame: HTMLIFrameElement, id: string, hooks: Hooks, gain: number): Running {
   const w = frame.contentWindow as EmuWindow | null;
   const doc = frame.contentDocument;
   const canvas = doc?.getElementById('canvas') as HTMLCanvasElement | null;
@@ -90,8 +93,12 @@ export function runIn(frame: HTMLIFrameElement, id: string, hooks: Hooks): Runni
 
   if (!w?.IALoader || !doc || !canvas) {
     hooks.failed("archive.org's emulator didn't load");
-    return { wake: () => {}, focus: () => {}, stop: () => {} };
+    return { wake: () => {}, focus: () => {}, gain: () => {}, stop: () => {} };
   }
+
+  // before the game starts, so SDL's sound is connected through it
+  const realm = w as unknown as Partial<AudioRealm>;
+  const setGain = realm.AudioNode && realm.AudioDestinationNode ? gainRoute(realm as AudioRealm, gain) : () => {};
 
   const emu: Emulator = new w.IALoader(canvas, id, {
     before_run: () => {
@@ -130,6 +137,7 @@ export function runIn(frame: HTMLIFrameElement, id: string, hooks: Hooks): Runni
       canvas.focus();
     },
     focus: () => canvas.focus(),
+    gain: setGain,
     stop: () => clearInterval(watch),
   };
 }

@@ -765,8 +765,8 @@ show, a film or an actor. All three built 17 Nov 2026.
 
 ## Rewind PC (`pc.html`, P600; the pc-tab spec, finished and deleted 17 Nov 2026: this section is the record)
 
-A beige CRT monitor showing a Windows 95 desktop of MS-DOS games, each run by **archive.org's own emulator loader**
-(the Emularity, GPL) in a same-origin `srcdoc` frame of ours (`pc/emulator.ts`), not archive.org's embed page. Every
+A beige CRT monitor between two speakers, showing a Windows 95 desktop of our own programs and MS-DOS games. Each game
+is run by **archive.org's own emulator loader** (the Emularity, GPL) in a same-origin `srcdoc` frame of ours (`pc/emulator.ts`), not archive.org's embed page. Every
 file it needs has CORS: `loader.js` from `emularity-config.ux-b.archive.org`, the engine from
 `emularity-engine.ux-b.archive.org`, each game's metadata and zip from `cors.archive.org/cors/<id>/…`. The embed was
 dropped (17 Nov 2026) because it's always silent (the loader mutes on archive.org's host unless an `unmute` cookie is
@@ -794,7 +794,30 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
 - **The case and power:** the monitor sits on a beige 486 case (floppy drive, power and HDD lights, power button).
   The drive and disk lights flicker while a game loads (`.pc.busy`). Power off closes any game, the picture shrinks to
   a line (`.pc.off`, `.tube`) and the screen is made `inert`; on brings the desktop back.
-- **Start menu:** the games, then **Shut Down...**, which closes any game and shows "It's now safe to turn off your
+- **The speakers** (owner, 19 Nov 2026; `pc/sound.ts`, `pc/speakers.ts`): a beige speaker either side of the monitor
+  (under it, on their sides, below 900px); the right one has a volume knob (`role="slider"`: drag it up or right,
+  scroll it, arrow keys, Page Up/Down, Home/End, 5 a step) and a Mute button with a light, M muting from the desktop.
+  Kept in `localStorage` `rewind.pc.sound` (`{volume, muted}`, default 60, not muted). **How the game is turned
+  down:** archive.org's loader gives DOSBox an `SDL2.audioContext` and SDL connects its sound to that context's
+  `destination`; before the game starts, `gainRoute` wraps the frame's `AudioNode.prototype.connect` so anything
+  connected straight to a context's speakers goes through a GainNode of ours (one per context), set to
+  `gainOf` (the knob's square, 0 muted). The loader's own mute (suspending the context) still holds the sound until
+  the cover's prompt. Separate from Customise's site sounds (those are the set's own noises).
+- **Our own programs** (owner, 19 Nov 2026; `pc/programs.ts`): **Minefield** and **Doodle**, original versions (our
+  own names, SVG icons, art and level names, not copies of Microsoft's), first on the desktop and in Start. They open
+  in the same window as a game (`.window.program`: grey inside, no keyboard note; one window at a time, so opening
+  one closes a game), with their keys in the ? box ("From Rewind 95"). Each is pure logic with tests plus a window:
+  - **Minefield** (`mines.ts`, `minesApp.ts`): Easy 9×9/10, Medium 16×16/40, Hard 16×30/99; the first square opened
+    is never a mine nor next to one; an empty square opens its neighbours; an opened number with its flags down
+    clears round it; mines-left and seconds in red three-digit displays. A click or tap opens; a right click, a long
+    press (450ms) or **Flag** mode flags; keys: arrows, Space/Enter, F, N. The field is a `role="grid"` with a
+    roving tabindex, each square labelled ("row 2, column 3: flagged").
+  - **Doodle** (`paint.ts`, `paintApp.ts`): a 320×200 picture of crisp pixels (a `Uint32Array`, put on a canvas
+    scaled to fit), pencil, brush, eraser, line, box, ring and fill (edges, not corners), four pen sizes, the sixteen
+    colours, Undo (30 back, Ctrl+Z), New, and Save (a PNG download, `doodle.png`). Mouse, pen or finger; or the keys:
+    arrows move a cursor (Shift ten), Space puts the pen down and lifts it (a shape's two corners), Escape drops a
+    shape, P B E L X O F the tools, [ ] the size, , . the colour. Nothing is kept: closing loses the picture.
+- **Start menu:** our programs, the games, then **Shut Down...**, which closes any game and shows "It's now safe to turn off your
   computer" until the power button is pressed.
 - **Maximise** (the window's □, or a double-click on its title bar) fills the screen above the taskbar and stays for
   the next game. **Full screen** (the monitor chin's button, or F with no game open) puts the screen itself in the
@@ -804,7 +827,8 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
   screen (our own board and BIOS names, in that style; memory counting to 16384K, the drives found, "Press DEL to enter
   SETUP"), "Starting Windows 95...", a Rewind 95 splash, then the desktop. It runs on the first visit in a tab
   (`sessionStorage` `rewind.pc.booted`) and at every power on, never with less motion; a key or a click skips it.
-- **End-to-end:** `e2e/pc.spec.ts` (the boot, a game's window, its Keys box, maximise, Start, Shut Down, the power).
+- **End-to-end:** `e2e/pc.spec.ts` (the boot, a game's window, its Keys box, maximise, the speakers, Minefield,
+  Doodle, Start, Shut Down, the power).
   The e2e fence answers archive.org's subdomains with 404s too, so a game there says its emulator didn't load.
 - Presets are off here (it's not in the Teletext menu); the logo reads REWIND PC (`build/partials.BRANDS`).
 - No Report Issue on the PC.

@@ -1,6 +1,6 @@
-// Rewind PC (pc-tab): a beige monitor on a desktop case, booting (boot.ts) into a Windows 95 desktop of MS-DOS games.
-// Opening one runs archive.org's emulator in a window of ours (emulator.ts), behind a DOS screen until the game is
-// going (cover.ts). One game at a time.
+// Rewind PC (pc-tab): a beige monitor on a desktop case, booting (boot.ts) into a Windows 95 desktop of our own programs
+// (programs.ts: Minefield and Doodle) and MS-DOS games. Opening a game runs archive.org's emulator in a window of ours
+// (emulator.ts), behind a DOS screen until the game is going (cover.ts). One window at a time.
 import '../styles/base.css';
 import '../styles/pc.css';
 import { byId, el, headerMenu, prefersLessMotion } from '../lib/dom';
@@ -8,6 +8,9 @@ import { BOOT_END, bootScreen, bootsOnLoad } from './boot';
 import { SLOW_NOTE, bootLines, dosProgress, keyLines, startLine } from './cover';
 import { type Running, frameDoc, runIn } from './emulator';
 import { GAMES, type Game, detailsUrl, iconUrl } from './games';
+import { PROGRAMS, type Program } from './programs';
+import { gainOf } from './sound';
+import { speakers } from './speakers';
 
 const desktop = byId('desktop');
 const win = byId('gameWindow');
@@ -22,35 +25,51 @@ function busy(on: boolean): void {
 
 /** Ends the open game; replaced on each open. */
 let closeCurrent: () => void = () => {};
-/** The open game, for its Keys box. */
-let current: { game: Game; focus: () => void } | undefined;
+/** What's open (a game or one of our programs), for its Keys box and the speakers. */
+interface Open {
+  name: string;
+  keys: string[][];
+  keysFrom: string;
+  focus: () => void;
+  gain: (g: number) => void;
+}
+let current: Open | undefined;
+
+// ----- the speakers: the open game's sound follows the knob and the mute -----
+
+const sound = speakers((now) => current?.gain(gainOf(now)));
 
 // ----- the desktop -----
 
-for (const game of GAMES) {
+function desktopIcon(name: string, title: string, src: string, opens: () => void): HTMLLIElement {
   const li = el('li');
   const icon = el('button', 'icon');
   icon.type = 'button';
-  icon.title = `${game.name} (${game.year})`;
+  icon.title = title;
   const img = el('img');
-  img.src = iconUrl(game);
+  img.src = src;
   img.alt = '';
   img.loading = 'lazy';
   img.width = 48;
   img.height = 48;
-  icon.append(img, el('span', 'label', game.name));
+  icon.append(img, el('span', 'label', name));
 
   // A click selects, a double-click or Enter opens, a tap on a touch screen opens (R3.3)
   let touched = false;
   icon.addEventListener('pointerup', (e) => (touched = e.pointerType === 'touch'));
   icon.addEventListener('click', (e) => {
-    if (e.detail === 0 || touched) open(game);
+    if (e.detail === 0 || touched) opens();
     else select(icon);
   });
-  icon.addEventListener('dblclick', () => open(game));
+  icon.addEventListener('dblclick', opens);
   li.append(icon);
-  desktop.append(li);
+  return li;
 }
+
+desktop.append(
+  ...PROGRAMS.map((p) => desktopIcon(p.name, p.name, p.icon, () => openProgram(p))),
+  ...GAMES.map((g) => desktopIcon(g.name, `${g.name} (${g.year})`, iconUrl(g), () => open(g))),
+);
 
 function select(icon: HTMLElement): void {
   desktop.querySelectorAll('.icon.selected').forEach((i) => i.classList.remove('selected'));
@@ -73,10 +92,46 @@ function archiveLink(game: Game, text: string): HTMLAnchorElement {
   return a;
 }
 
+/** Shows the window for what's opening: its title, foot and taskbar button; `close` ends it. */
+function showWindow(o: Open, title: string, foot: (string | Node)[], body: Node[], kind: 'game' | 'program'): void {
+  byId('gameTitle').textContent = title;
+  byId('gameFoot').replaceChildren(...foot);
+  win.classList.toggle('program', kind === 'program');
+  current = o;
+  area.replaceChildren(...body);
+  const task = el('button', 'task', o.name);
+  task.type = 'button';
+  task.addEventListener('click', () => o.focus());
+  tasks.replaceChildren(task);
+  win.hidden = false;
+}
+
+/** Ends what's open: its own clean-up, then the window. */
+function closing(stop: () => void): () => void {
+  return () => {
+    stop();
+    closeKeys(false);
+    current = undefined;
+    area.replaceChildren(); // a game's frame goes, and the game with it
+    tasks.replaceChildren();
+    win.hidden = true;
+    busy(false);
+    closeCurrent = () => {};
+  };
+}
+
+/** Opens one of our programs: no frame, no cover, nothing to load. */
+function openProgram(program: Program): void {
+  closeCurrent();
+  const app = program.start();
+  const o: Open = { ...program, focus: app.focus, gain: () => {} };
+  showWindow(o, program.title, [`${program.name} · Rewind 95`], [app.node], 'program');
+  closeCurrent = closing(app.stop);
+  app.focus();
+}
+
 function open(game: Game): void {
   closeCurrent();
-  byId('gameTitle').textContent = `${game.name} - MS-DOS Prompt`;
-  byId('gameFoot').replaceChildren(`${game.name} · ${game.year} · `, archiveLink(game, 'Runs on archive.org'));
 
   // A frame of our own (same origin), so the emulator is ours to drive and closing it ends the game
   const frame = el('iframe');
@@ -86,40 +141,38 @@ function open(game: Game): void {
   const cover = coverOver(game);
   let running: Running | undefined;
   frame.addEventListener('load', () => {
-    running = runIn(frame, game.id, {
-      progress: cover.progress,
-      running: () => {
-        busy(false);
-        cover.ready();
+    running = runIn(
+      frame,
+      game.id,
+      {
+        progress: cover.progress,
+        running: () => {
+          busy(false);
+          cover.ready();
+        },
+        failed: (why) => {
+          busy(false);
+          cover.failed(why);
+        },
       },
-      failed: (why) => {
-        busy(false);
-        cover.failed(why);
-      },
-    });
+      gainOf(sound()),
+    );
   });
   cover.onStart = () => running?.wake();
-  current = { game, focus: () => running?.focus() };
-  area.replaceChildren(frame, cover.node);
-
-  const task = el('button', 'task', game.name);
-  task.type = 'button';
-  task.addEventListener('click', () => frame.contentWindow?.focus());
-  tasks.replaceChildren(task);
-
-  win.hidden = false;
+  const o: Open = {
+    name: game.name,
+    keys: game.keys,
+    keysFrom: game.keysFrom,
+    focus: () => (running ? running.focus() : frame.contentWindow?.focus()),
+    gain: (g) => running?.gain(g),
+  };
+  const foot = [`${game.name} · ${game.year} · `, archiveLink(game, 'Runs on archive.org')];
+  showWindow(o, `${game.name} - MS-DOS Prompt`, foot, [frame, cover.node], 'game');
   busy(true);
-  closeCurrent = () => {
+  closeCurrent = closing(() => {
     cover.stop();
     running?.stop();
-    closeKeys(false);
-    current = undefined;
-    area.replaceChildren(); // the frame goes, and the game with it
-    tasks.replaceChildren();
-    win.hidden = true;
-    busy(false);
-    closeCurrent = () => {};
-  };
+  });
 }
 
 byId('gameClose').addEventListener('click', () => closeCurrent());
@@ -178,12 +231,14 @@ document.addEventListener('fullscreenchange', () => {
   // a running game keeps the keyboard
   current?.focus();
 });
-// F for full screen on the desktop (in a game the keys are the game's); Escape leaves the window-filling kind
+// F for full screen and M to mute on the desktop (in a game the keys are the game's); Escape leaves the window-filling
+// kind
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target instanceof Element && e.target.closest('input, textarea, .dialog, .start-menu')) return;
   if (e.key === 'Escape' && glass.classList.contains('fill')) fill(false);
   else if ((e.key === 'f' || e.key === 'F') && win.hidden) toggleFull();
+  else if ((e.key === 'm' || e.key === 'M') && win.hidden) byId('muteButton').click();
 });
 
 // ----- the Keys box: the open game's controls, from its title bar's ? -----
@@ -192,16 +247,16 @@ const keysBox = byId('keysBox');
 
 function openKeys(): void {
   if (!current) return;
-  const { game } = current;
-  byId('keysTitle').textContent = `Keys - ${game.name}`;
+  const shown = current;
+  byId('keysTitle').textContent = `Keys - ${shown.name}`;
   byId('keysTable').replaceChildren(
-    ...game.keys.map(([key = '', what = '']) => {
+    ...shown.keys.map(([key = '', what = '']) => {
       const tr = el('tr');
       tr.append(el('th', '', key), el('td', '', what));
       return tr;
     }),
   );
-  byId('keysFrom').textContent = `From ${game.keysFrom}.`;
+  byId('keysFrom').textContent = `From ${shown.keysFrom}.`;
   keysBox.hidden = false;
   byId('keysOk').focus();
 }
@@ -331,7 +386,7 @@ function tick(): void {
 tick();
 setInterval(tick, 5000);
 
-// ----- the Start menu: the games, then Shut Down -----
+// ----- the Start menu: our programs, the games, then Shut Down -----
 
 const startButton = byId('startButton');
 const startMenu = byId('startMenu');
@@ -360,6 +415,12 @@ function glyph(text: string): HTMLElement {
 const sep = el('li', 'sep');
 sep.setAttribute('role', 'separator');
 byId('startItems').append(
+  ...PROGRAMS.map((program) => {
+    const img = el('img');
+    img.src = program.icon;
+    img.alt = '';
+    return startItem(program.name, img, () => openProgram(program));
+  }),
   ...GAMES.map((game) => {
     const img = el('img');
     img.src = iconUrl(game);
