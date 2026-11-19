@@ -17,6 +17,8 @@ import { Screen } from './screen';
 import { PlayerSize } from './size';
 import { onSwipe } from './swipe';
 import { Volume } from './volume';
+import { Watching, postBeat, tabViewer } from './watching';
+import { watchingLabel } from '../lib/watching';
 
 const screen = new Screen();
 const player = new Player(screen);
@@ -37,6 +39,15 @@ let switching = 0;
 let previous: ChannelNumber | null = null;
 
 const guide = new MiniGuide(schedules, () => channel);
+const watching = new Watching({
+  send: postBeat,
+  setTimer: (fn, ms) => setTimeout(fn, ms),
+  clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  viewer: tabViewer(),
+  preset: presetId,
+});
+watching.onCount = (n) => (byId('watching').textContent = watchingLabel(n));
+document.addEventListener('visibilitychange', () => watching.setVisible(document.visibilityState === 'visible'));
 
 // ---------- wiring ----------
 
@@ -74,6 +85,7 @@ function tuneIn(): void {
   screen.powerOn();
   player.tune();
   keepScreenAwake();
+  watching.setOn(true);
 }
 
 // ---------- channels ----------
@@ -84,6 +96,7 @@ function setChannel(n: ChannelNumber): void {
   if (n !== channel) previous = channel;
   channel = n;
   settings.save('channel', n);
+  watching.setChannel(n);
   if (player.tunedIn) {
     player.setSchedule(null); // straight to snow while the schedule loads, like a real set retuning
     screen.zap();

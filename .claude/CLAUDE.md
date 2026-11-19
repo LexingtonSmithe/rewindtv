@@ -207,6 +207,12 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   Bergerac · Rewind TV"); the Media Session puts the programme and channel in the system's media controls, where next
   and previous track change channel and pause/play mute and unmute (live TV can't pause); and a screen Wake Lock keeps a
   phone awake, taken again whenever the tab comes back into view. Each does nothing where a browser lacks it.
+- **Who's watching** (`tv/watching.ts`, `lib/watching.ts`, `functions/api/watching.ts`, 19 Nov 2026): while tuned in
+  and in view, the TV beats `POST /api/watching` once settled on a channel (`SETTLE`, 3s) and every `BEAT_EVERY` (60s);
+  the answer is how many are watching each channel of that preset, and P301's bar shows this channel's ("JUST YOU",
+  "12 WATCHING"; nothing when unknown). D1 table `watching` (`web/watching-schema.sql`, in `rewind-reports`): a row is
+  hashes only (salted daily IP hash, and it with the tab's random session id), counted for `COUNTS_FOR` (150s),
+  cleared after 10 minutes; at most 5 viewers an address. A hidden tab stops beating. Each beat is one D1 write.
 - **Following favourites** (`tv/main.ts` `followFavourites`): if what's on isn't a favourite and a favourite begins on
   another channel, the TV changes to it; if what's on is a favourite, it stays. On load or a profile change it moves to
   a favourite on air now (`moveToOnAirFavourite`).
@@ -820,5 +826,7 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
 
 - The news pool is thin (about 29 editions), and there's none for CBBC (Newsround is held, with no copy found).
 - Short files are caught by `loudness` now (16 Nov 2026), but only as files are measured: the 32,134 measured
-  before keep no length. 1,769 files on live copies couldn't be read then (a short file fails that way: the sample
-  is past its end); measuring those again would find the short ones (a correction, waiting for the owner).
+  before keep no length. Files `loudness` couldn't open (no level **and** no length: ffmpeg prints a file's length
+  whenever it opens it, so these are archive.org out of reach, timeouts or files gone, not short files) are never
+  tried again on their own: `data-reports loudness-unreadable` lists those on live copies, one `identifier/file` a
+  line, and `loudness --files LIST` measures exactly those again (owner's go-ahead, 19 Nov 2026: 2,947 files).
