@@ -1487,3 +1487,129 @@
   gap: 4px;
   margin-left: auto;
 }
+
+/* ----- the Flash folder (pc/flash.ts) and a Flash item's cover (pc/flashCover.ts) ----- */
+
+/* Most Flash is played with the mouse: no keyboard note */
+.window.flash .phone-note {
+  display: none;
+}
+/* The folder: a white pane of icons, as Windows showed a folder */
+.folder-app {
+  padding: 0;
+}
+.folder {
+  flex: 1;
+  min-height: 0;
+  list-style: none;
+  margin: 0;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 84px);
+  grid-auto-rows: 84px;
+  gap: 4px 6px;
+  align-content: start;
+  overflow-y: auto;
+  background: #fff;
+  box-shadow:
+    inset 1px 1px var(--w95-shade),
+    inset -1px -1px var(--w95-light);
+}
+.folder .icon {
+  color: var(--w95-dark);
+}
+.folder .icon .label {
+  text-shadow: none;
+}
+.folder .icon.selected .label {
+  color: #fff;
+}
+.folder .icon:focus-visible {
+  border-color: var(--w95-dark);
+}
+/* The plug-in box: grey, the name, a loading bar, then CLICK TO PLAY and the keys */
+.plug {
+  position: absolute;
+  inset: 2px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: #000;
+  transition: opacity 0.3s;
+}
+.plug:focus {
+  outline: none;
+}
+.plug.ready {
+  cursor: pointer;
+}
+.plug.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+.plug-box {
+  width: min(320px, 90%);
+  padding: 14px 16px;
+  background: var(--w95-face);
+  text-align: center;
+  box-shadow:
+    inset -1px -1px var(--w95-dark),
+    inset 1px 1px #dfdfdf,
+    inset -2px -2px var(--w95-shade),
+    inset 2px 2px var(--w95-light);
+}
+.plug-name {
+  margin: 0;
+  font-weight: 700;
+  font-size: 15px;
+}
+.plug-what {
+  margin: 2px 0 10px;
+  font-size: 12px;
+}
+.plug-bar {
+  height: 16px;
+  padding: 2px;
+  background: #fff;
+  box-shadow:
+    inset 1px 1px var(--w95-shade),
+    inset -1px -1px var(--w95-light);
+}
+.plug-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  /* Windows' blocks of navy */
+  background: repeating-linear-gradient(to right, var(--w95-navy) 0 9px, transparent 9px 11px);
+  transition: width 0.25s;
+}
+.plug-says {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.plug-says a {
+  color: var(--w95-navy);
+}
+.plug-play {
+  font-weight: 700;
+  font-size: 14px;
+  animation: dos-blink 1s steps(1) infinite;
+}
+.plug-keys {
+  margin: 10px auto 0;
+  font-size: 12px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.plug-keys th {
+  padding: 1px 10px 1px 0;
+  white-space: nowrap;
+}
+.plug-keys td {
+  padding: 1px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plug-play {
+    animation: none !important;
+  }
+}

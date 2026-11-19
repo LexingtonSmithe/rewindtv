@@ -1,5 +1,5 @@
 // Rewind PC (pc-tab): a beige monitor on a desktop case, booting (boot.ts) into a Windows 95 desktop of our own programs
-// (programs.ts: Minefield and Doodle) and MS-DOS games. Opening a game runs archive.org's emulator in a window of ours
+// (programs.ts: Minefield and Doodle), a Flash folder (flash.ts) and MS-DOS games. Opening a game runs archive.org's emulator in a window of ours
 // (emulator.ts), behind a DOS screen until the game is going (cover.ts). One window at a time.
 import '../styles/base.css';
 import '../styles/pc.css';
@@ -8,6 +8,8 @@ import { BOOT_END, bootScreen, bootsOnLoad } from './boot';
 import { SLOW_NOTE, bootLines, dosProgress, keyLines, startLine } from './cover';
 import { type Running, frameDoc, runIn } from './emulator';
 import { GAMES, type Game, detailsUrl, iconUrl } from './games';
+import { FLASH, FOLDER_ICON, type Flash } from './flash';
+import { type Cover, flashCover } from './flashCover';
 import { PROGRAMS, type Program } from './programs';
 import { gainOf } from './sound';
 import { speakers } from './speakers';
@@ -68,11 +70,13 @@ function desktopIcon(name: string, title: string, src: string, opens: () => void
 
 desktop.append(
   ...PROGRAMS.map((p) => desktopIcon(p.name, p.name, p.icon, () => openProgram(p))),
+  desktopIcon('Flash', 'Flash: cartoons, toys and games', FOLDER_ICON, () => openFolder()),
   ...GAMES.map((g) => desktopIcon(g.name, `${g.name} (${g.year})`, iconUrl(g), () => open(g))),
 );
 
 function select(icon: HTMLElement): void {
-  desktop.querySelectorAll('.icon.selected').forEach((i) => i.classList.remove('selected'));
+  const where = icon.closest('ul') ?? desktop;
+  where.querySelectorAll('.icon.selected').forEach((i) => i.classList.remove('selected'));
   icon.classList.add('selected');
   icon.focus();
 }
@@ -84,7 +88,7 @@ desktop.addEventListener('click', (e) => {
 
 // ----- the game window -----
 
-function archiveLink(game: Game, text: string): HTMLAnchorElement {
+function archiveLink(game: { id: string }, text: string): HTMLAnchorElement {
   const a = el('a', '', text);
   a.href = detailsUrl(game);
   a.target = '_blank';
@@ -93,10 +97,17 @@ function archiveLink(game: Game, text: string): HTMLAnchorElement {
 }
 
 /** Shows the window for what's opening: its title, foot and taskbar button; `close` ends it. */
-function showWindow(o: Open, title: string, foot: (string | Node)[], body: Node[], kind: 'game' | 'program'): void {
+function showWindow(
+  o: Open,
+  title: string,
+  foot: (string | Node)[],
+  body: Node[],
+  kind: 'game' | 'flash' | 'program',
+): void {
   byId('gameTitle').textContent = title;
   byId('gameFoot').replaceChildren(...foot);
   win.classList.toggle('program', kind === 'program');
+  win.classList.toggle('flash', kind === 'flash');
   current = o;
   area.replaceChildren(...body);
   const task = el('button', 'task', o.name);
@@ -130,15 +141,59 @@ function openProgram(program: Program): void {
   app.focus();
 }
 
+/** Something archive.org's loader runs: a DOS game or a Flash item. */
+interface Runnable {
+  id: string;
+  name: string;
+  year: number;
+  keys: string[][];
+  keysFrom: string;
+}
+
+/** Opens the Flash folder: a window of the Flash items' icons, each opening as a game does. */
+function openFolder(): void {
+  closeCurrent();
+  const list = el('ul', 'folder');
+  list.setAttribute('aria-label', 'Flash');
+  list.append(...FLASH.map((f) => desktopIcon(f.name, `${f.name} (${f.year})`, iconUrl(f), () => openFlash(f))));
+  list.addEventListener('click', (e) => {
+    if (e.target === list) list.querySelectorAll('.icon.selected').forEach((i) => i.classList.remove('selected'));
+  });
+  const node = el('div', 'app folder-app');
+  node.append(list);
+  const o: Open = {
+    name: 'Flash',
+    keys: [
+      ['Tab', 'Move between the icons'],
+      ['Enter', 'Open one'],
+    ],
+    keysFrom: 'Rewind 95',
+    focus: () => list.querySelector<HTMLElement>('.icon')?.focus(),
+    gain: () => {},
+  };
+  showWindow(o, 'Flash', [`${FLASH.length} object(s) · from archive.org`], [node], 'program');
+  closeCurrent = closing(() => {});
+  o.focus();
+}
+
 function open(game: Game): void {
+  runItem(game, `${game.name} - MS-DOS Prompt`, 'game', coverOver(game));
+}
+
+function openFlash(item: Flash): void {
+  const cover = flashCover(item, (text) => archiveLink(item, text));
+  runItem(item, `${item.name} - Flash`, 'flash', cover);
+}
+
+/** Opens an item in archive.org's loader, behind its cover till it's going. */
+function runItem(game: Runnable, title: string, kind: 'game' | 'flash', cover: Cover): void {
   closeCurrent();
 
   // A frame of our own (same origin), so the emulator is ours to drive and closing it ends the game
   const frame = el('iframe');
   frame.title = `${game.name}, on archive.org's emulator`;
   frame.allow = 'autoplay; fullscreen';
-  frame.srcdoc = frameDoc();
-  const cover = coverOver(game);
+  frame.srcdoc = frameDoc(kind === 'game' ? 'sharp' : 'smooth');
   let running: Running | undefined;
   frame.addEventListener('load', () => {
     running = runIn(
@@ -167,7 +222,7 @@ function open(game: Game): void {
     gain: (g) => running?.gain(g),
   };
   const foot = [`${game.name} · ${game.year} · `, archiveLink(game, 'Runs on archive.org')];
-  showWindow(o, `${game.name} - MS-DOS Prompt`, foot, [frame, cover.node], 'game');
+  showWindow(o, title, foot, [frame, cover.node], kind);
   busy(true);
   closeCurrent = closing(() => {
     cover.stop();
@@ -277,15 +332,6 @@ keysBox.addEventListener('keydown', (e) => {
 
 // ----- the DOS cover (R4a) -----
 
-interface Cover {
-  node: HTMLElement;
-  progress: (lines: string[]) => void;
-  ready: () => void;
-  failed: (why: string) => void;
-  onStart: () => void;
-  stop: () => void;
-}
-
 function coverOver(game: Game): Cover {
   const node = el('div', 'dos');
   const text = el('pre', 'dos-text');
@@ -386,7 +432,7 @@ function tick(): void {
 tick();
 setInterval(tick, 5000);
 
-// ----- the Start menu: our programs, the games, then Shut Down -----
+// ----- the Start menu: our programs, the Flash folder, the games, then Shut Down -----
 
 const startButton = byId('startButton');
 const startMenu = byId('startMenu');
@@ -421,6 +467,12 @@ byId('startItems').append(
     img.alt = '';
     return startItem(program.name, img, () => openProgram(program));
   }),
+  (() => {
+    const img = el('img');
+    img.src = FOLDER_ICON;
+    img.alt = '';
+    return startItem('Flash', img, openFolder);
+  })(),
   ...GAMES.map((game) => {
     const img = el('img');
     img.src = iconUrl(game);

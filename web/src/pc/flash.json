@@ -1,0 +1,92 @@
+[
+  {
+    "id": "flash_badger",
+    "name": "Badgers",
+    "year": 2003,
+    "kind": "cartoon",
+    "size": 444807,
+    "keys": [["Mouse", "Nothing to do: watch"]],
+    "keysFrom": "the cartoon itself"
+  },
+  {
+    "id": "peanut-butter-jelly-time",
+    "name": "Peanut Butter Jelly Time",
+    "year": 2000,
+    "kind": "cartoon",
+    "size": 800863,
+    "keys": [["Mouse", "Nothing to do: watch"]],
+    "keysFrom": "the cartoon itself"
+  },
+  {
+    "id": "irrational-exuberance-yatta",
+    "name": "Yatta",
+    "year": 2001,
+    "kind": "cartoon",
+    "size": 1723621,
+    "keys": [["Mouse", "Nothing to do: watch"]],
+    "keysFrom": "the cartoon itself"
+  },
+  {
+    "id": "jc3flies",
+    "name": "3 Drunk Flies",
+    "year": 1999,
+    "kind": "cartoon",
+    "size": 553933,
+    "keys": [["Mouse", "Click the buttons as they come"]],
+    "keysFrom": "the cartoon itself"
+  },
+  {
+    "id": "jcfrogblender",
+    "name": "Frog in a Blender",
+    "year": 1999,
+    "kind": "toy",
+    "size": 523586,
+    "keys": [["Mouse", "Press the blender's buttons"]],
+    "keysFrom": "the toy itself"
+  },
+  {
+    "id": "jcgerbil",
+    "name": "Micro-Gerbil",
+    "year": 1999,
+    "kind": "toy",
+    "size": 578787,
+    "keys": [["Mouse", "Press the microwave's buttons"]],
+    "keysFrom": "the toy itself"
+  },
+  {
+    "id": "59593-alien-booya",
+    "name": "Alien Hominid",
+    "year": 2002,
+    "kind": "game",
+    "size": 2037879,
+    "keys": [
+      ["Arrows", "Run and aim"],
+      ["A", "Shoot"],
+      ["S", "Jump"],
+      ["Down + S", "Freak attack, jumping over an enemy"]
+    ],
+    "keysFrom": "its Newgrounds description"
+  },
+  {
+    "id": "25718-xiaoxiao-4",
+    "name": "Xiao Xiao No. 4",
+    "year": 2001,
+    "kind": "game",
+    "size": 2023776,
+    "keys": [["Mouse", "Aim and shoot"]],
+    "keysFrom": "its standard controls (a shooter by mouse)"
+  },
+  {
+    "id": "stick-rpg-complete",
+    "name": "Stick RPG",
+    "year": 2003,
+    "kind": "game",
+    "size": 1233598,
+    "keys": [
+      ["Arrows", "Walk"],
+      ["C", "Get in or out of the car"],
+      ["Mouse", "Menus and choices"]
+    ],
+    "keysFrom": "the game's own text (C), else its standard keys"
+  }
+]

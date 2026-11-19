@@ -100,7 +100,7 @@ describe('the gain between a game and the speakers', () => {
 
   it('puts one gain per context between the game and the speakers, at the level set', () => {
     const r = realm();
-    const set = gainRoute(r, 0.25);
+    const { set } = gainRoute(r, 0.25);
     const NodeClass = r.AudioNode as unknown as new () => Node;
     const ctx = new Context();
     const source = new NodeClass();
@@ -117,6 +117,17 @@ describe('the gain between a game and the speakers', () => {
     expect(gain?.gain.value).toBe(0);
   });
 
+  it("lets out a context the browser held back, once it's been seen", () => {
+    const r = realm();
+    const route = gainRoute(r, 1);
+    const ctx = new Context();
+    let resumed = 0;
+    Object.assign(ctx, { state: 'suspended', resume: () => Promise.resolve(void resumed++) });
+    new (r.AudioNode as unknown as new () => Node)().connect(ctx.destination);
+    route.resume();
+    expect(resumed).toBe(1);
+  });
+
   it('leaves any other connection alone', () => {
     const r = realm();
     gainRoute(r, 1);
@@ -129,7 +140,7 @@ describe('the gain between a game and the speakers', () => {
 
   it('takes a level set before anything is connected', () => {
     const r = realm();
-    const set = gainRoute(r, 1);
+    const { set } = gainRoute(r, 1);
     set(0.5);
     const ctx = new Context();
     new (r.AudioNode as unknown as new () => Node)().connect(ctx.destination);

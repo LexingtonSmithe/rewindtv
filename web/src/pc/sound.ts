@@ -105,15 +105,24 @@ export interface AudioRealm {
 
 interface GainMaker {
   createGain(): GainLike;
+  state?: string;
+  resume?: () => Promise<void>;
 }
 
 interface GainLike {
   gain: { value: number };
 }
 
-/** Puts a gain of ours between everything in `realm` and its speakers; returns the setter for it. Call it before
- * anything is connected (before the game starts). */
-export function gainRoute(realm: AudioRealm, initial: number): (gain: number) => void {
+/** The route: `set` the gain; `resume` every context it has seen that a browser held back (they're let out at the
+ * viewer's key or click). */
+export interface Route {
+  set: (gain: number) => void;
+  resume: () => void;
+}
+
+/** Puts a gain of ours between everything in `realm` and its speakers. Call it before anything is connected (before
+ * the game starts). */
+export function gainRoute(realm: AudioRealm, initial: number): Route {
   const proto = realm.AudioNode.prototype;
   const original = proto.connect;
   const gains = new Map<GainMaker, GainLike>();
@@ -132,8 +141,13 @@ export function gainRoute(realm: AudioRealm, initial: number): (gain: number) =>
     return original.call(this, gain, ...rest);
   };
 
-  return (g) => {
-    level = g;
-    for (const gain of gains.values()) gain.gain.value = g;
+  return {
+    set: (g) => {
+      level = g;
+      for (const gain of gains.values()) gain.gain.value = g;
+    },
+    resume: () => {
+      for (const ctx of gains.keys()) if (ctx.state === 'suspended') void ctx.resume?.();
+    },
   };
 }
