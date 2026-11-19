@@ -818,13 +818,7 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
   148 shows have uploads that couldn't be put to episodes (Live & Kicking's "Live & Kicking: 00"), so their
   completeness is a guess.
 
-- Daytime favourites missing from the popular-programme list (`wikipedia_entries`): request them. Changing Rooms,
-  Ground Force and Newsround are held (requested) but no copy was found; Countdown, Countryfile, Flog It!, Animal
-  Hospital and Going for a Song aren't held yet (16 Nov 2026).
 - The news pool is thin (about 29 editions), and there's none for CBBC (Newsround is held, with no copy found).
 - Short files are caught by `loudness` now (16 Nov 2026), but only as files are measured: the 32,134 measured
   before keep no length. 1,769 files on live copies couldn't be read then (a short file fails that way: the sample
   is past its end); measuring those again would find the short ones (a correction, waiting for the owner).
-- Win, Lose or Draw raised a media error in the browser (an early note). Not reproduced (16 Nov 2026): its 20 copies
-  are h.264 `.mp4`, each link-checked playable, archive.org serves them with byte ranges, and no viewer has
-  reported one. Drop this once it's seen playing.
