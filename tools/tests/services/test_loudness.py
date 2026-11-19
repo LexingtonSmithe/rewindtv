@@ -144,3 +144,55 @@ def test_a_file_marked_short_is_no_usable_copy(f2):
     assert usable() == 1
     levels.save_level(("rw", "s01e06.mp4"), -24.0, False, "1", 28.8, "short: measured 29s of 1740s listed")
     assert usable() == 0
+
+
+def test_unreadable_on_live_copies_is_the_files_with_no_level_and_no_length_a_live_copy_plays(f2):
+    from rewind.store import copies
+    f2.show("tvmaze:1", "Red Dwarf", episodes=[(1, n) for n in range(1, 6)])
+    for name in ("gone.mp4", "silent.mp4", "fine.mp4", "wrong.mp4", "loose.mp4"):
+        f2.file("rd", name, duration=1800.0)
+    for n, name in enumerate(("gone.mp4", "silent.mp4", "fine.mp4"), 1):
+        f2.place("tvmaze:1", ("rd", name), 1, n)
+    copies.mark_wrong(f2.place("tvmaze:1", ("rd", "wrong.mp4"), 1, 4), "not it")
+    levels.save_level(("rd", "gone.mp4"), None, False, "1")              # couldn't open it: no level, no length
+    levels.save_level(("rd", "silent.mp4"), None, False, "1", 1790.0)    # opened (a length), but silent
+    levels.save_level(("rd", "fine.mp4"), -22.0, False, "1", 1790.0)
+    levels.save_level(("rd", "wrong.mp4"), None, False, "1")             # its only copy is marked wrong
+    levels.save_level(("rd", "loose.mp4"), None, False, "1")             # on no copy
+    assert levels.unreadable_on_live_copies() == [("rd", "gone.mp4")]
+
+
+def test_files_measures_exactly_the_listed_files_again(f2, monkeypatch, tmp_path):
+    f2.file("rd", "a.mp4", duration=1800.0)
+    f2.file("rd", "sub/b.mp4", duration=1800.0)
+    f2.file("other", "c.mp4", duration=1800.0)
+    levels.save_level(("rd", "a.mp4"), None, False, "1")   # measured and unreadable: loudness_check already true
+    monkeypatch.setattr(loudness, "SCHEDULES", type("P", (), {"glob": lambda self, pattern: []})())
+    path = tmp_path / "files.txt"
+    path.write_text("# a comment\nrd/a.mp4\n\nrd/sub/b.mp4\nrd/a.mp4\nnowhere/x.mp4\n", encoding="utf-8")
+    asked = []
+    measured, unreadable = loudness.run(files_path=path, measure=lambda t: asked.append(t["file"]) or (-20.0, 1790.0))
+    assert sorted(asked) == ["a.mp4", "sub/b.mp4"] and measured == 2 and unreadable == 0
+    assert levels.levels()[("rd", "a.mp4")] == (-20.0, False)
+    from rewind.store import archive
+    assert archive.file("other", "c.mp4")["loudness_check"] is False   # not on the list: left alone
+
+
+def test_a_files_line_without_a_file_name_is_refused(tmp_path):
+    import pytest
+    path = tmp_path / "files.txt"
+    path.write_text("just-an-identifier\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        loudness.read_files(path)
+
+
+def test_data_reports_loudness_unreadable_writes_a_file_list(f2):
+    from rewind.services import data_reports
+    f2.show("tvmaze:1", "Red Dwarf")
+    f2.file("rd", "gone.mp4", duration=1800.0)
+    f2.place("tvmaze:1", ("rd", "gone.mp4"), 1, 1)
+    levels.save_level(("rd", "gone.mp4"), None, False, "1")
+    md, txt = data_reports.run("loudness-unreadable")
+    lines = [line for line in txt.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+    assert lines == ["rd/gone.mp4"] and "loudness --files" in txt.read_text(encoding="utf-8")
+    assert loudness.read_files(txt) == [("rd", "gone.mp4")]

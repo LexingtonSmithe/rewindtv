@@ -25,6 +25,9 @@ beside it (reports/user_reports/<name>.txt, the request-list format) so the answ
                                   for every field and an empty list.
     data-reports cast-missing     the shows and films the games may use (teletext-games R5.2) with a TMDB id whose
                                   cast hasn't been looked up; the list is them (feed it to `cast`)
+    data-reports loudness-unreadable
+                                  the files on live copies `loudness` measured with neither a level nor a length; the
+                                  list is them, one identifier/file a line (feed it to `loudness --files`)
 
 A new question is added as its own entry here, not as an option on another. Every question takes the command's options
 (`ask(md, **options)`) and reads the ones it needs.
@@ -115,6 +118,22 @@ def _cast_missing(out, **options):
     return [f"{t['name']} [{'FILM' if t['kind'] == 'film' else 'TV'}]" for t in wanted]
 
 
+def _loudness_unreadable(out, **options):
+    """The files a live copy plays that `loudness` measured with neither a level nor a length (ffmpeg couldn't open
+    them), as identifier/file lines for `loudness --files`, which measures exactly those again."""
+    from ..store import loudness
+    found = loudness.unreadable_on_live_copies()
+    lines = ["# Files loudness couldn't read", "",
+             f"{len(found)} files on live copies were measured with neither a level nor a length: ffmpeg couldn't "
+             "open them (archive.org out of reach, a timeout, a file gone). They play at the default volume. "
+             "`loudness` doesn't try them again on its own: feed the list to `loudness --files`.", ""]
+    lines += [f"- {i}/{f}" for i, f in found]
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return [f"{i}/{f}" for i, f in found]
+
+
+FILES_HEADER = "# Re-feedable list (one identifier/file per line, for `loudness --files`). Written with {md}.\n"
+
 QUESTIONS = {
     "matches": (_matches, "how each title was matched to TVmaze and TMDB, and its copies placed"),
     "tags": (_tags, "each title's labels, and the ones the rules are least sure of"),
@@ -125,7 +144,11 @@ QUESTIONS = {
                                           "(--field says which)"),
     "cast-missing": (_cast_missing, "the shows and films the games may use whose cast hasn't been looked up "
                                     "(feed it to `cast`)"),
+    "loudness-unreadable": (_loudness_unreadable, "the files on live copies loudness couldn't read (feed it to "
+                                                  "`loudness --files`)"),
 }
+# Questions whose list is of files (identifier/file lines), not titles
+FILE_LISTS = {"loudness-unreadable"}
 
 
 def questions():
@@ -147,6 +170,8 @@ def run(name=None, **options):
     md.parent.mkdir(parents=True, exist_ok=True)
     names = ask(md, **options)
     txt = USER_REPORTS / f"{name}.txt"
-    txt.write_text(LIST_HEADER.format(md=md.name) + "".join(f"{n}\n" for n in names), encoding="utf-8")
-    print(f"Report -> {md}\nList ({len(names)} titles) -> {txt}", file=sys.stderr)
+    files = name in FILE_LISTS
+    header = FILES_HEADER if files else LIST_HEADER
+    txt.write_text(header.format(md=md.name) + "".join(f"{n}\n" for n in names), encoding="utf-8")
+    print(f"Report -> {md}\nList ({len(names)} {'files' if files else 'titles'}) -> {txt}", file=sys.stderr)
     return [md, txt]

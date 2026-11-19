@@ -58,11 +58,27 @@ def airing_order(now=None):
     return out
 
 
-def run(list_path=None, measure=None):
+def read_files(path):
+    """The files on a list of "identifier/file name" lines (blank lines and # comments skipped), each once, as
+    (identifier, file_name): an identifier has no slash, a file name may."""
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            identifier, _, file_name = line.partition("/")
+            if not file_name:
+                raise ValueError(f"Not an identifier/file line: {line!r}")
+            out.append((identifier, file_name))
+    return list(dict.fromkeys(out))
+
+
+def run(list_path=None, measure=None, files_path=None):
     """Measure the files that need it (of the list's titles, when given), saving each level and the file's length as
-    they arrive. A file far shorter than its listing is marked broken as it's saved (`short_by`), so nothing schedules
-    it. `measure` takes {id, file, duration} and gives (LUFS or None, seconds or None), or just LUFS: ffmpeg's, unless
-    a test gives another. Returns how many files were measured and how many of those couldn't be read."""
+    they arrive. With `files_path` (a list of "identifier/file" lines, as `data-reports loudness-unreadable` writes),
+    exactly those files are measured, whether measured before or not: the owner's confirmed re-measure. A file far
+    shorter than its listing is marked broken as it's saved (`short_by`), so nothing schedules it. `measure` takes
+    {id, file, duration} and gives (LUFS or None, seconds or None), or just LUFS: ffmpeg's, unless a test gives
+    another. Returns how many files were measured and how many of those couldn't be read."""
     if measure is None:
         if not shutil.which("ffmpeg"):
             sys.exit("loudness needs ffmpeg on the PATH (nothing was changed)")
@@ -73,9 +89,18 @@ def run(list_path=None, measure=None):
         if missing:
             say(f"Not in the catalogue, skipped ({len(missing)}): " + ", ".join(missing))
         only = sorted({c["file_key"] for held in copies.of_titles(keys).values() for c in held})
+    listed = None
+    if files_path is not None:
+        wanted = read_files(files_path)
+        found = archive.files(wanted)
+        unknown = [f"{i}/{f}" for i, f in wanted if (i, f) not in found]
+        if unknown:
+            say(f"Not in the catalogue, skipped ({len(unknown)}): " + ", ".join(unknown[:20])
+                + (" …" if len(unknown) > 20 else ""))
+        listed = list(found.values())
     with writing("loudness"):
         rank = {k: i for i, k in enumerate(airing_order())}
-        files = sorted(archive.files_needing_loudness(only),
+        files = sorted(listed if listed is not None else archive.files_needing_loudness(only),
                        key=lambda f: (rank.get(f"{f['identifier']}/{f['file_name']}", len(rank)),
                                       f["identifier"], f["file_name"]))
         say(f"{len(files)} files to measure, {AT_ONCE} at a time")

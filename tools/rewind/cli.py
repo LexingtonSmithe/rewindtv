@@ -37,7 +37,11 @@ def main(argv=None):
     lc.add_argument("list", type=Path, nargs="?", help="a flat list of names: only their titles' copies")
     ld = sub.add_parser("loudness", help="measure the loudness of files not yet measured, for levelling the volume "
                                          "(needs ffmpeg; run by hand)")
-    ld.add_argument("list", type=Path, nargs="?", help="a flat list of names: only their titles' copies")
+    ld_only = ld.add_mutually_exclusive_group()
+    ld_only.add_argument("list", type=Path, nargs="?", help="a flat list of names: only their titles' copies")
+    ld_only.add_argument("--files", type=Path, metavar="LIST",
+                         help="a list of identifier/file lines: exactly those files, measured again if measured "
+                              "before (see data-reports loudness-unreadable)")
     sub.add_parser("viewer-reports", help="pull viewers' reports from the site and keep them (review and resolve "
                                           "them on the back office's Reports page)")
     sub.add_parser("site", help="write the catalogue page's data (web/public/catalogue.json and titles/)")
@@ -162,7 +166,8 @@ def run_command(args):
         link_check.run(path_arg(args.list) if args.list else None)
     elif args.cmd == "loudness":
         from .services import loudness
-        loudness.run(path_arg(args.list) if args.list else None)
+        loudness.run(path_arg(args.list) if args.list else None,
+                     files_path=path_arg(args.files) if args.files else None)
     elif args.cmd == "viewer-reports":
         from .services import viewer_reports
         viewer_reports.pull_reports()

@@ -42,6 +42,19 @@ def save_level(file_key, lufs, estimated, method_version, seconds=None, short=No
             archive.mark_broken(file_key, None)
 
 
+def unreadable_on_live_copies():
+    """[(identifier, file_name)] of the files measured with neither a level nor a length (ffmpeg couldn't open them:
+    archive.org out of reach, a timeout, a file gone) that a live copy plays (not marked wrong, not displaced), in key
+    order. `loudness` never tries them again on its own; `loudness --files` takes them by list."""
+    rows = connection().execute(
+        "SELECT a.identifier, f.file_name FROM loudness l "
+        "JOIN media_files f ON f.id = l.media_file_id JOIN archive_items a ON a.id = f.item_id "
+        "WHERE l.lufs IS NULL AND l.file_seconds IS NULL AND l.estimated = 0 AND EXISTS ("
+        "SELECT 1 FROM copies c WHERE c.media_file_id = f.id AND c.replaced_by IS NULL AND c.wrong_reason IS NULL) "
+        "ORDER BY a.identifier, f.file_name")
+    return [(i, f) for i, f in rows]
+
+
 def levels_by_path(with_estimates=False, conn=None):
     """{"identifier/file": LUFS} (or (LUFS, estimated) `with_estimates`), as the schedule and the shop
     read them."""
