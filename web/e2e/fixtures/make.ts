@@ -830,7 +830,7 @@ function catalogue(): void {
   write(join(PUBLIC, 'catalogue.json'), { titles });
 }
 
-// ---------- Rewind Video: vhs/shelves.json, films.json and preroll.json ----------
+// ---------- rewind[VHS]: vhs/shelves.json, films.json and preroll.json ----------
 // Two weeks, either side of the tests' clock (Thursday 1 January 2026, 20:10): the week begun on Friday 26 December,
 // and the next from Friday 2 January. Nothing ever plays: archive.org answers 404.
 

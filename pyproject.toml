@@ -1,7 +1,7 @@
 [project]
-name = "rewind-tv-tools"
+name = "rewindbox-tools"
 version = "0.1.0"
-description = "Rewind TV's catalogue and schedule builder (tools/rewind, run as python -I tools/catalogue.py)"
+description = "rewind[box]'s catalogue and schedule builder (tools/rewind, run as python -I tools/catalogue.py)"
 requires-python = ">=3.10"
 
 [tool.ruff]

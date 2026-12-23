@@ -85,7 +85,7 @@ describe('dressing a page', () => {
   beforeEach(() => {
     document.documentElement.removeAttribute('data-season');
     document.body.innerHTML =
-      '<header><a class="logo"><span class="mosaic"></span>REWIND TV</a></header><div class="page"></div>';
+      '<header><a class="logo"><span class="mosaic"></span>rewind[tv]</a></header><div class="page"></div>';
   });
 
   it('has a prop and a wallpaper for every season, all our own constant drawings', () => {

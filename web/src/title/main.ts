@@ -110,7 +110,7 @@ function group(g: EpisodeGroup, yearly: boolean, key: string): HTMLDetailsElemen
 }
 
 function render(t: Title): void {
-  document.title = `${t.name} · Rewind TV Catalogue`;
+  document.title = `${t.name} · rewind[teletext]`;
   byId('svc').textContent = TYPE_NAMES[t.type];
   const root = byId('title');
   const key = nameKey(t.name);

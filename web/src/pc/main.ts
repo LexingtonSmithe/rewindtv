@@ -1,4 +1,4 @@
-// Rewind PC (pc-tab): a beige monitor on a desktop case, booting (boot.ts) into a Windows 95 desktop of our own programs
+// rewind[pc] (pc-tab): a beige monitor on a desktop case, booting (boot.ts) into a Windows 95 desktop of our own programs
 // (programs.ts: Minefield and Doodle), a Flash folder (flash.ts) and MS-DOS games. Opening a game runs archive.org's emulator in a window of ours
 // (emulator.ts), behind a DOS screen until the game is going (cover.ts). One window at a time.
 import '../styles/base.css';

@@ -1,4 +1,4 @@
-// Rewind Video (rewind-video spec): the shop's shelves and boxes, renting, the VCR's deck, Eject and Return, and
+// rewind[VHS] (rewind-video spec): the shop's shelves and boxes, renting, the VCR's deck, Eject and Return, and
 // Report Issue from the VCR. Against e2e/fixtures/public/vhs/ at Thursday 1 January 2026, 20:10: the week begun on
 // Friday 26 December. Nothing plays: archive.org answers 404, so every file on a tape fails.
 import { onLoop } from './support/clock';
@@ -7,14 +7,18 @@ import { expect, test } from './support/test';
 import { HOOK_FILM_AT, hookTape, rentals, shelf, withTapeOut } from './support/video';
 
 test.describe('the header', () => {
-  test('reads REWIND VIDEO on the shop and the VCR, and REWIND TV elsewhere', async ({ page }) => {
+  test('reads rewind[VHS] on the shop and the VCR, rewind[teletext] on the guide and rewind[tv] on the TV', async ({
+    page,
+  }) => {
     for (const path of ['/video.html', '/vhs.html']) {
       await page.goto(path);
-      await expect(page.locator('header .logo')).toHaveText('REWIND VIDEO');
+      await expect(page.locator('header .logo')).toHaveText('rewind[VHS]');
       await expect(page.locator('header .logo')).toHaveAttribute('href', 'video.html');
     }
     await page.goto('/guide.html');
-    await expect(page.locator('header .logo')).toHaveText('REWIND TV');
+    await expect(page.locator('header .logo')).toHaveText('rewind[teletext]');
+    await page.goto('/index.html');
+    await expect(page.locator('header .logo')).toHaveText('rewind[tv]');
   });
 });
 
@@ -121,7 +125,7 @@ test.describe('the VCR', () => {
   test('with no tape, says so and points to the shop', async ({ page }) => {
     await page.goto('/vhs.html');
     await expect(page.locator('#noTape')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Rent one from Rewind Video' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Rent one from rewind[VHS]' })).toBeVisible();
     await expect(page.locator('#deckButtons button')).toHaveCount(7);
     for (const b of await page.locator('#deckButtons button').all()) await expect(b).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Large', exact: true })).toBeEnabled(); // (with or without a tape)

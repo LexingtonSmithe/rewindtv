@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 USER_REPORTS = ROOT / "reports" / "user_reports"          # what the owner asked for (data-reports): never read back
 FUNCTION_REPORTS = ROOT / "reports" / "function_reports"  # what a service wrote after it acted
 SCHEDULES = ROOT / "web" / "public" / "schedules"   # a folder per profile: schedules/<id>/<id>_schedule_N.json etc.
-UA = {"User-Agent": "rewind-tv-pilot/0.1 (personal project)"}
+UA = {"User-Agent": "rewindbox/0.1 (personal project)"}
 
 
 def _default_database():
@@ -17,7 +17,7 @@ def _default_database():
         base = Path(os.environ["LOCALAPPDATA"])
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
-    return base / "rewind-tv" / "rewind.db"
+    return base / "rewindbox" / "rewind.db"
 
 
 class _Database:

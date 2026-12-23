@@ -1,4 +1,4 @@
-# Rewind TV: context for AI assistants
+# rewind[box]: context for AI assistants
 
 > [!CAUTION]
 > ## ⚠️ OVERRIDDEN BY KIRO — READ THESE FIRST ⚠️
@@ -32,7 +32,7 @@ Five always-on channels of 1990–2005 British TV, played from archive.org. Live
 4 = Channel 4, 5 = CBBC. Every viewer sees the same moment: playback position comes from the
 clock and a fixed EPOCH (2026-01-01 UTC), with no server.
 
-The code is in the **private personal** GitHub repo `LexingtonSmithe/rewindtv`. Never push it anywhere connected
+The code is in the **private personal** GitHub repo `LexingtonSmithe/rewindbox`. Never push it anywhere connected
 to the user's work accounts.
 
 ## Data flow
@@ -67,7 +67,7 @@ to the user's work accounts.
 and `titles(completeness=…)` (`store.titles.catalogue_titles`, measured from the copies here, in the library). These
 replaced `store/bridge.py` (retired 17 Nov 2026), proved byte-identical on a copy of the database.
 
-The database is `%LOCALAPPDATA%\rewind-tv\rewind.db` (or set `REWIND_DATABASE`). It runs in WAL mode with one
+The database is `%LOCALAPPDATA%\rewindbox\rewind.db` (or set `REWIND_DATABASE`). It runs in WAL mode with one
 connection per thread. It's not in git and can't be rebuilt quickly: `backup` copies it to OneDrive. One module in
 `store/` owns each table and is the only writer (the architecture doc's "who writes what"): uploads and files
 (`archive.py`: `archive_items` with the raw metadata, `media_files`, `adverts`), `copies.py` (each file placed on a
@@ -204,7 +204,7 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   schedule files; a new `schedule` run changes it and the page wipes that preset's favourites (`ensureFreshFavs`), as
   they key onto a loop that's gone.
 - **The TV on its device** (`tv/device.ts`, 17 Nov 2026): once tuned in, the tab's title says what's on ("▶ 3 ·
-  Bergerac · Rewind TV"); the Media Session puts the programme and channel in the system's media controls, where next
+  Bergerac · rewind[tv]"); the Media Session puts the programme and channel in the system's media controls, where next
   and previous track change channel and pause/play mute and unmute (live TV can't pause); and a screen Wake Lock keeps a
   phone awake, taken again whenever the tab comes back into view. Each does nothing where a browser lacks it.
 - **Who's watching** (`tv/watching.ts`, `lib/watching.ts`, `functions/api/watching.ts`, 19 Nov 2026): while tuned in
@@ -223,6 +223,11 @@ hard-coded channel string and Alex's version 1 themed path) is gone (task 34).
   (`scrollbar-gutter: stable`), so moving between pages doesn't jump. Page stylesheets don't set `.page` or `body`
   widths, and don't style bare elements (`p`, `table`…): About's rules are scoped to `.prose`, the
   catalogue's to `#table` (the table itself is base.css's). Panels take their inner margin from base; the full guide opts out with `.panel.flush`.
+- **The names** (owner, 23 Dec 2026): the project is **rewind[box]**, and the brackets hold what's on: the logo reads
+  rewind[tv] on the TV, rewind[teletext] on the Teletext menu's pages (and a title's page, and each game's), rewind[VHS]
+  (capitals, owner's choice) on the shop and the VCR, rewind[pc] on the PC (`build/partials.brand`). Folders, the GitHub
+  repo and packages are `rewindbox`, without brackets. `rewindtv` is left only where it names the Cloudflare project or
+  its address, which can't be renamed (a new project would lose viewers' saved favourites).
 - **One header and footer, written once**: `web/partials/head.html`, `header.html` and `footer.html`, put into every
   page at build time and by the dev server (`build/partials.ts`, wired in `vite.config.ts`; the `<!-- rewind:head -->` / `header` / `footer` markers;
   pages are listed in `build/pages.ts`). The header is sticky everywhere and marks the current page
@@ -609,7 +614,7 @@ refuse an excluded upload ("excluded by you: … (lift it on the Excluded page f
 The owner's requests are rows in `owner_requests`, not files in git, so the whole database is backed up:
 `python -I tools/catalogue.py backup [--keep N]`.
 
-- Backups go in `REWIND_BACKUP_DIR`, else `%OneDrive%\Rewind TV backups`, named `rewind-<UTC yyyymmddThhmmssZ>.db`.
+- Backups go in `REWIND_BACKUP_DIR`, else `%OneDrive%\rewindbox backups`, named `rewind-<UTC yyyymmddThhmmssZ>.db`.
   With neither, it stops and says to set `REWIND_BACKUP_DIR`.
 - SQLite's online backup (`store/connect.copy_to`), so it takes no guard and other commands carry on; the copy
   is checked (`PRAGMA integrity_check`) as a `.partial` and only renamed once sound. The newest N (7) are kept.
@@ -620,7 +625,7 @@ The owner's requests are rows in `owner_requests`, not files in git, so the whol
   `compare` report) is gone. A database older than 22 is refused with what to do: restore a backup at 22 or later.
   A new database records every correction without running it.
 - **To restore:** stop everything that uses the database (the back office, any command), copy a backup over
-  `%LOCALAPPDATA%\rewind-tv\rewind.db` (delete any `rewind.db-wal` and `rewind.db-shm` beside it first), or point
+  `%LOCALAPPDATA%\rewindbox\rewind.db` (delete any `rewind.db-wal` and `rewind.db-shm` beside it first), or point
   `REWIND_DATABASE` at the backup. Then `migrate-schema` if the code has moved on since.
 
 ## Viewer reports (`web/src/tv/report.ts`, `web/functions/api/report.ts`, `services/viewer_reports.py`)
@@ -654,7 +659,7 @@ The owner's requests are rows in `owner_requests`, not files in git, so the whol
   logged to `copy_revives.tsv`) or `dismiss`; the change and the reports' outcome are one transaction. Then `schedule`
   and deploy.
 
-## Rewind Video, the video shop (spec `.kiro/specs/rewind-video/`)
+## rewind[VHS], the video shop (spec `.kiro/specs/rewind-video/`)
 
 A video shop beside the TV: shelves of films new every Friday at 00:00 UK time, the same for everyone; a viewer rents
 one and watches it on a VCR at their own pace. Separate from the profiles.
@@ -773,7 +778,7 @@ show, a film or an actor. All three built 17 Nov 2026.
 - e2e: `e2e/games.spec.ts` against `e2e/fixtures/public/games/` (written by `make.ts`); all three games are in the a11y
   and theme checks (`support/axe.ts`). The games' days come from `src/games/days.ts` (`dayAt`, `ukDate`).
 
-## Rewind PC (`pc.html`, P600; the pc-tab spec, finished and deleted 17 Nov 2026: this section is the record)
+## rewind[pc] (`pc.html`, P600; the pc-tab spec, finished and deleted 17 Nov 2026: this section is the record)
 
 A beige CRT monitor between two speakers, showing a Windows 95 desktop of our own programs, a Flash folder and MS-DOS
 games. Each game
@@ -857,7 +862,7 @@ frame). All three stages are built (17 Nov 2026), with a desktop case under the 
 - **End-to-end:** `e2e/pc.spec.ts` (the boot, a game's window, its Keys box, maximise, the speakers, Minefield,
   Doodle, the Flash folder, Start, Shut Down, the power).
   The e2e fence answers archive.org's subdomains with 404s too, so a game there says its emulator didn't load.
-- Presets are off here (it's not in the Teletext menu); the logo reads REWIND PC (`build/partials.BRANDS`).
+- Presets are off here (it's not in the Teletext menu); the logo reads rewind[pc] (`build/partials.BRANDS`).
 - No Report Issue on the PC.
 
 ## Open issues and ideas

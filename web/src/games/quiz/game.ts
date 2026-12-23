@@ -108,10 +108,10 @@ export function next(g: Game, more: Question[] = []): Game {
 
 export { dayAt, ukDate } from '../days';
 
-/** The result to copy (R3.6): "Rewind TV quiz 17/11/2026: 7/10, 3 lives left". */
+/** The result to copy (R3.6): "rewind[teletext] quiz 17/11/2026: 7/10, 3 lives left". */
 export function resultLine(day: string, right: number, of: number, lives: number): string {
   const left = lives <= 0 ? 'out of lives' : `${lives} ${lives === 1 ? 'life' : 'lives'} left`;
-  return `Rewind TV quiz ${ukDate(day)}: ${right}/${of}, ${left}`;
+  return `rewind[teletext] quiz ${ukDate(day)}: ${right}/${of}, ${left}`;
 }
 
 /**

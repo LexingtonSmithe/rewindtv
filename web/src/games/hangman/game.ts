@@ -139,9 +139,9 @@ export function next(g: Game, more: Puzzle[] = []): Game {
   return { ...g, puzzles, at: g.at + 1, round: newRound(following) };
 }
 
-/** The result to copy (R12.6): "Rewind TV No Signal 17/11/2026: 4/5, 210 points". */
+/** The result to copy (R12.6): "rewind[teletext] No Signal 17/11/2026: 4/5, 210 points". */
 export function resultLine(day: string, solvedN: number, of: number, score: number): string {
-  return `Rewind TV No Signal ${ukDate(day)}: ${solvedN}/${of}, ${score} ${score === 1 ? 'point' : 'points'}`;
+  return `rewind[teletext] No Signal ${ukDate(day)}: ${solvedN}/${of}, ${score} ${score === 1 ? 'point' : 'points'}`;
 }
 
 /** The next practice puzzle: the first in `pool` not seen lately and not in this game, or null. */

@@ -2,7 +2,7 @@
 everything else that takes hours to rebuild) survive the file being lost. It writes nothing to the database and
 nothing to `catalogue/`.
 
-Backups go in `REWIND_BACKUP_DIR`, else `%OneDrive%\\Rewind TV backups`, named `rewind-<UTC yyyymmddThhmmssZ>.db`.
+Backups go in `REWIND_BACKUP_DIR`, else `%OneDrive%\\rewindbox backups`, named `rewind-<UTC yyyymmddThhmmssZ>.db`.
 `latest()` is the newest one's time, for the back office's notice.
 
     backup [--keep N]
@@ -33,7 +33,7 @@ def folder():
     if os.environ.get("REWIND_BACKUP_DIR"):
         return Path(os.environ["REWIND_BACKUP_DIR"])
     if os.environ.get("OneDrive"):
-        return Path(os.environ["OneDrive"]) / "Rewind TV backups"
+        return Path(os.environ["OneDrive"]) / "rewindbox backups"
     return None
 
 

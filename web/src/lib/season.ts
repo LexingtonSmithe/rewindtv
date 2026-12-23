@@ -4,7 +4,7 @@
 // Easter from Good Friday to Easter Monday, Spooktober all October and Christmas all December. The shop's summer has
 // no touches outside the shop (owner's choice). `headerMenu` puts it on as `<html data-season>`, with a small touch of
 // our own on each page: a prop on the logo; a Santa hat, pumpkin, heart or chick on the TV and the VCR; a motif on the
-// Rewind PC's desktop (and a hat on its monitor at Christmas); and the season's shapes falling behind every other
+// rewind[pc]'s desktop (and a hat on its monitor at Christmas); and the season's shapes falling behind every other
 // page (lib/falling.ts). Customise (P400) turns it off; `?season=christmas` on any page previews one (`none` previews
 // none). Nothing moves with less motion: the props are still, and nothing falls.
 import { loadCustomise } from './customise';
@@ -126,7 +126,7 @@ export const SET_PROPS: Readonly<Record<SiteSeason, string>> = {
   easter: CHICK,
 };
 
-/** The Rewind PC's desktop motif: the season's shape, large and faint, low on the right; a pumpkin for Spooktober. */
+/** rewind[pc]'s desktop motif: the season's shape, large and faint, low on the right; a pumpkin for Spooktober. */
 export const WALLPAPERS: Readonly<Record<SiteSeason, string>> = {
   christmas: `<svg viewBox="0 0 24 24">${SHAPES.christmas ?? ''}</svg>`,
   spooktober: PUMPKIN,

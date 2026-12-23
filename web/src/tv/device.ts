@@ -2,9 +2,9 @@
 // (Windows' media flyout, a phone's lock screen, headphones) show the programme and change channel, and the screen is
 // kept awake while it's tuned in. Each is left out quietly where a browser doesn't offer it.
 
-export const SITE = 'Rewind TV';
+export const SITE = 'rewind[tv]';
 
-/** The tab's title: "▶ 3 · Bergerac · Rewind TV" once tuned in, else just the site's name. */
+/** The tab's title: "▶ 3 · Bergerac · rewind[tv]" once tuned in, else just the site's name. */
 export function tabTitle(tunedIn: boolean, channel: number, programme: string): string {
   return tunedIn ? `▶ ${channel} · ${programme} · ${SITE}` : SITE;
 }

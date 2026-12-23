@@ -13,7 +13,7 @@ function band(i: number): HTMLElement {
   const b = el('div', `tc-band tc-band-${i}`);
   if (i <= 1) for (const c of BARS) b.append(el('span', `tc-bar tc-${c}`));
   else if (i === 5) for (let s = 0; s < 6; s++) b.append(el('span', `tc-step tc-step-${s}`));
-  else if (i === 6) b.append(el('span', 'tc-name', 'REWIND TV'));
+  else if (i === 6) b.append(el('span', 'tc-name', 'rewind[tv]'));
   else b.append(el('span', 'tc-grid'));
   return b;
 }

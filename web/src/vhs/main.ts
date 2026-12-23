@@ -1,4 +1,4 @@
-// Rewind Video's VCR (rewind-video R3, R4): the rented tape, played at the viewer's own pace. The tape keeps its
+// rewind[VHS]'s VCR (rewind-video R3, R4): the rented tape, played at the viewer's own pace. The tape keeps its
 // place; Eject takes it back to the shop, asking first to be kind and rewind it.
 import '../styles/base.css';
 import '../styles/tv.css';

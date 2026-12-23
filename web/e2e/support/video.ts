@@ -1,4 +1,4 @@
-// Helpers for Rewind Video: the shop (video.html) and the VCR (vhs.html), against e2e/fixtures/public/vhs/.
+// Helpers for rewind[VHS]: the shop (video.html) and the VCR (vhs.html), against e2e/fixtures/public/vhs/.
 import { type Page } from '@playwright/test';
 import type { Tape } from '../../src/lib/tape.ts';
 

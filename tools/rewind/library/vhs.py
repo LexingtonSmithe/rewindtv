@@ -1,4 +1,4 @@
-"""Rewind Video, the video shop (rewind-video spec): which films go on which week's shelf, and what a tape's
+"""rewind[VHS], the video shop (rewind-video spec): which films go on which week's shelf, and what a tape's
 pre-roll is chosen from. Plain data in and out, no database and no files: `services/vhs_schedule` reads and writes.
 
 - **Weeks** start every Friday at 00:00 UK time (R1.2), kept as the UTC instant. The UK's clock change is worked

@@ -16,13 +16,14 @@ export const PAGE_OF: Readonly<Record<string, string>> = {
   'hangman.html': 'games.html',
 };
 
-/** The video shop's pages, whose logo reads REWIND VIDEO and goes to the shop; every other page is REWIND TV. */
+/** The video shop's pages, whose logo reads rewind[VHS] and goes to the shop. */
 export const VIDEO_PAGES: readonly string[] = ['video.html', 'vhs.html'];
 
-/** Tabs with a logo of their own: each page's word after REWIND and where the logo goes. Every other page is REWIND TV. */
+/** Tabs with a logo of their own: each page's word in rewind[…] and where the logo goes. The Teletext menu's pages are
+ * rewind[teletext], and every other page is rewind[tv]; both go to the TV. The project as a whole is rewind[box]. */
 export const BRANDS: Readonly<Record<string, { word: string; href: string }>> = {
-  ...Object.fromEntries(VIDEO_PAGES.map((p) => [p, { word: 'VIDEO', href: 'video.html' }])),
-  'pc.html': { word: 'PC', href: 'pc.html' },
+  ...Object.fromEntries(VIDEO_PAGES.map((p) => [p, { word: 'VHS', href: 'video.html' }])),
+  'pc.html': { word: 'pc', href: 'pc.html' },
 };
 
 const MARKER = /^([ \t]*)<!-- rewind:([a-z]+) -->[ \t]*$/gm;
@@ -42,13 +43,20 @@ export function markCurrent(header: string, page: string): string {
   return header.replace(`<a href="${href}">`, `<a href="${href}" aria-current="page">`);
 }
 
-/** The logo for this page: REWIND VIDEO (to the shop) on the video shop's pages, REWIND PC on the PC, else REWIND TV. */
+/** Whether a page (or the page it belongs to) is in the header's Teletext menu, read from the header itself. */
+function inTeletext(header: string, page: string): boolean {
+  const teletext = /<summary>Teletext<\/summary>([\s\S]*?)<\/details>/.exec(header)?.[1] ?? '';
+  // Up to the closing quote only: the current page's link also carries aria-current
+  return teletext.includes(`href="${PAGE_OF[page] ?? page}"`);
+}
+
+/** The logo for this page: rewind[VHS] (to the shop) on the video shop's pages, rewind[pc] on the PC, rewind[teletext]
+ * on the Teletext menu's pages, else rewind[tv]. */
 export function brand(header: string, page: string): string {
-  const own = BRANDS[page];
-  if (!own) return header;
+  const own = BRANDS[page] ?? { word: inTeletext(header, page) ? 'teletext' : 'tv', href: 'index.html' };
   return header.replace(
-    /(<a class="logo" href=")index\.html(">.*?)REWIND TV(<\/a>)/,
-    `$1${own.href}$2REWIND ${own.word}$3`,
+    /(<a class="logo" href=")index\.html(">.*?)rewind\[tv\](<\/a>)/,
+    `$1${own.href}$2rewind[${own.word}]$3`,
   );
 }
 
@@ -61,8 +69,7 @@ export function presetsOff(header: string, page: string): string {
   // On for the TV and the Teletext menu's pages only, read from the header itself, so a tab added later starts with
   // presets off, and a page put in the Teletext menu gets them (owner, 17 Nov 2026).
   const href = PAGE_OF[page] ?? page;
-  const teletext = /<summary>Teletext<\/summary>([\s\S]*?)<\/details>/.exec(header)?.[1] ?? '';
-  if (href === 'index.html' || teletext.includes(`href="${href}"`)) return header;
+  if (href === 'index.html' || inTeletext(header, page)) return header;
   return header.replace(
     '<details class="menu" id="profileMenu">',
     '<details class="menu off" id="profileMenu" aria-disabled="true">',

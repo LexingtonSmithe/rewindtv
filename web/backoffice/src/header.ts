@@ -15,7 +15,7 @@ export function pageHeader(current: Page): HTMLElement {
   return el(
     'header',
     { class: 'bar' },
-    el('span', { class: 'brand' }, 'REWIND TV', el('span', { class: 'sub' }, ' back office')),
+    el('span', { class: 'brand' }, 'rewind[box]', el('span', { class: 'sub' }, ' back office')),
     el(
       'nav',
       { class: 'pages', 'aria-label': 'Pages' },

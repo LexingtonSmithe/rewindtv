@@ -18,11 +18,11 @@ export const SHELF_SIZE = 9;
 
 /** Each season's sign over the shop, and the sticker on the boxes that suit it. */
 export const SEASON_SIGNS: Readonly<Record<string, { sign: string; sticker: string }>> = {
-  valentines: { sign: "Valentine's at Rewind Video: one for the two of you", sticker: 'LOVE' },
+  valentines: { sign: "Valentine's at rewind[VHS]: one for the two of you", sticker: 'LOVE' },
   easter: { sign: 'Easter holidays: something for the family', sticker: 'EASTER' },
   summer: { sign: 'Summer Blockbusters: the big ones are in', sticker: 'BLOCKBUSTER' },
   spooktober: { sign: 'Spooktober: a month of frights', sticker: 'SPOOKY' },
-  christmas: { sign: 'Christmas at Rewind Video', sticker: 'XMAS' },
+  christmas: { sign: 'Christmas at rewind[VHS]', sticker: 'XMAS' },
 };
 
 /** The season names a preview address may ask for (`video.html?season=spooktober`), with the name the planner uses. */

@@ -1,4 +1,4 @@
-"""Rewind TV's catalogue and schedule builder. The code is in the `rewind` package beside this file; its docstring
+"""rewind[box]'s catalogue and schedule builder. The code is in the `rewind` package beside this file; its docstring
 lists the commands (or run with --help).
 
     python -I tools/catalogue.py request catalogue/requests.txt --source human

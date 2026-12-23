@@ -1,4 +1,4 @@
-// Rewind Video's tapes (rewind-video spec, design 7): what `vhs-schedule` writes to public/vhs/, a rented tape's
+// rewind[VHS]'s tapes (rewind-video spec, design 7): what `vhs-schedule` writes to public/vhs/, a rented tape's
 // pre-roll chosen from it, and finding a place on the tape. Pure, so it can be tested without a page.
 import type { PanelInfo } from './panel';
 
@@ -104,7 +104,7 @@ export interface Tape {
 }
 
 export const WARNING_TEXT =
-  'WARNING. This tape is for home viewing only. Be kind: rewind it before you bring it back to Rewind Video.';
+  'WARNING. This tape is for home viewing only. Be kind: rewind it before you bring it back to rewind[VHS].';
 export const FEATURE_TEXT = 'FEATURE PRESENTATION';
 export const CARD_LENGTH = 6;
 export const MAX_TRAILERS = 3;

@@ -92,7 +92,7 @@ export interface ReportBody {
   video_timestamp: number;
 }
 
-/** A report from Rewind Video's VCR: no profile and no channel, so these stand in (rewind-video R7). */
+/** A report from rewind[VHS]'s VCR: no profile and no channel, so these stand in (rewind-video R7). */
 export const VHS_PROFILE = 'vhs';
 export const VHS_CHANNEL = 0;
 

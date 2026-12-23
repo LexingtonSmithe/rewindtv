@@ -1,5 +1,5 @@
 """The `trailers` command (rewind-video phase 2, design 3): find film trailers on archive.org for the years it's given,
-and keep the ones of their era for Rewind Video's pre-roll. Nothing else: `loudness` measures them, `vhs-schedule`
+and keep the ones of their era for rewind[VHS]'s pre-roll. Nothing else: `loudness` measures them, `vhs-schedule`
 puts them in the pool, and the owner deploys.
 
 For each year (the list in), one search; then for each upload, one at a time:

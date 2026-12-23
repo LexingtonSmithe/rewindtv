@@ -1,4 +1,4 @@
-// Rewind Video, the shop (rewind-video R2): this week's tapes on the shelves (U and PG, 12 and 15, 18), a group that
+// rewind[VHS], the shop (rewind-video R2): this week's tapes on the shelves (U and PG, 12 and 15, 18), a group that
 // outgrows a shelf taking another beneath. Selecting a box opens
 // out its back; Rent puts the tape in the VCR (vhs.html). One tape out at a time.
 import '../styles/base.css';

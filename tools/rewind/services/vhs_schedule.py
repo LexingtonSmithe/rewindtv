@@ -64,7 +64,7 @@ def run(out=None, now=None):
         _write(out / "films.json", {"version": VERSION, "films": boxes})
         _write(out / "preroll.json", preroll)
         _report(showable, unrated, weeks, rows, preroll, first)
-    print(f"Rewind Video: {len(weeks)} weeks of shelves from {current}, {len(boxes)} films, "
+    print(f"rewind[VHS]: {len(weeks)} weeks of shelves from {current}, {len(boxes)} films, "
           f"{len(preroll['adverts'])} adverts, {len(preroll['cartoons'])} cartoons, "
           f"{len(preroll['trailers'])} trailers -> {out}", file=sys.stderr)
     return weeks

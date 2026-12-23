@@ -1,4 +1,4 @@
-"""Rewind Video's trailers (rewind-video phase 2, R6, design 3): which uploads are trailers of their era
+"""rewind[VHS]'s trailers (rewind-video phase 2, R6, design 3): which uploads are trailers of their era
 (`library.trailers`), the film each advertises and its rating, the search a year at a time (`steps.find.find_trailers`)
 and the `trailers` service, with archive.org, TMDB and the link check stood in for."""
 import pytest

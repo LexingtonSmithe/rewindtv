@@ -59,7 +59,7 @@ def main(argv=None):
     s.add_argument("--channel", type=int, choices=sorted(ON_AIR.values()), help="just this channel number")
     s.add_argument("--profile", choices=all_profile_ids(), help="just this profile (default: every one)")
     sub.add_parser("vhs-schedule", help="plan the video shop's weekly shelves and write its data (web/public/vhs/)")
-    tr = sub.add_parser("trailers", help="find film trailers of their era on archive.org for Rewind Video's pre-roll")
+    tr = sub.add_parser("trailers", help="find film trailers of their era on archive.org for rewind[VHS]'s pre-roll")
     which = tr.add_mutually_exclusive_group(required=True)
     which.add_argument("--years", help="the years to search: one (1997) or a range (1985-2010)")
     which.add_argument("--recheck", action="store_true",

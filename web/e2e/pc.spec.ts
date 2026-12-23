@@ -1,4 +1,4 @@
-// Rewind PC (pc-tab): the boot, the desktop, a game's window and its Keys box, maximise, the speakers, our own
+// rewind[pc] (pc-tab): the boot, the desktop, a game's window and its Keys box, maximise, the speakers, our own
 // programs (Minefield and Doodle), the Flash folder, the Start menu, Shut Down and the power. No game actually runs: archive.org (and its emulator's hosts) answer 404, so a game's window says its
 // emulator didn't load.
 import type { Page } from '@playwright/test';
@@ -12,9 +12,9 @@ async function toDesktop(page: Page): Promise<void> {
 }
 
 test.describe('the tab', () => {
-  test('reads REWIND PC, marks its tab and keeps the preset menu off', async ({ page }) => {
+  test('reads rewind[pc], marks its tab and keeps the preset menu off', async ({ page }) => {
     await page.goto('/pc.html');
-    await expect(page.locator('header .logo')).toHaveText('REWIND PC');
+    await expect(page.locator('header .logo')).toHaveText('rewind[pc]');
     await expect(page.locator('header .logo')).toHaveAttribute('href', 'pc.html');
     await expect(page.locator('nav a[href="pc.html"]')).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('#profileMenu')).toHaveAttribute('aria-disabled', 'true');

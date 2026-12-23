@@ -1,4 +1,4 @@
-"""Rewind TV's catalogue of British television on the Internet Archive, and the schedules built from it.
+"""rewind[box]'s catalogue of British television on the Internet Archive, and the schedules built from it.
 
     python -I tools/catalogue.py request LIST --source human|recheck
                                                  retrieve each named title, one at a time: resolve, find, screen,

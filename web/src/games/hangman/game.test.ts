@@ -100,7 +100,7 @@ describe('No Signal: a game', () => {
     expect(g.over).toBe(true);
     expect(g.outcomes.map((o) => o.solved)).toEqual([true, true, false, true, true]);
     expect(g.score).toBe(70 * 4);
-    expect(resultLine('2026-11-17', 4, 5, g.score)).toBe('Rewind TV No Signal 17/11/2026: 4/5, 280 points');
+    expect(resultLine('2026-11-17', 4, 5, g.score)).toBe('rewind[teletext] No Signal 17/11/2026: 4/5, 280 points');
   });
 
   it('moves on only once a puzzle is finished', () => {

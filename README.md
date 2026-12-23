@@ -1,4 +1,4 @@
-# Rewind TV
+# rewind[box]
 
 Five channels of British television from the 1990s and early 2000s, on air around the clock, playing straight
 from the [Internet Archive](https://archive.org). Live at **https://rewindtv.pages.dev**.
@@ -42,8 +42,8 @@ web/            the site: Vite + TypeScript
   title.html      one title: what it is, and its episodes a series (a soap's a year) at a time, ticked where found
   about.html, stats.html, customise.html   About (P196–199), Stats (P200), Customise (P400)
   games.html, quiz.html, first.html, hangman.html   Games (P500) and its three games (P501–503)
-  video.html, vhs.html   Rewind Video: the shop and the VCR
-  pc.html         Rewind PC (P600)
+  video.html, vhs.html   rewind[VHS]: the shop and the VCR
+  pc.html         rewind[pc] (P600)
   partials/, build/   the header, head and footer written into every page, and the list of pages
   src/lib/        code shared by more than one page: schedules, programme blocks, formatting, DOM helpers,
                   storage, profiles, favourites, teletext page numbers, the tapes and rentals
@@ -190,8 +190,8 @@ python -I tools/catalogue.py schedule                    # write web/public/sche
 python -I tools/catalogue.py viewer-reports              # pull viewer reports and keep them (resolve them on the back office's Reports page)
 python -I tools/catalogue.py backoffice                  # the back office: add a title by name or by link (see How it works)
 python -I tools/catalogue.py backup [--keep N]           # a checked copy of the whole database (REWIND_BACKUP_DIR)
-python -I tools/catalogue.py vhs-schedule               # plan Rewind Video's weekly shelves, write web/public/vhs/
-python -I tools/catalogue.py trailers --years 1985-2010  # find era trailers for films TMDB knows (hours; see Rewind Video)
+python -I tools/catalogue.py vhs-schedule               # plan rewind[VHS]'s weekly shelves, write web/public/vhs/
+python -I tools/catalogue.py trailers --years 1985-2010  # find era trailers for films TMDB knows (hours; see rewind[VHS])
 python -I tools/catalogue.py trailers --recheck [--yes]  # judge held trailers again by today's rules; --yes applies the plan
 ```
 
@@ -206,11 +206,11 @@ rerun. They share your connection with your own viewing, so archive.org may be s
 
 The catalogue, crawl state, loudness measurements and the caches of what archive.org, Wikipedia and TVmaze said
 are kept in one SQLite file, outside the project because it changes constantly and can be rebuilt:
-`%LOCALAPPDATA%\rewind-tv\rewind.db` on Windows, `~/.local/share/rewind-tv/rewind.db` elsewhere. Set
+`%LOCALAPPDATA%\rewindbox\rewind.db` on Windows, `~/.local/share/rewindbox/rewind.db` elsewhere. Set
 `REWIND_DATABASE` to put it somewhere else. Every command prints where it is. It isn't in git, and it holds what
 was asked for in the back office, so back it up: `python -I tools/catalogue.py backup` copies it (SQLite's online
 backup, so other commands can carry on), checks the copy, and keeps the newest seven in `REWIND_BACKUP_DIR` (else a
-"Rewind TV backups" folder in OneDrive). To restore one, stop everything that uses the database, delete any
+"rewindbox backups" folder in OneDrive). To restore one, stop everything that uses the database, delete any
 `rewind.db-wal` and `rewind.db-shm`, and copy the backup over `rewind.db` (or point `REWIND_DATABASE` at it). `migrate-schema` also backs the database up beside it
 before changing anything, keeping the newest three.
 
@@ -312,7 +312,7 @@ uploaded as it is, so a deploy publishes whatever the last `schedule` and `tag` 
 
 `web/public/_headers` sets caching: browsers check the schedules every few minutes and keep the built assets.
 
-## Rewind Video
+## rewind[VHS]
 
 A video shop beside the TV (`video.html`), separate from the profiles. Every Friday at 00:00 UK time the shelf
 changes: 15 films, three each of U, PG, 12, 15 and 18, the same for everyone. Each rating's films are a shuffled

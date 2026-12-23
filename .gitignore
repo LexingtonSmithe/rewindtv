@@ -28,7 +28,7 @@ web/public/schedules/
 # ...and by `tag`: the catalogue page's list of every title, and each title's own page
 web/public/catalogue.json
 web/public/titles/
-# Rewind Video's shelves, boxes and pre-roll pool (vhs-schedule)
+# rewind[VHS]'s shelves, boxes and pre-roll pool (vhs-schedule)
 web/public/vhs/
 web/public/games/
 

@@ -70,26 +70,35 @@ describe('markCurrent', () => {
 describe('brand', () => {
   const header = [
     '<header>',
-    '  <a class="logo" href="index.html"><span class="mosaic" aria-hidden="true"><i></i></span>REWIND TV</a>',
+    '  <a class="logo" href="index.html"><span class="mosaic" aria-hidden="true"><i></i></span>rewind[tv]</a>',
+    '  <details class="menu"><summary>Teletext</summary><a href="guide.html">TV Guide</a><a href="games.html">Games</a></details>',
     '</header>',
   ].join('\n');
 
-  it('reads REWIND VIDEO, and goes to the shop, on the video shop and the VCR', () => {
+  it('reads rewind[VHS], and goes to the shop, on the video shop and the VCR', () => {
     for (const page of ['video.html', 'vhs.html']) {
       const out = brand(header, page);
       expect(out).toContain('<a class="logo" href="video.html">');
-      expect(out).toContain('</span>REWIND VIDEO</a>');
+      expect(out).toContain('</span>rewind[VHS]</a>');
     }
   });
 
-  it('reads REWIND PC, and goes to the PC, on the PC tab', () => {
+  it('reads rewind[pc], and goes to the PC, on the PC tab', () => {
     const out = brand(header, 'pc.html');
     expect(out).toContain('<a class="logo" href="pc.html">');
-    expect(out).toContain('</span>REWIND PC</a>');
+    expect(out).toContain('</span>rewind[pc]</a>');
   });
 
-  it('is REWIND TV everywhere else', () => {
-    for (const page of ['index.html', 'guide.html', 'catalogue.html']) expect(brand(header, page)).toBe(header);
+  it("reads rewind[teletext], and still goes to the TV, on the Teletext menu's pages and a game's", () => {
+    for (const page of ['guide.html', 'games.html', 'quiz.html']) {
+      const out = brand(markCurrent(header, page), page);
+      expect(out).toContain('<a class="logo" href="index.html">');
+      expect(out).toContain('</span>rewind[teletext]</a>');
+    }
+  });
+
+  it('is rewind[tv] everywhere else', () => {
+    for (const page of ['index.html', 'radio.html']) expect(brand(header, page)).toBe(header);
   });
 });
 

@@ -1,4 +1,4 @@
-"""Rewind Video (rewind-video spec): the weeks (R1.2), the shelves planned ahead (R1.1, R1.3–R1.5, design 4), the
+"""rewind[VHS] (rewind-video spec): the weeks (R1.2), the shelves planned ahead (R1.1, R1.3–R1.5, design 4), the
 pre-roll pool (R5.5, R5.8, design 5), the two store owners (design 2) and the `vhs-schedule` service (design 6)."""
 import json
 from collections import Counter

@@ -91,9 +91,9 @@ describe('the day', () => {
   });
 
   it('reads as a line to copy', () => {
-    expect(resultLine('2026-11-17', 7, 10, 3)).toBe('Rewind TV quiz 17/11/2026: 7/10, 3 lives left');
-    expect(resultLine('2026-11-17', 5, 8, 1)).toBe('Rewind TV quiz 17/11/2026: 5/8, 1 life left');
-    expect(resultLine('2026-11-17', 4, 7, 0)).toBe('Rewind TV quiz 17/11/2026: 4/7, out of lives');
+    expect(resultLine('2026-11-17', 7, 10, 3)).toBe('rewind[teletext] quiz 17/11/2026: 7/10, 3 lives left');
+    expect(resultLine('2026-11-17', 5, 8, 1)).toBe('rewind[teletext] quiz 17/11/2026: 5/8, 1 life left');
+    expect(resultLine('2026-11-17', 4, 7, 0)).toBe('rewind[teletext] quiz 17/11/2026: 4/7, out of lives');
   });
 });
 

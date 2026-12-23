@@ -97,7 +97,7 @@ test.describe("today's quiz", () => {
     await expect(page.locator('.quiz-title')).toHaveText("THAT'S THE LOT");
     // 5, then a run of eight: 10 + 20 + ... + 80
     await expect(page.locator('.quiz-score')).toHaveText('You scored 365: 9 right of 10.');
-    await expect(page.locator('.result-line')).toHaveText('Rewind TV quiz 01/01/2026: 9/10, 2 lives left');
+    await expect(page.locator('.result-line')).toHaveText('rewind[teletext] quiz 01/01/2026: 9/10, 2 lives left');
 
     // One go a day: back again, it shows the result and the answers
     await page.reload();
@@ -114,10 +114,10 @@ test.describe("today's quiz", () => {
     await page.getByRole('button', { name: 'PLAY TODAY’S QUIZ' }).click();
     for (let i = 0; i < 3; i++) await answerWrong(page);
     await expect(page.locator('.quiz-title')).toHaveText('GAME OVER');
-    await expect(page.locator('.result-line')).toHaveText('Rewind TV quiz 01/01/2026: 0/3, out of lives');
+    await expect(page.locator('.result-line')).toHaveText('rewind[teletext] quiz 01/01/2026: 0/3, out of lives');
 
     await page.goto('/quiz.html');
-    await expect(page.locator('.result-line')).toHaveText('Rewind TV quiz 01/01/2026: 0/3, out of lives');
+    await expect(page.locator('.result-line')).toHaveText('rewind[teletext] quiz 01/01/2026: 0/3, out of lives');
   });
 });
 
@@ -198,7 +198,7 @@ test.describe('No Signal', () => {
 
     // Left halfway: it counts as played
     await page.goto('/hangman.html');
-    await expect(page.locator('.result-line')).toHaveText('Rewind TV No Signal 01/01/2026: 1/5, 30 points');
+    await expect(page.locator('.result-line')).toHaveText('rewind[teletext] No Signal 01/01/2026: 1/5, 30 points');
     await page.getByRole('button', { name: 'THE ANSWERS' }).click();
     await expect(page.locator('.quiz-answers li')).toHaveText([
       /TV SHOW\s*✓ Red Dwarf/,
@@ -218,7 +218,7 @@ test.describe('No Signal', () => {
       await page.keyboard.press('Enter');
     }
     await expect(page.locator('.quiz-title')).toHaveText("THAT'S THE LOT");
-    await expect(page.locator('.result-line')).toHaveText('Rewind TV No Signal 01/01/2026: 5/5, 340 points');
+    await expect(page.locator('.result-line')).toHaveText('rewind[teletext] No Signal 01/01/2026: 5/5, 340 points');
   });
 
   test('practice runs until three are lost', async ({ page }) => {

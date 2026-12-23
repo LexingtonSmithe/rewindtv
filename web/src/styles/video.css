@@ -1,4 +1,4 @@
-/* Rewind Video, the shop: shelves of VHS boxes, one shelf per rating, each box's back opening out beneath its shelf. */
+/* rewind[VHS], the shop: shelves of VHS boxes, one shelf per rating, each box's back opening out beneath its shelf. */
 :root {
   --cert-u: var(--tt-green);
   --cert-pg: var(--tt-yellow);

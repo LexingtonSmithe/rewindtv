@@ -105,7 +105,7 @@ def test_the_folder_comes_from_the_setting_else_onedrive(monkeypatch, tmp_path):
     assert backup.folder() == tmp_path / "mine"
     monkeypatch.delenv("REWIND_BACKUP_DIR")
     monkeypatch.setenv("OneDrive", str(tmp_path / "OneDrive"))
-    assert backup.folder() == tmp_path / "OneDrive" / "Rewind TV backups"
+    assert backup.folder() == tmp_path / "OneDrive" / "rewindbox backups"
 
 
 def test_keep_must_be_at_least_one(f2, where):

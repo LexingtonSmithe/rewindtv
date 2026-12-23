@@ -214,7 +214,7 @@ def mark_wrong(copy_id, reason, out=sys.stderr):
 
 # ---------- going through them ----------
 
-VHS_PROFILE = "vhs"   # Rewind Video's VCR (rewind-video R7): sent as profile "vhs", channel 0
+VHS_PROFILE = "vhs"   # rewind[VHS]'s VCR (rewind-video R7): sent as profile "vhs", channel 0
 
 
 def channel_name(profile, number):

@@ -1,4 +1,4 @@
-"""Film trailers for Rewind Video's pre-roll (rewind-video R6, design 3): which uploads are trailers as they went out
+"""Film trailers for rewind[VHS]'s pre-roll (rewind-video R6, design 3): which uploads are trailers as they went out
 on tape or TV, which film each advertises, and how that film is rated. No network here: the `trailers` service
 fetches and saves, and passes in what it found.
 
