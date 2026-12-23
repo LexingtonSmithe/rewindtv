@@ -32,7 +32,8 @@ Five always-on channels of 1990–2005 British TV, played from archive.org. Live
 4 = Channel 4, 5 = CBBC. Every viewer sees the same moment: playback position comes from the
 clock and a fixed EPOCH (2026-01-01 UTC), with no server.
 
-The code is in the **private personal** GitHub repo `LexingtonSmithe/rewindbox`. Never push it anywhere connected
+The code is in the **public personal** GitHub repo `LexingtonSmithe/rewindtv` (public since 23 Dec 2026, so commit no secrets or
+personal details). Never push it anywhere connected
 to the user's work accounts.
 
 ## Data flow
